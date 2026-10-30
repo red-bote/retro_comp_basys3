@@ -1,0 +1,116 @@
+# Tile colour (2N) and palette (1EF, 2E/2F) paths clocked by CLK_24M with enables
+# instead of by H_CNT[0] and ~12 MHz, and the 2N and palette PROMs read every CLK_24M
+# cycle. With the derived clocks, 1EF and the palette PROMs, and the 2N address and PROM,
+# change and sample on the same CLK_24M edge (colour bleeding between tile columns, flicker).
+# The 1EF self-reset (CMPBLKn | Q[0]) becomes a synchronous clear while CMPBLKn is low.
+--- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_col_pal.v
++++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_col_pal.v
+@@ -17,6 +17,7 @@
+ 
+ module dkongjr_col_pal
+ (
++	input  CLK_24M,
+ 	input  CLK_6M,
+ 	input  CLK_12M,
+ 	input  [5:0]I_VRAM_D,
+@@ -41,12 +42,10 @@
+ //-------  PARTS 1EF ------------------------------------
+ wire   [9:0]W_1EF_D = {I_5H_Q7,I_5H_Q6,W_3ML_Y[5:0],W_3ML_Y[0]|W_3ML_Y[1],I_CMPBLKn};
+ reg    [9:0]W_1EF_Q;
+-wire   W_1EF_RST  =  I_CMPBLKn|W_1EF_Q[0];
+-
+-always@(posedge CLK_6M or negedge W_1EF_RST)
++// CLK_6M rising edge as CLK_24M enable, synchronous self-reset (CMPBLKn | Q[0])
++always@(posedge CLK_24M)
+ begin
+-   if(W_1EF_RST == 1'b0) W_1EF_Q <= 1'b0;
+-   else                  W_1EF_Q <= W_1EF_D;
++   if(~CLK_6M & CLK_12M) W_1EF_Q <= I_CMPBLKn ? W_1EF_D : 10'h000;
+ end   
+ 
+ //-------  PARTS 2EF -------------------------------------------
+@@ -58,14 +57,15 @@
+ wire   [7:0]PAL_DI = I_CNF_EN ? I_CNF_D : 8'h00 ;
+ 
+ //---------------------------------------------------------------
++// palette PROMs read every CLK_24M cycle (was ~CLK_12M, same edge as CLK_6M)
+ pal2_rom PAL2(
+-   .clk(~CLK_12M),
++   .clk(CLK_24M),
+    .addr(PAL_AD),
+    .data(W_2F_DO)
+    );
+ //---------------------------------------------------------------
+ pal1_rom PAL1(
+-   .clk(~CLK_12M),
++   .clk(CLK_24M),
+    .addr(PAL_AD),
+    .data(W_2E_DO)
+    );
+--- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_main.v
++++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_main.v
+@@ -590,6 +590,7 @@
+ dkongjr_vram vram
+ (
+ 	// input
++	.CLK_24M(I_CLK_24576M),
+ 	.CLK_12M(~W_CLK_12288M),
+ 	.I_AB(W_CPU_A[9:0]),
+ 	.I_DB(W_CPU_DO),
+@@ -627,6 +628,7 @@
+ dkongjr_col_pal cpal
+ (
+ 	// input
++	.CLK_24M(I_CLK_24576M),
+ 	.CLK_6M(W_H_CNT[0]),
+ 	.CLK_12M(W_CLK_12288M),
+ 	.I_VRAM_D(W_VRAM_DAT),
+--- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_vram.v
++++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_vram.v
+@@ -32,6 +32,7 @@
+ 
+ module dkongjr_vram(
+ 
++CLK_24M,
+ CLK_12M,
+ I_AB,
+ I_DB,
+@@ -59,6 +60,7 @@
+ 
+ );
+ 
++input  CLK_24M;
+ input  CLK_12M;
+ input  [9:0]I_AB;
+ input  [7:0]I_DB;
+@@ -98,7 +100,8 @@
+ wire        W_2S4     = I_CMPBLK ? 1'b0     : 1'b1 ;
+ 
+ reg    CLK_2M;
+-always@(negedge CLK_12M) CLK_2M <= ~(I_H_CNT[1]&I_H_CNT[2]&I_H_CNT[3]);
++// CLK_12M (inverted 12 MHz) falling edge as CLK_24M enable
++always@(posedge CLK_24M) if(CLK_12M) CLK_2M <= ~(I_H_CNT[1]&I_H_CNT[2]&I_H_CNT[3]);
+ 
+ ram_1024_8 U_2PR(
+ 
+@@ -128,8 +131,9 @@
+ //);
+ 
+ //--------------------------------------------------------------
++// 2N read every CLK_24M cycle: no sampling on the edge where its address changes
+ col_rom COL_ROM(
+-   .clk(CLK_12M),
++   .clk(CLK_24M),
+    .addr(W_2N_AD),
+    .data(W_2N_DO[3:0])
+    );
+@@ -141,7 +145,8 @@
+ // Delay added to colour output. Temporary fix for colour timing issue.
+ // Further investigation needed.
+ reg prev;
+-always@(negedge I_H_CNT[0]) begin
++// I_H_CNT[0] falling edge as CLK_24M enable
++always@(posedge CLK_24M) if(I_H_CNT[0] & ~CLK_12M) begin
+ 
+ 	prev <= CLK_2M;
+ 

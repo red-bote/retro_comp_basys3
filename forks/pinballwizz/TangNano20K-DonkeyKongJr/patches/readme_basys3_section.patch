@@ -1,0 +1,17 @@
+# Upstream README.md: Basys 3 port section (target added and verified, Tang Nano 20K
+# project files unchanged and building with the Gowin EDA, risk of the shared core
+# changes, Basys 3 RAM in basys3/xilinx_ram.v, link to basys3/README.md).
+--- a/README.md
++++ b/README.md
+@@ -3,3 +3,11 @@
+ 
+ Donkey Kong Jr Arcade verilog code ported to a Tang Nano 20K FPGA Board by pinballwiz.org 2025.  
+ Works with VGA Monitor. Original code by Katsumi Degawa.
++
++## Basys 3 port
++
++Digilent Basys 3 version, tested on hardware: see
++[TN20K-DonkeyKongJR/basys3/README.md](TN20K-DonkeyKongJR/basys3/README.md).
++
++The port changes four core files shared with the Tang Nano 20K project. The Tang Nano 20K
++project still builds without errors, but has not been tested on Tang Nano 20K hardware.

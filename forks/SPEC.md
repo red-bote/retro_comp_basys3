@@ -1,0 +1,193 @@
+# Basys 3 forks: layout, metadata and dev lifecycle
+
+Normative for forks of git-hosted upstream repositories (e.g. pinballwizz). DarFPGA-zip
+machine repositories keep their self-contained `contrib/` layout (`contrib/SPEC.md`
+in those repositories).
+
+## 1. Rule
+
+- A fork carries only what scripts the ROM generation and the bitstream build/load
+  (`make roms`, `make bitstream`, `make load`).
+- All dev scripting and metadata for forks (specs, patches, dev tools, archive cache)
+  are tracked in `retro_comp_basys3/forks/`.
+- Decision: user, 2026-10-28.
+
+## 2. Fork contents
+
+| Path                              | Role                                           |
+|-----------------------------------|------------------------------------------------|
+| `Makefile`                        | `roms`, `bitstream`, `load`, `clean`           |
+| `.gitignore`                      | roms, PROM VHDL, Vivado outputs                |
+| `<SRC_DIR>/<PRJ_DIR>/<PRJ>.xpr`   | Vivado project (browse, build)                 |
+| `<SRC_DIR>/<PRJ_DIR>/build.tcl`   | batch build of the `.xpr`                      |
+| `<SRC_DIR>/<PRJ_DIR>/<PRJ>.srcs/` | wrapper, XDC, MMCM                             |
+| `<SRC_DIR>/tools/<PROM_SCRIPT>`   | tool compile, rom unzip, PROM VHDL to `proms/` |
+| `<SRC_DIR>/tools/tools_prom_src/` | PROM tool sources, if upstream has none        |
+
+- Optional items (LICENSE, README Basys 3 section, `make clean`/`make open`,
+  `ATTRIBUTION.md`): kept for now, to be re-evaluated (user, 2026-10-28).
+- Fork scripting is the `Makefile`, the PROM script and `build.tcl` (user,
+  2026-10-28); no `contrib/` and no `machine.conf` in the fork. A fresh clone builds
+  with `make roms bitstream load`.
+- PROM script (board-neutral, beside the upstream `.bat`): compiles `make_vhdl_prom` into
+  `tools/tools_prom_src/bin/`, unzips the romset (`ROMZIP`, else `ROMDIR`, default
+  `~/roms`) into `tools/unzip/`, writes the PROM VHDL and the stamp `.done` into the
+  upstream `proms/`, where the original board project reads it too; the Basys 3 `.xpr`
+  imports it in place.
+- `build.tcl`: run by `make bitstream` from `/tmp`; writes the real absolute `Path`
+  into the `.xpr`, opens it, builds to `write_bitstream`, writes the tracked `.xpr`
+  text back (also on error).
+- DarFPGA-zip repositories are unchanged (user, 2026-10-28).
+- The Vivado project imports the upstream sources in place (`$PPRDIR/../src/...`);
+  `<PRJ>.srcs/sources_1/new/` holds only the wrapper `<TOP>.vhd` (user, 2026-10-28).
+- Core changes are patches applied to the upstream files in the fork; the patched
+  upstream files are tracked in the fork (candidate pull-request content).
+
+## 3. Metadata in `retro_comp_basys3/forks/`
+
+| Path                            | Content                                         |
+|---------------------------------|-------------------------------------------------|
+| `SPEC.md`                       | this specification                              |
+| `Makefile`                      | dev targets, `FORK=<path to the fork>`          |
+| `tools/dev/`                    | shared dev tools, parameterized (section 4)     |
+| `third_party/digilent/`         | `Basys-3-Master.xdc`, patch base of project XDC |
+| `<user>/<repo>/machine.conf`    | per-machine values (all keys), dev tools        |
+| `<user>/<repo>/PORTING_SPEC.md` | machine-specific design intent and status       |
+| `<user>/<repo>/patches/`        | core patches (`a/<SRC_DIR>/...`, `-p1`)         |
+| `<user>/<repo>/basys3/`         | wrapper, XDC, `.xpr` patches (`make diffs`)     |
+| `<user>/<repo>/third_party/`    | per-fork third-party HDL imports (if any)       |
+| `<user>/<repo>/dloads/`         | upstream archive cache (gitignored)             |
+
+`<user>/<repo>` is the GitHub owner and repository of the fork's `origin`
+(`pinballwizz/TangNano20K-DonkeyKongJr`).
+
+## 4. Dev tools
+
+- Every tool sources `tools/dev/env.sh`, which sets:
+  - `ROOT`: the fork working tree (`FORK`, required, absolute or relative);
+  - `META`: `forks/<user>/<repo>`, from the URL of the fork's `upstream` remote if it
+    exists, else `origin`, unless set; stops when `$META/machine.conf` is missing;
+  - `FORKS`: `retro_comp_basys3/forks/`; `TOOLS`: `forks/tools/dev/`;
+  - per-machine values from `$META/machine.conf`.
+- Path mapping from the self-contained layout:
+
+| Self-contained repo               | Fork                                      |
+|-----------------------------------|-------------------------------------------|
+| `contrib/patches/`                | `$META/patches/`                          |
+| `contrib/basys3/`                 | `$META/basys3/`                           |
+| `contrib/third_party/digilent/`   | `$FORKS/third_party/digilent/`            |
+| `contrib/third_party/<party>/`    | `$META/third_party/<party>/`              |
+| `dloads/`                         | `$META/dloads/`                           |
+| `contrib/tools/dev/`              | `$FORKS/tools/dev/`                       |
+| `contrib/tools/user/` xpr helpers | `$FORKS/tools/dev/` (localize, normalize) |
+| `contrib/tools/user/` build       | fork `Makefile`, PROM script, `build.tcl` |
+| `machine.conf`                    | `$META/machine.conf`                      |
+
+- Refactor note: one parameterized copy of the dev tools for all forks replaces a copy
+  per repository (maintainability over minimal change).
+
+## 5. Lifecycle
+
+Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
+
+| Target      | Effect                                                            |
+|-------------|-------------------------------------------------------------------|
+| `fetch`     | download `ZIP_URL` to `$META/dloads/`, check `ZIP_SHA256`         |
+| `normalize` | normalize the upstream files the patches modify (section 6)       |
+| `patch`     | apply `$META/patches/*.patch` in `FORK` (skips applied ones)      |
+| `project`   | regenerate the Vivado project in `FORK` from originals + patches  |
+| `port`      | `fetch`, `normalize`, `patch`, `project`: upstream clone to port  |
+| `diffs`     | regenerate `$META/basys3/*.patch` from the project in `FORK`      |
+| `check`     | regenerate a `/tmp` copy, compare with `FORK`                     |
+| `corepatch` | `FILE="<paths>" TOPIC=<name>`: write `$META/patches/<name>.patch` |
+
+- `check` never deletes in the fork: it copies the fork's tracked and untracked
+  non-ignored files to `/tmp/<PRJ>_check/`, regenerates `<SRC_DIR>` (pristine, extract,
+  normalize, patch, project) and the repository-level files the patches create or
+  modify, and compares file sets and contents.
+- Upstream clone to buildable port (`origin` = upstream):
+  `git clone <upstream URL> <dir>`, `git -C <dir> checkout -b <port branch>`,
+  `make port FORK=<dir>` (from `forks/`), `make -C <dir> roms load`.
+- Clone of a GitHub fork (`origin` = the fork): add the original repository first,
+  `git -C <dir> remote add upstream <upstream URL>`, or pass `META=<user>/<repo>`.
+- `corepatch`: base = file from the pinned archive, normalized, plus every other patch
+  in glob order (patches touching the same file must not overlap); an existing `#`
+  header is kept; a new patch gets a placeholder header to complete. Several files
+  when one concern spans them. Nothing in the fork is written.
+- `project` and `diffs` write into `FORK` only; run them on the fork only when
+  regenerating on purpose (commit or stash first).
+- Patch format and headers: as in `.agent/rules/40-sources-and-patches.md`.
+
+### 5.1 Developer workflow
+
+| Step | Where            | Action                                               |
+|------|------------------|------------------------------------------------------|
+| 1    | GitHub, shell    | clone upstream (or fork + `upstream` remote), branch |
+| 2    | `<user>/<repo>/` | write `machine.conf`, `PORTING_SPEC.md`              |
+| 3    | `forks/`         | `make fetch FORK=...`                                |
+| 4    | `forks/`         | first `make project FORK=...` (no `.xpr` yet)        |
+| 5    | fork             | edit wrapper, XDC, `.xpr`; core changes as patches   |
+| 6    | fork             | PROM script, `build.tcl`, `Makefile`; build, test    |
+| 7    | `forks/`         | `make diffs FORK=...`                                |
+| 8    | `forks/`         | `make check FORK=...`                                |
+| 9    | both repos       | user commits fork and `retro_comp_basys3`            |
+
+- Step 2: `machine.conf` holds the pinned archive (`ZIP_URL`, `ZIP_SHA256`,
+  `ZIP_ROOT`), `BOARD_TOP`, `PART`, `CLK_MHZ` and the project keys.
+- Step 4 creates the empty project, the board top copy as wrapper, the master XDC and
+  the clk_wiz sources in the fork.
+- Step 5: the `.xpr` imports the upstream sources in place; each core change is written
+  with `make corepatch FILE=... TOPIC=<topic>` (section 6 normalization), one concern per
+  patch. Files the fork adds (scripts, `Makefile`, `.gitignore`, `LICENSE`, READMEs)
+  are recorded as creation patches.
+- Step 7 writes the wrapper, XDC and `.xpr` patches into `$META/basys3/`.
+- Iteration: edit in the fork, `make diffs`, `make check`.
+- A Vivado GUI session rewrites the `.xpr` (absolute `Path`, `sim_1` options). `make
+  diffs` refuses a `.xpr` whose `Path` is not the placeholder; restore the `.xpr` first
+  (git checkout, or `normalize_xpr.sh` and removal of the GUI additions).
+- `make project` deletes and regenerates `<PRJ>.xpr` and `<PRJ>.srcs/` in the fork. Run
+  `make diffs` first whenever the project was edited by hand. `project.sh` refuses to
+  overwrite an existing `.xpr` while any of the wrapper, XDC or `.xpr` patches is
+  missing; `FORCE=1` overrides.
+
+### 5.2 Upstream revisions
+
+The metadata is pinned to one upstream commit (`ZIP_URL`, `ZIP_SHA256` in
+`machine.conf`). A new upstream commit is adopted by the developer, not automatically.
+
+Procedure:
+
+1. Compare upstream HEAD with the pinned commit (`git fetch` in the fork,
+   `git log <pinned>..origin/<default branch>`, or `upstream/...`). Stop if the
+   changes are not wanted.
+2. User rebases the port branch onto the new upstream commit and resolves conflicts.
+3. Re-pin `ZIP_URL`, `ZIP_SHA256` and `ZIP_ROOT` (the archive root name contains the
+   commit hash) in `machine.conf`, then `make fetch`.
+4. Regenerate the patches that no longer match: `make corepatch` per topic for core
+   changes, creation patches from the fork files, `make diffs` for the project.
+5. `make check`, Tang Nano 20K build (`make gowin`), Vivado build, hardware test.
+6. Record the new pinned commit and the results in `PORTING_SPEC.md`.
+
+Concerns:
+
+- Upstream edits to a patched file (core `.v` files, `README.md`) make the patch fail
+  in `make check` until it is regenerated against the new base.
+- New or renamed upstream sources need `.xpr` and `Makefile` updates.
+- Upstream changes to the source board top do not reach the wrapper automatically.
+  Compare the board top diff and port relevant changes to the wrapper by hand.
+- Every new commit changes the archive hash, so `ZIP_SHA256` is always re-pinned.
+
+## 6. Normalization (forks)
+
+Pared down to the mandatory conversions (user, 2026-10-28), so a patched upstream
+file differs from the shipped file only by line endings, VHDL tabs and the functional
+change:
+
+- text: CRLF/CR to LF; a missing final newline is not added;
+- `.vhd`: tabs expanded to spaces (no re-indent);
+- not done: trailing-whitespace stripping, VHDL re-indent (`vhdl_formatter.py`);
+- check: content with all whitespace removed is unchanged;
+- scope: files modified by `$META/patches/*.patch`; normalize first, then generate the
+  patch against the normalized file.
+
+DarFPGA-zip repositories keep their normalization rule and existing patches.

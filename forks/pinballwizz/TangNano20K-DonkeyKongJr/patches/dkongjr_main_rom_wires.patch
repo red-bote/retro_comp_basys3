@@ -1,0 +1,27 @@
+# PROM data outputs (do_dkongjr_*) declared as wire. They are driven by PROM instance
+# output ports, and a reg there fails Vivado synthesis (Synth 8-685).
+--- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_main.v
++++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_main.v
+@@ -205,14 +205,14 @@
+ reg    [3:0]phase;
+ 
+ reg [14:0] rd_addr;
+-reg [ 7:0] do_dkongjr_prog;
+-reg [ 7:0] do_dkongjr_vid1;
+-reg [ 7:0] do_dkongjr_vid2;
+-reg [ 7:0] do_dkongjr_obj1;
+-reg [ 7:0] do_dkongjr_obj2;
+-reg [ 7:0] do_dkongjr_obj3;
+-reg [ 7:0] do_dkongjr_obj4;
+-reg [ 7:0] do_dkongjr_wav;
++wire [ 7:0] do_dkongjr_prog;
++wire [ 7:0] do_dkongjr_vid1;
++wire [ 7:0] do_dkongjr_vid2;
++wire [ 7:0] do_dkongjr_obj1;
++wire [ 7:0] do_dkongjr_obj2;
++wire [ 7:0] do_dkongjr_obj3;
++wire [ 7:0] do_dkongjr_obj4;
++wire [ 7:0] do_dkongjr_wav;
+ 
+ //-------------------- CPU ROM --------------------------------
+ CPUROM dkongjr_prog(

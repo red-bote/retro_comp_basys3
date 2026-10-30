@@ -1,0 +1,55 @@
+-- ==================== TEMPLATE USAGE (delete this block when used) ====================
+-- Header for a Basys 3 top-level wrapper derived from another board's top level.
+-- - Replace every <placeholder>. Delete optional lines that do not apply.
+-- - 90 columns max, no space before ':', release dates in US format (mm/dd/yyyy).
+-- - Main features is user-facing: what to connect, the controls, the switches. No
+--   implementation details beyond the Clock line.
+-- - Controls table columns: function 14, keyboard 15, stick 15, then button.
+-- - Coin key 6 only for a machine with a separate coin 2 input.
+-- - Body comments: keep upstream comments that still hold. Add comments only for
+--   deviations from the source top, at the logic. No dates, history, cross-project
+--   references or patch names.
+-- - License block: re-evaluate for each project (see the note there).
+-- =======================================================================================
+---------------------------------------------------------------------------------
+-- Basys 3 top level for <Game>
+-- Source: <board_top>.vhd by <Author> (<contact>,
+--   <url>). See that file for its history.
+-- Core: <core> by <author>
+---------------------------------------------------------------------------------
+--
+-- <mm/dd/yyyy>: initial Basys 3 release by <Porter>
+--
+---------------------------------------------------------------------------------
+-- <LICENSE NOTICE: copy the source's license terms verbatim and re-evaluate them for
+-- this project. The four lines below are Dar's terms (DarFPGA cores: educational use,
+-- no roms). They apply only to ports derived from DarFPGA sources. Other sources carry
+-- their own terms (e.g. GPL, BSD, MIT). When the source top states no license, use the
+-- split notice below instead. Delete this note and the unused variant when done.>
+-- Educational use only
+-- Do not redistribute synthesized file with roms
+-- Do not redistribute roms whatever the form
+-- Use at your own risk
+-- <or, source top without a license:>
+-- License:
+--  - Basys 3 changes: MIT (see LICENSE)
+--  - Code from <board_top>.vhd: no license stated
+--  - Core (<core files>): <core terms> (<author>)
+---------------------------------------------------------------------------------
+--
+-- Main features:
+--  Connections:
+--   VGA monitor, 31 kHz (<scandoubler>). 15 kHz RGB with sw13 up
+--   USB keyboard on the USB-HID host connector (MAME default keys)
+--   Atari-type joystick on Pmod JXADC, pins <1/2/3/4/7> = <right/left/down/up/fire>
+--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
+--  Controls       keyboard       stick          button
+--   <function>    <keys>         <stick>        <button>
+--   coin          5<, 6>                        btnU, btnD
+--   start1/2      1, 2                          btnL, btnR
+--   reset                                       btnC
+--  Switches: sw15 audio off, sw14 gain, sw13 15 kHz RGB<, swNN function>
+--  Clock: 1 MMCM, <f> MHz from 100 MHz<, single clock domain>
+--
+-- DIP switches and other details: see <file>
+---------------------------------------------------------------------------------
