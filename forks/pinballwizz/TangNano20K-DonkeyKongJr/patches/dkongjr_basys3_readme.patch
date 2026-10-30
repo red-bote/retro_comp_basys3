@@ -1,11 +1,11 @@
-# Creates basys3/README.md: Basys 3 build, IO, issues addressed, third-party additions
-# and license for the Basys 3 port.
+# Creates basys3/README.md: hardware, build, IO, resource use, core changes,
+# third-party additions and license of the Basys 3 port.
 diff --git a/TN20K-DonkeyKongJR/basys3/README.md b/TN20K-DonkeyKongJR/basys3/README.md
 new file mode 100644
-index 0000000..1695930
+index 0000000..2b51dfb
 --- /dev/null
 +++ b/TN20K-DonkeyKongJR/basys3/README.md
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,110 @@
 +# Donkey Kong Jr. - Digilent Basys 3
 +
 +Donkey Kong Jr. (© 1982 Nintendo Co., Ltd.), FPGA core by gaz68 (2019, MiSTer) based on
@@ -70,11 +70,11 @@ index 0000000..1695930
 +
 +| Resource  | Used       | Util.                          |
 +|-----------|------------|--------------------------------|
-+| LUTs      | 2278       | 10.95%                         |
++| LUTs      | 2284       | 10.98%                         |
 +| Registers | 1028       | 2.47%                          |
 +| Block RAM | 33 tiles   | 66.00%                         |
 +| DSPs      | 0          | 0.00%                          |
-+| Clock     | 24.576 MHz | WNS +15.489 ns, WHS +0.122 ns  |
++| Clock     | 24.576 MHz | WNS +15.392 ns, WHS +0.090 ns  |
 +
 +## Core changes for the Basys 3 port
 +
@@ -86,6 +86,24 @@ index 0000000..1695930
 +- Colour bleeding, flicker: tile colour logic on clock enables (`dkongjr_vram.v`,
 +  `dkongjr_col_pal.v`, `dkongjr_main.v`).
 +- Vivado synthesis error: PROM outputs as `wire` (`dkongjr_main.v`).
++- Sounds playing wrong samples: full wave ROM address on Basys 3 (`dkongjr_main.v`).
++
++## Sound samples
++
++- The original board makes the walk, jump, land and fall sounds with analog circuits.
++  This core plays samples instead (`tools/dkj_wave.bin`, 48 KB, 8-bit unsigned,
++  11 kHz).
++- `dkj_wave.bin` is an 8-bit conversion of the 16-bit `releases/dkj_wave.bin` in
++  gaz68's MiSTer core (<https://github.com/gaz68/Arcade-DonkeyKongJunior_MiSTer>).
++- gaz68's samples are MAME's former `dkongjr` sample set (22 kHz WAVs, removed in
++  MAME 0.122u2), at half the sample rate. Climb matches less closely than the others.
++  That sample set is separate from the `dkongjr.zip` ROM set.
++- Upstream reduces the sample ROM address to 13 bits to fit the Tang Nano 20K, so jump,
++  land and fall play walk data there. The Basys 3 build uses the full address.
++- Walk, land and fall still stop before the end of their sample data. The sound player
++  (`dkongjr_wav_sound.v`) plays a set number of samples for each sound. For fall that
++  is 0.5 s of the 1.8 s recorded. Full play lengths for the Basys 3 are planned as the
++  next change.
 +
 +## Third-party additions
 +

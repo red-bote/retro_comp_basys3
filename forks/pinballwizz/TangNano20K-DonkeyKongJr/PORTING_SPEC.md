@@ -147,8 +147,36 @@ hardware test.
 ### 2.7 Wave samples (investigation 2026-10-28)
 
 - Data: upstream `tools/dkj_wave.bin` (49,152 bytes, 8-bit unsigned, centred on
-  `0x80`), converted to upstream `proms/ROMWAV.vhd` (`addr(15 downto 0)`); origin of
-  the samples not stated upstream (not verified).
+  `0x80`), converted to upstream `proms/ROMWAV.vhd` (`addr(15 downto 0)`).
+- Origin (2026-10-30):
+  - Agent comparison: 8-bit conversion of gaz68's `releases/dkj_wave.bin`
+    (98,304 bytes, 16-bit signed LE, 11,025 Hz, `gaz68/Arcade-DonkeyKongJunior_MiSTer`
+    commit `c38f456`, 2019-10-13). 48,497 of 49,152 samples equal the high byte + 0x80,
+    the rest differ by 1. Generator not documented.
+  - Agent correlation (2026-10-30): MAME `dkongjr` sample zip from
+    `douglaslassance/mame-setup` `samples/dkongjr.zip` (Git LFS, SHA-256
+    `73b9e512...8e5a11`, 12 WAVs, 22,050 Hz 16-bit mono, dated 1996-12-24). Each WAV
+    decimated 2:1 (even samples), cut to its ROM bank, best match over the whole ROM:
+
+    | WAV        | ROM offset | Corr. 16-bit | Corr. 8-bit | Gain (ROM/WAV) |
+    |------------|------------|--------------|-------------|----------------|
+    | walk0-2    | 0x0000-1000| 0.999-1.000  | 0.999-1.000 | 0.84           |
+    | climb0-2   | 0x1800-2800| 0.936-0.953  | 0.936-0.953 | 0.77-0.81      |
+    | jump       | 0x3000     | 1.000        | 1.000       | 1.00           |
+    | land       | 0x5000     | 1.000        | 1.000       | 0.79           |
+    | drop       | 0x7000     | 0.996        | 0.996       | 0.83           |
+    | death, roar, snapjaw | -  | < 0.14     | < 0.14      | not in the ROM |
+
+    Walk/climb WAVs (2206 samples after decimation) are cut to 2048 in the ROM, jump
+    (9457) to 8192. Script: agent scratchpad `wavcorr.py` (not kept).
+  - User-supplied analysis, consistent with the above: gaz68's bank derives from
+    MAME's former `dkongjr` sample WAVs (22,050 Hz, 16-bit mono: walk0-2, climb0-2,
+    jump, land, fall), downsampled 2:1, sliced into power-of-two banks with per-bank
+    gain. Correlation against the mame2003-plus sample archive about 0.999
+    (walk/jump/land/fall) and 0.94-0.95 (climb) at zero lag. Sample set separate from
+    `dkongjr.zip`, removed from MAME in 0.122u2. Sources:
+    <https://samples.mameworld.info/>,
+    <https://archive.org/download/MAME_2016_Arcade_Romsets/samples/dkongjr.zip>.
 - Player: `dkongjr_wav_sound.v` (instance `Analog_sound` in `dkongjr_main.v`), one
   byte per 2228 `CLK_24M` cycles (11.03 kHz). Commented-out DMA instances
   (`dkongjr_main.v` 760-918) give the same start addresses.
@@ -171,9 +199,13 @@ hardware test.
   of 6533, fall 5968 of 20011 (`Fall_cnt` = `Foot_cnt` 0x1750).
 - Mapping of triggers to machine events (walk, jump, land, fall) taken from the core
   comments; not verified against MAME or schematics.
-- Candidates (not applied): full address (`WAV_ROM_A[15:0]`, about +10 BRAM36 tiles,
-  estimate 43/50; Tang Nano 20K does not fit per the upstream comment); play lengths
-  matching the active data. Both are core changes; hardware listening test needed.
+- Full address applied 2026-10-30 (user decision): `dkongjr_main` parameter `WAV_AW`
+  (default 13, Tang Nano 20K unchanged), Basys 3 wrapper `generic map (WAV_AW => 16)`,
+  patch `dkongjr_wav_rom_address.patch`. Build 2026-10-30: block RAM unchanged at
+  33/50 tiles (the +10 tile estimate did not hold), LUTs 2284, WNS 15.392 ns, WHS
+  0.090 ns. Listening test passed (user, 2026-10-30).
+- Candidate (not applied): play lengths matching the active data (fall needs wider
+  counters). Decision after the listening test.
 
 ## 3. Build error analysis
 
