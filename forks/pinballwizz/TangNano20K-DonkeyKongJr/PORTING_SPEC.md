@@ -201,11 +201,24 @@ hardware test.
   comments; not verified against MAME or schematics.
 - Full address applied 2026-10-30 (user decision): `dkongjr_main` parameter `WAV_AW`
   (default 13, Tang Nano 20K unchanged), Basys 3 wrapper `generic map (WAV_AW => 16)`,
-  patch `dkongjr_wav_rom_address.patch`. Build 2026-10-30: block RAM unchanged at
+  patch `dkongjr_wav_rom_address.patch` (merged into `dkongjr_wav_samples.patch`
+  2026-10-30). Build 2026-10-30: block RAM unchanged at
   33/50 tiles (the +10 tile estimate did not hold), LUTs 2284, WNS 15.392 ns, WHS
   0.090 ns. Listening test passed (user, 2026-10-30).
-- Candidate (not applied): play lengths matching the active data (fall needs wider
-  counters). Decision after the listening test.
+- Play lengths applied 2026-10-30 (user decision, trial): `dkongjr_main` parameters
+  `WAV_WALK_CNT`, `WAV_JUMP_CNT`, `WAV_LAND_CNT`, `WAV_FALL_CNT` (defaults as upstream:
+  0x1F4, 0x1E20, 0x1750, 0x1750), passed to `dkongjr_wav_sound` (`Walk_cnt`, `Jump_cnt`,
+  `Foot_cnt`, `Fall_cnt`). `ad_cnt`/`end_cnt` widened 13 to 15 bits, fall address uses
+  `ad_cnt[14:12]`. Basys 3: 0x7FF, 0x1FFF, 0x1FFF, 0x4FFF (last sample of each slot,
+  gaz68 lengths 0x800/0x2000/0x2000/0x5000). Risk: a walk trigger during a playing walk
+  sample is ignored (Degawa player priority), 186 ms per step may drop steps.
+- Hardware test 2026-10-31 (user): fall played the full 1.8 s regardless of the fall
+  duration. Cause: Degawa's player starts fall on the 5H[1] rising edge but never stops
+  it. gaz68's channel stops on 5H[1] low (`I_DMA_STOP(~W_5H_Q[1])`, commented-out code
+  in `dkongjr_main.v`). Upstream's 0.54 s cap hid this. Fix in `dkongjr_wav_sound.v`:
+  while fall plays (`status1[3]`), 5H[1] low stops it (`ad_cnt <= end_cnt`), both builds
+  (user decision). Build 2026-10-31: LUTs 2282, registers 1027, block RAM 33,
+  WNS 15.200 ns, WHS 0.122 ns. Listening test passed (user, 2026-10-31).
 
 ## 3. Build error analysis
 

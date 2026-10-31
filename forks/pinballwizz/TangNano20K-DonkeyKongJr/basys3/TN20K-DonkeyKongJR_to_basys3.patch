@@ -4,7 +4,7 @@
 # scandoubler to VGA, PmodAMP2 audio.
 --- a/TN20K-DonkeyKongJR/src/TN20K-DonkeyKongJR.vhd
 +++ b/TN20K-DonkeyKongJR/basys3/dkongjr_basys3.srcs/sources_1/new/dkongjr_basys3.vhd
-@@ -1,144 +1,207 @@
+@@ -1,144 +1,212 @@
  ---------------------------------------------------------------------------------
 ---                         Donkey Kong Jr - Tang Nano 20K
 ---                          Code from Katsumi Degawa
@@ -246,7 +246,12 @@
 -dkongjr : entity work.dkongjr_main
 +    dkongjr : entity work.dkongjr_main
 +    generic map (
-+        WAV_AW => 16 -- full wave ROM address
++        WAV_AW => 16, -- full wave ROM address
++        -- full sample lengths, last sample of each ROM slot
++        WAV_WALK_CNT => 16#07FF#,
++        WAV_JUMP_CNT => 16#1FFF#,
++        WAV_LAND_CNT => 16#1FFF#,
++        WAV_FALL_CNT => 16#4FFF#
 +    )
      port map (
 - I_CLK_24576M   => clock_25,
@@ -328,7 +333,7 @@
          r_in   => video_r,
          g_in   => video_g,
          b_in   => video_b,
-@@ -150,65 +213,123 @@
+@@ -150,65 +218,123 @@
          hs_out => hsync_x2,
          vs_out => vsync_x2
      );

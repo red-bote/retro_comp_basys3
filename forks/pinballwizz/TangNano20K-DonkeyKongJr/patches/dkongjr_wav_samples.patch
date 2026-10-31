@@ -1,0 +1,79 @@
+# Wave sample playback set by parameters of dkongjr_main: WAV_AW (sample ROM address
+# bits) and WAV_*_CNT (play length per sound). The defaults keep the Tang Nano 20K
+# build as before. The play counter is widened to 15 bits for the fall sample. Fall
+# stops when 5H[1] goes low (end of the fall), in both builds.
+--- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_main.v
++++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_main.v
+@@ -40,7 +40,15 @@
+ //	`define DIP_BOUNS  2'b11  // 20000
+ 
+ 
+-module dkongjr_main
++// WAV_AW: wave ROM address bits, 13 fits the Tang Nano 20K, 16 = full ROM
++// WAV_*_CNT: last sample played per sound (dkongjr_wav_sound)
++module dkongjr_main #(
++	parameter WAV_AW = 13,
++	parameter WAV_WALK_CNT = 13'h01f4,
++	parameter WAV_JUMP_CNT = 13'h1e20,
++	parameter WAV_LAND_CNT = 13'h1750,
++	parameter WAV_FALL_CNT = 13'h1750
++)
+ (
+ 	//    FPGA_USE
+ 	input  I_CLK_24576M,
+@@ -259,7 +267,7 @@
+ //-------------------- WAV_ROM --------------------------------
+ ROMWAV ROMWAV(
+ 	.clk(~W_CLK_12288M),
+-	.addr(WAV_ROM_A[12:0]), //reduced from 15:0 to fit tn20k // some sounds will suffer
++	.addr(WAV_ROM_A[15:0] & ((16'h1 << WAV_AW) - 16'h1)), // WAV_AW < 16: some sounds play wrong data
+ 	.data(do_dkongjr_wav)
+ );
+ //-------------------------------------------------------------
+@@ -950,7 +958,12 @@
+    end
+ end
+ 
+-dkongjr_wav_sound Analog_sound
++dkongjr_wav_sound #(
++	.Walk_cnt(WAV_WALK_CNT),
++	.Jump_cnt(WAV_JUMP_CNT),
++	.Foot_cnt(WAV_LAND_CNT),
++	.Fall_cnt(WAV_FALL_CNT)
++) Analog_sound
+ (
+ 	.O_ROM_AB(WAV_ROM_A),
+ 	.I_ROM_DB(WAV_ROM_DO),
+--- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_wav_sound.v
++++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_wav_sound.v
+@@ -63,8 +63,8 @@
+ reg    [3:0]status0;
+ reg    [3:0]status1;
+ reg    [2:0]status2;
+-reg    [12:0]ad_cnt;
+-reg    [12:0]end_cnt;
++reg    [14:0]ad_cnt;
++reg    [14:0]end_cnt;
+ 
+ always@(posedge I_CLK or negedge I_RSTn)
+ begin
+@@ -110,6 +110,10 @@
+         status2 <= 3'b001;
+         end_cnt <= Foot_cnt;
+       end
++    end else if(status1[3] & ~sw3[0])begin
++      // fall plays only while 5H[1] is high
++      status1 <= 4'b0000;
++      ad_cnt <= end_cnt;
+     end else begin
+       if(sample_pls)begin
+         if(ad_cnt >= end_cnt)begin
+@@ -129,7 +133,7 @@
+ wire  [3:0]walk_offset = {3'b000,ad_cnt[11]} + I_MSAMPLE;
+ wire  [3:0]jump_offset = {3'b000,ad_cnt[12]} + 4'h3;
+ wire  [3:0]foot_offset = {3'b000,ad_cnt[12]} + 4'h5;
+-wire  [3:0]fall_offset = {3'b000,ad_cnt[12]} + 4'h7;
++wire  [3:0]fall_offset = {1'b0,ad_cnt[14:12]} + 4'h7;
+ 
+ always@(posedge I_CLK)
+ begin
