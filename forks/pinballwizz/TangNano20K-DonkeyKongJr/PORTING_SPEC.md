@@ -80,11 +80,12 @@ machine-specific design intent and the open items of the port.
 - `ps2_clk`/`ps2_dat` pass 2-FF synchronizers (`ps2_*_meta`, `ps2_*_s`) before
   `io_ps2_keyboard`, which sampled them directly.
 - Buttons and JXADC (2026-10-27): 2-FF synchronizers on `clk_sys` (`btn_meta`/`btn_s`,
-  `jx_meta`/`jx_s`, `ASYNC_REG`), ORed with the `kbd_joystick` output `kbd_joy` into
+  `stick_meta`/`stick_s`, `ASYNC_REG`), ORed with the `kbd_joystick` output `kbd_joy` into
   `joy_BBBBFRLDU`. The core port map keeps the board top text (2026-10-29, replaces the
   `ctl(7:0)` vector, renaming only). btnU/btnD coin, btnL start 1, btnR start 2, btnC
   reset. JXADC 1/2/3/4/7 = right/left/down/up/jump, active low, XDC pull-ups. JXADC
-  drives P1 and P2 inputs (user decision), as the keyboard does.
+  drives P1 and P2 inputs (user decision), as the keyboard does. Joystick moved to JA
+  1/2/3/4/7 (2.9).
 
 ### 2.3 DIP switches
 
@@ -113,6 +114,7 @@ machine-specific design intent and the open items of the port.
 - Audio: upstream `dac.vhd` (1-bit) to PmodAMP2 AIN `JA(0)` (JA1); sw14 up = GAIN
   active (`JA(1)` = JA2, active low); sw15 up = SHUTD (`JA(3)` = JA4); `JA(2)` = '0'.
   dB values per GAIN level not verified against the PmodAMP2/SSM2377 datasheet.
+  PmodAMP2 moved to JXADC 1/2/4 (2.9).
 
 ### 2.5 Memories
 
@@ -303,8 +305,8 @@ hardware test.
   - Build 2026-11-01 11:13: all timing constraints met (WNS 8.943, WHS 0.066, no
     violations), dsp 0, LUT 3393, no_clock 75. impl_s still 447 (was about 40 before
     the generated clocks): the router spends time on hold across the fabric-routed
-    derived clocks. Hardware check pending.
-  `make gowin` pending.
+    derived clocks. Superseded by 2.8.
+  `make gowin` passed (user, 2026-11-02, with 2.8).
 - Derived clocks still in the core: see 2.8.
 
 ### 2.8 Clock enable conversion, CE (2026-11-02)
@@ -404,7 +406,31 @@ Results:
     Hardware (user, 2026-11-02): looks and sounds good.
   - Patch `dkongjr_sync_clocks.patch` (named to apply after `dkongjr_sound.patch`,
     which adds `T48_CE`). `dkongjr_sound.v`: its 5 CRLF lines converted to LF (now a
-    patched file, forks/SPEC.md section 6). `make check` passed. `make gowin` pending.
+    patched file, forks/SPEC.md section 6). `make check` passed. `make gowin` passed
+    (user, 2026-11-02, `CLK_CE` 0). Committed (user, 2026-11-02).
+### 2.9 Pmod swap (2026-11-02)
+
+User decision: joystick on Pmod JA, PmodAMP2 on Pmod JXADC, fixed in the XDC (no
+option for the previous map).
+
+| Signal                | Before          | After             |
+|-----------------------|-----------------|-------------------|
+| joystick R/L/D/U/jump | JXADC 1/2/3/4/7 | JA 1/2/3/4/7      |
+| AMP2 AIN              | JA1             | JXADC1 (XA1_P J3) |
+| AMP2 GAIN             | JA2             | JXADC2 (XA2_P L3) |
+| AMP2 SHUTD            | JA4             | JXADC4 (XA4_P N2) |
+
+- Wrapper ports: `JA : in (4 downto 0)` (JA1-4, JA7), `JXADC : out (3 downto 0)`
+  (XA1_P-XA4_P). JXADC3 driven '0', as JA3 before. Synchronizer and joystick decode
+  unchanged apart from the port name. Refactor: `jx_meta`/`jx_s` renamed
+  `stick_meta`/`stick_s` (names no longer tied to the header).
+- XDC: JA1-4, JA7 with `PULLUP true`, JA8-10 commented out. JXADC 1-4 outputs, no
+  pull-up, JXADC 7-10 commented out.
+- Docs: wrapper header, `basys3/README.md` Hardware and IO, 2.2, 2.4. Patches
+  regenerated: `make diffs` (wrapper, XDC), `dkongjr_basys3_readme.patch` (creation
+  patch). `xvhdl` on the wrapper: no errors on the changed lines. `make check` passed.
+- Build and hardware check pending.
+
 ## 3. Build error analysis
 
 Log: `TN20K-DonkeyKongJR/basys3/dkongjr_basys3.runs/synth_1/runme.log`, run of
