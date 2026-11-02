@@ -1,0 +1,71 @@
+# Creates tools/make_dkong_proms.sh, bash port of tools/make_dkong_proms.bat. It
+# compiles make_vhdl_prom, unzips the romset from ROMDIR or ROMZIP into tools/unzip/ and
+# writes the PROM VHDL into proms/, read by the Tang Nano 20K and Basys 3 projects.
+diff --git a/TN20K-DonkeyKong/tools/make_dkong_proms.sh b/TN20K-DonkeyKong/tools/make_dkong_proms.sh
+new file mode 100755
+index 0000000..3b7bafc
+--- /dev/null
++++ b/TN20K-DonkeyKong/tools/make_dkong_proms.sh
+@@ -0,0 +1,62 @@
++#!/bin/bash
++# Generate the PROM VHDL from the dkong.zip romset into ../proms/ (port of
++# make_dkong_proms.bat):
++#   1. compile make_vhdl_prom into tools_prom_src/bin/
++#   2. unzip ROMZIP (comma-separated) or ${ROMDIR:-~/roms}/dkong.zip into unzip/
++#   3. write the PROM VHDL and the stamp .done into ../proms/
++# make_vhdl_prom names the entity after the output file, so it writes into unzip/ and
++# the result is moved. ../proms/snd/dkong_wav.vhd (samples, not from the romset) is
++# upstream and not generated here.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++PROM_DIR="$HERE/../proms"
++UNZIP="$HERE/unzip"
++TOOL="$HERE/tools_prom_src/bin/make_vhdl_prom"
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    romzips=("${ROMDIR:-$HOME/roms}/dkong.zip")
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++mkdir -p "$(dirname "$TOOL")" "$UNZIP" "$PROM_DIR"
++gcc -w "$HERE/tools_prom_src/src/make_vhdl_prom.c" -lm -o "$TOOL"
++
++for z in "${romzips[@]}"; do
++    unzip -q -o "$z" -d "$UNZIP"
++done
++cd "$UNZIP"
++
++prom() {
++    "$TOOL" "$1" "$2"
++    mv -f "$2" "$PROM_DIR/$2"
++}
++
++cat c_5et_g.bin c_5ct_g.bin c_5bt_g.bin c_5at_g.bin > dkong_prog.bin
++prom dkong_prog.bin dkong_prog.vhd
++
++prom c-2j.bpr pal1_rom.vhd
++prom c-2k.bpr pal2_rom.vhd
++prom v-5e.bpr col_rom.vhd
++
++prom v_3pt.bin ROM3P.vhd
++prom v_5h_b.bin ROM3N.vhd
++
++prom l_4m_b.bin ROM7C.vhd
++prom l_4n_b.bin ROM7D.vhd
++prom l_4r_b.bin ROM7E.vhd
++prom l_4s_b.bin ROM7F.vhd
++
++prom s_3i_b.bin dkong_cpu1.vhd
++prom s_3j_b.bin dkong_cpu2.vhd
++
++touch "$PROM_DIR/.done"   # stamp for the Makefile bitstream prerequisite
++echo "PROM VHDL in $PROM_DIR:"
++ls -1 "$PROM_DIR"
