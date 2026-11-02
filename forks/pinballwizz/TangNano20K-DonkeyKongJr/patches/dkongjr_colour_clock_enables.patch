@@ -3,6 +3,8 @@
 # cycle. With the derived clocks, 1EF and the palette PROMs, and the 2N address and PROM,
 # change and sample on the same CLK_24M edge (colour bleeding between tile columns, flicker).
 # The 1EF self-reset (CMPBLKn | Q[0]) becomes a synchronous clear while CMPBLKn is low.
+# The 4P/4N tile shift registers (CLK_4PN = H_CNT[0], 6.144 MHz) use a CLK_24M enable:
+# their 12.288 MHz ROM latch input raced the 6.144 MHz clock (hold).
 --- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_col_pal.v
 +++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_col_pal.v
 @@ -17,6 +17,7 @@
@@ -49,7 +51,7 @@
     );
 --- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_main.v
 +++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_main.v
-@@ -590,6 +590,7 @@
+@@ -608,6 +608,7 @@
  dkongjr_vram vram
  (
  	// input
@@ -57,7 +59,7 @@
  	.CLK_12M(~W_CLK_12288M),
  	.I_AB(W_CPU_A[9:0]),
  	.I_DB(W_CPU_DO),
-@@ -627,6 +628,7 @@
+@@ -645,6 +646,7 @@
  dkongjr_col_pal cpal
  (
  	// input
@@ -114,3 +116,30 @@
  
  	prev <= CLK_2M;
  
+@@ -163,6 +168,8 @@
+ wire   W_4P_Qa,W_4P_Qh,W_4N_Qa,W_4N_Qh;
+ 
+ wire   CLK_4PN = I_H_CNT[0];
++// CLK_4PN rising edge as CLK_24M enable (CLK_12M is inverted here): H_CNT_r[1:0] = 01
++wire   CLK_4PN_EN = ~I_H_CNT[0] & ~CLK_12M;
+ 
+ //------  PARTS 4P  ---------------------------------------------- 
+ wire   [1:0]C_4P = W_4M_Y[1:0];
+@@ -171,7 +178,7 @@
+ 
+ assign W_4P_Qa = reg_4P[7];
+ assign W_4P_Qh = reg_4P[0];
+-always@(posedge CLK_4PN)
++always@(posedge CLK_24M) if(CLK_4PN_EN)
+ begin
+    case(C_4P)
+       2'b00: reg_4P <= reg_4P;
+@@ -187,7 +194,7 @@
+ 
+ assign W_4N_Qa = reg_4N[7];
+ assign W_4N_Qh = reg_4N[0];
+-always@(posedge CLK_4PN)
++always@(posedge CLK_24M) if(CLK_4PN_EN)
+ begin
+    case(C_4N)
+       2'b00: reg_4N <= reg_4N;

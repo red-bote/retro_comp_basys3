@@ -11,7 +11,7 @@
      <Option Name="IPDefaultOutputPath" Val="$PGENDIR/sources_1"/>
      <Option Name="IPCachePermission" Val="read"/>
      <Option Name="IPCachePermission" Val="write"/>
-@@ -74,18 +75,427 @@
+@@ -74,18 +75,448 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
        <Filter Type="Srcs"/>
@@ -108,6 +108,27 @@
 +      </File>
 +      <File Path="$PPRDIR/../src/dkongjr_verilog/dkongjr_wav_sound.v">
 +        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PPRDIR/../src/dkongjr_verilog/dkongjr_wav_dma.v">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PPRDIR/../src/dkongjr_verilog/dkongjr_iir_filter.v">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PPRDIR/../src/dkongjr_verilog/dkongjr_dac.sv">
++        <FileInfo SFType="SVerilog">
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
@@ -440,7 +461,7 @@
        <Config>
          <Option Name="DesignMode" Val="RTL"/>
          <Option Name="TopAutoSet" Val="TRUE"/>
-@@ -131,22 +541,19 @@
+@@ -131,22 +562,19 @@
      </Simulator>
    </Simulators>
    <Runs Version="1" Minor="15">
@@ -468,7 +489,7 @@
          <Step Id="init_design"/>
          <Step Id="opt_design"/>
          <Step Id="power_opt_design"/>
-@@ -157,6 +564,7 @@
+@@ -157,6 +585,7 @@
          <Step Id="post_route_phys_opt_design"/>
          <Step Id="write_bitstream"/>
        </Strategy>

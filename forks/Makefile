@@ -5,7 +5,7 @@
 
 T := tools/dev
 
-.PHONY: help fetch normalize patch project port diffs check corepatch gowin
+.PHONY: help fetch normalize patch project port diffs check corepatch gowin metrics
 
 help:
 	@echo "Dev targets (FORK=<path to fork> required):"
@@ -18,16 +18,18 @@ help:
 	@echo "  check      regenerate a /tmp copy of FORK and compare (no writes to FORK)"
 	@echo "  corepatch  FILE=<path in FORK> TOPIC=<name>: write <META>/patches/<TOPIC>.patch"
 	@echo "  gowin      build the original Gowin project of FORK in /tmp (GW_SH=<gw_sh>)"
+	@echo "  metrics    append the last Vivado build figures to <META>/metrics.csv (NOTE=<text>)"
 	@echo "Order: fetch, project (first time), edit in FORK, diffs, check (forks/SPEC.md 5.1)."
 	@echo "project refuses to replace an existing .xpr while basys3 patches are missing (FORCE=1)."
 
-VARS := fetch normalize patch project port diffs check corepatch gowin
+VARS := fetch normalize patch project port diffs check corepatch gowin metrics
 $(VARS): export FORK := $(FORK)
 $(VARS): export META := $(META)
 corepatch: export FILE := $(FILE)
 corepatch: export TOPIC := $(TOPIC)
 project port: export FORCE := $(FORCE)
 gowin: export GW_SH := $(GW_SH)
+metrics: export NOTE := $(NOTE)
 
 fetch:
 	$(T)/fetch.sh
@@ -58,3 +60,6 @@ corepatch:
 
 gowin:
 	$(T)/gowin.sh
+
+metrics:
+	$(T)/metrics.sh

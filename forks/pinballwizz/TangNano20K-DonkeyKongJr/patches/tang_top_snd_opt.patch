@@ -1,0 +1,12 @@
+# Tang Nano 20K top: ties the new dkongjr_main input I_SND_OPT (sound options of the
+# Basys 3 build) to 0. Unused in the Tang build (SND_EXT = 0).
+--- a/TN20K-DonkeyKongJR/src/TN20K-DonkeyKongJR.vhd
++++ b/TN20K-DonkeyKongJR/src/TN20K-DonkeyKongJR.vhd
+@@ -117,6 +117,7 @@
+  I_S2		    => not joy_BBBBFRLDU(6),    -- P2 start
+  I_C1		    => joy_BBBBFRLDU(7),        -- Coin
+  I_DIP_SW		=> "10000000",
++ I_SND_OPT		=> "000",
+  O_VGA_R		=> M_VIDEO_R,
+  O_VGA_G		=> M_VIDEO_G,
+  O_VGA_B		=> M_VIDEO_B,

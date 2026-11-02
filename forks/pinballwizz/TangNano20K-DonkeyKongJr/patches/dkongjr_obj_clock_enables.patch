@@ -1,12 +1,40 @@
-# Sprite engine registers clocked by CLK_24M with enables instead of logic-generated
+# All sprite engine registers clocked by CLK_24M with enables instead of logic-generated
 # clocks: 8H, 6J, 8N, latch 6H and the 3E X counter (5F2 strobes, CLK_3E), the 4L flag
-# (CLK_4L) and the 5L sprite scan counter (combinational CLK_5L, also the 7M write
-# enable). Those clocks change on the same CLK_24M edge as W_HD and the 7M RAM, so the
-# capture depends on routing (garbled or blinking sprites, segments at a wrong X).
-# Enables capture the value before that edge. 5L advances half a cycle after the 7M edge.
+# (CLK_4L), the 5L sprite scan counter (combinational CLK_5L, also the 7M write enable),
+# 6N, 6M, 7H, 6K and the 8CD/8EF pixel shift registers (CLK_12M) and VFC (I_H_CNT[9]
+# falling, taken one cycle later). Those clocks change on the same CLK_24M edge as their
+# data, so the capture depends on routing (garbled or blinking sprites, segments at a
+# wrong X, returning after unrelated changes). Enables capture the value before that edge.
 --- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_obj.v
 +++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_obj.v
-@@ -152,28 +152,39 @@
+@@ -131,11 +131,19 @@
+ 
+ //-------  VFC_CNT[7:0] ------------------------------------------------
+ reg    [7:0]W_VFC_CNT;
+-always@(negedge I_H_CNT[9]) W_VFC_CNT <= I_VF_CNT;
++// I_H_CNT[9] falling edge, detected one CLK_24M cycle later (VF_CNT is stable there)
++reg    W_H9_D;
++always@(posedge CLK_24M)
++begin
++   W_H9_D <= I_H_CNT[9];
++   if(W_H9_D & ~I_H_CNT[9]) W_VFC_CNT <= I_VF_CNT;
++end
+ 
++// CLK_12M (a CLK_24M register) as enable: CLK_12M = 1 before its falling edge,
++// 0 before its rising edge
+ //------  PARTS 6N
+ reg    [7:0]W_6N_Q;
+-always@(negedge CLK_12M) W_6N_Q <= I_OBJ_D;
++always@(posedge CLK_24M) if(CLK_12M) W_6N_Q <= I_OBJ_D;
+ 
+ wire   [7:0]W_78R_A = W_6N_Q;
+ wire   [7:0]W_78R_B = {4'b1111,I_FLIPn,W_FLIP_1,W_FLIP_1,1'b1}; 
+@@ -148,37 +156,48 @@
+ wire   [8:0]W_78P_Q = W_78P_A + W_78P_B;
+ 
+ reg    W_7H;
+-always@(posedge CLK_12M) W_7H <= ~(W_78P_Q[7]&W_78P_Q[6]&W_78P_Q[5]&W_78P_Q[4]);
++always@(posedge CLK_24M) if(~CLK_12M) W_7H <= ~(W_78P_Q[7]&W_78P_Q[6]&W_78P_Q[5]&W_78P_Q[4]);
  
  reg    [7:0]W_5L_Q;
  reg    CLK_4L;
@@ -51,7 +79,13 @@
  end
  
  //------  PARTS 6M  ----------------------------------------------
-@@ -199,11 +210,14 @@
+ reg    [7:0]W_6M_Q;
+-always@(negedge CLK_12M) W_6M_Q <= W_6N_Q;
++always@(posedge CLK_24M) if(CLK_12M) W_6M_Q <= W_6N_Q;
+ //----------------------------------------------------------------
+ wire   [5:0]W_RAM_7M_AB  = ~I_H_CNT[9] ? W_5L_Q[5:0]:I_H_CNT[7:2];
+ wire   [8:0]W_RAM_7M_DIB = {W_6M_Q[7:0],W_3P};
+@@ -199,17 +218,20 @@
  wire   [8:0]W_78J_Q = W_78J_A + W_78J_B;
  wire   [7:0]W_8H_D = W_78J_Q[7:0];
  
@@ -68,7 +102,14 @@
  
  wire   [7:0]W_6K_D = {W_6J_Q[7],I_CMPBLKn,~I_H_CNT[9],
                        ~(I_H_CNT[9]|W_FLIP_2),W_6J_Q[3:0]};
-@@ -217,31 +231,23 @@
+ 
+ reg    [7:0]W_6K_Q;
+-always@(posedge CLK_12M)
++always@(posedge CLK_24M) if(~CLK_12M)
+ begin
+    if(W_5B == 1'b0) W_6K_Q <= W_6K_D;
+    else             W_6K_Q <= W_6K_Q;
+@@ -217,31 +239,23 @@
  
  assign O_L_CMPBLKn = W_6K_Q[6];
  
@@ -109,7 +150,25 @@
  //----------------------------------------------------------------
  
  wire   [10:0]W_ROM_OBJ_AB;
-@@ -304,15 +310,17 @@
+@@ -269,7 +283,7 @@
+ 
+ assign W_8C_Qa = reg_8CD[15];
+ assign W_8D_Qh = reg_8CD[0];
+-always@(posedge CLK_12M)
++always@(posedge CLK_24M) if(~CLK_12M)
+ begin
+    case(C_8CD)
+       2'b00: reg_8CD <= reg_8CD;
+@@ -286,7 +300,7 @@
+ 
+ assign W_8E_Qa = reg_8EF[15];
+ assign W_8F_Qh = reg_8EF[0];
+-always@(posedge CLK_12M)
++always@(posedge CLK_24M) if(~CLK_12M)
+ begin
+    case(C_8EF)
+       2'b00: reg_8EF <= reg_8EF;
+@@ -304,15 +318,17 @@
  
  //------  PRATS 3E & 4E  -----------------------------------------
  reg    CLK_3E;

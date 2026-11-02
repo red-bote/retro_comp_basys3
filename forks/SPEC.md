@@ -100,6 +100,45 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 | `diffs`     | regenerate `$META/basys3/*.patch` from the project in `FORK`      |
 | `check`     | regenerate a `/tmp` copy, compare with `FORK`                     |
 | `corepatch` | `FILE="<paths>" TOPIC=<name>`: write `$META/patches/<name>.patch` |
+| `gowin`     | build the original Gowin project of `FORK` in `/tmp`              |
+| `metrics`   | append the last Vivado build's figures to `$META/metrics.csv`     |
+
+- `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the
+  fork) and appends one row per build to `$META/metrics.csv` (tracked). A build already
+  recorded (same bitstream time) is not added again. `NOTE="<text>"` adds a remark.
+  `commit` is the fork state when `metrics` runs, so run it right after
+  `make bitstream`, before further edits.
+  Columns:
+
+| Column      | Source                                                                 |
+|-------------|------------------------------------------------------------------------|
+| `date`      | bitstream file time (local, ISO 8601)                                  |
+| `commit`    | `FORK` HEAD, short hash, `+` when the tree has uncommitted changes     |
+| `vivado`    | version from `synth_1/runme.log`                                       |
+| `synth_s`   | `synth_design` elapsed seconds                                         |
+| `elab_s`    | synthesis phase "RTL Elaboration" (cumulative elapsed at its end)      |
+| `xbound_s`  | synthesis phase "Cross Boundary and Area Optimization" (its own time)  |
+| `impl_s`    | `opt_design` + `place_design` + `route_design` elapsed seconds         |
+| `bit_s`     | `write_bitstream` elapsed seconds                                      |
+| `lut`, `ff` | Slice LUTs, Slice Registers (placed utilization)                       |
+| `lutram`    | LUT as Memory                                                          |
+| `bram`      | Block RAM tiles                                                        |
+| `dsp`       | DSPs                                                                   |
+| `wns`,`whs` | routed timing summary (ns)                                             |
+| `synth_cpu_s` | `synth_design` cpu seconds                                           |
+| `xbound_cpu_s` | cpu seconds of the cross-boundary phase                            |
+| `note`      | `NOTE` argument                                                        |
+
+- Build times vary: the same DKJr design took 530 s and 1077 s elapsed (702 s and 1076 s
+  cpu) in the cross-boundary phase (2026-10-31). Elapsed time also follows host load.
+  Judge a trend over several builds, or repeat a run with `synth.tcl`, before blaming
+  a change.
+- `tools/dev/synth.tcl`: synthesis only (`synth_1`) of a project copy in `/tmp`, for
+  build-time comparisons of variants (e.g. a parameter changed in the copy). Run copies
+  one after another so they do not compete for CPU.
+- Purpose: show resource and build-time changes per commit, so a disproportionate
+  increase (e.g. in `xbound_s`, 2026-10-31: 763 s of 811 s) is visible and can be
+  traced to a change.
 
 - `check` never deletes in the fork: it copies the fork's tracked and untracked
   non-ignored files to `/tmp/<PRJ>_check/`, regenerates `<SRC_DIR>` (pristine, extract,
@@ -179,13 +218,13 @@ Concerns:
 
 ## 6. Normalization (forks)
 
-Pared down to the mandatory conversions (user, 2026-10-28), so a patched upstream
-file differs from the shipped file only by line endings, VHDL tabs and the functional
-change:
+Pared down to line endings (user, 2026-10-28, tabs kept since 2026-11-01), so a
+patched upstream file differs from the shipped file only by line endings and the
+functional change. Upstream files keep their tab/space convention:
 
 - text: CRLF/CR to LF; a missing final newline is not added;
-- `.vhd`: tabs expanded to spaces (no re-indent);
-- not done: trailing-whitespace stripping, VHDL re-indent (`vhdl_formatter.py`);
+- not done: tab expansion, trailing-whitespace stripping, VHDL re-indent
+  (`vhdl_formatter.py`);
 - check: content with all whitespace removed is unchanged;
 - scope: files modified by `$META/patches/*.patch`; normalize first, then generate the
   patch against the normalized file.

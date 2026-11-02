@@ -219,6 +219,102 @@ hardware test.
   while fall plays (`status1[3]`), 5H[1] low stops it (`ad_cnt <= end_cnt`), both builds
   (user decision). Build 2026-10-31: LUTs 2282, registers 1027, block RAM 33,
   WNS 15.200 ns, WHS 0.122 ns. Listening test passed (user, 2026-10-31).
+- Four-channel sample player (gaz68): built 2026-10-31 (metrics row "gaz68 4-channel
+  player": dsp 0, LUT +188, FF +191, xbound_s 401), parked untested on branch
+  `wip-4ch-player` in both repositories (user decision).
+- Digital sound decay (2026-10-31, user decision, no DSP):
+  - Tang port dropped the gaz68 `dkongjr_dac` (DAC-08 discharge, R20/C32/Q4): notes
+    hold at a constant level instead of decaying. Enable: sound CPU P2.7 low
+    (`I_DECAY_EN(~I8035_PBI[7])`), 48 kHz exponential steps.
+  - `src/dkongjr_verilog/dkongjr_dac.sv` = gaz68 file (commit `c38f456`, no license),
+    `(* use_dsp = "no" *)` on `snd_out` (16x9 multiply, input low byte 0, so about
+    8x9 in LUTs). Creation patch `dkongjr_dac.patch`, SFType SVerilog in the `.xpr`.
+  - `dkongjr_main` parameter `DIG_DECAY` (default 0), generate `dig_decay`/`dig_direct`,
+    mixer input `W_D_S_OUT`. Input `{~d[7], d[6:0], 8'h00}` (gaz68: `{2{...}}`, 0.4%
+    level difference). Wrapper `DIG_DECAY => 1`.
+  - `dkongjr_wav_samples.patch` merged into `dkongjr_sound.patch` (both edit the
+    `dkongjr_main` header).
+  - Build 2026-10-31 15:07: dsp 0, LUT 2467 (+185), WNS 15.632, WHS 0.079. Decay
+    audible and correct (user). Sprites garbled in this build, clean in the 11:54
+    build without the decay: placement-sensitive races in the sprite logic (842
+    registers without clock, 2547 unconstrained endpoints in check_timing).
+- Sprite clock enables, stage 3 (2026-10-31): the remaining `dkongjr_obj.v` processes
+  on derived clocks moved to `CLK_24M` with enables (`dkongjr_obj_clock_enables.patch`):
+  6N, 6M (`negedge CLK_12M`, now `if (CLK_12M)`), 7H, 6K, 8CD, 8EF (`posedge CLK_12M`,
+  now `if (~CLK_12M)`), VFC (`negedge I_H_CNT[9]`, now edge detect one 24M cycle later,
+  VF_CNT changes only at H 576-640). `CLK_12M` = `H_CNT_r[0]`, a CLK_24M register.
+  Build 2026-10-31 15:58: sprites clean, decay correct (user). no_clock 842 to 777,
+  unconstrained endpoints 2547 to 2474, WNS 15.257, WHS 0.045. Synthesis 1126 s
+  (baseline 811 s), cross-boundary step 1077 s (763 s): see metrics.csv.
+- Synthesis time A/B (2026-10-31, `tools/dev/synth.tcl`, synthesis only, /tmp copies,
+  run one after the other):
+
+  | Run   | Design         | xbound elapsed | xbound cpu | synth elapsed | LUT (synth) |
+  |-------|----------------|----------------|------------|---------------|-------------|
+  | build | decay on 15:58 | 1077           | 1076       | 1126          | 2472 (impl) |
+  | A     | decay on       | 530            | 702        | 868           | 2534        |
+  | B     | decay off      | 954            | 847        | 995           | 2345        |
+
+  The decay does not explain the increase (B slower than A). The same design varies
+  530-1077 s. Under load elapsed exceeded cpu (B). Decay cost: about 190 LUT, 60 FF.
+- Sound options on switches (2026-11-01, user decision):
+  - `dkongjr_main` parameter `SND_EXT` (replaces `DIG_DECAY`, 0 Tang, 1 Basys 3) and new
+    input `I_SND_OPT[4:0]` (Basys 3 `sw(12 downto 8)`, unsynchronized like the DIP
+    switches): [0] one-channel player, [1] filter off, [2] decay off, [4:3] sample
+    volume 00 100%, 01 75% (`x/2 + x/4`), 10 50%, 11 off. Defaults (switches down)
+    as gaz68 except volume (gaz68 default 70%).
+  - `snd_ext` generate: both players (Degawa instance always present, gaz68 four
+    channels from `wip-4ch-player`), ROM address muxed by [0], decay
+    (`dkongjr_dac.sv`) and filter (`dkongjr_iir_filter.v`, Gregory Hogan, MIT,
+    `use_dsp = "no"` on `out32`, constant coefficients) on the 16-bit digital
+    sound, 19-bit mix, 16-bit limiter, 8-bit output. `snd_basic` = upstream mixer.
+  - Tang top `TN20K-DonkeyKongJR.vhd`: `I_SND_OPT => "00000"` (`tang_top_snd_opt.patch`,
+    one line, tabs kept, its one CRLF line converted to LF).
+  - Normalization changed (forks/SPEC.md section 6): upstream files keep tabs.
+  - Patches: `dkongjr_sound` (main, wav_sound), creation `dkongjr_wav_dma`,
+    `dkongjr_dac`, `dkongjr_iir_filter`, `tang_top_snd_opt`.
+  - Listening (user, 2026-11-01): filter and decay clearly audible and beneficial, one
+    effect dramatically affected without the decay. Sample volume 100/75/50 % not
+    distinguishable, only off: volume removed (2026-11-01, user decision),
+    `I_SND_OPT[2:0]` on sw8-sw10, sw11/sw12 free, Tang tie-off `"000"`. 1/4-channel
+    player not distinguishable by ear, kept switchable (default 4 channels).
+  - Builds 2026-11-01 08:12 and 09:01 (metrics.csv): dsp 5. The filter multiplies
+    (x0-x2, y0, y1) were mapped to DSP48 despite `use_dsp = "no"` on `out32` (the
+    attribute does not reach the intermediate multiply operators). Moved to module
+    level on `iir_1st_order`/`iir_2nd_order`. LUT 2826 (+354 over decay + stage 3).
+  - Build 2026-11-01 09:42: dsp 0 (no DSP report in synth log), LUT 3406 (filter in
+    LUTs: +580), FF 1447, WNS 14.430, WHS 0.022 (positive, thin).
+- Generated clocks (2026-11-01, XDC): `clk_12m`/`clk_6m`/`clk_3m`/`clk_1m5` on
+  `dkongjr/hv/H_CNT_r_reg[0..3]/Q` (divide 2/4/8/16, exact: H wraps at 1536). Sprites
+  clean again (user, 2026-11-01). no_clock 793 to 75, unconstrained 2474 to 37. Timing
+  not met: 4 hold violations clk_12m to clk_6m (fabric-routed derived clocks, skew
+  about 1.7 ns): `VID_ROM2_DO[4]` to `vram/reg_4N[4]` (-0.565 ns), sound ROM data
+  `Digtal_sound/DO[0,2,3]` to the T48 ALU (-0.027 to -0.528 ns). impl_s 506 (router
+  hold fixing).
+- Hold fixes (2026-11-01, user decision: fix, no waiver):
+  - `dkongjr_vram.v` 4P/4N shift registers: `posedge CLK_4PN` (6.144 MHz) to
+    `posedge CLK_24M` with `CLK_4PN_EN = ~H_CNT[0] & ~CLK_12M` (H_CNT_r[1:0] = 01, the
+    vram CLK_12M is inverted). Both builds (`dkongjr_colour_clock_enables.patch`).
+  - T48 `xtal_en_i` (clock_ctrl XTAL processes gated), I8035IP `I_CLK_EN` (core enable
+    `xtal3 & I_CLK_EN`, data RAM ce). `dkongjr_main` `T48_CE` (0 Tang: 6.144 MHz clock,
+    enable 1, unchanged; 1 Basys 3: CLK_24M, enable `~H_CNT[0] & W_CLK_12288M`).
+    `t48_xtal_enable.patch` (T48 BSD, modified).
+  - Build 2026-11-01 11:13: all timing constraints met (WNS 8.943, WHS 0.066, no
+    violations), dsp 0, LUT 3393, no_clock 75. impl_s still 447 (was about 40 before
+    the generated clocks): the router spends time on hold across the fabric-routed
+    derived clocks. Hardware check pending.
+  `make gowin` pending.
+- Derived clocks still in the core (refactor candidates, not changed):
+
+  | File               | Blocks | Clocks                                          |
+  |--------------------|--------|-------------------------------------------------|
+  | `dkongjr_vram.v`   | 5      | `CLK_2M`, `CLK_4PN`, `I_H_CNT[2]`/`[6]`/`[9]`  |
+  | `dkongjr_main.v`   | 5      | `W_CLK_12288M` (ROM fetch phases, walk samples) |
+  | `dkongjr_adec.v`   | 5      | `I_CLK12M`, `W_1C_Q[0]`, `W_VBLK`              |
+  | `dkongjr_sound.v`  | 3      | `I_CLK1`, `I8035_ALE`                          |
+  | `dkongjr_hv_count.v` | 3    | `O_CLK`, `V_CLK`                               |
+  | `dkongjr_logic.v`  | 1      | `CLK` (generic latch/counter cells)            |
+  | PROM VHDL          | all    | `~W_CLK_12288M` (generated, would need enables) |
 
 ## 3. Build error analysis
 

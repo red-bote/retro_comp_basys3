@@ -1,0 +1,10 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-10-31T11:54:45,3fea9e6,2020.2,811,8,763,36,12,2282,1027,81,33,0,15.200,0.122,,,baseline: gaz68 sample lengths and fall stop (Degawa player)
+2026-10-31T13:55:54,3fea9e6+,2020.2,734,7,401,35,13,2470,1218,81,33,0,15.212,0.062,,,gaz68 4-channel player
+2026-10-31T15:07:14,3fea9e6+,2020.2,960,8,915,38,14,2467,1087,81,33,0,15.632,0.079,,,digital sound decay (sprites garbled)
+2026-10-31T15:58:06,3fea9e6+,2020.2,1126,8,1077,39,13,2472,1088,81,33,0,15.257,0.045,1128,1076,decay + sprite clock enables stage 3
+2026-11-01T08:12:36,3fea9e6+,2020.2,1273,12,1201,48,18,2864,1383,81,33,5,14.420,0.093,1267,1198,sound options on switches
+2026-11-01T09:01:30,3fea9e6+,2020.2,1068,8,1011,53,24,2826,1383,81,33,5,15.234,0.122,1054,997,sound options sw8-sw10 (player; filter; decay)
+2026-11-01T09:42:23,3fea9e6+,2020.2,1225,9,1173,42,17,3406,1447,81,33,0,14.430,0.022,1222,1169,filter use_dsp on modules (0 DSP)
+2026-11-01T10:34:43,3fea9e6+,2020.2,1123,8,1072,506,17,3405,1447,81,33,0,8.803,-0.565,1122,1070,generated clocks for H_CNT_r[3:0]
+2026-11-01T11:13:48,3fea9e6+,2020.2,920,8,868,447,16,3393,1447,81,33,0,8.943,0.066,873,820,hold fixes: vram 4P/4N enable; T48 on CLK_24M

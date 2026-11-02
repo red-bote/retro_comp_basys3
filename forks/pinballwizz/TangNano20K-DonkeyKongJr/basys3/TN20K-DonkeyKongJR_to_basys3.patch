@@ -4,7 +4,7 @@
 # scandoubler to VGA, PmodAMP2 audio.
 --- a/TN20K-DonkeyKongJR/src/TN20K-DonkeyKongJR.vhd
 +++ b/TN20K-DonkeyKongJR/basys3/dkongjr_basys3.srcs/sources_1/new/dkongjr_basys3.vhd
-@@ -1,144 +1,212 @@
+@@ -1,215 +1,344 @@
  ---------------------------------------------------------------------------------
 ---                         Donkey Kong Jr - Tang Nano 20K
 ---                          Code from Katsumi Degawa
@@ -16,7 +16,20 @@
 +---------------------------------------------------------------------------------
 +--
 +-- 10/27/2026: initial Basys 3 release by Red~Bote
-+--
+ --
+---                        Modified for Tang Nano 20K 
+---                            by pinballwiz.org 
+---                               28/12/2025
+----------------------------------------------------------------------------------
+--- Keyboard inputs :
+---   5 : Add coin
+---   2 : Start 2 players
+---   1 : Start 1 player
+---   LEFT Ctrl : Jump
+---   RIGHT arrow : Move Right
+---   LEFT arrow  : Move Left
+---   UP arrow : Move Up
+---   DOWN arrow  : Move Down
 +---------------------------------------------------------------------------------
 +-- License:
 +--  - Basys 3 changes: MIT (see LICENSE)
@@ -38,21 +51,9 @@
 +--   reset                                       btnC
 +--  Switches: sw15 audio off, sw14 gain, sw13 15 kHz RGB, sw0-sw7 DIP
 +--  DIP bits: lives 1:0, bonus 3:2, coinage 6:4, cabinet 7, switch down = default
++--  Sound (up): sw8 1-channel samples, sw9 filter off, sw10 decay off
 +--  Clock: 1 MMCM, 24.576 MHz from 100 MHz, single clock domain
- --
----                        Modified for Tang Nano 20K 
----                            by pinballwiz.org 
----                               28/12/2025
-----------------------------------------------------------------------------------
---- Keyboard inputs :
----   5 : Add coin
----   2 : Start 2 players
----   1 : Start 1 player
----   LEFT Ctrl : Jump
----   RIGHT arrow : Move Right
----   LEFT arrow  : Move Left
----   UP arrow : Move Up
----   DOWN arrow  : Move Down
++--
 +-- DIP values and other details: see basys3/README.md
  ---------------------------------------------------------------------------------
  library ieee;
@@ -64,16 +65,20 @@
 -entity dkongjr_tn20k is
 +entity dkongjr_basys3 is
  port(
--    Clock_48    : in std_logic;
--    I_RESET     : in std_logic;
--    O_VIDEO_R   : out std_logic_vector(2 downto 0); 
--    O_VIDEO_G   : out std_logic_vector(2 downto 0);
--    O_VIDEO_B   : out std_logic_vector(1 downto 0);
--    O_HSYNC     : out std_logic;
--    O_VSYNC     : out std_logic;
--    O_AUDIO_L   : out std_logic;
--    O_AUDIO_R   : out std_logic;
--    ps2_clk     : in std_logic;
+-	Clock_48    : in std_logic;
+-   	I_RESET     : in std_logic;
+-	O_VIDEO_R	: out std_logic_vector(2 downto 0); 
+-	O_VIDEO_G	: out std_logic_vector(2 downto 0);
+-	O_VIDEO_B	: out std_logic_vector(1 downto 0);
+-	O_HSYNC		: out std_logic;
+-	O_VSYNC		: out std_logic;
+-	O_AUDIO_L 	: out std_logic;
+-	O_AUDIO_R 	: out std_logic;
+-   	ps2_clk     : in std_logic;
+-	ps2_dat     : inout std_logic;
+- 	led         : out std_logic_vector(5 downto 0)
+- );
+-end dkongjr_tn20k;
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
 +    btnU        : in  std_logic;
@@ -87,10 +92,7 @@
 +    hsync       : out std_logic;
 +    vsync       : out std_logic;
 +    ps2_clk     : in  std_logic;
-     ps2_dat     : inout std_logic;
--    led         : out std_logic_vector(5 downto 0)
-- );
--end dkongjr_tn20k;
++    ps2_dat     : inout std_logic;
 +    JA          : out std_logic_vector(7 downto 0);
 +    JXADC       : in  std_logic_vector(4 downto 0);
 +    led         : out std_logic_vector(15 downto 0)
@@ -167,25 +169,25 @@
 - signal video_g         : std_logic_vector(5 downto 0);
 - signal video_b         : std_logic_vector(5 downto 0);
 - --
-- signal M_VIDEO_R       : std_logic_vector(2 downto 0);
-- signal M_VIDEO_G       : std_logic_vector(2 downto 0);
-- signal M_VIDEO_B       : std_logic_vector(2 downto 0);
+- signal M_VIDEO_R		: std_logic_vector(2 downto 0);
+- signal M_VIDEO_G		: std_logic_vector(2 downto 0);
+- signal M_VIDEO_B		: std_logic_vector(2 downto 0);
 - --
-- signal M_HSYNC         : std_logic;
-- signal M_VSYNC         : std_logic;
-- -- 
-- signal video_r_x2      : std_logic_vector(5 downto 0);
-- signal video_g_x2      : std_logic_vector(5 downto 0);
-- signal video_b_x2      : std_logic_vector(5 downto 0);
+- signal M_HSYNC			: std_logic;
+- signal M_VSYNC			: std_logic;
+- --	
+- signal video_r_x2		: std_logic_vector(5 downto 0);
+- signal video_g_x2		: std_logic_vector(5 downto 0);
+- signal video_b_x2		: std_logic_vector(5 downto 0);
 - --
-- signal hsync_x2        : std_logic;
-- signal vsync_x2        : std_logic;
+- signal hsync_x2		: std_logic;
+- signal vsync_x2		: std_logic;
 - --
-- signal h_blank         : std_logic;
-- signal v_blank         : std_logic;
-- -- 
-- signal audio           : std_logic_vector( 7 downto 0);
-- signal M_AUDIO         : std_logic;
+- signal h_blank			: std_logic;
+- signal v_blank			: std_logic;
+- --	
+- signal audio			: std_logic_vector( 7 downto 0);
+- signal M_AUDIO			: std_logic;
 - --
 - signal reset           : std_logic;
 - --
@@ -220,9 +222,9 @@
  ---------------------------------------------------------------------------
 -process(clock_25)
 -begin
--    if rising_edge(clock_25) then
--        clock_12 <= not clock_12;
--    end if;
+-	if rising_edge(clock_25) then
+-		clock_12 <= not clock_12;
+-	end if;
 -end process;
 +    process(clk_sys)
 +    begin
@@ -237,15 +239,98 @@
 +    end process;
 +    clock_12 <= clk_12_en;
 +
-+---------------------------------------------------------------------------
+ ---------------------------------------------------------------------------
+-dkongjr : entity work.dkongjr_main
+-	port map (
+- I_CLK_24576M   => clock_25,
+- I_RESETn       => not reset,
+- I_U1		    => not joy_BBBBFRLDU(0),    -- P1 up
+- I_D1		    => not joy_BBBBFRLDU(1),    -- P1 down
+- I_L1		    => not joy_BBBBFRLDU(2),    -- P1 left
+- I_R1		    => not joy_BBBBFRLDU(3),    -- P1 right
+- I_J1		    => not joy_BBBBFRLDU(4),    -- P1 jump
+- I_S1		    => not joy_BBBBFRLDU(5),    -- P1 start
+- I_U2		    => not joy_BBBBFRLDU(0),    -- P2 up
+- I_D2		    => not joy_BBBBFRLDU(1),    -- P2 down
+- I_L2		    => not joy_BBBBFRLDU(2),    -- P2 left
+- I_R2		    => not joy_BBBBFRLDU(3),    -- P2 right
+- I_J2		    => not joy_BBBBFRLDU(4),    -- P2 jump
+- I_S2		    => not joy_BBBBFRLDU(6),    -- P2 start
+- I_C1		    => joy_BBBBFRLDU(7),        -- Coin
+- I_DIP_SW		=> "10000000",
+- I_SND_OPT		=> "000",
+- O_VGA_R		=> M_VIDEO_R,
+- O_VGA_G		=> M_VIDEO_G,
+- O_VGA_B		=> M_VIDEO_B,
+- O_VGA_H_SYNCn	=> M_HSYNC,
+- O_VGA_V_SYNCn	=> M_VSYNC,
+- O_H_BLANK		=> h_blank,
+- O_V_BLANK		=> v_blank,
+- O_SOUND_DAT	=> audio,
+- AD             => AD
+-	);
+------------------------------------------------------------------
+--- vga inputs
+-video_r <= M_VIDEO_R & M_VIDEO_R when h_blank = '0' and v_blank = '0' else "000000";
+-video_g <= M_VIDEO_G & M_VIDEO_G when h_blank = '0' and v_blank = '0' else "000000";
+-video_b <= M_VIDEO_B & M_VIDEO_B when h_blank = '0' and v_blank = '0' else "000000";
+------------------------------------------------------------------
+--- scan doubler
+-
+-dblscan: entity work.scandoubler
+-	port map(
+-		clk_sys => clock_25,
+-		scanlines => "00",
+-		r_in   => video_r,
+-		g_in   => video_g,
+-		b_in   => video_b,
+-		hs_in  => M_HSYNC,
+-		vs_in  => M_VSYNC,
+-		r_out  => video_r_x2,
+-		g_out  => video_g_x2,
+-		b_out  => video_b_x2,
+-		hs_out => hsync_x2,
+-		vs_out => vsync_x2
+-	);
+------------------------------------------------------------------
+--- vga outputs
+-
+-	O_VIDEO_R 	<= video_r_x2(5 downto 3);
+-	O_VIDEO_G 	<= video_g_x2(5 downto 3);
+-	O_VIDEO_B 	<= video_b_x2(5 downto 4);
+-	O_HSYNC     <= hsync_x2;
+-	O_VSYNC     <= vsync_x2;
+------------------------------------------------------------------
+-  dac: entity work.dac
+-  port map (
+-     clk_i   => clock_12,
+-	 res_n_i => not reset,
+-	 dac_i	 => audio,
+-	 dac_o	 => M_AUDIO
+-	 );
+-	 
+-	O_AUDIO_L <= M_AUDIO;	
+-	O_AUDIO_R <= M_AUDIO;
+------------------------------------------------------------------
+--- get scancode from keyboard
+-
+-keyboard : entity work.io_ps2_keyboard
+-port map (
+-  clk       => clock_12,
+-  kbd_clk   => ps2_clk,
+-  kbd_dat   => ps2_dat,
+-  interrupt => kbd_intr,
+-  scancode  => kbd_scancode
+-);
 +    -- Vivado rejects literals as actuals of Verilog ports, so they go through signals
 +    dip_sw    <= "10000000" xor sw(7 downto 0);
 +    scanlines <= "00";
 +
- ---------------------------------------------------------------------------
--dkongjr : entity work.dkongjr_main
++---------------------------------------------------------------------------
 +    dkongjr : entity work.dkongjr_main
 +    generic map (
++        SND_EXT => 1, -- sound options on sw8-sw10
++        T48_CE => 1, -- sound CPU on the main clock with an enable
 +        WAV_AW => 16, -- full wave ROM address
 +        -- full sample lengths, last sample of each ROM slot
 +        WAV_WALK_CNT => 16#07FF#,
@@ -253,38 +338,7 @@
 +        WAV_LAND_CNT => 16#1FFF#,
 +        WAV_FALL_CNT => 16#4FFF#
 +    )
-     port map (
-- I_CLK_24576M   => clock_25,
-- I_RESETn       => not reset,
-- I_U1           => not joy_BBBBFRLDU(0),    -- P1 up
-- I_D1           => not joy_BBBBFRLDU(1),    -- P1 down
-- I_L1           => not joy_BBBBFRLDU(2),    -- P1 left
-- I_R1           => not joy_BBBBFRLDU(3),    -- P1 right
-- I_J1           => not joy_BBBBFRLDU(4),    -- P1 jump
-- I_S1           => not joy_BBBBFRLDU(5),    -- P1 start
-- I_U2           => not joy_BBBBFRLDU(0),    -- P2 up
-- I_D2           => not joy_BBBBFRLDU(1),    -- P2 down
-- I_L2           => not joy_BBBBFRLDU(2),    -- P2 left
-- I_R2           => not joy_BBBBFRLDU(3),    -- P2 right
-- I_J2           => not joy_BBBBFRLDU(4),    -- P2 jump
-- I_S2           => not joy_BBBBFRLDU(6),    -- P2 start
-- I_C1           => joy_BBBBFRLDU(7),        -- Coin
-- I_DIP_SW       => "10000000",
-- O_VGA_R        => M_VIDEO_R,
-- O_VGA_G        => M_VIDEO_G,
-- O_VGA_B        => M_VIDEO_B,
-- O_VGA_H_SYNCn  => M_HSYNC,
-- O_VGA_V_SYNCn  => M_VSYNC,
-- O_H_BLANK      => h_blank,
-- O_V_BLANK      => v_blank,
-- O_SOUND_DAT    => audio,
-- AD             => AD
--    );
-------------------------------------------------------------------
---- vga inputs
--video_r <= M_VIDEO_R & M_VIDEO_R when h_blank = '0' and v_blank = '0' else "000000";
--video_g <= M_VIDEO_G & M_VIDEO_G when h_blank = '0' and v_blank = '0' else "000000";
--video_b <= M_VIDEO_B & M_VIDEO_B when h_blank = '0' and v_blank = '0' else "000000";
++    port map (
 +        I_CLK_24576M   => clk_sys,
 +        I_RESETn       => not reset,
 +        I_U1           => not joy_BBBBFRLDU(0),    -- P1 up
@@ -301,6 +355,7 @@
 +        I_S2           => not joy_BBBBFRLDU(6),    -- P2 start
 +        I_C1           => joy_BBBBFRLDU(7),        -- Coin
 +        I_DIP_SW       => dip_sw,
++        I_SND_OPT      => sw(10 downto 8),
 +        O_VGA_R        => M_VIDEO_R,
 +        O_VGA_G        => M_VIDEO_G,
 +        O_VGA_B        => M_VIDEO_B,
@@ -313,33 +368,41 @@
 +    );
 +
  -----------------------------------------------------------------
---- scan doubler
+--- translate scancode to joystick
 +    -- vga inputs
 +    -- No H/V blank gating, the core blanks via 1EF clear (H_BLANK cut the last tile column)
 +    video_r <= M_VIDEO_R & M_VIDEO_R;
 +    video_g <= M_VIDEO_G & M_VIDEO_G;
 +    video_b <= M_VIDEO_B & M_VIDEO_B;
  
--dblscan: entity work.scandoubler
-+-----------------------------------------------------------------
+-joystick : entity work.kbd_joystick
+-port map (
+-  clk           => clock_12,
+-  kbdint        => kbd_intr,
+-  kbdscancode   => std_logic_vector(kbd_scancode), 
+-  joy_BBBBFRLDU => joy_BBBBFRLDU 
+-);
+ -----------------------------------------------------------------
+--- debug
 +    -- scan doubler
 +
 +    dblscan: entity work.scandoubler
-     port map(
--        clk_sys => clock_25,
--        scanlines => "00",
++    port map(
 +        clk_sys => clk_sys,
 +        scanlines => scanlines,
-         r_in   => video_r,
-         g_in   => video_g,
-         b_in   => video_b,
-@@ -150,65 +218,123 @@
-         hs_out => hsync_x2,
-         vs_out => vsync_x2
-     );
++        r_in   => video_r,
++        g_in   => video_g,
++        b_in   => video_b,
++        hs_in  => M_HSYNC,
++        vs_in  => M_VSYNC,
++        r_out  => video_r_x2,
++        g_out  => video_g_x2,
++        b_out  => video_b_x2,
++        hs_out => hsync_x2,
++        vs_out => vsync_x2
++    );
 +
- -----------------------------------------------------------------
---- vga outputs
++-----------------------------------------------------------------
 +    -- vga outputs
 +
 +    -- sw13 down: 31 kHz VGA (scandoubler), up: 15 kHz TV with composite sync on HS
@@ -361,36 +424,8 @@
 +            end if;
 +        end if;
 +    end process;
- 
--    O_VIDEO_R   <= video_r_x2(5 downto 3);
--    O_VIDEO_G   <= video_g_x2(5 downto 3);
--    O_VIDEO_B   <= video_b_x2(5 downto 4);
--    O_HSYNC     <= hsync_x2;
--    O_VSYNC     <= vsync_x2;
-------------------------------------------------------------------
--  dac: entity work.dac
--  port map (
--     clk_i   => clock_12,
--     res_n_i => not reset,
--     dac_i   => audio,
--     dac_o   => M_AUDIO
--     );
--     
--    O_AUDIO_L <= M_AUDIO;   
--    O_AUDIO_R <= M_AUDIO;
-------------------------------------------------------------------
---- get scancode from keyboard
--
--keyboard : entity work.io_ps2_keyboard
--port map (
--  clk       => clock_12,
--  kbd_clk   => ps2_clk,
--  kbd_dat   => ps2_dat,
--  interrupt => kbd_intr,
--  scancode  => kbd_scancode
--);
- -----------------------------------------------------------------
---- translate scancode to joystick
++
++-----------------------------------------------------------------
 +    dac: entity work.dac
 +    port map (
 +        clk_i   => clk_sys,
@@ -404,16 +439,8 @@
 +    JA(2) <= '0';
 +    JA(3) <= not sw(15);    -- PmodAMP2 SHUTD (JA4), active low: sw15 up = shut down
 +    JA(7 downto 4) <= (others => '0');
- 
--joystick : entity work.kbd_joystick
--port map (
--  clk           => clock_12,
--  kbdint        => kbd_intr,
--  kbdscancode   => std_logic_vector(kbd_scancode), 
--  joy_BBBBFRLDU => joy_BBBBFRLDU 
--);
- -----------------------------------------------------------------
---- debug
++
++-----------------------------------------------------------------
 +    -- get scancode from keyboard
 +
 +    process(clk_sys)

@@ -1,0 +1,127 @@
+# T48 XTAL enable: new input xtal_en_i gates the XTAL processes (clock_ctrl), I8035IP
+# input I_CLK_EN feeds it, the core enable (xtal3 & I_CLK_EN) and the data RAM ce. With
+# I_CLK_EN = 1 (Tang Nano 20K, T48_CE = 0) the behaviour is unchanged. With T48_CE = 1
+# (Basys 3) the sound CPU runs on CLK_24M with an enable at the 6.144 MHz rising edges,
+# so its inputs from the 12.288 MHz clock no longer race the 6.144 MHz clock (hold).
+--- a/TN20K-DonkeyKongJR/src/t48/clock_ctrl.vhd
++++ b/TN20K-DonkeyKongJR/src/t48/clock_ctrl.vhd
+@@ -59,6 +59,7 @@
+   port (
+     clk_i          : in  std_logic;
+     xtal_i         : in  std_logic;
++    xtal_en_i      : in  std_logic;
+     res_i          : in  std_logic;
+     en_clk_i       : in  boolean;
+     xtal3_o        : out boolean;
+@@ -134,11 +135,13 @@
+         xtal_q <= TO_UNSIGNED(0, 2);
+ 
+       elsif xtal_i'event and xtal_i = clk_active_c then
++        if xtal_en_i = '1' then
+         if xtal_q < 2 then
+           xtal_q <= xtal_q + 1;
+         else
+           xtal_q <= TO_UNSIGNED(0, 2);
+         end if;
++        end if;
+ 
+       end if;
+ 
+@@ -190,6 +193,7 @@
+       wr_q     <= false;
+ 
+     elsif xtal_i'event and xtal_i = clk_active_c then
++      if xtal_en_i = '1' then
+ 
+       case mstate_q is
+         when MSTATE5 => 
+@@ -252,6 +256,7 @@
+         wr_q     <= false;
+ 
+       end case;
++      end if;
+ 
+     end if;
+ 
+--- a/TN20K-DonkeyKongJR/src/t48/t48_comp_pack-p.vhd
++++ b/TN20K-DonkeyKongJR/src/t48/t48_comp_pack-p.vhd
+@@ -71,6 +71,7 @@
+     port (
+       clk_i          : in  std_logic;
+       xtal_i         : in  std_logic;
++      xtal_en_i      : in  std_logic;
+       res_i          : in  std_logic;
+       en_clk_i       : in  boolean;
+       xtal3_o        : out boolean;
+--- a/TN20K-DonkeyKongJR/src/t48/t48_core.vhd
++++ b/TN20K-DonkeyKongJR/src/t48/t48_core.vhd
+@@ -83,6 +83,7 @@
+   port (
+     -- T48 Interface ----------------------------------------------------------
+     xtal_i       : in  std_logic;
++    xtal_en_i    : in  std_logic;
+     reset_i      : in  std_logic;
+     t0_i         : in  std_logic;
+     t0_o         : out std_logic;
+@@ -320,6 +321,7 @@
+     port map (
+       clk_i          => clk_i,
+       xtal_i         => xtal_i,
++      xtal_en_i      => xtal_en_i,
+       res_i          => reset_i,
+       en_clk_i       => en_clk_s,
+       xtal3_o        => xtal3_s,
+--- a/TN20K-DonkeyKongJR/src/t48/t48_core_comp_pack-p.vhd
++++ b/TN20K-DonkeyKongJR/src/t48/t48_core_comp_pack-p.vhd
+@@ -26,6 +26,7 @@
+ 
+     port (
+       xtal_i       : in  std_logic;
++      xtal_en_i    : in  std_logic;
+       reset_i      : in  std_logic;
+       t0_i         : in  std_logic;
+       t0_o         : out std_logic;
+--- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/i8035ip.v
++++ b/TN20K-DonkeyKongJR/src/dkongjr_verilog/i8035ip.v
+@@ -21,6 +21,7 @@
+ module I8035IP(
+ 
+ I_CLK,
++I_CLK_EN,
+ I_RSTn,
+ I_INTn,
+ I_EA,
+@@ -42,6 +43,7 @@
+ );
+ 
+ input  I_CLK;
++input  I_CLK_EN; // XTAL edge enable on I_CLK (1 when I_CLK is the XTAL clock)
+ input  I_RSTn;
+ input  I_INTn;
+ input  I_EA;
+@@ -83,7 +85,7 @@
+         .dout(t48_ram_do), //output [7:0] dout
+         .clk(I_CLK), //input clk
+         .oce(1'b1), //input oce
+-        .ce(1'b1), //input ce
++        .ce(I_CLK_EN), //input ce
+         .reset(1'b0), //input reset
+         .wre(t48_ram_we), //input wre
+         .ad(t48_ram_a[5:0]), //input [5:0] ad
+@@ -96,6 +98,7 @@
+ t48_core t48_core(
+ 
+ .xtal_i(I_CLK),
++.xtal_en_i(I_CLK_EN),
+ .reset_i(I_RSTn),
+ .t0_i(I_T0),
+ .t0_o(O_T0),
+@@ -118,7 +121,7 @@
+ .p1_low_imp_o(),
+ .prog_n_o(O_PROGn),
+ .clk_i(I_CLK),
+-.en_clk_i(xtal3_s),
++.en_clk_i(xtal3_s & I_CLK_EN),
+ .xtal3_o(xtal3_s),
+ .dmem_addr_o(t48_ram_a),
+ .dmem_we_o(t48_ram_we),
