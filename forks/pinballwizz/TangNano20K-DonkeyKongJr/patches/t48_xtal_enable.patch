@@ -1,6 +1,6 @@
 # T48 XTAL enable: new input xtal_en_i gates the XTAL processes (clock_ctrl), I8035IP
 # input I_CLK_EN feeds it, the core enable (xtal3 & I_CLK_EN) and the data RAM ce. With
-# I_CLK_EN = 1 (Tang Nano 20K, T48_CE = 0) the behaviour is unchanged. With T48_CE = 1
+# I_CLK_EN = 1 (Tang Nano 20K, CLK_CE = 0) the behaviour is unchanged. With CLK_CE = 1
 # (Basys 3) the sound CPU runs on CLK_24M with an enable at the 6.144 MHz rising edges,
 # so its inputs from the 12.288 MHz clock no longer race the 6.144 MHz clock (hold).
 --- a/TN20K-DonkeyKongJR/src/t48/clock_ctrl.vhd

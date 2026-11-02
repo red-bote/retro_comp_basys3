@@ -143,6 +143,7 @@ hardware test.
 | `main_rom_wires`       | `reg` to `wire`, legal for both          | none |
 | `colour_clock_enables` | `CLK_24M` port wired in `dkongjr_main.v` | low  |
 | `obj_clock_enables`    | deterministic capture                    | low  |
+| `sync_clocks`          | `CLK_CE = 0`: original clocks, enables 1 | low  |
 
 ### 2.7 Wave samples (investigation 2026-10-28)
 
@@ -304,18 +305,106 @@ hardware test.
     the generated clocks): the router spends time on hold across the fabric-routed
     derived clocks. Hardware check pending.
   `make gowin` pending.
-- Derived clocks still in the core (refactor candidates, not changed):
+- Derived clocks still in the core: see 2.8.
 
-  | File               | Blocks | Clocks                                          |
-  |--------------------|--------|-------------------------------------------------|
-  | `dkongjr_vram.v`   | 5      | `CLK_2M`, `CLK_4PN`, `I_H_CNT[2]`/`[6]`/`[9]`  |
-  | `dkongjr_main.v`   | 5      | `W_CLK_12288M` (ROM fetch phases, walk samples) |
-  | `dkongjr_adec.v`   | 5      | `I_CLK12M`, `W_1C_Q[0]`, `W_VBLK`              |
-  | `dkongjr_sound.v`  | 3      | `I_CLK1`, `I8035_ALE`                          |
-  | `dkongjr_hv_count.v` | 3    | `O_CLK`, `V_CLK`                               |
-  | `dkongjr_logic.v`  | 1      | `CLK` (generic latch/counter cells)            |
-  | PROM VHDL          | all    | `~W_CLK_12288M` (generated, would need enables) |
+### 2.8 Clock enable conversion, CE (2026-11-02)
 
+Goal: impl_s back to about 40 s (447 s on 2026-11-01). Cause: four BUFG clocks
+driven from `H_CNT_r[0..3]` flip-flops (fabric source, skew against the MMCM clock);
+the router pads hold on every crossing. The XDC generated clocks made these paths
+timed (no_clock 793 to 75), which started the hold work. The refactor is chosen over a
+waiver or multicycle exceptions for maintainability (single-clock rule,
+`.agent/rules/30-hdl-conventions.md`).
+
+Derived clock loads, build 2026-11-01 11:13 (clock utilization report):
+
+| Clock (source)            | Loads | Users                                           |
+|---------------------------|-------|-------------------------------------------------|
+| `clk_12m` (`H_CNT_r[0]`)  | 197   | main ROM fetch FSM, 8 PROMs, 4 RAMs, walk       |
+|                           |       | sample select, wave address mux, `dac_di`;      |
+|                           |       | adec 5H/6H/4H; sound 4C, DO, sound ROM;         |
+|                           |       | hv `V_CLK`/`H_BLANK`; vram 2N-side RAM          |
+| `clk_6m` (`H_CNT_r[1]`)   | 42    | sprite DMA                                      |
+| `clk_3m` (`H_CNT_r[2]`)   | 259   | Z80 `T80as` (both edges), adec 7F1/7F2 WAIT     |
+| `clk_1m5` (`H_CNT_r[3]`)  | 1     | vram `I_H_CNT[2]` counter                       |
+| local (no BUFG, untimed)  | 75    | hv `V_CLK` (V counter), T48 `ALE` (4F latch),   |
+|                           |       | adec `W_VBLK` (NMI), `W_1C_Q[0]` (3D latch),    |
+|                           |       | vram `I_H_CNT[6]`                               |
+
+Method (as S1-S3, T48 `xtal_en_i`): each process moves to `posedge CLK_24M` with an
+enable true in the `CLK_24M` cycle before the original edge. Derived edges follow
+`H_CNT_r` transitions, so the enables are decodes of `H_CNT_r[3:0]` (rising edge of
+`H_CNT_r[n]`: bits `[n-1:0]` all 1 and bit n 0, falling edge: bits `[n:0]` all 1).
+Captured values are the values before the edge, as in hardware. Data-derived clocks
+(`V_CLK`, `ALE`, `W_VBLK`, `W_1C_Q[0]`) become edge detects (one `CLK_24M` cycle of
+latency, as `W_VFC_CNT` in S3).
+
+Planned stages (each a build and hardware check):
+
+1. 12 MHz: main, adec, sound, hv, vram. PROMs clocked by `CLK_24M` without enable
+   (generated entities have no enable port): the fetch FSM samples the PROM outputs
+   one cycle after the read, the same data as before; direct users of PROM data
+   (`dkongjr_wav_dma` via `do_dkongjr_wav`) analysed per phase.
+2. 6 MHz and 3 MHz: sprite DMA; `T80as` with `CEN_p`/`CEN_n` (the `T80` core already
+   has `CEN`, the wrapper adds both-edge enables); adec 7F1/7F2.
+3. Local clocks: edge detects; vram `I_H_CNT[2]`/`[6]` counters.
+4. XDC: remove the four `create_generated_clock` lines.
+
+Decisions (user, 2026-11-02): all stages 1-4. Tang Nano 20K keeps the derived clocks:
+`T48_CE` renamed to `CLK_CE` (refactor, one parameter for all converted logic; 0 Tang,
+1 Basys 3). The agent builds after each stage, the user checks hardware.
+
+Implementation (`dkongjr_main.v`): clock/enable pairs per derived edge, constant
+selected by `CLK_CE`:
+
+| Pair                   | CLK_CE = 0       | CLK_CE = 1 enable (before the edge) |
+|------------------------|------------------|-------------------------------------|
+| `W_CLK12P`, `W_CE12P`  | `W_CLK_12288M`   | `~H_CNT_r[0]`                       |
+| `W_CLK12N`, `W_CE12N`  | `~W_CLK_12288M`  | `H_CNT_r[0]`                        |
+| `W_CLK6P`, `W_CE6P`    | `W_H_CNT[0]`     | `H_CNT_r[1:0] == 01`                |
+| `W_CLK3P`, `W_CE3P`    | `W_H_CNT[1]`     | `H_CNT_r[2:0] == 011`               |
+| `W_CLK3N`, `W_CE3N`    | `~W_H_CNT[1]`    | `H_CNT_r[2:0] == 111`               |
+
+With `CLK_CE = 0` every enable is 1 and every clock is the original one. RAM wrappers
+(`dkongjr_bram.v`) get a clock enable port ANDed into the RAM `ce` (not into the
+output gate).
+
+Results:
+
+- Stage 1 (2026-11-02, build 09:50): `dkongjr_main.v` (fetch phases, PROMs, RAMs
+  3C4C/3B4B/3A4A/6PR, walk sample select, wave address mux, `dac_di`),
+  `dkongjr_adec.v` 5H/6H/4H, `dkongjr_sound.v` 4C and DO, `dkongjr_hv_count.v`
+  H blank/sync, `dkongjr_vram.v` 2PR RAM, `dkongjr_bram.v` enable ports. `clk_12m`
+  without loads. All constraints met, WNS 12.570, WHS 0.055, no_clock 75, impl_s 76
+  (was 447). Not checked on hardware (user asked for stages 2-4 first).
+- Stages 2-4 (2026-11-02, one build, user request):
+  - Pairs `W_CLK3P`/`W_CE3P`, `W_CLK3N`/`W_CE3N`, `W_CLK15P`/`W_CE15P` (`H_CNT_r[3:0]
+    == 0111`).
+  - Sprite DMA (`dkongjr_dma.v`, gaz68): `I_CLK_EN`, clock `W_CLK6P`. The upstream
+    comment "3.072 Mhz" on its clock `W_H_CNT[0]` corrected to 6.144 MHz.
+  - `T80as.vhd`: ports `CLK_F`, `CEN_p`, `CEN_n`. Rising edge processes on `CLK_n`
+    gated by `CEN_p` (also the `T80` `CEN`), falling edge processes on `CLK_F` rising
+    gated by `CEN_n`. Tang: `CLK_F = ~W_H_CNT[1]`, enables 1.
+  - adec 7F1 (`I_CLK_EN`), 7F2 (`I_CLKF`, `I_CLKF_EN`). Async clear by `I_VBLK_n` kept.
+  - Data-derived clocks, parameter `CLK_CE` in `dkongjr_adec`, `dkongjr_sound`,
+    `dkongjr_hv_count`:
+    - hv V counter and V blank: enable `W_CE12P & H_CNT == V_CL_P & ~V_CLK`, the
+      cycle in which `V_CLK` is set (no latency).
+    - adec NMI (`W_VBLK` rise) and 3D latch (`W_1C_Q[0]` rise): edge detects on
+      `I_CLK24M`, one cycle (40.7 ns) later than the original edge.
+    - sound 4F latch (`ALE` fall): edge detect, one cycle later. The sound ROM is read
+      at the next 12.288 MHz falling edge, so DO still samples the new address.
+  - vram 2K1 (`W_VRAMBUSY`): `I_CLK15P`/`I_CE15P`, async clear by `I_H_CNT[9]` kept.
+    2K2 (`W_ESBLK`, `posedge I_H_CNT[6]`) unchanged: output unconnected, removed by
+    synthesis.
+  - XDC: the four `create_generated_clock` lines removed.
+  - Build 2026-11-02 11:53: one clock (MMCM `clk_out1`, 1525 loads), no BUFG from
+    fabric, no local clocks. no_clock 0, unconstrained endpoints 0, all constraints
+    met, WNS 14.012, WHS 0.068, LUT 3420, FF 1435, dsp 0, impl_s 42 (goal met).
+    Hardware (user, 2026-11-02): looks and sounds good.
+  - Patch `dkongjr_sync_clocks.patch` (named to apply after `dkongjr_sound.patch`,
+    which adds `T48_CE`). `dkongjr_sound.v`: its 5 CRLF lines converted to LF (now a
+    patched file, forks/SPEC.md section 6). `make check` passed. `make gowin` pending.
 ## 3. Build error analysis
 
 Log: `TN20K-DonkeyKongJR/basys3/dkongjr_basys3.runs/synth_1/runme.log`, run of

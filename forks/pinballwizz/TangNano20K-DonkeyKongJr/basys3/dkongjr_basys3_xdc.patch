@@ -2,7 +2,7 @@
 # (PmodAMP2), JXADC (pull-ups), VGA and PS/2 ports, renamed to the wrapper ports.
 --- a/third_party/digilent/Basys-3-Master.xdc
 +++ b/TN20K-DonkeyKongJR/basys3/dkongjr_basys3.srcs/constrs_1/imports/digilent-xdc-master/Basys-3-Master.xdc
-@@ -4,46 +4,53 @@
+@@ -4,46 +4,46 @@
  ## - rename the used ports (in each line, after get_ports) according to the top level signal names in the project
  
  ## Clock signal
@@ -10,13 +10,6 @@
 -#create_clock -add -name sys_clk_pin -period 10.00 -waveform {0 5} [get_ports clk]
 +set_property -dict { PACKAGE_PIN W5   IOSTANDARD LVCMOS33 } [get_ports clk]
 +create_clock -add -name sys_clk_pin -period 10.00 -waveform {0 5} [get_ports clk]
-+
-+## Core clocks derived from the H counter (H_CNT_r wraps at 1536, so bits 0-8 divide
-+## exactly): timed against the MMCM clock instead of left unconstrained
-+create_generated_clock -name clk_12m -source [get_pins dkongjr/hv/H_CNT_r_reg[0]/C] -divide_by 2 [get_pins dkongjr/hv/H_CNT_r_reg[0]/Q]
-+create_generated_clock -name clk_6m -source [get_pins dkongjr/hv/H_CNT_r_reg[0]/C] -divide_by 4 [get_pins dkongjr/hv/H_CNT_r_reg[1]/Q]
-+create_generated_clock -name clk_3m -source [get_pins dkongjr/hv/H_CNT_r_reg[0]/C] -divide_by 8 [get_pins dkongjr/hv/H_CNT_r_reg[2]/Q]
-+create_generated_clock -name clk_1m5 -source [get_pins dkongjr/hv/H_CNT_r_reg[0]/C] -divide_by 16 [get_pins dkongjr/hv/H_CNT_r_reg[3]/Q]
  
  
  ## Switches
@@ -90,7 +83,7 @@
  
  
  ##7 Segment Display
-@@ -64,22 +71,22 @@
+@@ -64,22 +64,22 @@
  
  
  ##Buttons
@@ -126,7 +119,7 @@
  
  ##Pmod Header JB
  #set_property -dict { PACKAGE_PIN A14   IOSTANDARD LVCMOS33 } [get_ports {JB[0]}];#Sch name = JB1
-@@ -102,31 +109,31 @@
+@@ -102,31 +102,31 @@
  #set_property -dict { PACKAGE_PIN R18   IOSTANDARD LVCMOS33 } [get_ports {JC[7]}];#Sch name = JC10
  
  ##Pmod Header JXADC
@@ -177,7 +170,7 @@
  
  
  ##USB-RS232 Interface
-@@ -135,8 +142,8 @@
+@@ -135,8 +135,8 @@
  
  
  ##USB HID (PS/2)

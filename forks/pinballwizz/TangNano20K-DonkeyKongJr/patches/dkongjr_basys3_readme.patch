@@ -2,10 +2,10 @@
 # third-party additions and license of the Basys 3 port.
 diff --git a/TN20K-DonkeyKongJR/basys3/README.md b/TN20K-DonkeyKongJR/basys3/README.md
 new file mode 100644
-index 0000000..f502358
+index 0000000..f286722
 --- /dev/null
 +++ b/TN20K-DonkeyKongJR/basys3/README.md
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,144 @@
 +# Donkey Kong Jr. - Digilent Basys 3
 +
 +Donkey Kong Jr. (© 1982 Nintendo Co., Ltd.), FPGA core by gaz68 (2019, MiSTer) based on
@@ -71,11 +71,14 @@ index 0000000..f502358
 +
 +| Resource  | Used       | Util.                          |
 +|-----------|------------|--------------------------------|
-+| LUTs      | 2284       | 10.98%                         |
-+| Registers | 1028       | 2.47%                          |
++| LUTs      | 3420       | 16.44%                         |
++| Registers | 1435       | 3.45%                          |
 +| Block RAM | 33 tiles   | 66.00%                         |
 +| DSPs      | 0          | 0.00%                          |
-+| Clock     | 24.576 MHz | WNS +15.392 ns, WHS +0.090 ns  |
++| Clock     | 24.576 MHz | WNS +14.012 ns, WHS +0.068 ns  |
++
++The core runs on the one 24.576 MHz clock. The slower clocks of the original design
++are clock enables (core parameter `CLK_CE`).
 +
 +## Core changes for the Basys 3 port
 +
@@ -89,6 +92,9 @@ index 0000000..f502358
 +- Vivado synthesis error: PROM outputs as `wire` (`dkongjr_main.v`).
 +- Tile and sound CPU timing races: clock enables (`dkongjr_vram.v`, `i8035ip.v`, T48
 +  `clock_ctrl.vhd`, `t48_core.vhd`).
++- Long implementation runs (timing repair between clocks): all remaining logic on
++  clock enables (`dkongjr_main.v`, `dkongjr_adec.v`, `dkongjr_bram.v`, `dkongjr_dma.v`,
++  `dkongjr_hv_count.v`, `dkongjr_sound.v`, `dkongjr_vram.v`, Z80 `T80as.vhd`).
 +- Wrong, missing, cut short or never-ending sounds, music without decay: sound options
 +  (`dkongjr_main.v`, `dkongjr_wav_sound.v`, new `dkongjr_wav_dma.v`, `dkongjr_dac.sv`,
 +  `dkongjr_iir_filter.v`), see Sound.

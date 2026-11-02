@@ -1,8 +1,8 @@
 # Sound options set by parameters of dkongjr_main, defaults keep the Tang Nano 20K build
 # as before. SND_EXT = 1 adds, selected at run time by the new input I_SND_OPT: the
 # four-channel sample player (dkongjr_wav_dma), digital sound decay (dkongjr_dac),
-# low-pass filter (iir_2nd_order). T48_CE selects the sound CPU clocking (see
-# t48_xtal_enable.patch). One-channel player: WAV_AW (sample
+# low-pass filter (iir_2nd_order). T48_CE selects the sound CPU clocking (renamed
+# CLK_CE in dkongjr_sync_clocks.patch). One-channel player: WAV_AW (sample
 # ROM address bits), WAV_*_CNT (play lengths, counter widened to 15 bits), fall stops
 # when 5H[1] goes low (both builds).
 --- a/TN20K-DonkeyKongJR/src/dkongjr_verilog/dkongjr_main.v
