@@ -5,7 +5,7 @@
 # - clean: roms, generated PROM VHDL, Vivado outputs
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..64b4745
+index 0000000..2377220
 --- /dev/null
 +++ b/Makefile
 @@ -0,0 +1,47 @@
@@ -17,12 +17,12 @@ index 0000000..64b4745
 +WORK      := /tmp/$(PRJ)_bitstream
 +PROMS     := TN20K-DonkeyKong/proms/.done
 +GEN_PROMS := $(addprefix TN20K-DonkeyKong/proms/,dkong_prog ROM3N ROM3P ROM7C ROM7D ROM7E ROM7F \
-+             pal1_rom pal2_rom col_rom dkong_cpu1 dkong_cpu2)
++             pal1_rom pal2_rom col_rom snd/dkong_cpu1 snd/dkong_cpu2)
 +BIT       := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
 +# bitstream inputs: project, build script, project sources, core sources, PROM VHDL
 +DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
 +             $(shell find $(PRJ_DIR)/$(PRJ).srcs TN20K-DonkeyKong/src -type f) \
-+             $(wildcard TN20K-DonkeyKong/proms/*.vhd)
++             $(wildcard TN20K-DonkeyKong/proms/*.vhd TN20K-DonkeyKong/proms/snd/*.vhd)
 +
 +define BUILD
 +	mkdir -p $(WORK)
@@ -35,7 +35,7 @@ index 0000000..64b4745
 +.PHONY: help roms bitstream load clean
 +
 +help:
-+	@echo "roms       compile make_vhdl_prom, unzip dkong.zip from ROMDIR (default ~/roms), generate PROM VHDL"
++	@echo "roms       compile make_vhdl_prom, unzip dkong.zip and samples/dkong.zip from ROMDIR (default ~/roms), generate PROM VHDL"
 +	@echo "bitstream  Vivado batch build of $(PRJ_DIR)/$(PRJ).xpr (runs roms if PROM VHDL is missing)"
 +	@echo "load       program the Basys 3 SRAM (openFPGALoader); builds first if the bitstream is missing or older than its inputs"
 +	@echo "clean      remove roms, generated PROM VHDL and Vivado outputs (all regenerated)"

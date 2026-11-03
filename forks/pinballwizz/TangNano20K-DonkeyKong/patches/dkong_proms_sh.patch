@@ -1,21 +1,28 @@
 # Creates tools/make_dkong_proms.sh, bash port of tools/make_dkong_proms.bat. It
 # compiles make_vhdl_prom, unzips the romset from ROMDIR or ROMZIP into tools/unzip/ and
-# writes the PROM VHDL into proms/, read by the Tang Nano 20K and Basys 3 projects.
+# writes the PROM VHDL into proms/, read by the Tang Nano 20K and Basys 3 projects. It
+# re-authors tools/dk_wave.bin from the MAME sample set when present (SAMPLEZIP, default
+# ROMDIR/samples/dkong.zip, make_dkong_samples.py), else keeps the tracked file, and
+# writes proms/snd/dkong_wav.vhd from it.
+# The sound CPU ROMs go to proms/snd/, where the Tang Nano 20K project expects them.
 diff --git a/TN20K-DonkeyKong/tools/make_dkong_proms.sh b/TN20K-DonkeyKong/tools/make_dkong_proms.sh
 new file mode 100755
-index 0000000..3b7bafc
+index 0000000..015e3bf
 --- /dev/null
 +++ b/TN20K-DonkeyKong/tools/make_dkong_proms.sh
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,78 @@
 +#!/bin/bash
 +# Generate the PROM VHDL from the dkong.zip romset into ../proms/ (port of
 +# make_dkong_proms.bat):
 +#   1. compile make_vhdl_prom into tools_prom_src/bin/
 +#   2. unzip ROMZIP (comma-separated) or ${ROMDIR:-~/roms}/dkong.zip into unzip/
 +#   3. write the PROM VHDL and the stamp .done into ../proms/
++#   4. sample ROM: re-author dk_wave.bin from SAMPLEZIP or
++#      ${ROMDIR:-~/roms}/samples/dkong.zip (MAME sample set: run01-03, jump, dkstomp)
++#      when present, else keep the tracked dk_wave.bin, then write
++#      ../proms/snd/dkong_wav.vhd from it
 +# make_vhdl_prom names the entity after the output file, so it writes into unzip/ and
-+# the result is moved. ../proms/snd/dkong_wav.vhd (samples, not from the romset) is
-+# upstream and not generated here.
++# the result is moved.
 +set -euo pipefail
 +
 +HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -28,6 +35,7 @@ index 0000000..3b7bafc
 +else
 +    romzips=("${ROMDIR:-$HOME/roms}/dkong.zip")
 +fi
++samplezip="${SAMPLEZIP:-${ROMDIR:-$HOME/roms}/samples/dkong.zip}"
 +for z in "${romzips[@]}"; do
 +    if [ ! -f "$z" ]; then
 +        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
@@ -63,8 +71,20 @@ index 0000000..3b7bafc
 +prom l_4r_b.bin ROM7E.vhd
 +prom l_4s_b.bin ROM7F.vhd
 +
++# sound CPU ROMs in proms/snd/, as the Tang Nano 20K project expects
 +prom s_3i_b.bin dkong_cpu1.vhd
 +prom s_3j_b.bin dkong_cpu2.vhd
++mv -f "$PROM_DIR/dkong_cpu1.vhd" "$PROM_DIR/dkong_cpu2.vhd" "$PROM_DIR/snd/"
++
++if [ -f "$samplezip" ]; then
++    mkdir -p samples
++    unzip -q -o "$samplezip" -d samples
++    python3 "$HERE/make_dkong_samples.py" samples "$HERE/dk_wave.bin"
++else
++    echo "note: $samplezip not found, using the tracked dk_wave.bin"
++fi
++"$TOOL" "$HERE/dk_wave.bin" dkong_wav.vhd
++mv -f dkong_wav.vhd "$PROM_DIR/snd/dkong_wav.vhd"
 +
 +touch "$PROM_DIR/.done"   # stamp for the Makefile bitstream prerequisite
 +echo "PROM VHDL in $PROM_DIR:"

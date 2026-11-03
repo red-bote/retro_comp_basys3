@@ -1,6 +1,6 @@
 --- a/TN20K-DonkeyKong/basys3/dkong_basys3.xpr
 +++ b/TN20K-DonkeyKong/basys3/dkong_basys3.xpr
-@@ -74,13 +74,438 @@
+@@ -74,13 +74,452 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
        <Filter Type="Srcs"/>
@@ -389,14 +389,14 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../proms/dkong_cpu1.vhd">
++      <File Path="$PPRDIR/../proms/snd/dkong_cpu1.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../proms/dkong_cpu2.vhd">
++      <File Path="$PPRDIR/../proms/snd/dkong_cpu2.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
@@ -404,6 +404,20 @@
 +        </FileInfo>
 +      </File>
 +      <File Path="$PPRDIR/../proms/snd/dkong_wav.vhd">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PPRDIR/../src/dkong/dkong_wav_gaz68.v">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PPRDIR/../src/dkong/dkongjr_wav_dma.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>

@@ -1,0 +1,19 @@
+# Upstream README.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, shared core changes, re-authored sample ROM and sample player used by
+# both projects, Tang Nano 20K project built but not tested on hardware).
+--- a/README.md
++++ b/README.md
+@@ -3,3 +3,13 @@
+ 
+ Donkey Kong Arcade vhdl code ported to a Tang Nano 20K FPGA Board by PinballWiz.org 2025.  
+ Works with VGA Monitor. Original code by Katsumi Degawa.
++
++## Basys 3 port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`: see
++[TN20K-DonkeyKong/basys3/README.md](TN20K-DonkeyKong/basys3/README.md).
++
++The port changes core files shared with the Tang Nano 20K project, replaces
++`tools/dk_wave.bin` and `proms/snd/dkong_wav.vhd` with a re-authored sample ROM (three
++walk sounds) and adds a three-channel sample player, used by both projects. The Tang Nano
++20K project builds with the Gowin EDA, but has not been tested on Tang Nano 20K hardware.

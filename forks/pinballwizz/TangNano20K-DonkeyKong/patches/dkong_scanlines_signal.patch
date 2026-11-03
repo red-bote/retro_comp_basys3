@@ -1,0 +1,22 @@
+# scandoubler (Verilog module) input scanlines driven through a signal. Vivado
+# synthesis cannot type the string literal "00" on a Verilog port (Synth 8-2398).
+--- a/TN20K-DonkeyKong/src/dkong/dkong_main.vhd
++++ b/TN20K-DonkeyKong/src/dkong/dkong_main.vhd
+@@ -201,6 +201,8 @@
+     signal red_out              : std_logic_vector (5 downto 0);
+     signal grn_out              : std_logic_vector (5 downto 0);
+     signal blu_out              : std_logic_vector (5 downto 0);
++    -- scandoubler (Verilog) scanlines through a signal, Vivado rejects the literal
++    signal scanlines            : std_logic_vector (1 downto 0) := "00";
+ --------------------------------------------------------------------------------------
+ begin
+ 
+@@ -656,7 +658,7 @@
+ 		b_out   => blu_out,
+ 		hs_out  => O_VGA_H_SYNCn,
+ 		vs_out  => O_VGA_V_SYNCn,
+-		scanlines => "00"
++		scanlines => scanlines
+ 	);
+ 
+  O_VGA_R <= red_out(5 downto 3);

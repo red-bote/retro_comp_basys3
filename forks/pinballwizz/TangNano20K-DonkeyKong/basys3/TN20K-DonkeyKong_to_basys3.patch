@@ -1,6 +1,6 @@
 --- a/TN20K-DonkeyKong/src/TN20K-DonkeyKong.vhd
 +++ b/TN20K-DonkeyKong/basys3/dkong_basys3.srcs/sources_1/new/dkong_basys3.vhd
-@@ -1,162 +1,284 @@
+@@ -1,165 +1,290 @@
  ---------------------------------------------------------------------------------
 ---                         Donkey Kong - Tang Nano 20K
 ---                          Code from Katsumi Degawa
@@ -8,7 +8,7 @@
 +-- Source: TN20K-DonkeyKong.vhd by pinballwiz.org
 +--   (https://github.com/pinballwizz/TangNano20K-DonkeyKong). See that file for its
 +--   history.
-+-- Core: Katsumi Degawa
++-- Core: Katsumi Degawa, VHDL translation by d18c7db
 +---------------------------------------------------------------------------------
 +--
 +-- 11/02/2026: initial Basys 3 release by Red~Bote
@@ -17,7 +17,7 @@
 +-- License:
 +--  - Basys 3 changes: MIT (see LICENSE)
 +--  - Code from TN20K-DonkeyKong.vhd: no license stated
-+--  - Core (dkong_*.vhd): freeware for non-commercial use (Katsumi Degawa)
++--  - Core (dkong_*.vhd): GPL-3.0 or later as stated in the file headers (d18c7db)
 +---------------------------------------------------------------------------------
  --
 ---                        Modified for Tang Nano 20K 
@@ -47,6 +47,7 @@
 +--   reset                                       btnC
 +--  Switches: sw15 audio off, sw14 gain, sw13 15 kHz RGB, sw0-sw7 DIP
 +--  DIP bits: lives 1:0, bonus 3:2, coinage 6:4, cabinet 7, switch down = default
++--  Sound: walk, jump and stomp samples on three channels (MAME sample set)
 +--  Clock: 1 MMCM, 24.576 MHz from 100 MHz
 +--
 +-- DIP values and other details: see basys3/README.md
@@ -200,6 +201,9 @@
 +
  ---------------------------------------------------------------------------
 -dkong : entity work.dkong_main
+-	generic map (
+- SND_EXT        => 1    -- multi-channel sample player (walk run01-03, jump, stomp)
+-	)
 -	port map (
 - I_CLK_24576M   => clock_25,
 - WB_CLK_12288M  => clock_12,
@@ -251,6 +255,9 @@
 --- translate scancode to joystick
 +---------------------------------------------------------------------------
 +    dkong : entity work.dkong_main
++    generic map (
++        SND_EXT => 1 -- multi-channel sample player (walk run01-03, jump, stomp)
++    )
 +    port map (
 +        I_CLK_24576M   => clk_sys,
 +        WB_CLK_12288M  => clock_12,
@@ -318,6 +325,8 @@
 +
 +-----------------------------------------------------------------
 +    -- sound: 1-bit DAC output of the core to the PmodAMP2
++
++    -- PmodAMP2
 +
 +    JXADC(0) <= audio;
 +    JXADC(1) <= not sw(14); -- PmodAMP2 GAIN (JXADC2), active low: sw14 up = gain

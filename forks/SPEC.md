@@ -103,6 +103,8 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 | `gowin`     | build the original Gowin project of `FORK` in `/tmp`              |
 | `metrics`   | append the last Vivado build's figures to `$META/metrics.csv`     |
 
+- `gowin` copies the fork's non-ignored files and all PROM VHDL under `<SRC_DIR>/proms/`,
+  subdirectories included (DK: `proms/snd/`, 2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the
   fork) and appends one row per build to `$META/metrics.csv` (tracked). A build already
   recorded (same bitstream time) is not added again. `NOTE="<text>"` adds a remark.
@@ -156,6 +158,13 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 - `project` and `diffs` write into `FORK` only; run them on the fork only when
   regenerating on purpose (commit or stash first).
 - Patch format and headers: as in `.agent/rules/40-sources-and-patches.md`.
+- Binary upstream files (e.g. a sample ROM image): git-format patch with
+  `GIT binary patch` sections, made with `git diff --no-index --binary` (force binary
+  for files without NUL bytes, e.g. `core.attributesFile` with `*.bin binary`),
+  `#` header before the first `diff --git`. `apply_patches.sh` applies such patches
+  with `git apply` (GNU `patch` cannot), so `patch`, `project` and `check` handle them.
+  `corepatch` does not write them. First use: DK `dkong_wave_samples.patch`
+  (2026-11-03). Refactor note: tooling extended instead of a per-machine workaround.
 
 ### 5.1 Developer workflow
 

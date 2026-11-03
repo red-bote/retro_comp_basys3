@@ -562,6 +562,9 @@ Synthesis warnings of note (upstream core, no change; review if hardware test fa
 4. Layout conformance (section 4, run from `retro_comp_basys3/forks/` with `FORK=`):
    done 2026-10-28 (L1-L4, C2).
 5. Remaining derived clocks (2.1), only on observed faults; audio and DIP switch test.
+6. Todo (2026-11-03): scanlines on/off. Wrapper `scanlines <= "00"` (scandoubler
+   input: 00 off, 01 25 %, 10 50 %, 11 75 %). Drive it from free switches sw11/sw12,
+   31 kHz output only. Wrapper-only change, `make diffs`.
 
 ## 6. Status
 

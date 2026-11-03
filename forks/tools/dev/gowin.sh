@@ -23,7 +23,7 @@ ls "$ROOT/$SRC_DIR"/proms/*.vhd > /dev/null 2>&1 ||
 rm -rf "$work"
 mkdir -p "$work"
 { git -C "$ROOT" ls-files -co --exclude-standard
-  (cd "$ROOT" && ls "$SRC_DIR"/proms/*.vhd)
+  (cd "$ROOT" && find "$SRC_DIR"/proms -name '*.vhd')   # also proms/<subdir>/ (DK: snd/)
 } | sort -u | (cd "$ROOT" && while read -r f; do [ -e "$f" ] && echo "$f"; done |
     xargs cp --parents -t "$work")
 

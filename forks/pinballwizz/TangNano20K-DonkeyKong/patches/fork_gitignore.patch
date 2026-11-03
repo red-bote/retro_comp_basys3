@@ -2,15 +2,16 @@
 # the Basys 3 project are never tracked.
 diff --git a/.gitignore b/.gitignore
 new file mode 100644
-index 0000000..fa921dd
+index 0000000..a9415bf
 --- /dev/null
 +++ b/.gitignore
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,19 @@
 +# Roms and files generated from them
 +*.zip
 +/*/tools/unzip/
 +/*/tools/tools_prom_src/bin/
 +/*/proms/*.vhd
++/*/proms/snd/dkong_cpu*.vhd
 +/*/proms/.done
 +
 +# Vivado outputs
