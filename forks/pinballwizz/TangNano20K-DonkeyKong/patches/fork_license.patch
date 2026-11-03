@@ -2,10 +2,10 @@
 # Upstream files and third-party code keep their own terms.
 diff --git a/LICENSE b/LICENSE
 new file mode 100644
-index 0000000..656cd6c
+index 0000000..028515b
 --- /dev/null
 +++ b/LICENSE
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,36 @@
 +This license covers only the additions and changes made for the Basys 3 port, as
 +recorded in the git history of this branch.
 +
@@ -16,7 +16,8 @@ index 0000000..656cd6c
 +  and the MiST scandoubler
 +- content of the Basys 3 wrapper taken from the upstream board top
 +- third-party code and data added for the port: Xilinx Clocking Wizard, make_vhdl_prom.c,
-+  dkongjr_wav_dma.v (gaz68), the MAME dkong sample data in tools/dk_wave.bin
++  dkongjr_wav_dma.v and dkongjr_dac.sv (gaz68), dkongjr_iir_filter.v (Gregory Hogan,
++  MIT), the MAME dkong sample data in tools/dk_wave.bin
 +
 +These keep the terms stated in their files.
 +

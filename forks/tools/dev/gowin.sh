@@ -24,7 +24,7 @@ rm -rf "$work"
 mkdir -p "$work"
 { git -C "$ROOT" ls-files -co --exclude-standard
   (cd "$ROOT" && find "$SRC_DIR"/proms -name '*.vhd')   # also proms/<subdir>/ (DK: snd/)
-} | sort -u | (cd "$ROOT" && while read -r f; do [ -e "$f" ] && echo "$f"; done |
+} | sort -u | (cd "$ROOT" && while read -r f; do if [ -f "$f" ]; then echo "$f"; fi; done |
     xargs cp --parents -t "$work")
 
 status=0

@@ -105,6 +105,8 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 
 - `gowin` copies the fork's non-ignored files and all PROM VHDL under `<SRC_DIR>/proms/`,
   subdirectories included (DK: `proms/snd/`, 2026-11-03).
+- `check` and `gowin` copy regular files only: a directory in the file list (e.g. a
+  nested repository committed as a gitlink) is skipped (2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the
   fork) and appends one row per build to `$META/metrics.csv` (tracked). A build already
   recorded (same bitstream time) is not added again. `NOTE="<text>"` adds a remark.

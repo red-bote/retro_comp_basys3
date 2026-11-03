@@ -1,10 +1,12 @@
 # dkong_main ports for the Basys 3 wrapper: I_DIP_SW (DIP switches at 7D80, replaces
 # the constant W_DIP, default "10000000" keeps the Tang Nano 20K settings) and the
 # native video before the scandoubler (O_R, O_G, O_B, O_H_SYNCn, O_V_SYNCn) for the
-# 15 kHz output. The Tang Nano 20K top leaves the new ports unconnected.
+# 15 kHz output, I_SND_OPT (sound options of SND_EXT = 1: filter off, decay off) and
+# I_SCANLINES (scandoubler scanlines level). The Tang Nano 20K top leaves the new ports
+# unconnected (defaults: options on, no scanlines).
 --- a/TN20K-DonkeyKong/src/dkong/dkong_main.vhd
 +++ b/TN20K-DonkeyKong/src/dkong/dkong_main.vhd
-@@ -56,6 +56,14 @@
+@@ -61,6 +61,18 @@
  		O_VGA_B			: out std_logic_vector( 1 downto 0);
  		O_VGA_H_SYNCn	: out std_logic;
  		O_VGA_V_SYNCn	: out std_logic;
@@ -16,10 +18,14 @@
 +		O_V_SYNCn		: out std_logic;
 +		-- DIP switches (7D80), default upright, 3 lives, bonus 7000, 1 coin 1 credit
 +		I_DIP_SW		: in  std_logic_vector( 7 downto 0) := "10000000";
++		-- sound options (SND_EXT = 1): [0] reserved, [1] filter off, [2] decay off
++		I_SND_OPT		: in  std_logic_vector( 2 downto 0) := "000";
++		-- scandoubler scanlines: 00 off, 01 25 %, 10 50 %, 11 75 %
++		I_SCANLINES		: in  std_logic_vector( 1 downto 0) := "00";
          --
          AD              : out std_logic_vector(15 downto 0)
  	);
-@@ -230,7 +238,7 @@
+@@ -247,7 +259,7 @@
  	W_SW3						<=  I_C1 &  "1" &  "1" &  "1" & I_S2 & I_S1 &  "1" &  "1";
  	-----------------------|---------------------------------------------------------
  	-- 7D80(R)   DIP       |
@@ -28,7 +34,7 @@
  	--     DIP_LIVES    3  |                                             0      0
  	--                  4  |                                             0      1
  	--                  5  |                                             1      0
-@@ -630,6 +638,12 @@
+@@ -647,6 +659,13 @@
      red_in <= W_R & W_R when W_V_BLANKn = '1' else "000000";
      grn_in <= W_G & W_G when W_V_BLANKn = '1' else "000000";
      blu_in <= W_B & W_B & W_B when W_V_BLANKn = '1' else "000000";
@@ -38,6 +44,7 @@
 +    O_B       <= blu_in;
 +    O_H_SYNCn <= W_H_SYNCn;
 +    O_V_SYNCn <= W_V_SYNCn;
++    scanlines <= I_SCANLINES;
  -------------------------------------------------------------------
    u_dblscan : entity work.scandoubler
      port map (

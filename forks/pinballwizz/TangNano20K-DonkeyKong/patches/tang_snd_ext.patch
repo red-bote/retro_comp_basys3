@@ -1,6 +1,7 @@
 # Tang Nano 20K project: dkong_main SND_EXT => 1 in the board top (three walk sounds,
-# overlapping effects), the player sources src/dkong/dkong_wav_gaz68.v and
-# dkongjr_wav_dma.v in the .gprj. Top converted from mixed CRLF/LF to LF.
+# overlapping effects, decay and filter on), the sound sources dkong_wav_gaz68.v,
+# dkongjr_wav_dma.v, dkong_snd_ext.v, dkongjr_dac.sv, dkongjr_iir_filter.v in the .gprj.
+# Top converted from mixed CRLF/LF to LF.
 --- a/TN20K-DonkeyKong/src/TN20K-DonkeyKong.vhd
 +++ b/TN20K-DonkeyKong/src/TN20K-DonkeyKong.vhd
 @@ -83,6 +83,9 @@
@@ -15,12 +16,15 @@
   WB_CLK_12288M  => clock_12,
 --- a/TN20K-DonkeyKong/TN20K-DonkeyKong.gprj
 +++ b/TN20K-DonkeyKong/TN20K-DonkeyKong.gprj
-@@ -6,6 +6,8 @@
+@@ -6,6 +6,11 @@
      <Device name="GW2AR-18C" pn="GW2AR-LV18QN88C8/I7">gw2ar18c-000</Device>
      <FileList>
          <File path="src/scandoubler_new.v" type="file.verilog" enable="1"/>
 +        <File path="src/dkong/dkong_wav_gaz68.v" type="file.verilog" enable="1"/>
 +        <File path="src/dkong/dkongjr_wav_dma.v" type="file.verilog" enable="1"/>
++        <File path="src/dkong/dkong_snd_ext.v" type="file.verilog" enable="1"/>
++        <File path="src/dkong/dkongjr_dac.sv" type="file.verilog" enable="1"/>
++        <File path="src/dkong/dkongjr_iir_filter.v" type="file.verilog" enable="1"/>
          <File path="proms/ROM3N.vhd" type="file.vhdl" enable="1"/>
          <File path="proms/ROM3P.vhd" type="file.vhdl" enable="1"/>
          <File path="proms/ROM7C.vhd" type="file.vhdl" enable="1"/>

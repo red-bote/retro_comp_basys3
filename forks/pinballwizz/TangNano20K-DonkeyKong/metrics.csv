@@ -1,2 +1,3 @@
 date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
 2026-11-03T12:03:41,d28b417+,2020.2,554,8,507,37,12,2424,1181,81,19,0,16.129,0.074,553,505,gaz68 player in core; re-authored ROM
+2026-11-03T13:42:36,9b5556f+,2020.2,554,8,507,37,12,3337,1350,81,19,0,15.453,0.080,553,505,sound options; scanlines

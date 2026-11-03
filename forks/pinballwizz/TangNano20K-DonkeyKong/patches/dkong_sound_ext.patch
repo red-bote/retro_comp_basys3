@@ -1,7 +1,7 @@
 # dkong_main generic SND_EXT (default 0: core sample player and mixer, as upstream).
-# SND_EXT = 1: multi-channel sample player (dkong_wav_gaz68, walk run01-03, jump and
-# stomp on three channels, triggers 6H[2:0]) mixed with the 8035 sound (sum limited to
-# 0..255) into the DAC. The core player and its ROM are then unused and removed by
+# SND_EXT = 1: dkong_snd_ext (multi-channel sample player for walk run01-03, jump and
+# stomp, 8035 sound with decay and low-pass filter, 16-bit mixer, options I_SND_OPT)
+# into the DAC. The core player and its ROM are then unused and removed by
 # synthesis.
 --- a/TN20K-DonkeyKong/src/dkong/dkong_main.vhd
 +++ b/TN20K-DonkeyKong/src/dkong/dkong_main.vhd
@@ -10,62 +10,51 @@
  -------------------------------------------------------------------------------------
  entity dkong_main is
 +	generic(
-+		-- sound: 0 core sample player (upstream), 1 multi-channel sample player,
-+		-- three channels used (dkong_wav_gaz68: walk run01-03, jump, stomp)
++		-- sound: 0 core sample player and mixer (upstream), 1 multi-channel sample
++		-- player (walk run01-03, jump, stomp), 8035 decay and filter (dkong_snd_ext)
 +		SND_EXT			: integer := 0
 +	);
  	port(
  		-- FPGA_USE
  		I_CLK_24576M	: in  std_logic;
-@@ -120,6 +125,18 @@
+@@ -124,6 +129,20 @@
  	signal W_W3_WE				: std_logic := '0';
  	signal W_W4_WE				: std_logic := '0';
  	signal mix_sound			: std_logic := '0';
-+	signal snd_smp				: std_logic_vector( 9 downto 0) := (others => '0');
 +	signal snd_ext_mix			: std_logic_vector( 7 downto 0) := (others => '0');
 +	signal dac_in				: std_logic_vector( 7 downto 0) := (others => '0');
 +
-+	component dkong_wav_gaz68
++	component dkong_snd_ext
 +	port(
 +		I_CLK			: in  std_logic;
 +		I_RSTn			: in  std_logic;
 +		I_TRIG			: in  std_logic_vector(2 downto 0);
-+		O_SAMPLE		: out std_logic_vector(9 downto 0)
++		I_DIG			: in  std_logic_vector(7 downto 0);
++		I_P2_7			: in  std_logic;
++		I_OPT			: in  std_logic_vector(2 downto 0);
++		O_DAC			: out std_logic_vector(7 downto 0)
 +	);
 +	end component;
  
  	signal I8035_DBI			: std_logic_vector( 7 downto 0) := (others => '0');
  	signal I8035_DBO			: std_logic_vector( 7 downto 0) := (others => '0');
-@@ -726,12 +743,46 @@
+@@ -731,12 +750,33 @@
  		I_SW			=> W_6H_Q(2 downto 0)
  	);
  -------------------------------------------------------------------
-+	-- multi-channel sample player: walk, jump and stomp on three channels, mixed with the
-+	-- 8035 sound in place of the core sample player and mixer
++	-- multi-channel sample player (walk, jump, stomp), 8035 sound with decay and
++	-- low-pass filter, 16-bit mixer, in place of the core sample player and mixer
 +	snd_ext_on : if SND_EXT = 1 generate
-+		samples : dkong_wav_gaz68
++		snd_ext : dkong_snd_ext
 +		port map (
 +			I_CLK		=> I_CLK_24576M,
 +			I_RSTn		=> I_RESETn,
 +			I_TRIG		=> W_6H_Q(2 downto 0),
-+			O_SAMPLE	=> snd_smp
++			I_DIG		=> W_D_S_DAT,
++			I_P2_7		=> I8035_PBI(7),
++			I_OPT		=> I_SND_OPT,
++			O_DAC		=> snd_ext_mix
 +		);
-+
-+		-- 8035 sound + signed sample sum, limited to 0..255 (offset binary, 512 = 0)
-+		process(I_CLK_24576M)
-+			variable sum : std_logic_vector(10 downto 0);
-+		begin
-+			if rising_edge(I_CLK_24576M) then
-+				sum := ("000" & W_D_S_DAT) + ('0' & (snd_smp xor "1000000000"));
-+				if (sum < "01000000000") then
-+					snd_ext_mix <= (others => '0');
-+				elsif (sum > "01011111111") then
-+					snd_ext_mix <= (others => '1');
-+				else
-+					snd_ext_mix <= sum(7 downto 0);
-+				end if;
-+			end if;
-+		end process;
 +
 +		dac_in <= snd_ext_mix;
 +	end generate;

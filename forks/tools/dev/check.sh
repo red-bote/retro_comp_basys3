@@ -19,7 +19,7 @@ mkdir -p "$copy"
 # Fork copy: non-ignored files present in the working tree (no roms, PROM VHDL or
 # Vivado outputs; index entries of deleted or moved files skipped).
 git -C "$ROOT" ls-files -co --exclude-standard -z |
-    (cd "$ROOT" && while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done |
+    (cd "$ROOT" && while IFS= read -r -d '' f; do if [ -f "$f" ]; then printf '%s\0' "$f"; fi; done |
      xargs -0 cp --parents -t "$copy")
 git -C "$copy" init -q
 

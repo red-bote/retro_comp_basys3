@@ -1,7 +1,10 @@
 # Donkey Kong Basys 3 port: porting specification
 
-Status: stage 1 (direct port) sources complete, `make check` passed (2026-11-02). First
-Vivado build and hardware test pending.
+Status (2026-11-03): stage 1 (direct port) built and running on hardware, re-authored
+sample ROM and multi-channel sample player in the core (both builds), `make check` and
+`make gowin` passed, committed (`9b5556f`) and pushed to the fork
+`red-bote/TangNano20K-DonkeyKong`. Next: stage 2 clock enables, sound CPU decay,
+low-pass filter, sound switches, DKJr mixer (section 4).
 
 ## 1. Upstream
 
@@ -474,6 +477,68 @@ Tang hardware available, so build checks only).
   `dkong_wav_gaz68` + `dkong_sound_ext` + `tang_snd_ext` (enabling it in the Tang top is
   the maintainer's choice). `dkong_main_io` stays Basys 3 support (ports with defaults).
 
+### 2i. Sound options and scanlines on switches (design, 2026-11-03)
+
+User decisions 2026-11-03: decay and filter as DKJr, switchable, no 1-channel option (a
+second 20 KB sample ROM, Tang BSRAM 42/46, not distinguishable by ear in DKJr),
+scanlines in 4 levels.
+
+| Switch   | Function                                   |
+|----------|--------------------------------------------|
+| sw0-sw7  | DIP switches                               |
+| sw8      | free (DKJr: 1-channel player)              |
+| sw9      | low-pass filter off                        |
+| sw10     | 8035 decay off                             |
+| sw12:11  | scanlines 00 off, 01 25 %, 10 50 %, 11 75 % |
+| sw13     | 15 kHz video                               |
+| sw14     | PmodAMP2 gain                              |
+| sw15     | PmodAMP2 shutdown                          |
+
+- `dkong_main` inputs (Basys 3 support, defaults keep the Tang top unchanged):
+  `I_SND_OPT(2 downto 0)` default `"000"` (DKJr encoding: [0] reserved, [1] filter
+  off, [2] decay off), `I_SCANLINES(1 downto 0)` default `"00"` driving the scandoubler
+  `scanlines` signal.
+- `src/dkong/dkong_snd_ext.v` (new, Verilog, after the DKJr `snd_ext` branch): the
+  multi-channel player (`dkong_wav_gaz68`), 8035 DAC data widened to 16-bit signed,
+  decay `dkongjr_dac` (enable 8035 P2.7 low), `iir_2nd_order` (1916 Hz, 48 kHz), 19-bit
+  mix of samples (`O_SAMPLE` << 8) and digital sound, 16-bit limiter, 8-bit unsigned
+  out to `dac.vhd`. Replaces the 8-bit mix of 2h in the `snd_ext_on` generate.
+- `src/dkong/dkongjr_dac.sv`, `src/dkong/dkongjr_iir_filter.v`: copies of the DKJr port
+  files (gaz68 MiSTer core, `use_dsp = "no"`), credited in their headers.
+- Tang: `SND_EXT => 1` gets decay and filter on (inputs at default). `.gprj` gets the
+  three files. `make gowin` decides (SystemVerilog file, resources).
+
+- Implemented 2026-11-03: `dkong_main_io` (+`I_SND_OPT`, `I_SCANLINES`,
+  `scanlines <= I_SCANLINES`), `dkong_sound_ext` (generate instantiates
+  `dkong_snd_ext`, component), new `dkong_snd_ext_v`, `dkong_dac`, `dkong_iir_filter`
+  (creation patches, the filter file without final newline), `tang_snd_ext` (`.gprj`
+  +3 files), wrapper `I_SND_OPT => sw(10 downto 8)`, `I_SCANLINES => sw(12 downto 11)`,
+  `.xpr` +3 files, README (switch table, sound, third-party), LICENSE.
+- Results: Basys 3 design elaborates (xvlog `-sv` for `dkongjr_dac.sv`). `make gowin`:
+  0 errors, logic 3870/20736 (19 %), registers 1416, BSRAM 42/46, DSP 3.5/24 (Gowin
+  maps the filter multiplies to DSP), main clock Fmax 106.9 MHz (25 MHz needed).
+  `make check` passed. Build 2026-11-03 13:42 (user): LUT 3337, FF 1350, BRAM 19, DSP 0,
+  WNS 15.453, WHS 0.080, verified good on hardware (user). Nested clone removed (user).
+  Pending: Tang hardware test (not available).
+- `pal1_rom` "swept" (Gowin NL0002) in the Tang build, examined 2026-11-03: present since
+  the re-authored 20 KB sample ROM (bisect over the core patches: only
+  `dkong_wave_samples` + `dkong_wave_layout` trigger it, also with `SND_EXT => 0`).
+  Upstream uses 46/46 BSRAM with PAL2 in 128 LUTs and PAL1 at 4 registers, the fork 42/46
+  with PAL2 in one BSRAM. PAL1 and PAL2 share address and clock: read as a merge of the
+  two palette PROMs, not a loss of red (netlist encrypted in the Gowin Education
+  edition, no Tang hardware: not confirmed).
+- Tooling 2026-11-03: `check.sh` and `gowin.sh` skip directories in the file list (the
+  fork commit `9b5556f` contains a nested clone of the fork as a gitlink at
+  `TangNano20K-DonkeyKong/`, to be removed by the user).
+
+### Clock enables (stage 2): maybe/todo
+
+Not planned now (user, 2026-11-03). Considered when DKJr-like faults appear in the
+Basys 3 build: garbled or blinking sprites, colour bleeding or flicker between tile
+columns, placement-dependent changes between builds, hold violations or long
+implementation runs. Approach then as DKJr 2.8 (one 24.576 MHz clock with enables,
+generic for the Tang clocks).
+
 ### 2c. Discrete sound in logic: existing work (survey 2026-11-03)
 
 - `MiSTer-devel/Arcade-DonkeyKong_MiSTer` (master `737a576`): `rtl/dkong_soundboard.sv`
@@ -526,9 +591,11 @@ later (2026-11-03).
 
 ## 3. Decisions (user, 2026-11-02)
 
-1. Fork: plain upstream clone (`origin` = pinballwizz upstream) at
-   `pinballwiz/TangNano20K-DonkeyKong`, branch `Port-to-Basys-3`. GitHub fork
-   later (then `upstream` remote or `META=pinballwizz/TangNano20K-DonkeyKong`).
+1. Fork: plain upstream clone at `pinballwiz/TangNano20K-DonkeyKong`, branch
+   `Port-to-Basys-3`. GitHub fork `red-bote/TangNano20K-DonkeyKong` created
+   2026-11-03 (user): `origin` = the fork, `upstream` = pinballwizz (renamed by
+   hand, `gh repo fork` did not rewire the clone). The dev tools take `META` from
+   `upstream`. PRs: branch off `upstream/main`, one patch per PR (2h).
 2. Clocking: direct port first (MMCM, inferred RAM, derived clocks kept), build and
    hardware test, then clock enable conversion as a second stage (DKJr 2.8 pattern).
 3. First release scope: DIP on sw0-sw7, 15 kHz option (sw13), joystick on Pmod JA,
@@ -581,9 +648,8 @@ later (2026-11-03).
    `dkong_main` input (default `"00"`, Tang unchanged, in `dkong_main_io.patch`) and
    drive it from a free switch (sw11/sw12), 31 kHz output only.
 7. Todo: discrete sound model (2d, deferred).
-8. Next (user, 2026-11-03): clock enable conversion (stage 2), sound CPU decay
-   (`dkongjr_dac`), low-pass filter (gaz68 IIR), sound option switches as DKJr
-   (sw8-sw10), DKJr mixer (16-bit paths, 19-bit sum, 16-bit limiter), at wrapper level.
+8. Next (user, 2026-11-03): sound CPU decay, low-pass filter, DKJr mixer, switches
+   and scanlines (2i, in the core). Clock enables: maybe/todo (2i).
 9. Pending: Basys 3 build and listening test (gaz68 player, re-authored ROM), resource
    table in `basys3/README.md`, `make metrics`, `make gowin`, Tang test, commits.
 
@@ -602,3 +668,6 @@ later (2026-11-03).
 | 2026-11-03 | sample ROM (2g), docs        | sim ok, check passed         |
 | 2026-11-03 | `make gowin` (agent)         | passed after `proms/snd` fix |
 | 2026-11-03 | player into core (2h)        | gowin passed, check passed   |
+| 2026-11-03 | commit `9b5556f` (user)      | one commit, pushed to fork   |
+| 2026-11-03 | sound options, scanlines (2i)| gowin passed, check passed   |
+| 2026-11-03 | build 13:42 (user), hardware | verified good (user)         |
