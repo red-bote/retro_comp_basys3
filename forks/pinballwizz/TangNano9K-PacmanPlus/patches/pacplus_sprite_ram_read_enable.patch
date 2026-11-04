@@ -1,0 +1,35 @@
+# Sprite line buffer read on the pixel enable: dpram gets an optional read enable en_b_i
+# (default '1', audio RAMs unchanged), u_sprite_ram connects ENA_6, as the original
+# RAMB16 (ENB => ENA_6) and the MiSTer Pac-Man core. Without it the read data arrives one
+# pixel early: the read-modify-write pairs a pixel with its neighbour's address and the
+# sprites lead the tiles by one pixel. dpram.vhd converted from mixed CRLF/LF to LF.
+--- a/TN9K-PacPlus/src/dpram.vhd
++++ b/TN9K-PacPlus/src/dpram.vhd
+@@ -20,6 +20,7 @@
+ 	data_a_o : out std_logic_vector(data_width_g-1 downto 0);
+ 
+ 	clk_b_i  : in  std_logic;
++	en_b_i   : in  std_logic := '1'; -- read enable (RAMB16 ENB of the original design)
+ 	addr_b_i : in  std_logic_vector(addr_width_g-1 downto 0);
+ 	data_b_o : out std_logic_vector(data_width_g-1 downto 0)
+ );
+@@ -52,7 +53,9 @@
+   mem_b: process (clk_b_i)
+   begin
+     if rising_edge(clk_b_i) then
++      if en_b_i = '1' then
+ 		data_b_o <= ram_q(to_integer(unsigned(addr_b_i)));
++      end if;
+     end if;
+   end process mem_b;
+ 
+--- a/TN9K-PacPlus/src/pacman_video.vhd
++++ b/TN9K-PacPlus/src/pacman_video.vhd
+@@ -374,6 +374,7 @@
+ 		data_a_i  => sprite_ram_ip,
+ 
+ 		clk_b_i   => CLK,
++		en_b_i    => ENA_6, -- read on the pixel enable, as the original RAMB16 (ENB)
+ 		addr_b_i  => sprite_ram_addr,
+ 		data_b_o  => sprite_ram_op
+ 	);

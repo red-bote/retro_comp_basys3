@@ -1,6 +1,6 @@
 # Ms. Pac-Man Basys 3 port: porting specification
 
-Status: draft (2026-11-03). Upstream surveyed, decisions in section 3. Clone pending.
+Status: base port and sprite fix (3b) work on hardware (2026-11-04).
 
 ## 1. Upstream
 
@@ -48,9 +48,61 @@ Status: draft (2026-11-03). Upstream surveyed, decisions in section 3. Clone pen
    `gh repo fork` cloning into the port (DK 2i).
 2. Order: Pac-Man first, then Ms. Pac-Man with the same patches adapted.
 3. I/O as DK: keyboard, buttons, JA joystick, PmodAMP2 on JXADC, DIP switches sw0-sw7
-   (core patch), sw13 15 kHz, sw12:sw11 scanlines.
+   (core patch), sw13 15 kHz. Switches revised 2026-11-04 as Pac-Man (section 3a).
 4. Tang build integrity as DK: core changes behind defaults (Tang 9K top unchanged),
    `make gowin` after each core patch (GW1NR-9), PR-able fixes.
+5. Commits (user, 2026-11-04): base port first, then one commit per further fix,
+   starting with the sprite read enable known from Pac-Man.
+
+## 3a. Implementation, base port (2026-11-04)
+
+Same structure as the Pac-Man port (its spec, sections 3a and 3b), files adapted.
+
+- Clone `pinballwiz/TangNano9K-MsPacman` (user), branch `Port-to-Basys-3`, `make fetch`,
+  `make project`.
+- Clocking as Pac-Man: `PACMAN_CLOCKS` enables `ena_12`, `ena_6`, one clock domain.
+  Basys 3 MMCM 24.576 MHz (arcade 6.144 MHz pixel rate). Tang rPLL 24.0 MHz
+  (27 x 8 / 9).
+- Core patches (`pacman.vhd`, `pacman_video.vhd`, both normalized to LF):
+  - `mspacman_scanlines_signal`: scandoubler `scanlines` literal through a signal.
+  - `mspacman_main_io`: `I_DIP_SW` (0x5080, replaces the constant `dipsw_reg`, default
+    `"11001001"` as upstream), native video `O_R`, `O_G`, `O_B` (3/3/2),
+    `O_COMP_SYNC_L`, `I_SCANLINES`. Defaults leave the Tang 9K top unchanged.
+  - `mspacman_pal_rom_port`: 82s123 palette PROM address in full (`pal_rom_addr`, A4
+    low), as Pac-Man.
+- `pacman_vram_addr.vhd` is self-contained here (`pkg_pacman` use commented out) and
+  instantiated (`u_vram_addr`): in the `.xpr`, unlike Pac-Man.
+- `.xpr`: Pac-Man list plus `pacman_vram_addr.vhd` and `ROM_PGM_1.vhd`, without the
+  Gowin PLLs and the Tang top.
+- Wrapper `mspacman_basys3.vhd` from `pacman_basys3.vhd` (revised switch scheme: sw15
+  audio off, sw14 scanlines 50 %, sw13 15 kHz, DIP `"11001001" xor sw(7:0)`, no machine
+  options, PmodAMP2 GAIN low). XDC as Pac-Man.
+- PROM script `make_mspacman_proms.sh` (default `mspacmab.zip` + `mspacman.zip`):
+  boot1-4 to `ROM_PGM_0`, boot5 + boot6 to `ROM_PGM_1`, 5e + 5f to `GFX1`, 82s126.1m,
+  82s126.4a, 82s123.7f.
+- `Makefile`, `.gitignore`, `LICENSE`, `build.tcl`, `make_vhdl_prom.c`: Pac-Man files
+  with names adapted, as creation patches.
+- DIP bits 7:6: the upstream comments name bit 6 "cabinet" and bit 7 unknown. MAME
+  `mspacman` defines bit 6 as difficulty (up = normal) and leaves bit 7 unused, the
+  cabinet bit being in IN1 bit 7 (set to upright in the core). The wrapper header
+  follows MAME, to be confirmed by the user.
+- Checks: `make roms` (local romsets), `make elab` passed, `make diffs`, `make check`
+  passed. `make gowin`: 0 errors, logic 2464/8640 (29 %), registers 798, BSRAM 22/26,
+  identical to an unpatched upstream Gowin build.
+- Hardware (user, 2026-11-04): works, sprite artifacts observed (fix in 3b).
+
+## 3b. Sprite line buffer read enable (2026-11-04)
+
+- Same fault as Pac-Man (its spec, section 3c): `u_sprite_ram` (generic `dpram`,
+  2^12 x 4) reads without enable. The commented-out original is a `RAMB16_S4_S4` with
+  `ENB => ENA_6`.
+- Fix as Pac-Man, separate commit after the base port: `dpram` optional read enable
+  `en_b_i : in std_logic := '1'` (audio RAMs unchanged), `u_sprite_ram`
+  `en_b_i => ENA_6`. Patch `mspacman_sprite_ram_read_enable` (`dpram.vhd` normalized to
+  LF). Applies to both builds (PR-able).
+- Checks: `make elab`, `make check` passed. `make gowin`: 0 errors, resources unchanged
+  (logic 2464, registers 798, BSRAM 22/26).
+- Hardware (user, 2026-11-04): sprite fix works.
 
 ## 4. Status
 
@@ -58,7 +110,12 @@ Status: draft (2026-11-03). Upstream surveyed, decisions in section 3. Clone pen
 |------------|------------------------------|------------------------------|
 | 2026-11-03 | survey, spec draft           | decisions in section 3       |
 | 2026-11-03 | `machine.conf`               | written, clone pending       |
+| 2026-11-04 | base port (3a)               | elab, check, gowin passed    |
+| 2026-11-04 | base port commit (user)      | works, sprite artifacts      |
+| 2026-11-04 | sprite read enable (3b)      | elab, check, gowin passed    |
+| 2026-11-04 | sprite fix (user)            | works on hardware            |
+| 2026-11-04 | READMEs (docs)               | check passed                 |
 
-Note: `CLK_MHZ=24.576` in `machine.conf` (as DK/DKJr). The Tang top feeds `CLK_24MHz`
-from an rPLL (27 MHz input), exact frequency to be checked against the core's 6.144 MHz
-pixel enable before the first build.
+Docs (2026-11-04): `basys3/README.md` (patch `*_basys3_readme`) and a Basys 3 section
+in the upstream `README.md` (patch `readme_basys3_section`), same layout for the three
+MikeJ-core ports.

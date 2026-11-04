@@ -1,0 +1,28 @@
+# 7F palette PROM (82s123, 32 x 8) address connected in full through pal_rom_addr, A4
+# tied low as on the board. The partial association ADDR(3 downto 0) left bit 4 without
+# actual (accepted by Gowin, rejected by Vivado elaboration, VRFC 10-3599).
+--- a/TangNano9K-MsPacman/src/pacman_video.vhd
++++ b/TangNano9K-MsPacman/src/pacman_video.vhd
+@@ -121,6 +121,7 @@
+   signal video_out          : std_logic_vector(7 downto 0);
+   signal video_op_sel       : std_logic;
+   signal final_col          : std_logic_vector(3 downto 0);
++  signal pal_rom_addr       : std_logic_vector(4 downto 0); -- 82s123 7F, A4 low
+   signal lut_7f             : std_logic_vector(7 downto 0);
+ 
+   -- non-xilinx ram
+@@ -449,11 +450,13 @@
+     end if;
+   end process;
+ -------------------------------------------------
++  pal_rom_addr <= '0' & final_col;
++
+   col_rom_7f : entity work.PROM7_DST
+     port map (
+       CLK              => CLK,
+       --ENA         => ENA_6,	 
+-      ADDR(3 downto 0) => final_col,
++      ADDR             => pal_rom_addr,
+       DATA             => lut_7f
+       );
+ -------------------------------------------------

@@ -136,7 +136,12 @@ First port on the revised scheme (`.agent/rules/30-hdl-conventions.md`, table re
 | 2026-11-04 | revised switch scheme (3b)   | elab ok, check passed        |
 | 2026-11-04 | commit `35588ae` (user)      | initial port                 |
 | 2026-11-04 | sprite read enable (3c)      | elab, check, gowin passed    |
+| 2026-11-04 | READMEs (docs)               | check passed                 |
 
 Note: `CLK_MHZ=24.576` in `machine.conf` (as DK/DKJr). The Tang top feeds `CLK_24MHz`
 from an rPLL (27 MHz input), exact frequency to be checked against the core's 6.144 MHz
 pixel enable before the first build.
+
+Docs (2026-11-04): `basys3/README.md` (patch `*_basys3_readme`) and a Basys 3 section
+in the upstream `README.md` (patch `readme_basys3_section`), same layout for the three
+MikeJ-core ports.

@@ -1,0 +1,91 @@
+# Pac-Man Plus Basys 3 port: porting specification
+
+Status: base port and sprite fix (3b) work on hardware (2026-11-04).
+
+## 1. Upstream
+
+| Item       | Value                                                                    |
+|------------|--------------------------------------------------------------------------|
+| Repository | <https://github.com/pinballwizz/TangNano9K-PacmanPlus>                   |
+| Commit     | `183a3bcbe1b8051a552b1edde7c8dd8d44500cd7` (2025-08-30)                  |
+| ZIP_SHA256 | `82796b5bb5abe74917abd6fc3e222978b2f9cc8014203b77dd767570fe1f7e80`       |
+| SRC_DIR    | `TN9K-PacPlus`                                                           |
+| Board top  | `src/TN9K-Pacplus.vhd` (constraints file named `TN9K-Pacman.cst`)        |
+| Romset     | `pacplus.zip` (complete, encrypted program)                              |
+
+- `make_pacplus_proms.bat`: `main.bin` = pacplus.6e-6j (`ROM_PGM_0`), `gfx1.bin` =
+  pacplus.5e + 5f, PROMs `82s126.1m` (`PROM1_DST`), `pacplus.4a` (`PROM4_DST`),
+  `pacplus.7f` (`PROM7_DST`). Local: `~/roms/pacplus.zip`.
+
+## 2. Survey (2026-11-04, archive in `dloads/`)
+
+- Core: MikeJ Pac-Man model, file set as Ms. Pac-Man plus `pacman_rom_descrambler.vhd`.
+- Program decryption in logic: `rom_descrambler` (d18c7db 2013, BSD-style terms as
+  MikeJ) instantiates `ROM_PGM_0` and decrypts on the fly (`cpu_m1_l`, address). Mode
+  signals inside the architecture: `PLUS = '1'`, `MSPACMAN`, `MRTNT`, `JMPST`, `EEEK`,
+  `GLOB` = `'0'`. The `MSPACMAN` mode (auxiliary board overlay, patch traps, MAME
+  `mspacman` comments) is relevant to the later Ms. Pac-Man original-romset option.
+- Same porting faults as Pac-Man and Ms. Pac-Man:
+  - scandoubler `scanlines => "00"` literal (`pacman.vhd:679`).
+  - palette PROM `ADDR(3 downto 0)` partial (`pacman_video.vhd:460`).
+  - sprite line buffer `dpram` (12,4) without read enable (`pacman_video.vhd:366`).
+- DIP: constant `dipsw_reg` (`pacman.vhd:742-746`), `"11001001"` (bonus 10000,
+  3 lives, 1 coin 1 play, bits 7:6 '1').
+- `pacman_vram_addr.vhd` self-contained (`pkg_pacman` commented), instantiated.
+- Clocking, Gowin specifics (two rPLLs, Tang top) as Ms. Pac-Man.
+
+## 3. Decisions (user, 2026-11-04)
+
+1. Plain upstream clone at `pinballwiz/TangNano9K-PacmanPlus`, branch `Port-to-Basys-3`.
+   GitHub fork later (`origin` = fork, `upstream` = pinballwizz).
+2. As Ms. Pac-Man: base port commit first, then one commit per further fix (sprite read
+   enable known).
+3. I/O and switches as Pac-Man (revised scheme), Tang build kept working, PR-able fixes.
+
+## 3a. Implementation, base port (2026-11-04)
+
+- Clone `pinballwiz/TangNano9K-PacmanPlus` (user, `origin` pinballwizz), branch
+  `Port-to-Basys-3`, `make project`. `pacman.vhd`, `pacman_video.vhd` normalized to LF.
+- Core patches as Ms. Pac-Man: `pacplus_scanlines_signal`, `pacplus_main_io`
+  (`I_DIP_SW` default `"11001001"`, native video, `I_SCANLINES`), `pacplus_pal_rom_port`.
+- `.xpr`: Pac-Man list plus `pacman_vram_addr.vhd` and `pacman_rom_descrambler.vhd`.
+- Wrapper `pacplus_basys3.vhd` from `mspacman_basys3.vhd`. XDC as Pac-Man.
+- PROM script `make_pacplus_proms.sh` (default `pacplus.zip`), fork files as Ms. Pac-Man.
+  `LICENSE` exclusions also name the d18c7db descrambler.
+- Coin and start: this core inverts `I_COIN1`, `I_1P_START`, `I_2P_START` internally
+  (active high ports, Tang top without `not`), unlike Ms. Pac-Man. The wrapper connects
+  them without inversion.
+- DIP bits 7:6 in the wrapper header: difficulty 6, ghost names 7 (as Pac-Man, MAME
+  `pacplus`). Upstream comments: bit 7 "character set ?", bit 6 unclear.
+  Bit 7 confirmed on hardware (user, 2026-11-04): up shows the alternate names
+  ("AAAAAAAA", "BBBBBBBB").
+- Checks: `make roms`, `make elab` passed, `make diffs`, `make check` passed.
+  `make gowin`: 0 errors, logic 2494/8640 (29 %), registers 798, BSRAM 18/26, identical
+  to an unpatched upstream Gowin build.
+- Hardware (user, 2026-11-04): works.
+
+## 3b. Sprite line buffer read enable (2026-11-04)
+
+- Same fault and fix as Pac-Man (its spec, section 3c) and Ms. Pac-Man (3b), separate
+  commit after the base port: `dpram` optional read enable `en_b_i` (default `'1'`,
+  audio RAMs unchanged), `u_sprite_ram` `en_b_i => ENA_6`. Patch
+  `pacplus_sprite_ram_read_enable` (`dpram.vhd` normalized to LF). PR-able.
+- Checks: `make elab`, `make check` passed. `make gowin`: 0 errors, resources unchanged
+  (logic 2494, registers 798, BSRAM 18/26).
+- Hardware (user, 2026-11-04): sprite fix works.
+
+## 4. Status
+
+| Date       | Step                         | Result                       |
+|------------|------------------------------|------------------------------|
+| 2026-11-04 | survey, spec draft           | sections 2 and 3             |
+| 2026-11-04 | `machine.conf`, `make fetch` | SHA-256 verified             |
+| 2026-11-04 | base port (3a)               | elab, check, gowin passed    |
+| 2026-11-04 | base port commit (user)      | works on hardware            |
+| 2026-11-04 | sprite read enable (3b)      | elab, check, gowin passed    |
+| 2026-11-04 | sprite fix (user)            | works on hardware            |
+| 2026-11-04 | READMEs (docs)               | check passed                 |
+
+Docs (2026-11-04): `basys3/README.md` (patch `*_basys3_readme`) and a Basys 3 section
+in the upstream `README.md` (patch `readme_basys3_section`), same layout for the three
+MikeJ-core ports.
