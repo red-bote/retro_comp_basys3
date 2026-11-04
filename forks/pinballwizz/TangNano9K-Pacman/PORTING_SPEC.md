@@ -83,7 +83,8 @@ Status (2026-11-03): sources and patches complete, design elaborates, `make chec
 
 ## 3b. Revised switch scheme (user, 2026-11-04)
 
-First port on the revised scheme (`.agent/rules/30-hdl-conventions.md`):
+First port on the revised scheme (`.agent/rules/30-hdl-conventions.md`, table revised
+2026-11-04 with Use/Down/Up columns, same meaning; DK and DKJr converted the same day):
 
 | Switch   | Down          | Up                                              |
 |----------|---------------|-------------------------------------------------|
@@ -117,9 +118,13 @@ First port on the revised scheme (`.agent/rules/30-hdl-conventions.md`):
 - Expected effects (inference, not observed yet): sprites one pixel left of their
   original position, one-pixel errors where sprites overlap (priority test on the
   neighbouring pixel). Single sprites otherwise draw and clear correctly.
-- Proposed fix (pending user decision): `dpram` gets an optional read enable
-  `en_b_i : in std_logic := '1'` (audio RAMs unchanged), `u_sprite_ram` connects
-  `en_b_i => ENA_6`. Applies to both builds (PR-able), also to Ms. Pac-Man.
+- Fix (user, 2026-11-04, separate changeset after the initial port commit `35588ae`):
+  `dpram` optional read enable `en_b_i : in std_logic := '1'` (audio RAMs unchanged),
+  `u_sprite_ram` `en_b_i => ENA_6`. Patch `pacman_sprite_ram_read_enable` (`dpram.vhd`
+  normalized to LF). Applies to both builds (PR-able), also to Ms. Pac-Man.
+- Checks: `make elab` passed, `make check` passed, `make gowin` 0 errors, resources
+  unchanged (logic 2535, registers 793, BSRAM 18/26). Pending: Basys 3 build and
+  hardware comparison (sprite position against the maze, overlapping ghosts).
 
 ## 4. Status
 
@@ -129,6 +134,8 @@ First port on the revised scheme (`.agent/rules/30-hdl-conventions.md`):
 | 2026-11-03 | `machine.conf`               | written                      |
 | 2026-11-03 | sources, patches (3a)        | elab ok, check, gowin passed |
 | 2026-11-04 | revised switch scheme (3b)   | elab ok, check passed        |
+| 2026-11-04 | commit `35588ae` (user)      | initial port                 |
+| 2026-11-04 | sprite read enable (3c)      | elab, check, gowin passed    |
 
 Note: `CLK_MHZ=24.576` in `machine.conf` (as DK/DKJr). The Tang top feeds `CLK_24MHz`
 from an rPLL (27 MHz input), exact frequency to be checked against the core's 6.144 MHz

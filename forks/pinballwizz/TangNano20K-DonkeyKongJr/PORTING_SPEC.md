@@ -5,9 +5,8 @@ port by pinballwiz.org (<https://github.com/pinballwizz/TangNano20K-DonkeyKongJr
 Shortname: DKJr.
 
 Fork layout, metadata and dev lifecycle: `retro_comp_basys3/forks/SPEC.md`. Fork:
-`pinballwiz/TangNano20K-DonkeyKongJr` (branch `Initial-port-to-Basys3`). This document
-holds the
-machine-specific design intent and the open items of the port.
+`pinballwiz/TangNano20K-DonkeyKongJr` (branch `Port-to-Basys-3`). This document holds
+the machine-specific design intent and the open items of the port.
 
 ## 1. Upstream
 
@@ -562,9 +561,18 @@ Synthesis warnings of note (upstream core, no change; review if hardware test fa
 4. Layout conformance (section 4, run from `retro_comp_basys3/forks/` with `FORK=`):
    done 2026-10-28 (L1-L4, C2).
 5. Remaining derived clocks (2.1), only on observed faults; audio and DIP switch test.
-6. Todo (2026-11-03): scanlines on/off. Wrapper `scanlines <= "00"` (scandoubler
-   input: 00 off, 01 25 %, 10 50 %, 11 75 %). Drive it from free switches sw11/sw12,
-   31 kHz output only. Wrapper-only change, `make diffs`.
+6. Done (2026-11-04): revised switch scheme (user,
+   `.agent/rules/30-hdl-conventions.md`), wrapper only. sw15 audio off, sw14 scanlines
+   (50 %, `scanlines` signal), sw13 15 kHz, sound options counting down from sw12, same
+   switch per function as DK: sw12 one-channel player, sw11 filter off, sw10 decay off
+   (`snd_opt <= sw(10) & sw(11) & sw(12)`, core encoding of `I_SND_OPT` unchanged), DIP
+   sw0-sw7. PmodAMP2 GAIN fixed at low gain (`JXADC(1) <= '1'`). Clock wizard `reset`
+   tied to a `'0'` signal (was unconnected, `xelab` rejects it). README switch tables
+   updated. `make elab`, `make diffs`, `make check` passed (no core change, no `make
+   gowin`).
+   One-channel player switch dropped (user, 2026-11-04): `snd_opt <= sw(10) & sw(11) &
+   '0'`, always the four-channel player, sw12 reserved. Wrapper tie-off only, the core
+   keeps the option (`I_SND_OPT(0)`, Tang default unchanged).
 
 ## 6. Status
 
@@ -601,6 +609,9 @@ Synthesis warnings of note (upstream core, no change; review if hardware test fa
 | 2026-10-28       | hardware (user), B9                  | passed (sw13, sw14, sw15)    |
 | 2026-10-28       | LICENSE, READMEs, tool trim; check   | check passed (C3)            |
 | 2026-10-28       | fresh clone: port, check, roms       | passed (C4)                  |
+| 2026-11-04       | README branch name; `make check`     | README ok; `.xpr` differs C5 |
+| 2026-11-04       | `.xpr` restored; `make check`        | passed (C5)                  |
+| 2026-11-04       | amend, branch renamed (user)         | `15ba8a0`, was `aec2a09`     |
 
 Build results:
 
@@ -641,3 +652,12 @@ Build results:
   `/tmp`: `make port` then `make check` passed; non-ignored file set and contents equal
   the working fork; `make roms` produced 11 PROM files. `make corepatch` regenerated
   the 4 core patches byte-identical.
+- C5 (2026-11-04): branch rename to `Port-to-Basys-3`, `readme_basys3_section` regenerated
+  (one line). `make check`: `README.md` equal; `dkongjr_basys3.xpr` differs. The fork
+  `.xpr` committed in `aec2a09` carries an absolute `Path`, a different file order and
+  `FileInfo` differences (`dkongjr_dac.sv`, `xilinx_ram.v`) against
+  `basys3/dkongjr_basys3_xpr.patch`. Present before the rename. Cause: a Vivado save in
+  `aec2a09` (entry order, absolute `Path`, `SFType="SVerilog"` dropped from
+  `dkongjr_dac.sv`). The patch output equals the `.xpr` of `820e07a`. Resolution (user,
+  2026-11-04): `.xpr` restored to that content and folded with the README line into
+  `aec2a09` (amend); `make check` passed on a fresh clone with an `upstream` remote.

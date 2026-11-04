@@ -161,7 +161,7 @@ implementation status is documented in
 
 ### Pinballwizz (`pinballwizz`)
 Fork of `https://github.com/pinballwizz/TangNano20K-DonkeyKongJr`, branch
-`Initial-port-to-Basys3`:
+`Port-to-Basys-3`:
 - Machine Title: Donkey Kong Junior (© 1982 Nintendo Co., Ltd.)
 - Target: Porting from Sipeed Tang Nano 20K (Gowin GW2AR-18) to Digilent Basys 3.
 - Fork metadata, patches and status: `forks/pinballwizz/TangNano20K-DonkeyKongJr/`

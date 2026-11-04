@@ -14,16 +14,20 @@
 
 ## Slide switch scheme (revised 2026-11-04)
 
-| Switch | Down          | Up                                                  |
-|--------|---------------|-----------------------------------------------------|
-| sw15   | audio on      | audio off                                           |
-| sw14   | scanlines off | alternate lines at 50 % brightness, 31 kHz only     |
-| sw13   | 31 kHz VGA    | 15 kHz RGB                                          |
-| sw12   |               | machine-specific options, counting down from sw12   |
-| sw0    |               | DIP settings, counting up from sw0                  |
+| Switch         | Use                    | Down         | Up                           |
+|----------------|------------------------|--------------|------------------------------|
+| sw15           | audio off (all)        | sound on     | muted                        |
+| sw14           | scanlines (all)        | off          | alternate lines 50 %, 31 kHz |
+| sw13           | display (all)          | 31 kHz VGA   | 15 kHz RGB                   |
+| sw12, sw11 ... | options, count down    | core default | option on                    |
+| sw0, sw1 ...   | DIP settings, count up | core default | inverted bit                 |
 
-- Replaces sw14 = PmodAMP2 gain (user, 2026-11-04). First port on the new scheme:
-  pinballwizz/TangNano9K-Pacman. Existing ports are converted separately.
+- "all": every machine. Options are machine-specific. Scanlines apply to the 31 kHz
+  output only. Replaces sw14 = PmodAMP2 gain
+  (user, 2026-11-04), PmodAMP2 GAIN fixed at low gain.
+- On the scheme: pinballwizz/TangNano9K-Pacman (first), TangNano20K-DonkeyKong,
+  TangNano20K-DonkeyKongJr (sound options sw11 filter off, sw10 decay off, sw12
+  reserved, same switch per function in both). Other ports are converted separately.
 
 ## Inputs
 

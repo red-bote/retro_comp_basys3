@@ -483,17 +483,24 @@ User decisions 2026-11-03: decay and filter as DKJr, switchable, no 1-channel op
 second 20 KB sample ROM, Tang BSRAM 42/46, not distinguishable by ear in DKJr),
 scanlines in 4 levels.
 
-| Switch   | Function                                   |
-|----------|--------------------------------------------|
-| sw0-sw7  | DIP switches                               |
-| sw8      | free (DKJr: 1-channel player)              |
-| sw9      | low-pass filter off                        |
-| sw10     | 8035 decay off                             |
-| sw12:11  | scanlines 00 off, 01 25 %, 10 50 %, 11 75 % |
-| sw13     | 15 kHz video                               |
-| sw14     | PmodAMP2 gain                              |
-| sw15     | PmodAMP2 shutdown                          |
+| Switch   | Function                          |
+|----------|-----------------------------------|
+| sw0-sw7  | DIP switches                      |
+| sw8, sw9 | free                              |
+| sw10     | 8035 decay off                    |
+| sw11     | low-pass filter off               |
+| sw12     | reserved                          |
+| sw13     | 15 kHz video                      |
+| sw14     | scanlines, 50 %, 31 kHz only      |
+| sw15     | audio off                         |
 
+- Revised switch scheme (user, 2026-11-04, `.agent/rules/30-hdl-conventions.md`), wrapper
+  only: sw15 audio off, sw14 scanlines (50 %, via a `scanlines` signal), sw13 15 kHz,
+  sound options counting down from sw12 with the same switch per function as DKJr:
+  sw12 reserved, sw11 filter off, sw10 decay off (`snd_opt <= sw(10) & sw(11) & '0'`, the
+  core encoding of `I_SND_OPT` unchanged), DIP sw0-sw7. PmodAMP2 GAIN fixed at low gain
+  (`JXADC(1) <= '1'`). README switch tables updated. `make elab`, `make diffs`,
+  `make check` passed (no core change, no `make gowin`).
 - `dkong_main` inputs (Basys 3 support, defaults keep the Tang top unchanged):
   `I_SND_OPT(2 downto 0)` default `"000"` (DKJr encoding: [0] reserved, [1] filter
   off, [2] decay off), `I_SCANLINES(1 downto 0)` default `"00"` driving the scandoubler

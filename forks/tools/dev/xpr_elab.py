@@ -21,12 +21,34 @@ for p in re.findall(r'<File Path="([^"]+)"', open(xpr).read()):
     if p.endswith((".vhd", ".v", ".sv")) and not os.path.basename(p).endswith("_tb.vhd"):
         files.append(os.path.normpath(p))
 os.makedirs(work, exist_ok=True)
+work_abs = os.path.abspath(work)
 os.chdir(work)
 missing = [f for f in files if not os.path.exists(f)]
 for f in missing:
     print("missing:", f)
 ver = [f for f in files if f.endswith((".v", ".sv")) and f not in missing]
 vhd = [f for f in files if f.endswith(".vhd") and f not in missing]
+# Synthesis skips "pragma translate_off" ... "translate_on" regions (e.g. the T48 test
+# bench hooks, whose package some projects do not ship), xvhdl does not: compile a copy
+# of such files with those lines blanked (line numbers kept).
+os.makedirs("filtered", exist_ok=True)
+for k, f in enumerate(vhd):
+    text = open(f, errors="replace").read()
+    if not re.search(r"translate_off", text, re.I):
+        continue
+    out, skip = [], False
+    for line in text.split("\n"):
+        if re.search(r"--\s*(pragma|synthesis|synopsys)\s+translate_off", line, re.I):
+            skip = True
+        if skip:
+            out.append("")
+        else:
+            out.append(line)
+        if re.search(r"--\s*(pragma|synthesis|synopsys)\s+translate_on", line, re.I):
+            skip = False
+    g = os.path.join(work_abs, "filtered", "%03d_%s" % (k, os.path.basename(f)))
+    open(g, "w").write("\n".join(out))
+    vhd[k] = g
 status = 1 if missing else 0
 if ver:
     r = subprocess.run([V + "xvlog", "--relax", "-sv"] + ver, capture_output=True, text=True)
