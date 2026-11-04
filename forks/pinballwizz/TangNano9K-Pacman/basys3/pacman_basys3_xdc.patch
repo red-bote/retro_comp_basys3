@@ -1,6 +1,6 @@
 --- a/third_party/digilent/Basys-3-Master.xdc
 +++ b/TangNano9k-Pacman/basys3/pacman_basys3.srcs/constrs_1/imports/digilent-xdc-master/Basys-3-Master.xdc
-@@ -4,46 +4,46 @@
+@@ -4,46 +4,51 @@
  ## - rename the used ports (in each line, after get_ports) according to the top level signal names in the project
  
  ## Clock signal
@@ -8,6 +8,11 @@
 -#create_clock -add -name sys_clk_pin -period 10.00 -waveform {0 5} [get_ports clk]
 +set_property -dict { PACKAGE_PIN W5   IOSTANDARD LVCMOS33 } [get_ports clk]
 +create_clock -add -name sys_clk_pin -period 10.00 -waveform {0 5} [get_ports clk]
++
++## MMCM outputs: system clock and 640x480 output clock. Their only crossings are the
++## dual-clock line buffer and a 2-FF synchronized toggle (scandoubler_vga).
++set_clock_groups -asynchronous -group [get_clocks clk_out1_clk_wiz_0] \
++    -group [get_clocks clk_out2_clk_wiz_0]
  
  
  ## Switches
@@ -81,7 +86,7 @@
  
  
  ##7 Segment Display
-@@ -64,19 +64,19 @@
+@@ -64,19 +69,19 @@
  
  
  ##Buttons
@@ -111,7 +116,7 @@
  #set_property -dict { PACKAGE_PIN K2   IOSTANDARD LVCMOS33 } [get_ports {JA[5]}];#Sch name = JA8
  #set_property -dict { PACKAGE_PIN H2   IOSTANDARD LVCMOS33 } [get_ports {JA[6]}];#Sch name = JA9
  #set_property -dict { PACKAGE_PIN G3   IOSTANDARD LVCMOS33 } [get_ports {JA[7]}];#Sch name = JA10
-@@ -102,10 +102,10 @@
+@@ -102,10 +107,10 @@
  #set_property -dict { PACKAGE_PIN R18   IOSTANDARD LVCMOS33 } [get_ports {JC[7]}];#Sch name = JC10
  
  ##Pmod Header JXADC
@@ -126,7 +131,7 @@
  #set_property -dict { PACKAGE_PIN K3   IOSTANDARD LVCMOS33 } [get_ports {JXADC[4]}];#Sch name = XA1_N
  #set_property -dict { PACKAGE_PIN M3   IOSTANDARD LVCMOS33 } [get_ports {JXADC[5]}];#Sch name = XA2_N
  #set_property -dict { PACKAGE_PIN M1   IOSTANDARD LVCMOS33 } [get_ports {JXADC[6]}];#Sch name = XA3_N
-@@ -113,20 +113,20 @@
+@@ -113,20 +118,20 @@
  
  
  ##VGA Connector
@@ -161,7 +166,7 @@
  
  
  ##USB-RS232 Interface
-@@ -135,8 +135,8 @@
+@@ -135,8 +140,8 @@
  
  
  ##USB HID (PS/2)

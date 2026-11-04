@@ -1,6 +1,6 @@
 --- a/TangNano9k-Pacman/basys3/pacman_basys3.xpr
 +++ b/TangNano9k-Pacman/basys3/pacman_basys3.xpr
-@@ -74,13 +74,207 @@
+@@ -74,13 +74,214 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
        <Filter Type="Srcs"/>
@@ -180,6 +180,13 @@
 +        </FileInfo>
 +      </File>
 +      <File Path="$PPRDIR/../proms/PROM7_DST.vhd">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PSRCDIR/sources_1/new/scandoubler_vga.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>

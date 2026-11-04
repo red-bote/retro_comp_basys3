@@ -126,6 +126,128 @@ First port on the revised scheme (`.agent/rules/30-hdl-conventions.md`, table re
   unchanged (logic 2535, registers 793, BSRAM 18/26). Pending: Basys 3 build and
   hardware comparison (sprite position against the maze, overlapping ghosts).
 
+## 3d. 640x480 VGA output (2026-11-04)
+
+Problem (user, 2026-11-04): a Dell 1907FP (LCD, analog input) detects the 31 kHz output
+as "640x480 @ 61 Hz" and needs a manual auto adjust. After it the rightmost pixel columns
+are still cut off.
+
+Cause (analysis, not measured): the core scandoubler output is not a standard mode.
+
+| Item            | Core scandoubler    | VGA 640x480 | New output          |
+|-----------------|---------------------|-------------|---------------------|
+| Line rate       | 32.0 kHz            | 31.47 kHz   | 32.0 kHz            |
+| Frame rate      | 60.6 Hz, 528 lines  | 59.94 Hz    | 60.6 Hz, 528 lines  |
+| Clocks per line | 384 at 12.288 MHz   | 800         | 800 at 25.6 MHz     |
+| Active          | 288 x 448           | 640 x 480   | 576 x 448, centred  |
+| Sync polarity   | H, V active high    | H, V low    | H, V low            |
+
+The monitor samples about 800 points per 384-clock line. Auto adjust fits the sampling
+to the outermost lit pixels, so black edge columns lead to a crop.
+
+Decisions (user, 2026-11-04):
+
+1. Standard 640x480 output stage in the Basys 3 top, 25.6 MHz pixel clock.
+2. Recorded exception to the one-clock rule (`.agent/rules/30-hdl-conventions.md`): a
+   second MMCM output for the video output only, crossing only through a dual-clock line
+   buffer and 2-FF synchronizers.
+3. sw12 up selects the old core scandoubler output (comparison, fallback). sw13 up
+   (15 kHz) takes precedence.
+4. Per-fork copies of the new module (no shared master).
+
+Design:
+
+- Clock: one MMCM, `DIVCLK_DIVIDE 7`, `CLKFBOUT_MULT 43` (VCO 614.29 MHz, all integer),
+  `CLKOUT0 /25` = 24.571 MHz (system, -0.019 %, was 24.574), `CLKOUT1 /24` = 25.595 MHz
+  (video). Ratio exactly 25:24 from the same VCO: 768 system clocks per output line =
+  800 video clocks, the two timings stay phase locked.
+- Tooling: `clk_wiz.tcl` and `machine.conf` get an optional second output and explicit
+  MMCM settings (`MMCM_D`, `MMCM_M`, `MMCM_O0`, `MMCM_O1`), other forks unchanged.
+- Core patch `pacman_native_timing` (`pacman.vhd`): outputs `O_PIX_CE` (`ena_6`),
+  `O_HSYNC_NAT`, `O_VSYNC_NAT` (native syncs, active high). Unconnected in the Tang
+  top. Blanking outputs dropped during implementation: the RGB is already black
+  outside the picture, the window is placed from the syncs.
+- New module `basys3/vga640_out.vhd` (creation patch `vga640_out`, outside `.srcs/`
+  because `make project` regenerates `.srcs/`):
+  - write side (system clock, `O_PIX_CE`): a 320 x 240 window of the source (pixel
+    `H_START` = 50 after the hsync rising edge, line `V_START` = 16 after the vsync
+    rising edge) into a 4-line buffer (2048 x 8, one block RAM). The 288 x 224 picture
+    starts at pixel 64 and line 24, so the window adds a 16-pixel / 8-line black border
+    (pixel offset 2 for the video pipeline, to be confirmed on hardware).
+  - read side (video clock): 800 x 528 counter, H sync 96 / back porch 48 / active 640 /
+    front porch 16, V sync 2 / back porch 33 / active 480 / front porch 13. Each window
+    pixel and line shown twice, the window fills the 640 x 480 active area.
+  - lock: a toggle at the start of window line 0, 2-FF synchronized, sets the counters to
+    line 33, two output lines (one source line) before the first active line. Loaded
+    only when more than one clock off. Read trails write by one source line.
+  - scanlines (sw14): second output line of each pair at 50 %.
+  - XDC: `set_clock_groups -asynchronous` between `clk_out1_clk_wiz_0` and
+    `clk_out2_clk_wiz_0`.
+- Output mux in the top: sw13 up 15 kHz, else sw12 up core scandoubler (both registered
+  on the system clock as before), else 640x480.
+- Test bench `sim/vga640_out_tb.vhd` (this directory, dev only): Pac-Man source timing,
+  clock periods in the exact 25:24 ratio, pixel pattern of the source coordinates.
+
+Verification:
+
+- xsim test bench: 800 clocks per line, 528 lines, sync widths and polarity, picture
+  position, lock after reset.
+- `make elab`, `make check`, `make gowin` (Tang unchanged).
+- User: Vivado build (WNS/WHS positive in both clock domains), Dell 1907FP: mode shown as
+  640x480, picture complete without auto adjust after power cycle and source change,
+  sw12/sw13/sw14 combinations.
+
+Order: Pac-Man first (one commit "Add 640x480 VGA output: line buffer read at 25.6 MHz
+from a second MMCM output"), then Ms. Pac-Man and Pac-Man Plus with copies.
+
+Implementation (2026-11-04, Pac-Man):
+
+- Rule exception recorded in `.agent/rules/30-hdl-conventions.md`, `machine.conf` keys
+  in `forks/SPEC.md`. `clk_wiz.tcl` sets `OVERRIDE_MMCM` and checks the generated
+  settings, `project.sh` passes the keys.
+- Test bench passed (2 frames after lock, 614400 pixels, line and frame length, sync
+  widths). A deliberately wrong expectation fails it.
+- `make elab` passed (no warnings), `make check` passed, `make gowin` 0 errors, logic
+  2535, registers 793, BSRAM 18/26 (unchanged).
+- README: IO table (sw12), VGA section, clock, resource table.
+- Vivado build (user, 2026-11-04): LUTs 1606, registers 683, block RAM 9 tiles, system
+  clock WNS +23.752 ns / WHS +0.054 ns, VGA clock WNS +34.453 ns / WHS +0.069 ns.
+- Hardware (user, 2026-11-04): Dell 1907FP shows 640x480, no auto adjust needed.
+
+Rework as a derived MiST scandoubler (user, 2026-11-04):
+
+- Question (user): credit for `vga640_out.vhd`. It was written for the port (MIT), the
+  line-buffer approach being that of the core's MiST scandoubler. User decision: rebuild
+  it as a changed copy of `src/scandoubler_new.v` (Till Harbaum, GPL-3.0 or later),
+  recorded as a patch, so the derivation and credit are explicit. `vga640_out.vhd`, its
+  creation patch and test bench removed.
+- `scandoubler_vga.v` in `sources_1/new/`, generated by `make project` from a normalized
+  copy of `src/scandoubler_new.v` and `basys3/scandoubler_new_to_scandoubler_vga.patch`
+  (new tooling: `machine.conf` `DERIVED`, `paths.sh` `derived_files`, `project.sh`,
+  `diffs.sh`, documented in `forks/SPEC.md`). The original stays unchanged for the Tang
+  build.
+- Kept from the original: ports (plus `clk_vid`), the input clock gate (`i_div`,
+  `ce_x1` from the hsync falling edge, so no pixel enable port is needed), the line
+  buffer write at `ce_x1`, the 2-bit scanline levels and output stage.
+- Changed: 4-line buffer (2048 x 18, read at `clk_vid`), source line counter from the
+  vsync rising edge, frame toggle, VGA counters on `clk_vid` with the lock as before,
+  3-stage read pipeline with blanking. Removed: line length measurement (`hs_max`,
+  `hs_rise`), output sync copy, `ce_x2`. The file keeps the original's use before
+  declaration (`sd_out`, needs `--relax` in xvlog, accepted by synthesis as before).
+- Window: `H_START` = 18 source pixels after the hsync falling edge (test bench: window
+  pixel 0 = source pixel 51 after the hsync rising edge, as the hardware-tested
+  `vga640_out`), `V_START` = 16.
+- Core patch `pacman_native_timing` reduced to `O_HSYNC_NAT`, `O_VSYNC_NAT`.
+- Licensing: fork `LICENSE` and README name `scandoubler_vga.v` as GPL-3.0 or later
+  (including the port changes), README third-party table credits Till Harbaum.
+- Test bench `sim/scandoubler_vga_tb.vhd` passed (614400 pixels, as before). `make
+  elab`, `make check` passed, `make gowin` 0 errors, resources unchanged.
+- Tooling: `tools/dev/creation_patch.py` (tracked, was a scratch script) writes creation
+  patches.
+- Vivado build (user, 2026-11-04): LUTs 1607, registers 667, block RAM 9.5 tiles, system
+  clock WNS +23.831 ns / WHS +0.057 ns, VGA clock WNS +33.993 ns / WHS +0.056 ns.
+- Hardware (user, 2026-11-04): works on the Dell 1907FP, no auto adjust.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -137,6 +259,10 @@ First port on the revised scheme (`.agent/rules/30-hdl-conventions.md`, table re
 | 2026-11-04 | commit `35588ae` (user)      | initial port                 |
 | 2026-11-04 | sprite read enable (3c)      | elab, check, gowin passed    |
 | 2026-11-04 | READMEs (docs)               | check passed                 |
+| 2026-11-04 | 640x480 VGA output (3d)      | tb, elab, check, gowin ok    |
+| 2026-11-04 | 640x480 output (user)        | works on Dell 1907FP         |
+| 2026-11-04 | derived MiST scandoubler     | tb, elab, check, gowin ok    |
+| 2026-11-04 | derived scandoubler (user)   | works on Dell 1907FP         |
 
 Note: `CLK_MHZ=24.576` in `machine.conf` (as DK/DKJr). The Tang top feeds `CLK_24MHz`
 from an rPLL (27 MHz input), exact frequency to be checked against the core's 6.144 MHz
