@@ -22,6 +22,23 @@ XPR_PATCH="$META/basys3/${PRJ}_xpr.patch"
 
 CLK_DIR="$B3/$PRJ.srcs/sources_1/imports/clk_wiz_0"
 
+# Derived sources (machine.conf DERIVED="<upstream path>:<name> ..."): a normalized copy
+# of an upstream file under <SRC_DIR> (e.g. src/scandoubler_new.v), changed for the
+# Basys 3 build, as sources_1/new/<name> beside the wrapper. Its patch is
+# $META/basys3/<upstream stem>_to_<name stem>.patch, written by make diffs like the
+# wrapper patch. derived_files prints one "<original> <original_rel> <target>
+# <target_rel> <patch>" line per entry.
+derived_files() {
+    local e src name
+    for e in ${DERIVED:-}; do
+        src="${e%%:*}"
+        name="${e#*:}"
+        echo "$ROOT/$SRC_DIR/$src $SRC_DIR/$src" \
+            "$B3/$PRJ.srcs/sources_1/new/$name $B3_REL/$PRJ.srcs/sources_1/new/$name" \
+            "$META/basys3/$(basename "${src%.*}")_to_${name%.*}.patch"
+    done
+}
+
 # Third-party imports: every HDL file in $META/third_party/<party>/ is copied to
 # sources_1/imports/<party>/ and patched there with $META/basys3/<party>_<stem>.patch
 # when that patch exists.

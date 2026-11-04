@@ -44,6 +44,14 @@ cp "$BOARD_TOP_PATH" "$board_top"
 mkpatch "$board_top" "$BOARD_TOP_REL" "$WRAPPER" "$WRAPPER_REL" "$WRAPPER_PATCH"
 mkpatch "$XDC_ORIG" "$XDC_ORIG_REL" "$XDC" "$XDC_REL" "$XDC_PATCH"
 
+# Derived sources: patch base is a normalized copy of the upstream file, as the wrapper.
+derived_files | while read -r orig orig_rel target target_rel p; do
+    base="$work/derived_$(basename "$orig")"
+    cp "$orig" "$base"
+    "$T/normalize_file.sh" "$base"
+    mkpatch "$base" "$orig_rel" "$target" "$target_rel" "$p"
+done
+
 # Third-party imports: a patch only when the import differs from the original.
 third_party_imports | while read -r orig imp p; do
     if cmp -s "$orig" "$imp"; then

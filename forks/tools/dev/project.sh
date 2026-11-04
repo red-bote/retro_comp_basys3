@@ -53,6 +53,14 @@ cp "$BOARD_TOP_PATH" "$board_top"
 "$T/normalize_file.sh" "$board_top"
 apply_to "$board_top" "$WRAPPER" "$WRAPPER_PATCH"
 
+derived_files | while read -r orig orig_rel target target_rel p; do
+    echo "derived: $target_rel (from $orig_rel)"
+    base="$work/derived_$(basename "$orig")"
+    cp "$orig" "$base"
+    "$T/normalize_file.sh" "$base"
+    apply_to "$base" "$target" "$p"
+done
+
 step "3/6 XDC (Digilent template + patch)"
 apply_to "$XDC_ORIG" "$XDC" "$XDC_PATCH"
 
@@ -64,9 +72,14 @@ third_party_imports | while read -r orig imp p; do
     echo "${imp#$ROOT/}"
 done
 
-step "5/6 clk_wiz_0 ($CLK_MHZ MHz)"
+# machine.conf CLK2_MHZ (optional): second MMCM output with explicit settings
+# (MMCM_D, MMCM_M, MMCM_O0, MMCM_O1), see clk_wiz.tcl.
+clk2_args=()
+[ -n "${CLK2_MHZ:-}" ] &&
+    clk2_args=("$CLK2_MHZ" "${MMCM_D:?}" "${MMCM_M:?}" "${MMCM_O0:?}" "${MMCM_O1:?}")
+step "5/6 clk_wiz_0 ($CLK_MHZ MHz${CLK2_MHZ:+, $CLK2_MHZ MHz})"
 (cd "$work" && "$VIVADO" -mode batch -nolog -nojournal \
-    -source "$T/clk_wiz.tcl" -tclargs "$work/clk_wiz" "$PART" "$CLK_MHZ")
+    -source "$T/clk_wiz.tcl" -tclargs "$work/clk_wiz" "$PART" "$CLK_MHZ" "${clk2_args[@]}")
 mkdir -p "$CLK_DIR"
 cp "$work/clk_wiz/clk_wiz_0/clk_wiz_0.v" "$work/clk_wiz/clk_wiz_0/clk_wiz_0_clk_wiz.v" "$CLK_DIR/"
 

@@ -187,7 +187,15 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 | 9    | both repos       | user commits fork and `retro_comp_basys3`            |
 
 - Step 2: `machine.conf` holds the pinned archive (`ZIP_URL`, `ZIP_SHA256`,
-  `ZIP_ROOT`), `BOARD_TOP`, `PART`, `CLK_MHZ` and the project keys.
+  `ZIP_ROOT`), `BOARD_TOP`, `PART`, `CLK_MHZ` and the project keys. Optional
+  `CLK2_MHZ` with `MMCM_D`, `MMCM_M`, `MMCM_O0`, `MMCM_O1`: a second MMCM output with
+  these explicit settings (`clk_wiz.tcl` checks them against both frequencies), for a
+  video output clock in a fixed ratio to the system clock.
+  Optional `DERIVED="<upstream path>:<name> ..."`: a normalized copy of an upstream
+  file under `<SRC_DIR>`, changed for the Basys 3 build, generated as
+  `sources_1/new/<name>` by `make project` with
+  `basys3/<upstream stem>_to_<name stem>.patch`, written by `make diffs` (as the
+  wrapper).
 - Step 4 creates the empty project, the board top copy as wrapper, the master XDC and
   the clk_wiz sources in the fork.
 - Step 5: the `.xpr` imports the upstream sources in place; each core change is written

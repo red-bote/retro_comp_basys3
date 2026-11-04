@@ -58,6 +58,13 @@
   (speed grade -1). Prefer integer multiplier and divider ratios that achieve the target
   frequency with zero or minimal error and low output jitter.
 - VGA window: H 31.0-32.0 kHz, V 56-61 Hz; exceptions are recorded per machine.
+- Exception (user, 2026-11-04): a second MMCM output for a video output stage, when the
+  output needs a pixel clock that is no clock enable of the system clock (standard VGA
+  timing, e.g. 25.595 MHz = 25/24 of 24.571 MHz in the Pac-Man family). Both outputs
+  come from one VCO in an exact integer ratio (explicit MMCM settings in
+  `machine.conf`). The only crossings are a dual-clock line buffer and 2-FF
+  synchronizers, declared with `set_clock_groups -asynchronous` in the XDC. Recorded
+  per machine in its spec.
 - Routed timing: no negative WNS or WHS.
 - Record the MMCM solve (requested and achieved MHz) per machine.
 
