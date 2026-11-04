@@ -1,0 +1,50 @@
+# PACMAN ports for the Basys 3 wrapper: I_DIP_SW (DIP switch bank 1 at 0x5080, replaces
+# the constant dipsw1_reg, default "11001001" keeps the Tang Nano 9K settings), native
+# video before the scandoubler (O_R, O_G, O_B, O_COMP_SYNC_L) for the 15 kHz output, and
+# I_SCANLINES (scandoubler scanlines level). The Tang Nano 9K top leaves them unconnected.
+--- a/TangNano9k-Pacman/src/pacman.vhd
++++ b/TangNano9k-Pacman/src/pacman.vhd
+@@ -79,7 +79,16 @@
+     I_RESET            : in std_logic;
+ 	  CLK_24MHz          : in std_logic;
+     --
+-    AD                 : out std_logic_vector(15 downto 0)
++    AD                 : out std_logic_vector(15 downto 0);
++    -- native video (15 kHz), before the scandoubler, composite sync active low
++    O_R                : out std_logic_vector(2 downto 0);
++    O_G                : out std_logic_vector(2 downto 0);
++    O_B                : out std_logic_vector(1 downto 0);
++    O_COMP_SYNC_L      : out std_logic;
++    -- DIP switch bank 1 (0x5080), default 3 lives, bonus at 10000, 1 coin 1 credit
++    I_DIP_SW           : in  std_logic_vector(7 downto 0) := "11001001";
++    -- scandoubler scanlines: 00 off, 01 25 %, 10 50 %, 11 75 %
++    I_SCANLINES        : in  std_logic_vector(1 downto 0) := "00"
+     );
+ end;
+ -------------------------------------------------------------------------------
+@@ -548,6 +557,12 @@
+       O_VIDEO_B <= video_b_x2(5 downto 2);
+       O_HSYNC   <= hSync_X2;
+       O_VSYNC   <= vSync_X2;
++
++      O_R           <= video_r;
++      O_G           <= video_g;
++      O_B           <= video_b;
++      O_COMP_SYNC_L <= comp_sync_l;
++      scanlines     <= I_SCANLINES;
+ ------------------------------------------------------------------------------------ 
+  u_audio : entity work.PACMAN_AUDIO
+     port map (
+@@ -603,11 +618,7 @@
+       in1_reg(0) <= not SW_UP;
+ 
+ 	   -- on is 0      
+-      dipsw1_reg(7) <= '1';
+-      dipsw1_reg(6) <= '1';
+-      dipsw1_reg(5 downto 4) <= "00"; -- bonus pacman at 10K
+-      dipsw1_reg(3 downto 2) <= "10"; -- pacman (3)
+-      dipsw1_reg(1 downto 0) <= "01"; -- cost  (1 coin, 1 play)
++      dipsw1_reg <= I_DIP_SW; -- default: bonus pacman at 10K, pacman (3), 1 coin 1 play
+ 	    
+       dipsw2_reg <= "11111111"; -- Coins Setup
+    end if;

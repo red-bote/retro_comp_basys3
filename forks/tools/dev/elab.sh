@@ -1,0 +1,12 @@
+#!/bin/bash
+# Compile and elaborate the fork's Basys 3 Vivado project in /tmp/<PRJ>_elab with
+# xvlog/xvhdl/xelab (xpr_elab.py): a quick check for elaboration errors without a
+# synthesis run. Run make roms in the fork first (PROM VHDL). No write to the fork.
+#
+# Usage: FORK=<fork> [VIVADO=<path to vivado>] elab.sh
+set -euo pipefail
+. "$(dirname "$0")/env.sh"
+bin="$(dirname "${VIVADO:-/tools/Xilinx/Vivado/2020.2/bin/vivado}")"
+work="/tmp/${PRJ}_elab"
+rm -rf "$work"
+python3 -I "$TOOLS/xpr_elab.py" "$ROOT/$SRC_DIR/$PRJ_DIR/$PRJ.xpr" "$work" "$TOP" "$bin"

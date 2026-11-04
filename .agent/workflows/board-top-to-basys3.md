@@ -28,8 +28,10 @@ Steps for the patched copy:
    merge keyboard, JXADC (active low) and buttons into the core's input vector; debounce
    only where required.
 6. DIPs on spare switches (`DEFAULT xor sw`), constants named after the setting.
-7. Video: sw13 selects 31 kHz / 15 kHz; scandoubler where the core has no 31 kHz path.
-8. Audio: PWM accumulator to PmodAMP2 AIN; GAIN = not sw14, SHUTD = not sw15.
+7. Video: sw13 selects 31 kHz / 15 kHz; scandoubler where the core has no 31 kHz path;
+   sw14 up = scanlines (50 %) where the scandoubler supports them.
+8. Audio: PWM accumulator to PmodAMP2 AIN; GAIN = '1' (low gain), SHUTD = not sw15.
+   Switch scheme: `.agent/rules/30-hdl-conventions.md`.
 9. Remove board-only outputs (7-segment, LEDs, unused GPIO).
 10. Comments per `.agent/rules/30-hdl-conventions.md`; collapse repeated blank lines.
 11. `make diffs`; check that the patch applied to a normalized board top reproduces the

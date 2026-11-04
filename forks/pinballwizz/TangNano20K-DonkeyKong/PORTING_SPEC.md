@@ -2,7 +2,7 @@
 
 Status (2026-11-03): stage 1 (direct port) built and running on hardware, re-authored
 sample ROM and multi-channel sample player in the core (both builds), `make check` and
-`make gowin` passed, committed (`9b5556f`) and pushed to the fork
+`make gowin` passed, committed (`794fc59`) and pushed to the fork
 `red-bote/TangNano20K-DonkeyKong`. Next: stage 2 clock enables, sound CPU decay,
 low-pass filter, sound switches, DKJr mixer (section 4).
 
@@ -528,8 +528,10 @@ scanlines in 4 levels.
   two palette PROMs, not a loss of red (netlist encrypted in the Gowin Education
   edition, no Tang hardware: not confirmed).
 - Tooling 2026-11-03: `check.sh` and `gowin.sh` skip directories in the file list (the
-  fork commit `9b5556f` contains a nested clone of the fork as a gitlink at
-  `TangNano20K-DonkeyKong/`, to be removed by the user).
+  fork commit `9b5556f` contained a nested clone of the fork as a gitlink at
+  `TangNano20K-DonkeyKong/`). The user removed it from the fork history on 2026-11-04
+  (`9b5556f`, `f5d5d31` rewritten as `794fc59`, `688b4e2`, final tree identical). The
+  directory skip stays in the tools.
 
 ### Clock enables (stage 2): maybe/todo
 
@@ -655,19 +657,20 @@ later (2026-11-03).
 
 ## 5. Status
 
-| Date       | Step                         | Result                       |
-|------------|------------------------------|------------------------------|
-| 2026-11-02 | upstream survey, spec draft  | decisions in section 3       |
-| 2026-11-02 | `machine.conf`               | written                      |
-| 2026-11-02 | stage 1 sources, patches     | elaboration ok, check passed |
-| 2026-11-02 | build 1 (user)               | synth error, fixed           |
-| 2026-11-02 | sound analysis (2a)          | decisions in 2a              |
-| 2026-11-02 | 3-channel player (2b)        | sim ok, check passed         |
-| 2026-11-03 | build (user), `dkong_wav3`   | timing met, looks good       |
-| 2026-11-03 | gaz68 player (2f)            | sim ok, check passed         |
-| 2026-11-03 | sample ROM (2g), docs        | sim ok, check passed         |
-| 2026-11-03 | `make gowin` (agent)         | passed after `proms/snd` fix |
-| 2026-11-03 | player into core (2h)        | gowin passed, check passed   |
-| 2026-11-03 | commit `9b5556f` (user)      | one commit, pushed to fork   |
-| 2026-11-03 | sound options, scanlines (2i)| gowin passed, check passed   |
-| 2026-11-03 | build 13:42 (user), hardware | verified good (user)         |
+| Date       | Step                          | Result                               |
+|------------|-------------------------------|--------------------------------------|
+| 2026-11-02 | upstream survey, spec draft   | decisions in section 3               |
+| 2026-11-02 | `machine.conf`                | written                              |
+| 2026-11-02 | stage 1 sources, patches      | elaboration ok, check passed         |
+| 2026-11-02 | build 1 (user)                | synth error, fixed                   |
+| 2026-11-02 | sound analysis (2a)           | decisions in 2a                      |
+| 2026-11-02 | 3-channel player (2b)         | sim ok, check passed                 |
+| 2026-11-03 | build (user), `dkong_wav3`    | timing met, looks good               |
+| 2026-11-03 | gaz68 player (2f)             | sim ok, check passed                 |
+| 2026-11-03 | sample ROM (2g), docs         | sim ok, check passed                 |
+| 2026-11-03 | `make gowin` (agent)          | passed after `proms/snd` fix         |
+| 2026-11-03 | player into core (2h)         | gowin passed, check passed           |
+| 2026-11-03 | commit `9b5556f` (user)       | one commit, pushed to fork           |
+| 2026-11-03 | sound options, scanlines (2i) | gowin passed, check passed           |
+| 2026-11-03 | build 13:42 (user), hardware  | verified good (user)                 |
+| 2026-11-04 | history rewrite (user)        | gitlink purged: `794fc59`, `688b4e2` |

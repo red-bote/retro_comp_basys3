@@ -6,10 +6,24 @@
 |---|---|---|
 | Keyboard | onboard USB-HID host (PS/2 emulation) | `io_ps2_keyboard` scancodes decoded in the wrapper |
 | Joystick | Pmod JXADC pins 1/2/3/4/7 = right/left/down/up/fire | wrapper port `JXADC(4 downto 0)`, active low, XDC pull-ups; a machine without a direction may use that pin for a button |
-| Audio | PmodAMP2 on Pmod JA pins 1/2/4 = AIN/GAIN/SHUTD | PWM from the wrapper; sw14 up = gain active, sw15 up = shut down |
-| Video | onboard VGA | sw13 down 31 kHz, up 15 kHz TV |
+| Audio | PmodAMP2 on Pmod JA pins 1/2/4 = AIN/GAIN/SHUTD | PWM from the wrapper; sw15 up = audio off (SHUTD); GAIN fixed at low gain (pin high) |
+| Video | onboard VGA | sw13 down 31 kHz, up 15 kHz TV; sw14 up = scanlines (31 kHz only) |
 | Buttons | btnC reset, btnU/btnD coin, btnL start 1, btnR start 2 | |
-| DIP switches | spare slide switches (sw0-sw12) | `dip <= DEFAULT xor sw`: switch down = upstream default; whole settings only |
+| DIP switches | slide switches from sw0 upward | `dip <= DEFAULT xor sw`: switch down = upstream default; whole settings only |
+| Machine options | slide switches from sw12 downward | e.g. sound options; switch down = default |
+
+## Slide switch scheme (revised 2026-11-04)
+
+| Switch | Down          | Up                                                  |
+|--------|---------------|-----------------------------------------------------|
+| sw15   | audio on      | audio off                                           |
+| sw14   | scanlines off | alternate lines at 50 % brightness, 31 kHz only     |
+| sw13   | 31 kHz VGA    | 15 kHz RGB                                          |
+| sw12   |               | machine-specific options, counting down from sw12   |
+| sw0    |               | DIP settings, counting up from sw0                  |
+
+- Replaces sw14 = PmodAMP2 gain (user, 2026-11-04). First port on the new scheme:
+  pinballwizz/TangNano9K-Pacman. Existing ports are converted separately.
 
 ## Inputs
 
@@ -22,7 +36,7 @@
   keypad 8/2/4/6 alias the arrows. Toggles flip on press and ignore typematic repeat.
 - PS/2, JXADC and buttons pass through 2-FF synchronizers (`*_meta`, `*_s`, `ASYNC_REG`)
   on the clock the core samples with. Slide switches are not synchronized (static
-  settings; sw14/sw15 drive pins directly).
+  settings; sw15 drives SHUTD directly).
 - Debounce only after an observed fault or for a core that edge-detects an input at full
   clock rate (example: Galaga fire, 14 ms).
 - Joystick direction+fire combos only with the user's approval per machine.

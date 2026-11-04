@@ -37,4 +37,4 @@ Model: the published machine repositories (`contrib/SPEC.md` in each). Rules:
 11. **Docs.** README per `.agent/rules/20-doc-partitioning.md`.
 12. **User.** `make bitstream`, `make load`, hardware test: picture on both monitors,
     sw13, every key, each JXADC pin, all buttons, coin on press, reset, each DIP, audio,
-    sw14/sw15.
+    sw14 scanlines, sw15 audio off, machine options from sw12 down.

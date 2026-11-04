@@ -48,7 +48,8 @@
 --   coin          5<, 6>                        btnU, btnD
 --   start1/2      1, 2                          btnL, btnR
 --   reset                                       btnC
---  Switches: sw15 audio off, sw14 gain, sw13 15 kHz RGB<, swNN function>
+--  Switches: sw15 audio off, sw14 scanlines, sw13 15 kHz RGB<, sw12 down: options>,
+--   <sw0 up: DIP>
 --  Clock: 1 MMCM, <f> MHz from 100 MHz<, single clock domain>
 --
 -- DIP switches and other details: see <file>

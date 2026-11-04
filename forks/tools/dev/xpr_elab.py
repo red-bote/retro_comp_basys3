@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+# Compile the sources of a Vivado .xpr with xvlog/xvhdl (VHDL in several passes, so the
+# file order does not matter) and elaborate the top with xelab. A quick check for errors
+# Vivado elaboration reports (e.g. constructs Gowin accepts) without a synthesis run.
+# Writes only to <workdir>.
+#
+# Usage: xpr_elab.py <xpr> <workdir> <top> [<vivado bin dir>]
+import os
+import re
+import subprocess
+import sys
+
+xpr, work, top = sys.argv[1:4]
+V = (sys.argv[4] if len(sys.argv) > 4 else "/tools/Xilinx/Vivado/2020.2/bin").rstrip("/") + "/"
+ppr = os.path.dirname(os.path.abspath(xpr))
+name = os.path.splitext(os.path.basename(xpr))[0]
+psrc = os.path.join(ppr, name + ".srcs")
+files = []
+for p in re.findall(r'<File Path="([^"]+)"', open(xpr).read()):
+    p = p.replace("$PPRDIR", ppr).replace("$PSRCDIR", psrc)
+    if p.endswith((".vhd", ".v", ".sv")) and not os.path.basename(p).endswith("_tb.vhd"):
+        files.append(os.path.normpath(p))
+os.makedirs(work, exist_ok=True)
+os.chdir(work)
+missing = [f for f in files if not os.path.exists(f)]
+for f in missing:
+    print("missing:", f)
+ver = [f for f in files if f.endswith((".v", ".sv")) and f not in missing]
+vhd = [f for f in files if f.endswith(".vhd") and f not in missing]
+status = 1 if missing else 0
+if ver:
+    r = subprocess.run([V + "xvlog", "--relax", "-sv"] + ver, capture_output=True, text=True)
+    errs = [l for l in r.stdout.splitlines() if l.startswith("ERROR")]
+    for e in errs:
+        print(e)
+    status |= bool(errs)
+pending = vhd[:]
+failed = []
+for _ in range(8):
+    failed = []
+    for f in pending:
+        r = subprocess.run([V + "xvhdl", "--2008", "--relax", f], capture_output=True, text=True)
+        if "ERROR" in r.stdout:
+            failed.append((f, [l for l in r.stdout.splitlines() if l.startswith("ERROR")][:2]))
+    if len(failed) == len(pending):
+        break
+    pending = [f for f, _ in failed]
+    if not pending:
+        break
+for f, e in failed:
+    print("xvhdl failed:", f, e)
+    status = 1
+subprocess.run([V + "xvlog", V + "../data/verilog/src/glbl.v"], capture_output=True)
+r = subprocess.run([V + "xelab", "-debug", "off", "--relax", top, "-L", "unisims_ver", "-L",
+                    "unisim", "work.glbl"], capture_output=True, text=True)
+built = False
+for l in r.stdout.splitlines():
+    if l.startswith(("ERROR", "WARNING", "Built")):
+        print(l)
+    built |= l.startswith("Built")
+print("elab: %s" % ("passed" if built and not status else "failed"))
+sys.exit(0 if built and not status else 1)

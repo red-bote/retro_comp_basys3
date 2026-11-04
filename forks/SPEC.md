@@ -102,6 +102,7 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 | `corepatch` | `FILE="<paths>" TOPIC=<name>`: write `$META/patches/<name>.patch` |
 | `gowin`     | build the original Gowin project of `FORK` in `/tmp`              |
 | `metrics`   | append the last Vivado build's figures to `$META/metrics.csv`     |
+| `elab`      | compile and elaborate the Basys 3 project in `/tmp`, no synthesis |
 
 - `gowin` copies the fork's non-ignored files and all PROM VHDL under `<SRC_DIR>/proms/`,
   subdirectories included (DK: `proms/snd/`, 2026-11-03).
