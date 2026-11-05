@@ -4,8 +4,8 @@
 # (normalize_file.sh: line endings to LF, tabs kept). Every
 # other upstream file, including the board top <BOARD_TOP> (project.sh and diffs.sh
 # normalize a temporary copy of it), is left as shipped, so the published tree differs
-# from the zip only where the port changes it. File names containing spaces are
-# renamed in the whole tree, spaces to '_' (a collision is an error). Idempotent.
+# from the zip only where the port changes it. File names are kept as shipped (a patch
+# target with a space in its name is an error: patch paths cannot hold one). Idempotent.
 #
 # Usage: normalize.sh [<dir>]   (default: $FORK/<SRC_DIR>)
 
@@ -16,20 +16,14 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 dir="${1:-$ROOT/$SRC_DIR}"
 
 fail=0
-while IFS= read -r -d '' f; do
-    new="$(dirname "$f")/$(basename "$f" | tr ' ' '_')"
-    if [ -e "$new" ]; then
-        echo "error: cannot rename '$f': $new exists" >&2
-        fail=1
-        continue
-    fi
-    mv "$f" "$new"
-    echo "renamed: $f -> $new"
-done < <(find "$dir" -type f -name '* *' -print0)
-
 # Files the patches modify, as paths below <SRC_DIR>/ (creation patches have no
 # 'a/' side and are skipped).
 while IFS= read -r rel; do
+    case "$rel" in *' '*)
+        echo "error: patch target with a space in its name: $rel" >&2
+        fail=1
+        continue ;;
+    esac
     f="$dir/$rel"
     [ -f "$f" ] || continue
     "$HERE/normalize_file.sh" "$f" || fail=1
