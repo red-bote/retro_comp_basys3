@@ -104,6 +104,57 @@ Same structure as the Pac-Man port (its spec, sections 3a and 3b), files adapted
   (logic 2464, registers 798, BSRAM 22/26).
 - Hardware (user, 2026-11-04): sprite fix works.
 
+## 3c. 640x480 VGA output (2026-11-04)
+
+Same change as Pac-Man (its spec, section 3d), applied from the Pac-Man fork commit
+`a6a1c6a` with names adapted:
+
+- `machine.conf`: `CLK_MHZ=24.571`, `CLK2_MHZ=25.595`, MMCM 7 / 43 / 25 / 24,
+  `DERIVED=src/scandoubler_new.v:scandoubler_vga.v`.
+- Core patch `mspacman_native_timing` (`O_HSYNC_NAT`, `O_VSYNC_NAT`).
+- `scandoubler_vga.v` from the same patch as Pac-Man: this `scandoubler_new.v` equals
+  the Pac-Man copy apart from line endings, the generated file is byte-identical, so
+  the Pac-Man test bench result holds.
+- Top, XDC (clock groups), `.xpr`, `LICENSE`, README as Pac-Man. Coin and start keep
+  this core's inverted connection.
+- Checks: `make elab`, `make check` passed. `make gowin` 0 errors, logic 2464,
+  registers 798, BSRAM 22/26 (unchanged). Vivado build: LUTs 1643, registers 676, block
+  RAM 11.5 tiles, WNS +25.161 / +34.146 ns, WHS +0.059 / +0.193 ns. Pending: Dell test.
+
+## 3t. Test switch (2026-11-05)
+
+- Request (user, 2026-11-05): reach the board's test screens for monitor tests (Dell
+  1907FP and LG FLATRON L2000CP, sw12 up and down).
+- Core patch `mspacman_test_switch`: PACMAN input `I_TEST_L` (IN1 bit 4, the board's test
+  switch, active low), default `'1'` as the constant it replaces. Tang top unchanged.
+- Basys 3 top: service mode on sw11 first, moved to sw12 (`I_TEST_L => not sw(12)`)
+  once the core scandoubler output was removed (below). README IO table updated.
+- Checks: `make elab`, `make check` passed, `make gowin` 0 errors.
+- Which test screens the program shows (self-test, settings, crosshatch grid) and how
+  to step through them: to be found on hardware.
+
+Monitor tests (user, 2026-11-05), all three ports (Pac-Man, Ms. Pac-Man, Pac-Man Plus):
+
+| Monitor            | sw12 down (640x480) | sw12 up (core scandoubler)         |
+|--------------------|---------------------|------------------------------------|
+| Dell 1907FP        | syncs correctly     | auto adjust, rightmost column lost |
+| LG FLATRON L2000CP | syncs correctly     | does not sync correctly            |
+
+Test switch (3t): the crosshatch grid shows for about one second only (user).
+
+Decisions (user, 2026-11-05):
+
+- Core scandoubler output (sw12 up) removed from the Basys 3 top: 640x480 is the only
+  31 kHz output. The core still drives its scandoubler outputs (Tang build), the top
+  leaves them open (`O_VIDEO_*`, `O_HSYNC`, `O_VSYNC`). The 15 kHz output (sw13 up)
+  stays, registered on the system clock as before.
+- Test switch kept despite the short grid (self-test, settings), moved to sw12 (first
+  machine option).
+- Checks: `make elab`, `make check` passed. Vivado build (user, 2026-11-05):
+  LUTs 1589, registers 610, block RAM 10.5 tiles, WNS +23.853 / +34.237 ns,
+  WHS +0.093 / +0.122 ns (system / VGA clock). The core scan doubler is gone from the
+  build (block RAM back to the base port figure). Hardware: works (user).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -115,6 +166,11 @@ Same structure as the Pac-Man port (its spec, sections 3a and 3b), files adapted
 | 2026-11-04 | sprite read enable (3b)      | elab, check, gowin passed    |
 | 2026-11-04 | sprite fix (user)            | works on hardware            |
 | 2026-11-04 | READMEs (docs)               | check passed                 |
+| 2026-11-04 | 640x480 VGA output (3c)      | elab, check, gowin ok        |
+| 2026-11-05 | test switch (3t)             | elab, check, gowin ok        |
+| 2026-11-05 | monitor tests (user)         | 640x480 ok on both monitors  |
+| 2026-11-05 | sw12 path removed, test sw12 | elab, check passed           |
+| 2026-11-05 | Vivado builds (user)         | work, figures in metrics.csv |
 
 Docs (2026-11-04): `basys3/README.md` (patch `*_basys3_readme`) and a Basys 3 section
 in the upstream `README.md` (patch `readme_basys3_section`), same layout for the three
