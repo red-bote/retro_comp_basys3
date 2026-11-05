@@ -1,5 +1,5 @@
-# PACMAN outputs for the Basys 3 640x480 output stage: O_HSYNC_NAT, O_VSYNC_NAT (native
-# syncs of O_R, O_G, O_B, active high). The Tang Nano 9K top leaves them unconnected.
+# PACMAN outputs O_HSYNC_NAT, O_VSYNC_NAT: the native 15 kHz syncs (active high) for
+# the Basys 3 VGA output. Not connected in the Tang Nano 9K top.
 --- a/TangNano9k-Pacman/src/pacman.vhd
 +++ b/TangNano9k-Pacman/src/pacman.vhd
 @@ -88,7 +88,10 @@

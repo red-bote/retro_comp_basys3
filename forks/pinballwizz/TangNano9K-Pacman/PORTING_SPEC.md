@@ -248,6 +248,40 @@ Rework as a derived MiST scandoubler (user, 2026-11-04):
   clock WNS +23.831 ns / WHS +0.057 ns, VGA clock WNS +33.993 ns / WHS +0.056 ns.
 - Hardware (user, 2026-11-04): works on the Dell 1907FP, no auto adjust.
 
+## 3t. Test switch (2026-11-05)
+
+- Request (user, 2026-11-05): reach the board's test screens for monitor tests (Dell
+  1907FP and LG FLATRON L2000CP, sw12 up and down).
+- Core patch `pacman_test_switch`: PACMAN input `I_TEST_L` (IN1 bit 4, the board's test
+  switch, active low), default `'1'` as the constant it replaces. Tang top unchanged.
+- Basys 3 top: service mode on sw11 first, moved to sw12 (`I_TEST_L => not sw(12)`)
+  once the core scandoubler output was removed (below). README IO table updated.
+- Checks: `make elab`, `make check` passed, `make gowin` 0 errors.
+- Which test screens the program shows (self-test, settings, crosshatch grid) and how
+  to step through them: to be found on hardware.
+
+Monitor tests (user, 2026-11-05), all three ports (Pac-Man, Ms. Pac-Man, Pac-Man Plus):
+
+| Monitor            | sw12 down (640x480) | sw12 up (core scandoubler)         |
+|--------------------|---------------------|------------------------------------|
+| Dell 1907FP        | syncs correctly     | auto adjust, rightmost column lost |
+| LG FLATRON L2000CP | syncs correctly     | does not sync correctly            |
+
+Test switch (3t): the crosshatch grid shows for about one second only (user).
+
+Decisions (user, 2026-11-05):
+
+- Core scandoubler output (sw12 up) removed from the Basys 3 top: 640x480 is the only
+  31 kHz output. The core still drives its scandoubler outputs (Tang build), the top
+  leaves them open (`O_VIDEO_*`, `O_HSYNC`, `O_VSYNC`). The 15 kHz output (sw13 up)
+  stays, registered on the system clock as before.
+- Test switch kept despite the short grid (self-test, settings), moved to sw12 (first
+  machine option).
+- Checks: `make elab`, `make check` passed. Vivado build (user, 2026-11-05):
+  LUTs 1559, registers 600, block RAM 8.5 tiles, WNS +25.096 / +33.928 ns,
+  WHS +0.058 / +0.160 ns (system / VGA clock). The core scan doubler is gone from the
+  build (block RAM back to the base port figure). Hardware: works (user).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -263,6 +297,10 @@ Rework as a derived MiST scandoubler (user, 2026-11-04):
 | 2026-11-04 | 640x480 output (user)        | works on Dell 1907FP         |
 | 2026-11-04 | derived MiST scandoubler     | tb, elab, check, gowin ok    |
 | 2026-11-04 | derived scandoubler (user)   | works on Dell 1907FP         |
+| 2026-11-05 | test switch (3t)             | elab, check, gowin ok        |
+| 2026-11-05 | monitor tests (user)         | 640x480 ok on both monitors  |
+| 2026-11-05 | sw12 path removed, test sw12 | elab, check passed           |
+| 2026-11-05 | Vivado builds (user)         | work, figures in metrics.csv |
 
 Note: `CLK_MHZ=24.576` in `machine.conf` (as DK/DKJr). The Tang top feeds `CLK_24MHz`
 from an rPLL (27 MHz input), exact frequency to be checked against the core's 6.144 MHz
