@@ -30,11 +30,11 @@ Model: the published machine repositories (`contrib/SPEC.md` in each). Rules:
 8. **Third-party HDL.** Pristine file in `contrib/third_party/<party>/` (e.g. MiST
    scandoubler for cores with 15 kHz output only).
 9. **Project.** `make patch project`; derive the wrapper (`board-top-to-basys3`); edit the
-   XDC (uncomment and rename template lines; JXADC pull-ups); add sources and the top to
+   XDC (uncomment and rename template lines; JA pull-ups); add sources and the top to
    the `.xpr` (`xpr-dependency-closure`); `make diffs`.
 10. **Roms and check.** `make roms` (`romset-forensics` if files are missing);
     `make check`.
 11. **Docs.** README per `.agent/rules/20-doc-partitioning.md`.
 12. **User.** `make bitstream`, `make load`, hardware test: picture on both monitors,
-    sw13, every key, each JXADC pin, all buttons, coin on press, reset, each DIP, audio,
+    sw13, every key, each JA pin, all buttons, coin on press, reset, each DIP, audio,
     sw14 scanlines, sw15 audio off, machine options from sw12 down.

@@ -172,9 +172,10 @@ Vivado unchanged.
 - Slide switches are not synchronized: sw14/sw15 drive the PmodAMP2 pins directly (no
   clocked logic); sw13 and the DIP switches are static settings, changed with the game
   idle.
-- Pmod headers: Atari joystick on JXADC pins 1/2/3/4/7 = right/left/down/up/fire
-  (wrapper port `JXADC(4 downto 0)`, active low, XDC pull-ups); PmodAMP2 on JA pins
-  1/2/4 = AIN/GAIN/SHUTD. A game without a direction uses that pin for an extra button.
+- Pmod headers: Atari joystick on JA pins 1/2/3/4/7 = right/left/down/up/fire
+  (wrapper port `JA(4 downto 0)`, active low, XDC pull-ups). PmodAMP2 on JXADC pins
+  1/2/4 = AIN/GAIN/SHUTD. Ports not yet migrated: joystick on JXADC, PmodAMP2 on JA.
+  A game without a direction uses that pin for an extra button.
 - PmodAMP2: sw15 up = audio disabled (`O_PMODAMP2_SHUTD <= not sw(15)`, SHUTD active
   low); sw14 up = gain active (`O_PMODAMP2_GAIN <= not sw(14)`, GAIN active low).
 - Roms, generated PROM VHDL and bitstreams are never committed or distributed.

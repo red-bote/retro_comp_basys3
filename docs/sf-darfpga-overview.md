@@ -41,8 +41,8 @@ The wrapper encapsulates:
 - Clock generation via Vivado `clk_wiz_0` (100 MHz board oscillator input to machine
   target MHz).
 - Reset synchronization (held in reset until the MMCM asserts `locked`).
-- MAME key scancode decoding merged with JXADC joystick and pushbutton inputs.
-- PWM delta-sigma audio accumulator driving PmodAMP2 on JA.
+- MAME key scancode decoding merged with joystick (Pmod JA) and pushbutton inputs.
+- PWM delta-sigma audio accumulator driving PmodAMP2 (Pmod JXADC).
 - Video output routing (native 31 kHz core output or MiST scandoubler).
 
 ## 3. Machine Implementations Status and Resources

@@ -43,7 +43,7 @@ Digilent Basys 3 specification (AMD Artix-7 `xc7a35tcpg236-1`):
 | Clocking | 100 MHz oscillator; MMCM / PLL | One MMCM output per machine; clock enables |
 | Video | VGA, 4 bits per color (12-bit RGB) | 31 kHz progressive VGA; 15 kHz TV option |
 | Keyboard | USB-HID host (PIC24 MCU presenting PS/2) | MAME scancode decoding in wrapper |
-| Pmods | JA, JB, JC, JXADC (12-pin headers) | JXADC joystick dongle, JA PmodAMP2 audio |
+| Pmods | JA, JB, JC, JXADC (12-pin headers) | JA joystick dongle, JXADC PmodAMP2 audio (ports not yet migrated: JXADC joystick, JA audio) |
 | User IO | 16 slide switches, 5 buttons, 16 LEDs | Switches and buttons for controls and DIPs |
 | Configuration | USB-JTAG; 32 Mbit Quad-SPI flash | SRAM loading (`make load`) or Quad-SPI boot |
 
@@ -58,9 +58,9 @@ Development prerequisites:
 | Peripheral | Board Connection | Interface Details |
 |---|---|---|
 | Video | Onboard VGA connector | 31 kHz progressive VGA (scandoubler or native core path). Slide switch sw13 selects 15 kHz TV output (composite sync on HS), sw14 scanlines (revised scheme) |
-| Audio | Digilent PmodAMP2 on Pmod JA | Single-bit first-order delta-sigma PWM on JA1 (`AIN`). Slide switch sw15 selects shutdown (`SHUTD`), `GAIN` fixed at low gain (revised scheme, older ports: sw14 gain) |
+| Audio | Digilent PmodAMP2 on Pmod JXADC | Single-bit first-order delta-sigma PWM on JXADC1 (`AIN`). Slide switch sw15 selects shutdown (`SHUTD`), `GAIN` fixed at low gain (revised scheme, older ports: sw14 gain) |
 | Keyboard | USB-HID port (PS/2 emulation) | Decoded in wrapper using standard MAME keys (arrows, Left Ctrl button 1, Left Alt button 2, Space button 3, 1/2 start, 5/6 coin; E0 prefix ignored) |
-| Joystick | Pmod JXADC header | Custom Pmod-to-Atari DB9 adapter (pins 1/2/3/4/7 = right/left/down/up/fire, active low, internal FPGA pull-ups; CX40 compatible) |
+| Joystick | Pmod JA header | Custom Pmod-to-Atari DB9 adapter (pins 1/2/3/4/7 = right/left/down/up/fire, active low, internal FPGA pull-ups; CX40 compatible) |
 | Buttons | Pushbuttons btnC, btnU, btnD, btnL, btnR | btnC = reset (and MMCM lock hold); btnU/btnD = coin; btnL = start 1; btnR = start 2 |
 | DIP Switches | Slide switches sw0 to sw12 | `dip <= DEFAULT xor sw` (switch down = upstream default); mapped to machine DIP settings |
 
@@ -102,7 +102,7 @@ upstream zip (URL + SHA-256)
 ## 6. Engineering Best Practices and Lessons Learned
 
 ### 6.1 Discrete Input Conditioning
-- Asynchronous inputs (PS/2 clock and data, JXADC joystick pins, pushbuttons) pass
+- Asynchronous inputs (PS/2 clock and data, JA joystick pins, pushbuttons) pass
   through 2-FF synchronizers (`*_meta`, `*_s` with `ASYNC_REG`) clocked by the system
   domain to prevent metastability.
 - Slide switches represent static configuration (DIP settings, audio mute/gain, video

@@ -23,7 +23,7 @@ It also tracks the meta scripting for forks of git-hosted upstreams (`forks/`: d
 - **No shell here-docs for Tcl/VHDL/Verilog/XDC/shell** - Vivado logic in tracked `.tcl` (parameterized with `-tclargs`); edit HDL directly and record as patches.
 - **Patches are provenance**: upstream fixes in `contrib/patches/`, Basys3 top/XDC/xpr in `contrib/basys3/`. Edit tracked result, run `make diffs`, commit both.
 - **Clocks**: one MMCM domain from 100MHz; use clock enables, not extra clocks. MMCM VCO 600-1200MHz; prefer integer ratios; match original clock (MAME `XTAL`/schematics).
-- **Inputs**: 2-FF sync (`*_meta/*_s`, `ASYNC_REG`) for async (PS/2, JXADC, buttons); switches static. PS/2 decoder ignores E0 prefix, handles F0 release.
+- **Inputs**: 2-FF sync (`*_meta/*_s`, `ASYNC_REG`) for async (PS/2, JA joystick, buttons); switches static. PS/2 decoder ignores E0 prefix, handles F0 release.
 - **Timing**: aim for no negative WNS/WHS. Avoid DSP48 for small counters/muls (`(* use_dsp="no" *)` where helpful).
 - **Files**: `Makefile`, `.gitignore`, `LICENSE`, `contrib/SPEC.md`, `contrib/tools/`, `contrib/third_party/digilent/` must stay byte-identical across machine repos.
 - **Forks** (git-hosted upstreams, e.g. pinballwizz): the fork carries only the user

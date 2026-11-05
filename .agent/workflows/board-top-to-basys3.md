@@ -21,11 +21,11 @@ Steps for the patched copy:
    date line, source top credit, license notice). Drop board-tool notes (Quartus
    constraints, device configuration).
 3. Entity: rename to `<TOP>`; ports `clk`, `btnC/U/D/L/R`, `sw(15 downto 0)`, VGA,
-   `ps2_clk`/`ps2_dat`, `JXADC(4 downto 0)`, PmodAMP2 pins.
+   `ps2_clk`/`ps2_dat`, `JA(4 downto 0)` (joystick), `JXADC(3 downto 0)` (PmodAMP2).
 4. Clock: replace the vendor PLL with `clk_wiz_0` (100 MHz in, `CLK_MHZ` out); reset =
    btnC or not `locked`.
 5. Inputs: 2-FF synchronizers; MAME-key decoder replacing the source keyboard module;
-   merge keyboard, JXADC (active low) and buttons into the core's input vector; debounce
+   merge keyboard, JA (active low) and buttons into the core's input vector; debounce
    only where required.
 6. DIPs on spare switches (`DEFAULT xor sw`), constants named after the setting.
 7. Video: sw13 selects 31 kHz / 15 kHz; scandoubler where the core has no 31 kHz path;

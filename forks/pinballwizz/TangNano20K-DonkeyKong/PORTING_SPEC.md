@@ -661,6 +661,8 @@ later (2026-11-03).
    and scanlines (2i, in the core). Clock enables: maybe/todo (2i).
 9. Pending: Basys 3 build and listening test (gaz68 player, re-authored ROM), resource
    table in `basys3/README.md`, `make metrics`, `make gowin`, Tang test, commits.
+10. Todo (user, 2026-11-05): drop the "Resource use" section from `basys3/README.md`
+   next time this fork is worked on. Build figures are tracked in `metrics.csv` only.
 
 ## 5. Status
 

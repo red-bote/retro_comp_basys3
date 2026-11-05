@@ -573,6 +573,8 @@ Synthesis warnings of note (upstream core, no change; review if hardware test fa
    One-channel player switch dropped (user, 2026-11-04): `snd_opt <= sw(10) & sw(11) &
    '0'`, always the four-channel player, sw12 reserved. Wrapper tie-off only, the core
    keeps the option (`I_SND_OPT(0)`, Tang default unchanged).
+7. Todo (user, 2026-11-05): drop the "Resource use" section from `basys3/README.md`
+   next time this fork is worked on. Build figures are tracked in `metrics.csv` only.
 
 ## 6. Status
 

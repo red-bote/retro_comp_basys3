@@ -24,9 +24,11 @@ firmware policies, and engineering best practices are documented in
 - Target IO:
   - Video: Onboard VGA (4 bits per color).
   - Keyboard: USB-HID host (PIC24 presenting PS/2 protocol).
-  - Joystick: Pmod JXADC (custom Atari DB9 dongle, active low, internal pull-ups).
-  - Audio: Digilent PmodAMP2 on Pmod JA (single-bit delta-sigma PWM).
-  - Controls: btnC reset, btnU/D coin, btnL/R start, switches sw0-sw12 for DIPs.
+  - Joystick: Pmod JA (custom Atari DB9 dongle, active low, internal pull-ups).
+  - Audio: Digilent PmodAMP2 on Pmod JXADC (single-bit delta-sigma PWM).
+  - Controls: btnC reset, btnU/D coin, btnL/R start, switches from sw0 for DIPs, machine
+    options down from sw12, sw13-sw15 video and audio
+    (`.agent/rules/30-hdl-conventions.md`).
 
 ## 3. Porting Analysis Checklist
 
