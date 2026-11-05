@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-11-05T10:47:10,a586841+,2020.2,67,9,20,36,15,1545,610,51,8.5,0,23.391,0.023,64,19,640x480 VGA (scandoubler_vga; 2nd MMCM clock); test switch sw12; core scan doubler output removed
