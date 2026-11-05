@@ -154,8 +154,8 @@ Method as DKJr PORTING_SPEC 2.7. Script: agent scratchpad `dkcorr.py`, `dkwalk.p
   counter modulo 7. Triggers 6H[2:0], 2-FF synchronized. Edge history: 1 to 0, then
   0 to 1 (MAME), back to 1 to 0 on 2026-11-03 (user decision, 0 to 1 TBD, see 2e).
   Output: sum of the signed channels.
-- Schematic check (2026-11-03, `red-bote/donkey-kong-fpga/doc/donkey-kong-tkg4-13.pdf`,
-  TKG4-13 CPU board, agent reading of the scan):
+- Schematic check (2026-11-03, TKG4-13 CPU board schematic, agent reading of the
+  scan):
   - Page 2: 6H LS259 outputs Q0-Q5 each pass an LS04 inverter (6J). `CLR` (pin 15) is
     on the reset line shared with 5H and 3D (outputs 0 after reset).
   - Page 3, rows F-H, columns 10-15: three LS05 open-collector inverters (6L, pins
@@ -171,11 +171,11 @@ Method as DKJr PORTING_SPEC 2.7. Script: agent scratchpad `dkcorr.py`, `dkwalk.p
     reset (Q held 0 by `CLR`, a falling LS05 output is clamped). The power-on start
     reproduces the gaz68 ports, not a documented board behaviour (power-up transients
     of the LS05 outputs and pull-ups not analysed).
-- Power-on start (2026-11-03, user decision): walk, jump and stomp start once after
-  reset (`por_start`), as the gaz68 player in red-bote/donkey-kong-fpga and the DKJr
-  ports, whose edge detectors (`W_DMA_TRIG` reset 0, input `~6H`) see the cleared
-  latch as an edge. The game program requests no sound at reset (`0x011B`). Walk at
-  power-on uses rotation entry 0 (slot 1). Applies also to btnC reset.
+- Power-on start (2026-11-03, user decision): walk, jump and stomp start once after reset
+  (`por_start`), as the gaz68 MiSTer core player and the DKJr port, whose edge detectors
+  (`W_DMA_TRIG` reset 0, input `~6H`) see the cleared latch as an edge. The game program
+  requests no sound at reset (`0x011B`). Walk at power-on uses rotation entry 0 (slot 1).
+  Applies also to btnC reset.
 - Fix (2026-11-03): a trigger during the ROM reads of a sample tick skipped the first
   byte and output one stale sample. Triggers are now held (`pend`) until the reads are
   done (at most 12 clocks). Simulation: power-on start of all three channels, walk
@@ -264,10 +264,9 @@ Method as DKJr PORTING_SPEC 2.7. Script: agent scratchpad `dkcorr.py`, `dkwalk.p
 
 ### 2e. Known differences from the board (sound)
 
-Reference: TKG4-13 CPU board schematic (`red-bote/donkey-kong-fpga/doc/
-donkey-kong-tkg4-13.pdf`) and MAME `dkong2b_discrete` (2b, 2026-11-03). Current
-Basys 3 build: gaz68 player (`dkong_wav_gaz68.v`, 2f: samples, 1 to 0 trigger, walk,
-jump and stomp at every reset).
+Reference: TKG4-13 CPU board schematic and MAME `dkong2b_discrete` (2b, 2026-11-03).
+Current Basys 3 build: gaz68 player (`dkong_wav_gaz68.v`, 2f: samples, 1 to 0 trigger,
+walk, jump and stomp at every reset).
 
 | Item           | Board, MAME discrete     | Basys 3 build             |
 |----------------|--------------------------|---------------------------|
