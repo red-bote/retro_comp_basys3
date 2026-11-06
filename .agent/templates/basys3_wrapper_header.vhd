@@ -41,8 +41,8 @@
 --  Connections:
 --   VGA monitor, 31 kHz (<scandoubler>). 15 kHz RGB with sw13 up
 --   USB keyboard on the USB-HID host connector (MAME default keys)
---   Atari-type joystick on Pmod JXADC, pins <1/2/3/4/7> = <right/left/down/up/fire>
---   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
+--   Atari-type joystick on Pmod JA, pins <1/2/3/4/7> = <right/left/down/up/fire>
+--   PmodAMP2 with speaker on Pmod JXADC, pins 1/2/4
 --  Controls       keyboard       stick          button
 --   <function>    <keys>         <stick>        <button>
 --   coin          5<, 6>                        btnU, btnD
