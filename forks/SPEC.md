@@ -76,6 +76,7 @@ default branch is `Port-to-Basys-3` (`gh repo edit --default-branch`).
 | `TangNano9K-MsPacman`      | Ms. Pac-Man     | red-bote    | pinballwizz |
 | `TangNano9K-PacmanPlus`    | Pac-Man Plus    | red-bote    | pinballwizz |
 | `EBAZ4205-Mappy`           | Mappy           | red-bote    | pinballwizz |
+| `TangNano20K-MoonPatrol`   | Moon Patrol     | pinballwizz |             |
 
 Upstream root `README.md`: the link to the upstream board photo is removed in every fork
 (`patches/readme_no_photo.patch`, user, 2026-11-06). The photo file stays. TODO: a
@@ -210,7 +211,10 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   `ZIP_ROOT`), `BOARD_TOP`, `PART`, `CLK_MHZ` and the project keys. Optional keys:
   - `CLK2_MHZ`, `MMCM_D`, `MMCM_M`, `MMCM_O0`, `MMCM_O1`: a second MMCM output with
     fixed settings, for a video clock locked to the system clock. `clk_wiz.tcl` checks
-    the settings against both frequencies.
+    the settings against all requested frequencies.
+  - `CLK3_MHZ`, `MMCM_O2`, `CLK4_MHZ`, `MMCM_O3`: third and fourth MMCM outputs from the
+    same VCO (with `CLK2_MHZ`), for a core that needs several related clocks. Only the
+    first output (`CLK_MHZ`, CLKOUT0) takes a fractional divide.
   - `DERIVED="<upstream path>:<name> ..."`: a modified copy of an upstream file,
     generated as `sources_1/new/<name>` by `make project`, like the wrapper. Its patch
     `basys3/<upstream stem>_to_<name stem>.patch` is written by `make diffs`.

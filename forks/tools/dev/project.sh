@@ -73,11 +73,17 @@ third_party_imports | while read -r orig imp p; do
 done
 
 # machine.conf CLK2_MHZ (optional): second MMCM output with explicit settings
-# (MMCM_D, MMCM_M, MMCM_O0, MMCM_O1), see clk_wiz.tcl.
+# (MMCM_D, MMCM_M, MMCM_O0, MMCM_O1), CLK3_MHZ/MMCM_O2 and CLK4_MHZ/MMCM_O3 for a third
+# and fourth output, see clk_wiz.tcl.
 clk2_args=()
-[ -n "${CLK2_MHZ:-}" ] &&
+if [ -n "${CLK2_MHZ:-}" ]; then
     clk2_args=("$CLK2_MHZ" "${MMCM_D:?}" "${MMCM_M:?}" "${MMCM_O0:?}" "${MMCM_O1:?}")
-step "5/6 clk_wiz_0 ($CLK_MHZ MHz${CLK2_MHZ:+, $CLK2_MHZ MHz})"
+    [ -n "${CLK3_MHZ:-}" ] && clk2_args+=("$CLK3_MHZ" "${MMCM_O2:?}")
+    [ -n "${CLK4_MHZ:-}" ] && : "${CLK3_MHZ:?CLK4_MHZ needs CLK3_MHZ}" &&
+        clk2_args+=("$CLK4_MHZ" "${MMCM_O3:?}")
+fi
+clks="$CLK_MHZ${CLK2_MHZ:+, $CLK2_MHZ}${CLK3_MHZ:+, $CLK3_MHZ}${CLK4_MHZ:+, $CLK4_MHZ}"
+step "5/6 clk_wiz_0 ($clks MHz)"
 (cd "$work" && "$VIVADO" -mode batch -nolog -nojournal \
     -source "$T/clk_wiz.tcl" -tclargs "$work/clk_wiz" "$PART" "$CLK_MHZ" "${clk2_args[@]}")
 mkdir -p "$CLK_DIR"
