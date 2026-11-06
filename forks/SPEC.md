@@ -58,8 +58,28 @@ in those repositories).
 | `<user>/<repo>/third_party/`    | per-fork third-party HDL imports (if any)       |
 | `<user>/<repo>/dloads/`         | upstream archive cache (gitignored)             |
 
-`<user>/<repo>` is the GitHub owner and repository of the fork's `origin`
-(`pinballwizz/TangNano20K-DonkeyKongJr`).
+`<user>/<repo>` is the GitHub owner and repository of the upstream: the fork's
+`upstream` remote, else its `origin` (`pinballwizz/TangNano20K-DonkeyKongJr`).
+
+### 3.1 Forks
+
+Local clones in `pinballwiz/<repo>` beside this repository, branch `Port-to-Basys-3`,
+metadata in `forks/pinballwizz/<repo>/`. A fresh clone has `origin` = pinballwizz. After
+the GitHub fork, `origin` = red-bote and `upstream` = pinballwizz, and the fork's
+default branch is `Port-to-Basys-3` (`gh repo edit --default-branch`).
+
+| Repository                 | Machine         | origin      | upstream    |
+|----------------------------|-----------------|-------------|-------------|
+| `TangNano20K-DonkeyKong`   | Donkey Kong     | red-bote    | pinballwizz |
+| `TangNano20K-DonkeyKongJr` | Donkey Kong Jr. | red-bote    | pinballwizz |
+| `TangNano9K-Pacman`        | Pac-Man         | red-bote    | pinballwizz |
+| `TangNano9K-MsPacman`      | Ms. Pac-Man     | red-bote    | pinballwizz |
+| `TangNano9K-PacmanPlus`    | Pac-Man Plus    | red-bote    | pinballwizz |
+| `EBAZ4205-Mappy`           | Mappy           | red-bote    | pinballwizz |
+
+Upstream root `README.md`: the link to the upstream board photo is removed in every fork
+(`patches/readme_no_photo.patch`, user, 2026-11-06). The photo file stays. TODO: a
+photo of the Basys 3 bench setup in its place.
 
 ## 4. Dev tools
 
