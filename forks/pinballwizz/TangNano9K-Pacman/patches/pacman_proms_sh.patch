@@ -4,19 +4,18 @@
 # the Tang Nano 9K and Basys 3 projects.
 diff --git a/TangNano9k-Pacman/tools/make_pacman_proms.sh b/TangNano9k-Pacman/tools/make_pacman_proms.sh
 new file mode 100755
-index 0000000..91e2de9
+index 0000000..8af33a4
 --- /dev/null
 +++ b/TangNano9k-Pacman/tools/make_pacman_proms.sh
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,53 @@
 +#!/bin/bash
 +# Generate the PROM VHDL from the Pac-Man romset into ../proms/ (port of
 +# make_pacman_proms.bat):
 +#   1. compile make_vhdl_prom into tools_prom_src/bin/
 +#   2. unzip ROMZIP (comma-separated) or ${ROMDIR:-~/roms}/pacman.zip and its MAME
 +#      parent puckman.zip (graphics and PROMs) into unzip/
-+#   3. write the PROM VHDL and the stamp .done into ../proms/
-+# make_vhdl_prom names the entity after the output file, so it writes into unzip/ and
-+# the result is moved.
++#   3. write the PROM VHDL into ../proms/
++#   4. create ../proms/.done, a marker file the Makefile checks before a bitstream build
 +set -euo pipefail
 +
 +HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -59,6 +58,6 @@ index 0000000..91e2de9
 +prom 82s126.4a PROM4_DST.vhd
 +prom 82s123.7f PROM7_DST.vhd
 +
-+touch "$PROM_DIR/.done"   # stamp for the Makefile bitstream prerequisite
++touch "$PROM_DIR/.done"
 +echo "PROM VHDL in $PROM_DIR:"
 +ls -1 "$PROM_DIR"
