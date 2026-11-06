@@ -1,0 +1,10 @@
+# Upstream README.md: link to the upstream board photo removed (the Basys 3 version
+# runs on other hardware).
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,4 @@
+ # Tang Nano 9K - Ms Pacman
+-![Model](TN9K-MsPacman.jpg)
+ 
+ Ms Pacman Arcade vhdl code ported to a Tang Nano 9K FPGA Board by pinballwiz.org.  
+ Works with VGA Monitor. Code from MikeJ.
