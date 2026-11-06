@@ -1,0 +1,57 @@
+# Creates Makefile with the user build targets:
+# - roms: PROM script
+# - bitstream: Vivado batch build of basys3/mappy_basys3.xpr (build.tcl, from /tmp)
+# - load: openFPGALoader, builds first when the bitstream is outdated
+# - clean: roms, generated PROM VHDL, Vivado outputs
+diff --git a/Makefile b/Makefile
+new file mode 100644
+index 0000000..e0fdfb5
+--- /dev/null
++++ b/Makefile
+@@ -0,0 +1,46 @@
++# Basys 3 build, see EBAZ4205-Mappy/basys3/README.md.
++
++PRJ_DIR   := EBAZ4205-Mappy/basys3
++PRJ       := mappy_basys3
++VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
++WORK      := /tmp/$(PRJ)_bitstream
++PROMS     := EBAZ4205-Mappy/proms/.done
++GEN_PROMS := $(addprefix EBAZ4205-Mappy/proms/,cpu1_rom cpu2_rom gfx1_rom sprite0_rom sprite1_rom spclut_rom char_rom snd_rom clut_rom)
++BIT       := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
++# bitstream inputs: project, build script, project sources, core sources, PROM VHDL
++DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
++             $(shell find $(PRJ_DIR)/$(PRJ).srcs EBAZ4205-Mappy/rtl -type f) \
++             $(wildcard EBAZ4205-Mappy/proms/*.vhd)
++
++define BUILD
++	mkdir -p $(WORK)
++	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
++	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
++	rm -rf $(WORK)
++	@echo "Bitstream: $(BIT)"
++endef
++
++.PHONY: help roms bitstream load clean
++
++help:
++	@echo "roms       compile make_vhdl_prom, unzip mappy.zip from ROMDIR (default ~/roms), generate PROM VHDL"
++	@echo "bitstream  Vivado batch build of $(PRJ_DIR)/$(PRJ).xpr (runs roms if PROM VHDL is missing)"
++	@echo "load       program the Basys 3 SRAM (openFPGALoader); builds first if the bitstream is missing or older than its inputs"
++	@echo "clean      remove roms, generated PROM VHDL and Vivado outputs (all regenerated)"
++
++roms $(PROMS):
++	EBAZ4205-Mappy/tools/make_mappy_proms.sh
++
++bitstream: $(PROMS)
++	$(BUILD)
++
++$(BIT): $(DEPS)
++	$(BUILD)
++
++load: $(BIT)
++	openFPGALoader -b basys3 $(BIT)
++
++clean:
++	rm -f $(addsuffix .vhd,$(GEN_PROMS)) $(PROMS)
++	rm -rf EBAZ4205-Mappy/tools/unzip EBAZ4205-Mappy/tools/tools_prom_src/bin
++	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)
