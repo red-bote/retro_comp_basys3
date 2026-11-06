@@ -15,7 +15,7 @@ they name a machine repository.
 |              | copyright                                                            |
 | `workflows/` | procedures: machine ports, board top derivation, Vivado batch build, |
 |              | dependency closure, publishing                                       |
-| `templates/` | file templates (Basys 3 wrapper header)                              |
+| `templates/` | file templates (Basys 3 wrapper header, Basys 3 README)              |
 
 ## Conventions
 
