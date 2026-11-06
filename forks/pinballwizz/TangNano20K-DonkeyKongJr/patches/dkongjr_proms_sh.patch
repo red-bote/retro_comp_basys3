@@ -3,7 +3,7 @@
 # writes the PROM VHDL into proms/, read by the Tang Nano 20K and Basys 3 projects.
 diff --git a/TN20K-DonkeyKongJR/tools/make_dkongjr_proms.sh b/TN20K-DonkeyKongJR/tools/make_dkongjr_proms.sh
 new file mode 100755
-index 0000000..aff1015
+index 0000000..d49e581
 --- /dev/null
 +++ b/TN20K-DonkeyKongJR/tools/make_dkongjr_proms.sh
 @@ -0,0 +1,60 @@
@@ -12,9 +12,9 @@ index 0000000..aff1015
 +# make_dkongjr_proms.bat):
 +#   1. compile make_vhdl_prom into tools_prom_src/bin/
 +#   2. unzip ROMZIP (comma-separated) or ${ROMDIR:-~/roms}/dkongjr.zip into unzip/
-+#   3. write the PROM VHDL and the stamp .done into ../proms/
-+# make_vhdl_prom names the entity after the output file, so it writes into unzip/ and
-+# the result is moved. ../proms/ROMWAV.vhd is upstream and not generated here.
++#   3. write the PROM VHDL into ../proms/
++#   4. create ../proms/.done, a marker file the Makefile checks before a bitstream build
++# ../proms/ROMWAV.vhd is upstream and not generated here.
 +set -euo pipefail
 +
 +HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -64,6 +64,6 @@ index 0000000..aff1015
 +
 +prom c_3h.bin snd_rom.vhd
 +
-+touch "$PROM_DIR/.done"   # stamp for the Makefile bitstream prerequisite
++touch "$PROM_DIR/.done"
 +echo "PROM VHDL in $PROM_DIR:"
 +ls -1 "$PROM_DIR"
