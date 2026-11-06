@@ -1,0 +1,78 @@
+# Creates basys3/README.md: hardware, build, IO, clock, core changes, third-party
+# additions and license of the Basys 3 port.
+diff --git a/TangNano20K-MoonPatrol/basys3/README.md b/TangNano20K-MoonPatrol/basys3/README.md
+new file mode 100644
+index 0000000..43231e6
+--- /dev/null
++++ b/TangNano20K-MoonPatrol/basys3/README.md
+@@ -0,0 +1,70 @@
++# Moon Patrol - Digilent Basys 3
++
++Moon Patrol (1982 Irem), FPGA core from MiST on the PACE framework, sound board by
++darfpga, based on Tang Nano 20K port by pinballwiz.org
++(<https://github.com/pinballwizz/TangNano20K-MoonPatrol>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JA, Digilent PmodAMP2 on Pmod JXADC.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, gcc, make, unzip, openFPGALoader.
++- Romset `mpatrol.zip`.
++
++```
++make roms        # compile make_vhdl_prom, unzip ~/roms/mpatrol.zip, write PROM VHDL
++make bitstream   # Vivado batch build of basys3/mpatrol_basys3.xpr
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, PROM VHDL and Vivado outputs
++```
++
++- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                      |
++|-----------------|-----------------------------------------------|
++| Left / Right    | slow down / speed up                          |
++| Up              | jump                                          |
++| Left Ctrl       | fire                                          |
++| 1 / 2           | start 1 player / 2 players                    |
++| 5               | coin                                          |
++| btnU, btnD      | coin                                          |
++| btnL / btnR     | start 1 player / 2 players                    |
++| btnC            | reset                                         |
++| JA 1/2/4/7      | joystick right/left/jump/fire (active low)    |
++| sw15 up         | audio off (PmodAMP2 shutdown)                 |
++
++## Clock
++
++One MMCM makes the 36, 24, 6 and 7.385 MHz clocks of the Tang Nano 20K PLLs, from which
++18, 12, 9 and 3.69 MHz and the sound board clocks are derived. These are called out
++explicitly in the Vivado XDC constraints so that their logic is timed. Converting to
++clock enables on the master clock is in the backlog for investigation.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `src/` (shared with the Tang Nano 20K project):
++
++- Vivado synthesis errors: scan doubler `scanlines` and dual-port RAM port A inputs
++  through signals (`mpatrol_top.vhd`, `platform.vhd`).
++
++## Third-party additions
++
++- `tools/tools_prom_src/src/make_vhdl_prom.c` (darfpga): PROM-to-VHDL converter,
++  unmodified, from <https://github.com/pinballwizz/DE2-Xevious>.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`src/*`): terms as stated in their headers. Other code keeps the terms
++  stated in its files. `make_vhdl_prom.c` states no license.
++- Roms and anything generated from them (PROM VHDL, bitstreams) are not distributed.

@@ -1,0 +1,73 @@
+# Verilog module inputs driven through signals: scan doubler scanlines (mpatrol_top.vhd)
+# and dpram port A write enable and data (platform.vhd). Vivado synthesis cannot type
+# literals or qualified expressions on Verilog ports (Synth 8-2398, and Synth 8-2396
+# for '0' in VHDL-2008 mode).
+--- a/TangNano20K-MoonPatrol/src/mpatrol_top.vhd
++++ b/TangNano20K-MoonPatrol/src/mpatrol_top.vhd
+@@ -68,6 +68,7 @@
+     signal video_b_x2       : std_logic_vector(5 downto 0);
+     signal hsync_x2         : std_logic;
+     signal vsync_x2         : std_logic;
++    signal scanlines        : std_logic_vector(1 downto 0);
+ -----------------------------------------------------------------------------
+ begin
+ 
+@@ -157,6 +158,7 @@
+   video_g <= video_o.rgb.g(9 downto 6) & "00" when HBLANK = '0' and VBLANK = '0' else "000000";
+   video_b <= video_o.rgb.b(9 downto 6) & "00" when HBLANK = '0' and VBLANK = '0' else "000000";
+ ---------------------------------------------------------------------------
++  scanlines <= "00";
+   u_dblscan : entity work.scandoubler
+     port map (
+ 		clk_sys     => clock_24,
+@@ -170,7 +172,7 @@
+ 		b_out       => video_b_x2,
+ 		hs_out      => hsync_x2,
+ 		vs_out      => vsync_x2,
+-		scanlines   => "00"
++		scanlines   => scanlines
+ 	);
+ -------------------------------------------------------------------------
+ -- to output
+--- a/TangNano20K-MoonPatrol/src/platform.vhd
++++ b/TangNano20K-MoonPatrol/src/platform.vhd
+@@ -67,6 +67,8 @@
+   signal cpu_d_o             : std_logic_vector(7 downto 0);
+   signal cpu_mem_wr          : std_logic;
+   signal cpu_io_wr           : std_logic;
++  signal ram_data_a_zero     : std_logic_vector(7 downto 0);
++  signal ram_wren_a_zero     : std_logic;
+   signal cpu_irq             : std_logic;
+ 
+   -- ROM signals        
+@@ -454,6 +456,8 @@
+ ---------------------------------------------------------------
+ -- RAM
+ ---------------------------------------------------------------
++ram_data_a_zero <= (others => '0');
++ram_wren_a_zero <= '0';
+ vram_inst : entity work.dpram
+     generic map
+     (
+@@ -471,8 +475,8 @@
+ 
+ 			clock_a			=> clk_video,
+ 			address_a		=> tilemap_i(1).map_a(9 downto 0),
+-			wren_a			=> '0',
+-			data_a			=> "00000000", -- std_logic_vector'("XXXXXXXX"), -- 
++			wren_a			=> ram_wren_a_zero,
++			data_a			=> ram_data_a_zero, -- std_logic_vector'("XXXXXXXX"), -- 
+ 			q_a				=> tilemap_o(1).map_d(7 downto 0)
+ 		);
+ 		
+@@ -495,8 +499,8 @@
+ 
+ 			clock_a			=> clk_video,
+ 			address_a		=> tilemap_i(1).attr_a(9 downto 0),
+-			wren_a			=> '0',
+-			data_a			=> std_logic_vector'("XXXXXXXX"), -- (others => 'X'),
++			wren_a			=> ram_wren_a_zero,
++			data_a			=> ram_data_a_zero, -- (others => 'X'),
+ 			q_a				=> tilemap_o(1).attr_d(7 downto 0)
+ 		);
+ 		

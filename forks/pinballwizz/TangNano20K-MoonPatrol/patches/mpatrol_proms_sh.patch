@@ -1,0 +1,83 @@
+# Creates tools/make_mpatrol_proms.sh, bash port of tools/make_mpatrol_proms.bat. It
+# compiles make_vhdl_prom, unzips the romset from ROMDIR (mpatrol.zip) or ROMZIP into
+# tools/unzip/ and writes the PROM VHDL into proms/, read by the Basys 3 project. Entity
+# names as the core uses them (mpa_13m). The sprite ROMs mpb_13n, mpb_23m are made
+# dual-port as the core instantiates them.
+diff --git a/TangNano20K-MoonPatrol/tools/make_mpatrol_proms.sh b/TangNano20K-MoonPatrol/tools/make_mpatrol_proms.sh
+new file mode 100755
+index 0000000..cce1138
+--- /dev/null
++++ b/TangNano20K-MoonPatrol/tools/make_mpatrol_proms.sh
+@@ -0,0 +1,72 @@
++#!/bin/bash
++# Generate the PROM VHDL from the Moon Patrol romset into ../proms/ (port of
++# make_mpatrol_proms.bat):
++#   1. compile make_vhdl_prom into tools_prom_src/bin/
++#   2. unzip ROMZIP (comma-separated) or ${ROMDIR:-~/roms}/mpatrol.zip into unzip/
++#   3. write the PROM VHDL into ../proms/, entity names as the core uses them
++#      (mpa_13m for mpa-1.3m). The sprite ROMs mpb_13n and mpb_23m are dual-port in the
++#      core (addr_a/data_a, addr_b/data_b), made from the single-port output.
++#   4. create ../proms/.done, a marker file the Makefile checks before a bitstream build
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++PROM_DIR="$HERE/../proms"
++UNZIP="$HERE/unzip"
++TOOL="$HERE/tools_prom_src/bin/make_vhdl_prom"
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    romzips=("${ROMDIR:-$HOME/roms}/mpatrol.zip")
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++mkdir -p "$(dirname "$TOOL")" "$UNZIP" "$PROM_DIR"
++gcc -w "$HERE/tools_prom_src/src/make_vhdl_prom.c" -lm -o "$TOOL"
++
++for z in "${romzips[@]}"; do
++    unzip -q -o "$z" -d "$UNZIP"
++done
++cd "$UNZIP"
++
++prom() {
++    "$TOOL" "$1" "$2"
++    mv -f "$2" "$PROM_DIR/$2"
++}
++
++# dual-port: two read ports on one ROM array
++prom_dual() {
++    "$TOOL" "$1" "$2"
++    sed -e 's/^\taddr : in  std_logic_vector(\(.*\));$/\taddr_a : in  std_logic_vector(\1);\n\taddr_b : in  std_logic_vector(\1);/' \
++        -e 's/^\tdata : out std_logic_vector(7 downto 0)$/\tdata_a : out std_logic_vector(7 downto 0);\n\tdata_b : out std_logic_vector(7 downto 0)/' \
++        -e 's/^\t\tdata <= rom_data(to_integer(unsigned(addr)));$/\t\tdata_a <= rom_data(to_integer(unsigned(addr_a)));\n\t\tdata_b <= rom_data(to_integer(unsigned(addr_b)));/' \
++        "$2" > "$PROM_DIR/$2"
++    rm -f "$2"
++    grep -q "data_b <= rom_data" "$PROM_DIR/$2" || { echo "error: dual-port edit failed: $2" >&2; exit 1; }
++}
++
++prom mpa-1.3m mpa_13m.vhd
++prom mpa-2.3l mpa_23l.vhd
++prom mpa-3.3k mpa_33k.vhd
++prom mpa-4.3j mpa_43j.vhd
++
++prom mpe-5.3e mpe_53e.vhd
++prom mpe-4.3f mpe_43f.vhd
++
++prom_dual mpb-2.3m mpb_23m.vhd
++prom_dual mpb-1.3n mpb_13n.vhd
++
++prom mpe-3.3h mpe_33h.vhd
++prom mpe-2.3k mpe_23k.vhd
++prom mpe-1.3l mpe_13l.vhd
++
++prom mp-s1.1a moon_patrol_sound_prog.vhd
++
++touch "$PROM_DIR/.done"
++echo "PROM VHDL in $PROM_DIR:"
++ls -1 "$PROM_DIR"

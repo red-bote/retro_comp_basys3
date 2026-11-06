@@ -1,0 +1,448 @@
+--- a/TangNano20K-MoonPatrol/src/TN20K-MoonPatrol.vhd
++++ b/TangNano20K-MoonPatrol/basys3/mpatrol_basys3.srcs/sources_1/new/mpatrol_basys3.vhd
+@@ -1,10 +1,38 @@
+ ---------------------------------------------------------------------------------
+---                        Moon Patrol - Tang Nano 20K
+---                              Code from MIST
++-- Basys 3 top level for Moon Patrol
++-- Source: TN20K-MoonPatrol.vhd by pinballwiz.org
++--   (https://github.com/pinballwizz/TangNano20K-MoonPatrol). See that file for its
++--   history.
++-- Core: MiST Moon Patrol (PACE), sound board by darfpga
++---------------------------------------------------------------------------------
++--
++-- 11/06/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - Basys 3 changes: MIT (see LICENSE)
++--  - Code from TN20K-MoonPatrol.vhd: no license stated
++--  - Core (src/*): terms as stated in the file headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JA, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JXADC, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          left, right    left, right
++--   jump          up             up
++--   fire          Left Ctrl      fire
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--  Clock: 1 MMCM, 36, 24, 6 and 7.385 MHz from 100 MHz (as the Tang Nano 20K PLLs)
+ --
+---                        Modified for Tang Nano 20K 
+---                            by pinballwiz.org 
+---                               10/12/2025
++-- Other details: see basys3/README.md
+ ---------------------------------------------------------------------------------
+ -- Keyboard inputs :
+ --   5 : Add coin
+@@ -20,167 +48,258 @@
+ use ieee.std_logic_unsigned.ALL;
+ use ieee.numeric_std.all;
+ ---------------------------------------------------------------------------------
+-entity mpatrol_tn20k is
++entity mpatrol_basys3 is
+ port(
+-	Clock_48    : in std_logic;
+-   	I_RESET     : in std_logic;
+-	O_VIDEO_R	: out std_logic_vector(2 downto 0); 
+-	O_VIDEO_G	: out std_logic_vector(2 downto 0);
+-	O_VIDEO_B	: out std_logic_vector(1 downto 0);
+-	O_HSYNC		: out std_logic;
+-	O_VSYNC		: out std_logic;
+-	O_AUDIO_L 	: out std_logic;
+-	O_AUDIO_R 	: out std_logic;
+-   	ps2_clk     : in std_logic;
+-	ps2_dat     : inout std_logic;
+- 	led         : out std_logic_vector(5 downto 0)
+- );
+-end mpatrol_tn20k;
+-------------------------------------------------------------------------------
+-architecture struct of mpatrol_tn20k is
+-
+- signal clock_36        : std_logic;
+- signal clock_24        : std_logic;
+- signal clock_18        : std_logic;
+- signal clock_12        : std_logic;
+- signal clock_9         : std_logic;
+- signal clock_7p5       : std_logic;
+- signal clock_6         : std_logic;
+- signal clock_3p58      : std_logic;
+- --
+- signal reset           : std_logic;
+- signal pll_lock        : std_logic;
+- --
+- signal kbd_intr        : std_logic;
+- signal kbd_scancode    : std_logic_vector(7 downto 0);
+- signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
+- --
+- constant CLOCK_FREQ    : integer := 27E6;
+- signal counter_clk     : std_logic_vector(25 downto 0);
+- signal clock_4hz       : std_logic;
+- signal AD              : std_logic_vector(15 downto 0);
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : in  std_logic_vector(4 downto 0);
++    JXADC       : out std_logic_vector(3 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end mpatrol_basys3;
++------------------------------------------------------------------------------
++architecture struct of mpatrol_basys3 is
++
++    signal clock_36        : std_logic;
++    signal clock_24        : std_logic;
++    signal clock_18        : std_logic := '0';
++    signal clock_12        : std_logic := '0';
++    signal clock_9         : std_logic := '0';
++    signal clock_7p5       : std_logic;
++    signal clock_6         : std_logic;
++    signal clock_3p58      : std_logic := '0';
++    --
++    signal reset           : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal audio           : std_logic;
++    --
++    signal kbd_intr        : std_logic;
++    signal kbd_scancode    : std_logic_vector(7 downto 0);
++    signal kbd_joy         : std_logic_vector(8 downto 0);
++    signal kbd_fn_pulse    : std_logic_vector(7 downto 0);
++    signal kbd_fn_toggle   : std_logic_vector(7 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal ps2_clk_meta    : std_logic;
++    signal ps2_clk_s       : std_logic;
++    signal ps2_dat_meta    : std_logic;
++    signal ps2_dat_s       : std_logic;
++    signal btn_meta        : std_logic_vector(3 downto 0);
++    signal btn_s           : std_logic_vector(3 downto 0);
++    signal stick_meta      : std_logic_vector(4 downto 0);
++    signal stick_s         : std_logic_vector(4 downto 0);
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of btn_meta, btn_s, stick_meta, stick_s : signal is "TRUE";
++    attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s, ps2_dat_meta, ps2_dat_s : signal is "TRUE";
++    --
++    signal IN0             : std_logic_vector(7 downto 0);
++    signal IN1             : std_logic_vector(7 downto 0);
++    signal IN2             : std_logic_vector(7 downto 0);
++    --
++    constant CLOCK_FREQ    : integer := 27E6;
++    signal counter_clk     : std_logic_vector(25 downto 0);
++    signal clock_4hz       : std_logic;
++    signal AD              : std_logic_vector(15 downto 0);
+ ---------------------------------------------------------------------------
+ begin
+ 
+- reset <= I_RESET;
++    -- btnC reset, held until the MMCM locks
++    reset <= btnC or not pll_lock;
+ 
+ ---------------------------------------------------------------------------
+-Clock1: entity work.Gowin_rPLL1
+-    port map (
+-        clkout  => Clock_36,
+-        clkoutd => Clock_6,
+-        clkin   => Clock_48,
+-        lock    => pll_lock
+-    );
+---
+-Clock2: entity work.Gowin_rPLL2
++    -- Clock: one MMCM with the frequencies of the Tang Nano 20K PLLs
++    clk_wiz_0 : entity work.clk_wiz_0
+     port map (
+-        clkout => Clock_7p5,
+-        clkin => Clock_48
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_7p5,
++        clk_out2 => clock_36,
++        clk_out3 => clock_24,
++        clk_out4 => clock_6,
++        locked   => pll_lock
+     );
++
+ ---------------------------------------------------------------------------
+---Divide
+-process (clock_48)
+-begin
+- if rising_edge(clock_48) then
+-  clock_24  <= not clock_24;
+- end if;
+-end process;
+---
+-process (clock_36)
+-begin
+- if rising_edge(clock_36) then
+-  clock_18  <= not clock_18;
+- end if;
+-end process;
+---
+-process (clock_24)
+-begin
+- if rising_edge(clock_24) then
+-  clock_12  <= not clock_12;
+- end if;
+-end process;
+---
+-process (clock_18)
+-begin
+- if rising_edge(clock_18) then
+-  clock_9  <= not clock_9;
+- end if;
+-end process;
+---
+-process (clock_7p5)
+-begin
+- if rising_edge(clock_7p5) then
+-  clock_3p58  <= not clock_3p58;
+- end if;
+-end process;
++    --Divide
++    process (clock_36)
++    begin
++        if rising_edge(clock_36) then
++            clock_18 <= not clock_18;
++        end if;
++    end process;
++    --
++    process (clock_24)
++    begin
++        if rising_edge(clock_24) then
++            clock_12 <= not clock_12;
++        end if;
++    end process;
++    --
++    process (clock_18)
++    begin
++        if rising_edge(clock_18) then
++            clock_9 <= not clock_9;
++        end if;
++    end process;
++    --
++    process (clock_7p5)
++    begin
++        if rising_edge(clock_7p5) then
++            clock_3p58 <= not clock_3p58;
++        end if;
++    end process;
++
+ ---------------------------------------------------------------------------
+--- Main
++    -- Main
+ 
+-mpatrol : entity work.mpatrol_top
+-  port map (
+- clk_sys    => clock_36,
+- clk_vid    => clock_6,
+- clock_24   => clock_24,
+- clk_aud    => clock_3p58,
+- clock_12   => clock_12,
+- reset      => reset,
+- O_VIDEO_R  => O_VIDEO_R,
+- O_VIDEO_G  => O_VIDEO_G,
+- O_VIDEO_B  => O_VIDEO_B,
+- O_HSYNC    => O_HSYNC,
+- O_VSYNC    => O_VSYNC,
+- audio_l    => O_AUDIO_L,
+- audio_r    => O_AUDIO_R,
+- IN0        => "1111" & not joy_BBBBFRLDU(7) & '1' & not joy_BBBBFRLDU(6) & not joy_BBBBFRLDU(5),
+- IN1        => not joy_BBBBFRLDU(4) & '1' & not joy_BBBBFRLDU(0) & "111" & not joy_BBBBFRLDU(2) & not joy_BBBBFRLDU(3),
+- IN2        => not joy_BBBBFRLDU(4) & '1' & not joy_BBBBFRLDU(0) & "111" & not joy_BBBBFRLDU(2) & not joy_BBBBFRLDU(3),
+- AD         => AD
+-   );
++    IN0 <= "1111" & not joy_BBBBFRLDU(7) & '1' & not joy_BBBBFRLDU(6) & not joy_BBBBFRLDU(5);
++    IN1 <= not joy_BBBBFRLDU(4) & '1' & not joy_BBBBFRLDU(0) & "111" & not joy_BBBBFRLDU(2) & not joy_BBBBFRLDU(3);
++    IN2 <= not joy_BBBBFRLDU(4) & '1' & not joy_BBBBFRLDU(0) & "111" & not joy_BBBBFRLDU(2) & not joy_BBBBFRLDU(3);
++
++    mpatrol : entity work.mpatrol_top
++    port map (
++        clk_sys   => clock_36,
++        clk_vid   => clock_6,
++        clock_24  => clock_24,
++        clk_aud   => clock_3p58,
++        clock_12  => clock_12,
++        reset     => reset,
++        O_VIDEO_R => video_r,
++        O_VIDEO_G => video_g,
++        O_VIDEO_B => video_b,
++        O_HSYNC   => video_hs,
++        O_VSYNC   => video_vs,
++        audio_l   => audio,
++        audio_r   => open,
++        IN0       => IN0,
++        IN1       => IN1,
++        IN2       => IN2,
++        AD        => AD
++    );
+ 
+ --	.IN0							({4'b1111, ~m_coin1, ~service, ~m_two_players, ~m_one_player}),
+ --	.IN1							({~m_fireA, 1'b1, ~m_fireB, 3'b111, ~m_left, ~m_right}),
+ --	.IN2							({~m_fire2A, 1'b1, ~m_fire2B, 3'b111, ~m_left2, ~m_right2}),
++
++-------------------------------------------------------------------------
++    -- vga outputs (core scan doubler, 3/3/2 bits to the 4-bit DACs)
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            vga_r <= video_r & video_r(2);
++            vga_g <= video_g & video_g(2);
++            vga_b <= video_b & video_b;
++            hsync <= video_hs;
++            vsync <= video_vs;
++        end if;
++    end process;
++
+ ------------------------------------------------------------------------------
+--- get scancode from keyboard
++    -- get scancode from keyboard
++
++    process(clock_9)
++    begin
++        if rising_edge(clock_9) then
++            ps2_clk_meta <= ps2_clk;
++            ps2_clk_s    <= ps2_clk_meta;
++            ps2_dat_meta <= ps2_dat;
++            ps2_dat_s    <= ps2_dat_meta;
++        end if;
++    end process;
++
++    keyboard : entity work.io_ps2_keyboard
++    port map (
++        clk       => clock_9,
++        kbd_clk   => ps2_clk_s,
++        kbd_dat   => ps2_dat_s,
++        interrupt => kbd_intr,
++        scancode  => kbd_scancode
++    );
+ 
+-keyboard : entity work.io_ps2_keyboard
+-port map (
+-  clk       => clock_9,
+-  kbd_clk   => ps2_clk,
+-  kbd_dat   => ps2_dat,
+-  interrupt => kbd_intr,
+-  scancode  => kbd_scancode
+-);
+ ------------------------------------------------------------------------------
+--- translate scancode to joystick
++    -- translate scancode to joystick
++
++    joystick : entity work.kbd_joystick
++    port map (
++        clk           => clock_9,
++        kbdint        => kbd_intr,
++        kbdscancode   => std_logic_vector(kbd_scancode),
++        joy_BBBBFRLDU => kbd_joy,
++        fn_pulse      => kbd_fn_pulse,
++        fn_toggle     => kbd_fn_toggle
++    );
+ 
+-joystick : entity work.kbd_joystick
+-port map (
+-  clk           => clock_9,
+-  kbdint        => kbd_intr,
+-  kbdscancode   => std_logic_vector(kbd_scancode), 
+-  joy_BBBBFRLDU => joy_BBBBFRLDU 
+-);
+ ------------------------------------------------------------------------------
+--- debug
++    -- buttons and JA joystick (active low, pins 1/2/3/4/7 = R/L/D/U/fire):
++    -- 2-FF synchronizers, ORed with the keyboard
++    process(clock_9)
++    begin
++        if rising_edge(clock_9) then
++            btn_meta   <= btnU & btnD & btnL & btnR;
++            btn_s      <= btn_meta;
++            stick_meta <= JA;
++            stick_s    <= stick_meta;
++        end if;
++    end process;
++
++    joy_BBBBFRLDU(0) <= kbd_joy(0) or not stick_s(3); -- up: jump
++    joy_BBBBFRLDU(1) <= kbd_joy(1) or not stick_s(2); -- down
++    joy_BBBBFRLDU(2) <= kbd_joy(2) or not stick_s(1); -- left
++    joy_BBBBFRLDU(3) <= kbd_joy(3) or not stick_s(0); -- right
++    joy_BBBBFRLDU(4) <= kbd_joy(4) or not stick_s(4); -- fire
++    joy_BBBBFRLDU(5) <= kbd_joy(5) or btn_s(1); -- start 1: btnL
++    joy_BBBBFRLDU(6) <= kbd_joy(6) or btn_s(0); -- start 2: btnR
++    joy_BBBBFRLDU(7) <= kbd_joy(7) or btn_s(3) or btn_s(2); -- coin: btnU, btnD
++    joy_BBBBFRLDU(8) <= kbd_joy(8);
++
++------------------------------------------------------------------------------
++    -- Audio: 1-bit output to the PmodAMP2
++
++    JXADC(0) <= audio;
++    JXADC(1) <= '1';        -- PmodAMP2 GAIN (JXADC2), active low: fixed low gain
++    JXADC(2) <= '0';
++    JXADC(3) <= not sw(15); -- PmodAMP2 SHUTD (JXADC4), active low: sw15 up = audio off
++
++------------------------------------------------------------------------------
++    -- debug
++
++    led(15 downto 6) <= (others => '0');
++
++    process(reset, clock_24)
++    begin
++        if reset = '1' then
++            clock_4hz <= '0';
++            counter_clk <= (others => '0');
++        else
++            if rising_edge(clock_24) then
++                if counter_clk = CLOCK_FREQ/8 then
++                    counter_clk <= (others => '0');
++                    clock_4hz <= not clock_4hz;
++                    led(5 downto 0) <= not AD(9 downto 4);
++                else
++                    counter_clk <= counter_clk + 1;
++                end if;
++            end if;
++        end if;
++    end process;
+ 
+-process(reset, clock_24)
+-begin
+-  if reset = '1' then
+-    clock_4hz <= '0';
+-    counter_clk <= (others => '0');
+-  else
+-    if rising_edge(clock_24) then
+-      if counter_clk = CLOCK_FREQ/8 then
+-        counter_clk <= (others => '0');
+-        clock_4hz <= not clock_4hz;
+-        led(5 downto 0) <= not AD(9 downto 4);
+-      else
+-        counter_clk <= counter_clk + 1;
+-      end if;
+-    end if;
+-  end if;
+-end process;
+ ------------------------------------------------------------------------
+-end struct;
+\ No newline at end of file
++end struct;

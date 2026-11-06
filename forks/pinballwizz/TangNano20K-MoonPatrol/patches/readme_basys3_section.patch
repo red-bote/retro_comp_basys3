@@ -1,0 +1,17 @@
+# Upstream README.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the shared core change).
+--- a/README.md
++++ b/README.md
+@@ -2,3 +2,12 @@
+ 
+ Moon Patrol Arcade vhdl code ported to a Tang Nano 20K FPGA Board by PinballWiz.org 2025.  
+ Works with VGA Monitor. Original code from MIST.
++
++## Basys 3 port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`, tested on hardware: see
++[TangNano20K-MoonPatrol/basys3/README.md](TangNano20K-MoonPatrol/basys3/README.md).
++
++The Basys 3 version changes two core files shared with the Tang Nano 20K project: some
++inputs of the scan doubler and the dual-port RAMs go through signals, for Vivado
++synthesis. The Tang Nano 20K behaviour is unchanged.
