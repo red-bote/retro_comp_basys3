@@ -156,3 +156,4 @@ Status: base port tested on hardware (user, 2026-11-06, section 3c).
 | 2026-11-06 | third build                  | bitstream, timing met        |
 | 2026-11-06 | hardware test                | good (user)                  |
 | 2026-11-06 | READMEs, root README patches | check passed                 |
+| 2026-11-09 | GitHub fork `red-bote`       | pushed, default branch set   |
