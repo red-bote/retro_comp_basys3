@@ -76,8 +76,8 @@ default branch is `Port-to-Basys-3` (`gh repo edit --default-branch`).
 | `TangNano9K-MsPacman`      | Ms. Pac-Man     | red-bote    | pinballwizz |
 | `TangNano9K-PacmanPlus`    | Pac-Man Plus    | red-bote    | pinballwizz |
 | `EBAZ4205-Mappy`           | Mappy           | red-bote    | pinballwizz |
-| `TangNano20K-MoonPatrol`   | Moon Patrol     | pinballwizz |             |
-| `TangNano20K-DigDug`       | Dig Dug         | pinballwizz |             |
+| `TangNano20K-MoonPatrol`   | Moon Patrol     | red-bote    | pinballwizz |
+| `TangNano20K-DigDug`       | Dig Dug         | red-bote    | pinballwizz |
 
 Upstream root `README.md`: the link to the upstream board photo is removed in every fork
 (`patches/readme_no_photo.patch`, user, 2026-11-06). The photo file stays. TODO: a
