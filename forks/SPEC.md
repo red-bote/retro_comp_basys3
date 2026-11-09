@@ -77,6 +77,7 @@ default branch is `Port-to-Basys-3` (`gh repo edit --default-branch`).
 | `TangNano9K-PacmanPlus`    | Pac-Man Plus    | red-bote    | pinballwizz |
 | `EBAZ4205-Mappy`           | Mappy           | red-bote    | pinballwizz |
 | `TangNano20K-MoonPatrol`   | Moon Patrol     | pinballwizz |             |
+| `TangNano20K-DigDug`       | Dig Dug         | pinballwizz |             |
 
 Upstream root `README.md`: the link to the upstream board photo is removed in every fork
 (`patches/readme_no_photo.patch`, user, 2026-11-06). The photo file stays. TODO: a
@@ -208,7 +209,9 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 | 9    | both repos       | user commits fork and `retro_comp_basys3`            |
 
 - Step 2: `machine.conf` holds the pinned archive (`ZIP_URL`, `ZIP_SHA256`,
-  `ZIP_ROOT`), `BOARD_TOP`, `PART`, `CLK_MHZ` and the project keys. Optional keys:
+  `ZIP_ROOT`), `BOARD_TOP`, `PART`, `CLK_MHZ` and the project keys. `BOARD_TOP` empty: the
+  source has no board top to derive the wrapper from (e.g. a MiSTer core), the wrapper is
+  a new file recorded as `basys3/<TOP>_new.patch` against `/dev/null`. Optional keys:
   - `CLK2_MHZ`, `MMCM_D`, `MMCM_M`, `MMCM_O0`, `MMCM_O1`: a second MMCM output with
     fixed settings, for a video clock locked to the system clock. `clk_wiz.tcl` checks
     the settings against all requested frequencies.
