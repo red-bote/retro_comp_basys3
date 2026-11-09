@@ -151,3 +151,4 @@ Status: base port tested on hardware with the pump, edge-column and DIP checks (
 | 2026-11-07 | tmp port cross-check         | pump fails there too (user)  |
 | 2026-11-07 | tmp bisect builds            | placement-dependent (3c)     |
 | 2026-11-07 | VBLK fix on hardware         | pump works (user)            |
+| 2026-11-09 | GitHub fork `red-bote`       | pushed, default branch set   |
