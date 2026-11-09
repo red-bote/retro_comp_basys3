@@ -8,7 +8,7 @@
 +-- Source: EBAZ4205-Druaga.vhd by pinballwiz.org
 +--   (https://github.com/pinballwizz/EBAZ4205-Mappy). See that file for its
 +--   history.
-+-- Core: MiSTer-X, MC6809 by Greg Miller
++-- Core: FPGA Druaga by MiSTer-X, MC6809 by Greg Miller
 +---------------------------------------------------------------------------------
 +--
 +-- 11/05/2026: initial Basys 3 release by Red~Bote
