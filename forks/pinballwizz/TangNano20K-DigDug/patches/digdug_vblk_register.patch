@@ -1,0 +1,18 @@
+# Pump button lost: VBLK, the clock of the input sampling in DIGDUG_CUSIO.v, is a
+# combinational decode of the pixel counters and can glitch, so the one-frame pump
+# impulse is cleared before the game reads it. VBLK registered on VCLK (one pixel later).
+--- a/TN20K-DigDug/src/DIGDUG_VIDEO.v
++++ b/TN20K-DigDug/src/DIGDUG_VIDEO.v
+@@ -129,7 +129,11 @@
+ palette_rom palet(.clk(VCLK),.addr(CMIX),.data(POUT));
+ 
+ assign PCLK = ~VCLK;
+-assign VBLK = (PH<64)&(PV==224);
++// VBLK clocks the input sampling in DIGDUG_CUSIO.v: registered, so the decode of the
++// counters cannot glitch it.
++reg VBLKr;
++always @( posedge VCLK ) VBLKr <= (PH<64)&(PV==224);
++assign VBLK = VBLKr;
+ 
+ endmodule
+ 
