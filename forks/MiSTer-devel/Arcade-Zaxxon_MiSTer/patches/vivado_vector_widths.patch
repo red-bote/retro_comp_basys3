@@ -1,0 +1,25 @@
+# Logical operators on vectors of different lengths, accepted by Quartus, rejected by
+# Vivado (Synth 8-509): hflip2 mask (zaxxon.vhd) and T80 ioq mask, both padded to 9 bits
+# on the left (the later T80 release has the same ioq fix).
+--- a/rtl/zaxxon.vhd
++++ b/rtl/zaxxon.vhd
+@@ -877,7 +877,7 @@
+ map_offset_h <= (bg_position & '1') + (x"0" & vflip(7 downto 0)) + 1;
+ 
+ -- count from "00"->"FF" and then continue with "00"->"7F" instead of "80"->"FF"
+-hflip2 <= hflip xor (not(hcnt(8)) & "0000000") when flip = '1' else hflip; 
++hflip2 <= hflip xor ('0' & not(hcnt(8)) & "0000000") when flip = '1' else hflip; 
+ 
+ map_offset_l1 <= not('0' & vflip(7 downto 1)) + (hflip2(7 downto 3) & "111");
+ map_offset_l2 <= map_offset_l1 + ('0' & not(flip) & flip & flip & flip & "000");
+--- a/rtl/T80/T80.vhd
++++ b/rtl/T80/T80.vhd
+@@ -610,7 +610,7 @@
+ 						F(Flag_N) <= DI_Reg(7);
+ 						F(Flag_C) <= ioq(8);
+ 						F(Flag_H) <= ioq(8);
+-						ioq := (ioq and x"7") xor ('0'&BusA);
++						ioq := (ioq and "000000111") xor ('0'&BusA);
+ 						F(Flag_P) <= not (ioq(0) xor ioq(1) xor ioq(2) xor ioq(3) xor ioq(4) xor ioq(5) xor ioq(6) xor ioq(7));
+ 					end if;
+ 

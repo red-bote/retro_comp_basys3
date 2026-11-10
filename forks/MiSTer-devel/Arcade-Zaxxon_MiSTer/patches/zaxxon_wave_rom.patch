@@ -1,0 +1,187 @@
+# Creates rtl/basys3/zaxxon_wave_rom.vhd (Basys 3 project): the sound samples from
+# block RAM in place of the MiSTer SDRAM. It answers the core's wave_addr / wave_rd /
+# wave_data reads with decimated 4-bit IMA ADPCM (zaxxon_wave_pkg).
+diff --git a/rtl/basys3/zaxxon_wave_rom.vhd b/rtl/basys3/zaxxon_wave_rom.vhd
+new file mode 100644
+index 0000000..051cb29
+--- /dev/null
++++ b/rtl/basys3/zaxxon_wave_rom.vhd
+@@ -0,0 +1,178 @@
++---------------------------------------------------------------------------------
++-- Zaxxon sound samples from block RAM, for the Basys 3 build (no SDRAM)
++---------------------------------------------------------------------------------
++--
++-- 11/09/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License: MIT (see LICENSE)
++---------------------------------------------------------------------------------
++--
++-- Answers the sample reads of the core's wave player (rtl/zaxxon.vhd) in place of
++-- the MiSTer SDRAM: on each wave_rd pulse, wave_data is the 16-bit sample at byte
++-- address wave_addr of the MiSTer sample image, ready within 4 clocks (the core
++-- takes it 8 clocks after wave_rd).
++--
++-- The samples are held in the generated package zaxxon_wave_pkg
++-- (rtl/tools/make_zaxxon_samples.py): per sample decimated by WAVE_DIV and coded as
++-- 4-bit IMA ADPCM. The player reads each sample in address order (step 0 or 2 bytes,
++-- or a jump back to the start), so one decoder state per sample is enough:
++--   - same address as before: the current value again
++--   - next address: every WAVE_DIV steps the next code is decoded, else the current
++--     value is held
++--   - any other address: decoding restarts at the first code of the sample
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.zaxxon_wave_pkg.all;
++
++entity zaxxon_wave_rom is
++port(
++    clk       : in  std_logic;
++    wave_rd   : in  std_logic;
++    wave_addr : in  std_logic_vector(19 downto 0);
++    wave_data : out std_logic_vector(15 downto 0)
++);
++end zaxxon_wave_rom;
++
++architecture rtl of zaxxon_wave_rom is
++
++    type steps_t is array(0 to 88) of integer range 0 to 32767;
++    constant STEPS : steps_t := (
++        7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
++        50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
++        253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
++        1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
++        3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487,
++        12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767);
++    type index_t is array(0 to 7) of integer range -1 to 8;
++    constant INDEX : index_t := (-1, -1, -1, -1, 2, 4, 6, 8);
++
++    subtype snd_t is integer range 0 to 12;   -- 12: address of no sample
++    subtype pred_t is integer range -32768 to 32767;
++    subtype idx_t is integer range 0 to 88;
++    type addr_a is array(0 to 11) of unsigned(19 downto 0);
++    type ptr_a is array(0 to 11) of natural range 0 to 2*WAVE_CODES'length;
++    type pred_a is array(0 to 11) of pred_t;
++    type idx_a is array(0 to 11) of idx_t;
++    type phase_a is array(0 to 11) of natural range 0 to 15;
++
++    -- sample of a byte address (start to stop, the player stops at or after stop)
++    function snd_of(a : unsigned(19 downto 0)) return snd_t is
++    begin
++        for s in 0 to 11 loop
++            if a >= WAVE_START(s) and a <= WAVE_STOP(s) + 2 then
++                return s;
++            end if;
++        end loop;
++        return 12;
++    end function;
++
++    signal rd_r      : std_logic := '0';
++    signal st        : integer range 0 to 3 := 0;
++    signal a_r       : unsigned(19 downto 0);
++    signal s_r       : snd_t := 12;
++    signal last_a    : addr_a := (others => (others => '1'));
++    signal ptr       : ptr_a := (others => 0);
++    signal pred      : pred_a := (others => 0);
++    signal idx       : idx_a := (others => 0);
++    signal phase     : phase_a := (others => 0);
++    signal dec_pred  : pred_t;
++    signal dec_idx   : idx_t;
++    signal rom_addr  : natural range 0 to WAVE_CODES'length-1;
++    signal nib_hi    : std_logic := '0';
++    signal rom_q     : std_logic_vector(7 downto 0);
++
++begin
++
++    -- sample data, block RAM
++    process(clk)
++    begin
++        if rising_edge(clk) then
++            rom_q <= WAVE_CODES(rom_addr);
++        end if;
++    end process;
++
++    process(clk)
++        variable s     : snd_t;
++        variable p     : natural range 0 to 2*WAVE_CODES'length;
++        variable code  : unsigned(3 downto 0);
++        variable step  : integer range 0 to 32767;
++        variable diff  : integer range 0 to 65535;
++        variable np    : integer range -98304 to 98303;
++        variable ni    : integer range -1 to 96;
++    begin
++        if rising_edge(clk) then
++            rd_r <= wave_rd;
++            case st is
++            when 0 =>
++                -- read request: address and sample
++                if wave_rd = '1' and rd_r = '0' then
++                    a_r <= unsigned(wave_addr);
++                    s_r <= snd_of(unsigned(wave_addr));
++                    st  <= 1;
++                end if;
++            when 1 =>
++                s  := s_r;
++                st <= 0;
++                if s < 12 then
++                    if a_r = last_a(s) then
++                        wave_data <= std_logic_vector(to_signed(pred(s), 16));
++                    elsif a_r = last_a(s) + 2 then
++                        last_a(s) <= a_r;
++                        if phase(s) + 1 = WAVE_DIV(s) then
++                            -- next code
++                            phase(s) <= 0;
++                            p := ptr(s) + 1;
++                            ptr(s)   <= p;
++                            rom_addr <= p / 2;
++                            if p mod 2 = 1 then nib_hi <= '1'; else nib_hi <= '0'; end if;
++                            dec_pred <= pred(s);
++                            dec_idx  <= idx(s);
++                            st <= 2;
++                        else
++                            phase(s) <= phase(s) + 1;
++                            wave_data <= std_logic_vector(to_signed(pred(s), 16));
++                        end if;
++                    else
++                        -- (re)start: first code of the sample, decoder state 0
++                        last_a(s) <= a_r;
++                        phase(s)  <= 0;
++                        p := WAVE_BASE(s);
++                        ptr(s)   <= p;
++                        rom_addr <= p / 2;
++                        nib_hi   <= '0';
++                        dec_pred <= 0;
++                        dec_idx  <= 0;
++                        st <= 2;
++                    end if;
++                end if;
++            when 2 =>
++                -- block RAM read
++                st <= 3;
++            when 3 =>
++                -- IMA ADPCM decode of one code
++                if nib_hi = '1' then
++                    code := unsigned(rom_q(7 downto 4));
++                else
++                    code := unsigned(rom_q(3 downto 0));
++                end if;
++                step := STEPS(dec_idx);
++                diff := step / 8;
++                if code(0) = '1' then diff := diff + step / 4; end if;
++                if code(1) = '1' then diff := diff + step / 2; end if;
++                if code(2) = '1' then diff := diff + step; end if;
++                if code(3) = '1' then np := dec_pred - diff; else np := dec_pred + diff; end if;
++                if np > 32767 then np := 32767; elsif np < -32768 then np := -32768; end if;
++                ni := dec_idx + INDEX(to_integer(code(2 downto 0)));
++                if ni > 88 then ni := 88; elsif ni < 0 then ni := 0; end if;
++                pred(s_r) <= np;
++                idx(s_r)  <= ni;
++                wave_data <= std_logic_vector(to_signed(np, 16));
++                st <= 0;
++            end case;
++        end if;
++    end process;
++
++end rtl;

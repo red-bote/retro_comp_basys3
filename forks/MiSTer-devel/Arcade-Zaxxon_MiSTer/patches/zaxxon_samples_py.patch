@@ -1,0 +1,144 @@
+# Creates rtl/tools/make_zaxxon_samples.py (make roms): encodes the sample image of the
+# MRA (index 2) into rtl/roms/zaxxon_wave_pkg.vhd for zaxxon_wave_rom.vhd.
+diff --git a/rtl/tools/make_zaxxon_samples.py b/rtl/tools/make_zaxxon_samples.py
+new file mode 100755
+index 0000000..480b73c
+--- /dev/null
++++ b/rtl/tools/make_zaxxon_samples.py
+@@ -0,0 +1,136 @@
++#!/usr/bin/env python3
++# Encode the Zaxxon sound samples for the Basys 3 build (no SDRAM): reads the sample
++# image of an MRA (index 2, the 12 WAV files the MiSTer core plays from SDRAM), and
++# writes the VHDL package zaxxon_wave_pkg.vhd for zaxxon_wave_rom.vhd:
++#   - each sample decimated by an integer factor (mean of the samples it replaces):
++#     DIV44 for the 44.1 kHz files, DIV22 for the 22.05 kHz file
++#   - 4-bit IMA ADPCM, start state 0 / step index 0 per sample, two codes per byte
++#     (low nibble first)
++#   - per sample: start and stop byte address of the core (snd_starts / snd_stops in
++#     rtl/zaxxon.vhd, checked against the WAV headers), first code, divider
++# The output contains sample data: do not commit or distribute.
++#
++# Usage: make_zaxxon_samples.py <mra> <zaxxon.vhd> <out.vhd> <budget bytes>
++#        [<DIV44> <DIV22>]   (default: smallest dividers that fit the budget)
++import re
++import struct
++import sys
++
++STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
++         50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
++         253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
++         1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
++         3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487,
++         12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
++INDEX = [-1, -1, -1, -1, 2, 4, 6, 8]
++
++
++def decode(code, pred, idx):
++    step = STEPS[idx]
++    diff = step >> 3
++    if code & 1:
++        diff += step >> 2
++    if code & 2:
++        diff += step >> 1
++    if code & 4:
++        diff += step
++    pred = pred - diff if code & 8 else pred + diff
++    pred = max(-32768, min(32767, pred))
++    idx = max(0, min(88, idx + INDEX[code & 7]))
++    return pred, idx
++
++
++def encode(samples):
++    # per sample the code with the least squared error over this and the next sample
++    # (one step lookahead), decoder state tracked exactly
++    pred, idx, codes = 0, 0, []
++    for k, x in enumerate(samples):
++        nxt = samples[k + 1] if k + 1 < len(samples) else x
++        best = None
++        for c in range(16):
++            p1, i1 = decode(c, pred, idx)
++            e = (p1 - x) ** 2 + min((decode(c2, p1, i1)[0] - nxt) ** 2 for c2 in range(16))
++            if best is None or e < best[0]:
++                best = (e, c)
++        codes.append(best[1])
++        pred, idx = decode(best[1], pred, idx)
++    return codes
++
++
++mra, vhd, out, budget = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
++
++s = open(mra).read()
++m = re.search(r'<rom index="2"[^>]*>(.*?)</rom>', s, re.S)
++assert m, "no sample image (MRA index 2)"
++img = bytes.fromhex("".join(re.sub(r"<[^>]*>", "", m.group(1)).split()))
++
++core = open(vhd).read()
++def table(name):
++    t = re.search(name + r'\s*:\s*snd_addr_t\s*:=\s*\((.*?)\);', core, re.S)
++    assert t, name + " not found"
++    return [int(v, 16) for v in re.findall(r'x"([0-9A-Fa-f]+)"', t.group(1))]
++starts, stops = table("snd_starts"), table("snd_stops")
++
++# WAV files in order: data chunk offset, length, rate
++wavs, pos = [], 0
++while pos < len(img):
++    assert img[pos:pos + 4] == b"RIFF"
++    size = struct.unpack_from("<I", img, pos + 4)[0]
++    rate = struct.unpack_from("<I", img, pos + 24)[0]
++    p = pos + 12
++    while img[p:p + 4] != b"data":
++        p += 8 + struct.unpack_from("<I", img, p + 4)[0]
++    n = struct.unpack_from("<I", img, p + 4)[0]
++    wavs.append((p + 8, n, rate))
++    pos += 8 + size
++assert [w[0] for w in wavs] == starts, "WAV offsets differ from snd_starts"
++assert [w[0] + w[1] for w in wavs] == stops, "WAV ends differ from snd_stops"
++
++
++def nibbles(d44, d22):
++    return sum(-(-(n // 2) // (d44 if r == 44100 else d22)) for _, n, r in wavs)
++
++
++if len(sys.argv) > 6:
++    d44, d22 = int(sys.argv[5]), int(sys.argv[6])
++else:
++    d44, d22 = next((a, b) for a in range(2, 17) for b in (a // 2, a // 2 + 1)
++                    if b >= 1 and (nibbles(a, b) + 25) // 2 <= budget)
++
++codes, base, div = [], [], []
++for start, n, rate in wavs:
++    d = d44 if rate == 44100 else d22
++    x = struct.unpack_from("<%dh" % (n // 2), img, start)
++    dec = [sum(x[i:i + d]) // len(x[i:i + d]) for i in range(0, len(x), d)]
++    if len(codes) % 2:
++        codes.append(0)          # each sample starts on a byte
++    base.append(len(codes))
++    div.append(d)
++    codes += encode(dec)
++if len(codes) % 2:
++    codes.append(0)
++data = [codes[i] | codes[i + 1] << 4 for i in range(0, len(codes), 2)]
++if len(data) > budget:
++    sys.exit("error: %d bytes, budget %d" % (len(data), budget))
++
++def arr(v):
++    return "(" + ", ".join(str(x) for x in v) + ")"
++
++with open(out, "w") as f:
++    f.write("-- Generated by rtl/tools/make_zaxxon_samples.py. Contains sample data:\n")
++    f.write("-- do not commit or distribute.\n")
++    f.write("-- 4-bit IMA ADPCM, divider %d (44.1 kHz files), %d (22.05 kHz file), %d bytes.\n"
++            % (d44, d22, len(data)))
++    f.write("library ieee;\nuse ieee.std_logic_1164.all;\n\npackage zaxxon_wave_pkg is\n")
++    f.write("    type wave_rom_t is array(natural range <>) of std_logic_vector(7 downto 0);\n")
++    f.write("    type wave_snd_t is array(0 to 11) of natural;\n")
++    f.write("    constant WAVE_START : wave_snd_t := %s;\n" % arr(starts))
++    f.write("    constant WAVE_STOP  : wave_snd_t := %s;\n" % arr(stops))
++    f.write("    constant WAVE_BASE  : wave_snd_t := %s;\n" % arr(base))
++    f.write("    constant WAVE_DIV   : wave_snd_t := %s;\n" % arr(div))
++    f.write("    constant WAVE_CODES : wave_rom_t(0 to %d) := (\n" % (len(data) - 1))
++    for i in range(0, len(data), 16):
++        row = ", ".join('x"%02x"' % b for b in data[i:i + 16])
++        f.write("        " + row + ("," if i + 16 < len(data) else "") + "\n")
++    f.write("    );\nend package;\n")
++print("samples: divider %d / %d, %d bytes (budget %d)" % (d44, d22, len(data), budget))

@@ -19,7 +19,7 @@ It also tracks the meta scripting for forks of git-hosted upstreams (`forks/`: d
 
 ## Workflow gotchas
 - **Agent git policy**: user stages/commits/pushes. Never stage/commit/push/amend/rebase/force-push. Inspect git only if asked, read-only.
-- **Filesystem**: read/write only inside the working repositories and approved locations (`/tmp`, `ROMDIR`, the Vivado install); ask otherwise.
+- **Filesystem**: read/write only inside the working repositories and approved locations (`/tmp`, `ROMDIR`, the Vivado install, the Quartus install `/tools/intelFPGA_lite/17.0`); ask otherwise.
 - **No shell here-docs for Tcl/VHDL/Verilog/XDC/shell** - Vivado logic in tracked `.tcl` (parameterized with `-tclargs`); edit HDL directly and record as patches.
 - **Patches are provenance**: upstream fixes in `contrib/patches/`, Basys3 top/XDC/xpr in `contrib/basys3/`. Edit tracked result, run `make diffs`, commit both.
 - **Clocks**: one MMCM domain from 100MHz; use clock enables, not extra clocks. MMCM VCO 600-1200MHz; prefer integer ratios; match original clock (MAME `XTAL`/schematics).

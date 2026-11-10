@@ -25,7 +25,7 @@ done
 [ -f "$zip" ] || "$TOOLS/fetch.sh"
 
 rm -rf "$work"
-mkdir -p "$work/base"
+mkdir -p "$work/base" "$META/patches"
 trap 'rm -rf "$work"' EXIT
 
 # Base tree: the upstream SRC_DIR and the repository-level files named in FILE.

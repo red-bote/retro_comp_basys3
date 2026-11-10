@@ -1,0 +1,98 @@
+# ROM contents at build time for targets without ioctl loading: kangaroo_dispatcher
+# parameter ROM_INIT (default 0, MiSTer unchanged). With ROM_INIT = 1 the ROM RAMs
+# (main, sound, blitter, MCU) read kangaroo_*.mem with $readmemh (init_file of
+# dpram_dc, new init_file parameter of eprom_4k).
+--- a/rtl/kangaroo_dispatcher.sv
++++ b/rtl/kangaroo_dispatcher.sv
+@@ -7,6 +7,11 @@
+ //============================================================================
+ 
+ module kangaroo_dispatcher
++#(
++    // 1: ROM contents from $readmemh files at build time (kangaroo_*.mem), for targets
++    // without ioctl loading. 0 (MiSTer): ROMs loaded through ioctl only.
++    parameter ROM_INIT = 0
++)
+ (
+     input                reset,
+     input                clk_10m,
+@@ -135,18 +140,18 @@
+ wire  [7:0] rom0_d, rom1_d, rom2_d, rom3_d, rom4_d, rom5_d, blit0_d, blit1_d, blit2_d, blit3_d;
+ wire  [7:0] blitrom_d, mcu_prog_d, mcu_prot_d, snd_rom_d;
+ 
+-eprom_4k rom0 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom0_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom0_cs & idx0_wr), .WR(ioctl_wr));
+-eprom_4k rom1 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom1_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom1_cs & idx0_wr), .WR(ioctl_wr));
+-eprom_4k rom2 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom2_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom2_cs & idx0_wr), .WR(ioctl_wr));
+-eprom_4k rom3 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom3_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom3_cs & idx0_wr), .WR(ioctl_wr));
+-eprom_4k rom4 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom4_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom4_cs & idx0_wr), .WR(ioctl_wr));
+-eprom_4k rom5 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom5_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom5_cs & idx0_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_main0.mem" : " ")) rom0 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom0_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom0_cs & idx0_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_main1.mem" : " ")) rom1 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom1_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom1_cs & idx0_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_main2.mem" : " ")) rom2 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom2_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom2_cs & idx0_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_main3.mem" : " ")) rom3 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom3_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom3_cs & idx0_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_main4.mem" : " ")) rom4 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom4_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom4_cs & idx0_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_main5.mem" : " ")) rom5 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(rom5_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(rom5_cs & idx0_wr), .WR(ioctl_wr));
+ 
+ // the CPU's blitter-ROM window (C000-DFFF, banked)
+-eprom_4k blit0 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(blit0_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(blit0_cs & idx2_wr), .WR(ioctl_wr));
+-eprom_4k blit1 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(blit1_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(blit1_cs & idx2_wr), .WR(ioctl_wr));
+-eprom_4k blit2 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(blit2_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(blit2_cs & idx2_wr), .WR(ioctl_wr));
+-eprom_4k blit3 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(blit3_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(blit3_cs & idx2_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_blit0.mem" : " ")) blit0 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(blit0_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(blit0_cs & idx2_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_blit1.mem" : " ")) blit1 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(blit1_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(blit1_cs & idx2_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_blit2.mem" : " ")) blit2 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(blit2_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(blit2_cs & idx2_wr), .WR(ioctl_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_blit3.mem" : " ")) blit3 (.ADDR(rom_cpu_a), .CLK(clk_10m), .DATA(blit3_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(blit3_cs & idx2_wr), .WR(ioctl_wr));
+ 
+ // the blitter's own 16K copy: blit0 -> 0000, blit1 -> 1000, blit2 -> 2000, blit3 -> 3000
+ wire blit0_wr = blit0_cs & idx2_wr, blit1_wr = blit1_cs & idx2_wr, blit2_wr = blit2_cs & idx2_wr, blit3_wr = blit3_cs & idx2_wr;
+@@ -156,25 +161,25 @@
+                                blit3_wr ? {2'b11, ioctl_addr[11:0]} :
+                                14'd0;
+ wire blitrom_dl_wr = ioctl_wr & (blit0_wr | blit1_wr | blit2_wr | blit3_wr);
+-dpram_dc #(.widthad_a(14), .width_a(8)) blitrom_mem
++dpram_dc #(.widthad_a(14), .width_a(8), .init_file(ROM_INIT ? "kangaroo_blit.mem" : " ")) blitrom_mem
+ (
+     .clock_a(clk_10m), .address_a(blitrom_a), .data_a(8'd0), .wren_a(1'b0), .q_a(blitrom_d),
+     .clock_b(clk_10m), .address_b(blitrom_dl_addr), .data_b(ioctl_data), .wren_b(blitrom_dl_wr), .q_b()
+ );
+ 
+ // MB8841 program (index 6, 000-7FF) and protection PROM (800-FFF)
+-dpram_dc #(.widthad_a(11), .width_a(8)) mcu_prog
++dpram_dc #(.widthad_a(11), .width_a(8), .init_file(ROM_INIT ? "kangaroo_mcu_prog.mem" : " ")) mcu_prog
+ (
+     .clock_a(clk_10m), .address_a(mcu_prog_a), .data_a(8'd0), .wren_a(1'b0), .q_a(mcu_prog_d),
+     .clock_b(clk_10m), .address_b(ioctl_addr[10:0]), .data_b(ioctl_data), .wren_b(idx6_wr & ~ioctl_addr[11]), .q_b()
+ );
+-dpram_dc #(.widthad_a(11), .width_a(8)) mcu_prot
++dpram_dc #(.widthad_a(11), .width_a(8), .init_file(ROM_INIT ? "kangaroo_mcu_prot.mem" : " ")) mcu_prot
+ (
+     .clock_a(clk_10m), .address_a(mcu_prot_a), .data_a(8'd0), .wren_a(1'b0), .q_a(mcu_prot_d),
+     .clock_b(clk_10m), .address_b(ioctl_addr[10:0]), .data_b(ioctl_data), .wren_b(idx6_wr & ioctl_addr[11]), .q_b()
+ );
+ 
+-eprom_4k sndrom (.ADDR(snd_rom_a), .CLK(clk_10m), .DATA(snd_rom_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(sndrom_cs), .WR(idx1_wr));
++eprom_4k #(.init_file(ROM_INIT ? "kangaroo_snd.mem" : " ")) sndrom (.ADDR(snd_rom_a), .CLK(clk_10m), .DATA(snd_rom_d), .ADDR_DL(ioctl_addr), .CLK_DL(clk_10m), .DATA_IN(ioctl_data), .CS_DL(sndrom_cs), .WR(idx1_wr));
+ 
+ /////////////////////////////  Board RAM pool  /////////////////////////////
+ //   pr 0  1K   work RAM E000 (port B hiscore)
+--- a/rtl/ram_rom/rom_loader.sv
++++ b/rtl/ram_rom/rom_loader.sv
+@@ -64,6 +64,9 @@
+ 
+ // Generic 4KB ROM module (12-bit address)
+ module eprom_4k
++#(
++    parameter init_file = " "                // $readmemh contents (" ": none)
++)
+ (
+     input  logic        CLK,
+     input  logic        CLK_DL,
+@@ -74,7 +77,7 @@
+     input  logic        WR,
+     output logic  [7:0] DATA
+ );
+-    dpram_dc #(.widthad_a(12)) rom
++    dpram_dc #(.widthad_a(12), .init_file(init_file)) rom
+     (
+         .clock_a(CLK),
+         .address_a(ADDR[11:0]),

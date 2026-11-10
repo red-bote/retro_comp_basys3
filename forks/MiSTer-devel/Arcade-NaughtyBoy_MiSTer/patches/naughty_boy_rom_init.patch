@@ -1,0 +1,90 @@
+# ROM contents at build time for targets without the MiSTer download: naughty_boy
+# generic ROM_INIT (default false: MiSTer download unchanged). With true, each ROM dpram
+# gets a third generic, the name of its contents in the package naughty_boy_roms_pkg of
+# the Basys 3 build. dpram.vhd declares init_file (unused, the Basys 3 project uses its
+# own copy).
+--- a/rtl/naughty_boy.vhd
++++ b/rtl/naughty_boy.vhd
+@@ -9,6 +9,11 @@
+ use ieee.numeric_std.all;
+ 
+ entity naughty_boy is
++generic(
++ -- true (Basys 3): ROM contents from the build (generated package naughty_boy_roms_pkg).
++ -- false (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++ ROM_INIT     : boolean := false
++);
+ port(
+  clock_50     : in std_logic;
+  clock_12     : in std_logic;
+@@ -41,6 +46,12 @@
+ 
+ architecture struct of naughty_boy is
+ 
++ -- ROM_INIT: name of the ROM contents, "" without
++ function rom_file(name : string) return string is
++ begin
++  if ROM_INIT then return name; else return ""; end if;
++ end function;
++
+  signal reset_n: std_logic;
+ 
+  signal clock_12n : std_logic;
+@@ -337,7 +348,7 @@
+ rom21_cs <= '1' when dn_addr(15 downto 12) = "0111" else '0';
+ 
+ -- foreground graphix ROM graph2 bit0
+-frgnd_bit0 : entity work.dpram generic map (12,8)
++frgnd_bit0 : entity work.dpram generic map (12,8,rom_file("nb_frgnd_bit0"))
+ port map
+ (
+  clock_a   => clock_12,
+@@ -357,7 +368,7 @@
+ --);
+ 
+ -- foreground graphix ROM graph2 bit1
+-frgnd_bit1 : entity work.dpram generic map (12,8)
++frgnd_bit1 : entity work.dpram generic map (12,8,rom_file("nb_frgnd_bit1"))
+ port map
+ (
+  clock_a   => clock_12,
+@@ -377,7 +388,7 @@
+ --);
+ 
+ -- background graphix ROM graph1 bit0
+-bkgnd_bit0 : entity work.dpram generic map (12,8)
++bkgnd_bit0 : entity work.dpram generic map (12,8,rom_file("nb_bkgnd_bit0"))
+ port map
+ (
+  clock_a   => clock_12,
+@@ -397,7 +408,7 @@
+ --);
+ 
+ -- background graphix ROM graph1 bit1
+-bkgnd_bit1 : entity work.dpram generic map (12,8)
++bkgnd_bit1 : entity work.dpram generic map (12,8,rom_file("nb_bkgnd_bit1"))
+ port map
+ (
+  clock_a   => clock_12,
+@@ -434,7 +445,7 @@
+ 
+ 
+ -- Program PROM 0x0000-0x3FFF
+-prog : entity work.dpram generic map (14,8)
++prog : entity work.dpram generic map (14,8,rom_file("nb_prog"))
+ port map
+ (
+  clock_a   => clock_12,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,9 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- contents of the Basys 3 build (rtl/basys3 copy of this file), unused here
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(

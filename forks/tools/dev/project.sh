@@ -47,10 +47,8 @@ step "1/6 Empty project"
     -source "$T/empty_project.tcl" -tclargs "$B3" "$PRJ" "$PART")
 "$TOOLS/normalize_xpr.sh" "$XPR"
 
-step "2/6 Wrapper ($BOARD_TOP, normalized copy + patch)"
-board_top="$work/$(basename "$BOARD_TOP")"
-cp "$BOARD_TOP_PATH" "$board_top"
-"$T/normalize_file.sh" "$board_top"
+step "2/6 Wrapper (${BOARD_TOP:-new file}, normalized copy + patch)"
+read -r board_top board_top_label < <(board_top_base "$work")
 apply_to "$board_top" "$WRAPPER" "$WRAPPER_PATCH"
 
 derived_files | while read -r orig orig_rel target target_rel p; do

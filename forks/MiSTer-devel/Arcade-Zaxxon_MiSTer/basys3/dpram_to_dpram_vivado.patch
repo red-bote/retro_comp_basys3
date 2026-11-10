@@ -1,0 +1,99 @@
+--- a/rtl/dpram.vhd
++++ b/rtl/basys3/zaxxon_basys3.srcs/sources_1/new/dpram_vivado.vhd
+@@ -19,10 +19,22 @@
+ -- generic ram.
+ --
+ -- -----------------------------------------------------------------------
++--
++-- Copy of rtl/dpram.vhd for the Basys 3 build of Zaxxon (Vivado). The original stays
++-- in the MiSTer build. The ROMs of the core are dpram instances loaded at start-up
++-- through the MiSTer download, which the Basys 3 does not have, and the RAM written
++-- from two processes is a signal with two drivers, which Vivado does not infer as a
++-- dual-port block RAM. Changes: generic init_file, the name of a ROM in the package
++-- zaxxon_roms_pkg that make roms generates ("": no contents), and the RAM as a shared
++-- variable. A ROM shorter than its address range (CPU ROM: 20 KB of 32 KB) is held at
++-- its length, to leave block RAM for the sound samples. Reads beyond it give 0.
++--
++-- -----------------------------------------------------------------------
+ 
+ library IEEE;
+ use IEEE.STD_LOGIC_1164.ALL;
+ use IEEE.numeric_std.ALL;
++use work.zaxxon_roms_pkg.all;
+ 
+ -- -----------------------------------------------------------------------
+ 
+@@ -30,7 +42,6 @@
+ 	generic (
+ 		dWidth : integer := 8;
+ 		aWidth : integer := 10;
+-		-- contents file of the Basys 3 build (rtl/basys3 copy of this file), unused here
+ 		init_file : string := ""
+ 	);
+ 	port (
+@@ -51,21 +62,44 @@
+ -- -----------------------------------------------------------------------
+ 
+ architecture rtl of dpram is
+-	subtype addressRange is integer range 0 to ((2**aWidth)-1);
++	-- RAM depth: the ROM length when shorter than the address range
++	function ram_depth return integer is
++		constant rom : rom_t := rom_data(init_file);
++	begin
++		if init_file /= "" and rom'length < 2**aWidth then
++			return rom'length;
++		end if;
++		return 2**aWidth;
++	end function;
++	constant depth : integer := ram_depth;
++
++	subtype addressRange is integer range 0 to depth-1;
+ 	type ramDef is array(addressRange) of std_logic_vector((dWidth-1) downto 0);
+-	signal ram: ramDef;
+-	ATTRIBUTE ramstyle : string;
+-	ATTRIBUTE ramstyle OF ram : SIGNAL IS "no_rw_check";
+-	signal addr_a_reg: std_logic_vector((aWidth-1) downto 0);
+-	signal addr_b_reg: std_logic_vector((aWidth-1) downto 0);
++
++	-- contents of the ROM init_file, zeros without
++	function ram_init return ramDef is
++		constant rom : rom_t := rom_data(init_file);
++		variable r : ramDef := (others => (others => '0'));
++	begin
++		if init_file /= "" then
++			for i in rom'range loop
++				r(i) := rom(i)((dWidth-1) downto 0);
++			end loop;
++		end if;
++		return r;
++	end function;
++
++	shared variable ram: ramDef := ram_init;
+ begin
+ 
+ -- -----------------------------------------------------------------------
+ 	process(clk_a)
+ 	begin
+ 		if rising_edge(clk_a) then
+-			if we_a = '1' then
+-				ram(to_integer(unsigned(addr_a))) <= d_a;
++			if to_integer(unsigned(addr_a)) >= depth then
++				q_a <= (others => '0');
++			elsif we_a = '1' then
++				ram(to_integer(unsigned(addr_a))) := d_a;
+ 				q_a <= d_a;
+ 			else
+ 				q_a <= ram(to_integer(unsigned(addr_a)));
+@@ -76,8 +110,10 @@
+ 	process(clk_b)
+ 	begin
+ 		if rising_edge(clk_b) then
+-			if we_b = '1' then
+-				ram(to_integer(unsigned(addr_b))) <= d_b;
++			if to_integer(unsigned(addr_b)) >= depth then
++				q_b <= (others => '0');
++			elsif we_b = '1' then
++				ram(to_integer(unsigned(addr_b))) := d_b;
+ 				q_b <= d_b;
+ 			else
+ 				q_b <= ram(to_integer(unsigned(addr_b)));

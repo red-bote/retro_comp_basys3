@@ -5,11 +5,32 @@ B3_REL="$SRC_DIR/$PRJ_DIR"
 B3="$ROOT/$B3_REL"
 XPR="$B3/$PRJ.xpr"
 
-BOARD_TOP_REL="$SRC_DIR/$BOARD_TOP"
-BOARD_TOP_PATH="$ROOT/$BOARD_TOP_REL"
 WRAPPER_REL="$B3_REL/$PRJ.srcs/sources_1/new/$TOP.vhd"
 WRAPPER="$ROOT/$WRAPPER_REL"
-WRAPPER_PATCH="$META/basys3/$(basename "$BOARD_TOP" .vhd)_to_basys3.patch"
+# BOARD_TOP empty (source without a board top, e.g. a MiSTer core): the wrapper is a new
+# file, its patch a creation patch against /dev/null.
+if [ -n "${BOARD_TOP:-}" ]; then
+    BOARD_TOP_REL="$SRC_DIR/$BOARD_TOP"
+    BOARD_TOP_PATH="$ROOT/$BOARD_TOP_REL"
+    WRAPPER_PATCH="$META/basys3/$(basename "$BOARD_TOP" .vhd)_to_basys3.patch"
+else
+    BOARD_TOP_REL=/dev/null
+    BOARD_TOP_PATH=/dev/null
+    WRAPPER_PATCH="$META/basys3/${TOP}_new.patch"
+fi
+
+# Wrapper patch base in <dir>: normalized copy of the board top, or an empty file.
+# Prints the base path and the label for the patch header.
+board_top_base() {
+    if [ -n "${BOARD_TOP:-}" ]; then
+        cp "$BOARD_TOP_PATH" "$1/$(basename "$BOARD_TOP")"
+        "$T/normalize_file.sh" "$1/$(basename "$BOARD_TOP")"
+        echo "$1/$(basename "$BOARD_TOP") a/$BOARD_TOP_REL"
+    else
+        : > "$1/empty_board_top"
+        echo "$1/empty_board_top /dev/null"
+    fi
+}
 
 XDC_ORIG_REL="third_party/digilent/Basys-3-Master.xdc"
 XDC_ORIG="$FORKS/$XDC_ORIG_REL"

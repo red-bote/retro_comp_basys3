@@ -1,0 +1,112 @@
+# Creates rtl/basys3/README.md: hardware, build, IO, DIP switches, clock, core changes,
+# third-party additions and license of the Basys 3 port.
+diff --git a/rtl/basys3/README.md b/rtl/basys3/README.md
+new file mode 100644
+index 0000000..1362cec
+--- /dev/null
++++ b/rtl/basys3/README.md
+@@ -0,0 +1,104 @@
++# Kangaroo - Digilent Basys 3
++
++Kangaroo (1982 Sun Electronics) and Funky Fish (1981 Sun Electronics), FPGA core by
++Rodimus, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Kangaroo_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JA, Digilent PmodAMP2 on Pmod JXADC.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, unzip, openFPGALoader.
++- Romset `kangaroo.zip` or `fnkyfish.zip`.
++
++```
++make roms        # unzip ~/roms/kangaroo.zip, write the ROM files into rtl/roms/
++make bitstream   # Vivado batch build of rtl/basys3/kangaroo_basys3.xpr
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, ROM files and Vivado outputs
++```
++
++- `SET=kangaroo` (default) or `fnkyfish` selects the game. One bitstream holds one
++  game: run `make roms SET=...` and `make bitstream` to change it. `make roms` also
++  writes `rtl/roms/kangaroo_set_pkg.vhd`, which tells the top level whether the board
++  has the MB8841 protection MCU (Funky Fish has none), as the MiSTer mod byte does, and
++  the DIP switch default of the game.
++- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                       |
++|-----------------|------------------------------------------------|
++| Arrow keys      | move, up = jump                                |
++| Left Ctrl       | punch (Funky Fish: bubbles)                    |
++| 1 / 2           | start 1 player / 2 players                     |
++| 5               | coin                                           |
++| btnU, btnD      | coin                                           |
++| btnL / btnR     | start 1 player / 2 players                     |
++| btnC            | reset                                          |
++| JA 1/2/3/4/7    | joystick right/left/down/up/fire (active low)  |
++| sw0-sw7         | DIP switches (down = default, see below)       |
++| sw12 up         | service                                        |
++| sw13 down       | 31 kHz VGA                                     |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)   |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz     |
++| sw15 up         | audio off (PmodAMP2 shutdown)                  |
++
++DIP switches (switch up sets the bit, layout of `releases/Kangaroo.mra`):
++
++| Switch  | Setting    | Default                         |
++|---------|------------|---------------------------------|
++| sw0     | lives      | 3                               |
++| sw1     | difficulty | easy                            |
++| sw2-sw3 | bonus life | none                            |
++| sw4-sw7 | coinage    | A and B: 1 coin 1 credit        |
++
++Funky Fish (layout of `releases/Funky Fish.mra`, switch up inverts the default bit,
++default 02):
++
++| Switch  | Setting     | Default                        |
++|---------|-------------|--------------------------------|
++| sw0     | lives       | 3                              |
++| sw1     | cabinet     | upright                        |
++| sw2     | flip screen | off                            |
++
++## Clock
++
++The core runs on one 10 MHz clock (original board 10 MHz) with clock enables. The scan
++doubler runs at 40 MHz so that it samples all 640 pixels of a line at 10 MHz: the core
++outputs two pixels per source pixel, and the second carries the colour mask.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so the ROMs are built into the bitstream from the
++  `.mem` files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1 on
++  the Basys 3, default 0 on MiSTer (`kangaroo_dispatcher.sv`, `ram_rom/rom_loader.sv`).
++- No picture, no sound: the wait input `WAIT_n` of both Z80s was left unconnected.
++  Quartus reads it as 1 (no wait), Vivado ties it to 0, so both CPUs waited forever.
++  It is now connected to 1 (`kangaroo_dispatcher.sv`).
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, unmodified, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `dpram_dc_vivado.sv`: copy of `ram_rom/dpram_dc.sv`, block RAM inferable by Vivado,
++  contents from `init_file`.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) Rodimus, terms as stated in their headers. Other code keeps
++  the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

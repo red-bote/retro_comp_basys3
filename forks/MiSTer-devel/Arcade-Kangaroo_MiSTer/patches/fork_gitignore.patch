@@ -1,0 +1,25 @@
+# Upstream .gitignore: entries for the Basys 3 build (roms, ROM files, Vivado outputs).
+--- a/.gitignore
++++ b/.gitignore
+@@ -4,4 +4,19 @@
+ incremental_db/
+ output_files/
+ verilator/
+-.token-savior-cache.json
+\ No newline at end of file
++.token-savior-cache.json
++
++# Basys 3 build: roms, files generated from them, Vivado outputs
++*.zip
++/rtl/tools/unzip/
++/rtl/roms/
++/rtl/basys3/*.cache/
++/rtl/basys3/*.gen/
++/rtl/basys3/*.hw/
++/rtl/basys3/*.ip_user_files/
++/rtl/basys3/*.runs/
++/rtl/basys3/*.sim/
++.Xil/
++*.jou
++*.log
++*.str

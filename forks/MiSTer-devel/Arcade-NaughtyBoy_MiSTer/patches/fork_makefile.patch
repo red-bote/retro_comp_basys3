@@ -1,0 +1,57 @@
+# Creates Makefile with the user build targets:
+# - roms: ROM script (rtl/tools/make_naughty_boy_roms.sh), SET=naughtyb|popflamen
+# - bitstream: Vivado batch build of rtl/basys3/naughty_boy_basys3.xpr (build.tcl)
+# - load: openFPGALoader, builds first when the bitstream is outdated
+diff --git a/Makefile b/Makefile
+new file mode 100644
+index 0000000..c4a026c
+--- /dev/null
++++ b/Makefile
+@@ -0,0 +1,47 @@
++# Basys 3 build, see rtl/basys3/README.md.
++
++PRJ_DIR   := rtl/basys3
++PRJ       := naughty_boy_basys3
++VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
++SET       ?= naughtyb
++WORK      := /tmp/$(PRJ)_bitstream
++PROMS     := rtl/roms/.done
++BIT       := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
++# bitstream inputs: project, build script, project sources, core sources, ROM files
++DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
++             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/cpu -type f) \
++             $(wildcard rtl/*.vhd) \
++             $(wildcard rtl/roms/*.vhd)
++
++define BUILD
++	mkdir -p $(WORK)
++	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
++	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
++	rm -rf $(WORK)
++	@echo "Bitstream: $(BIT)"
++endef
++
++.PHONY: help roms bitstream load clean
++
++help:
++	@echo "roms       unzip <SET>.zip from ROMDIR (default ~/roms), write the ROM .mem files"
++	@echo "           SET=naughtyb (default) or popflamen selects the game"
++	@echo "bitstream  Vivado batch build of $(PRJ_DIR)/$(PRJ).xpr (runs roms if the ROM files are missing)"
++	@echo "load       program the Basys 3 SRAM (openFPGALoader); builds first if the bitstream is missing or older than its inputs"
++	@echo "clean      remove roms, ROM files and Vivado outputs (all regenerated)"
++
++roms $(PROMS):
++	SET=$(SET) rtl/tools/make_naughty_boy_roms.sh
++
++bitstream: $(PROMS)
++	$(BUILD)
++
++$(BIT): $(DEPS)
++	$(BUILD)
++
++load: $(BIT)
++	openFPGALoader -b basys3 $(BIT)
++
++clean:
++	rm -rf rtl/roms rtl/tools/unzip
++	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)

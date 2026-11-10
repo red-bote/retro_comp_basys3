@@ -123,11 +123,19 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 | `check`     | regenerate a `/tmp` copy, compare with `FORK`                     |
 | `corepatch` | `FILE="<paths>" TOPIC=<name>`: write `$META/patches/<name>.patch` |
 | `gowin`     | build the original Gowin project of `FORK` in `/tmp`              |
+| `quartus`   | build the original Quartus project of `FORK` in `/tmp` (MiSTer)   |
 | `metrics`   | append the last Vivado build's figures to `$META/metrics.csv`     |
 | `elab`      | compile and elaborate the Basys 3 project in `/tmp`, no synthesis |
 
 - `gowin` copies the fork's non-ignored files and all PROM VHDL under `<SRC_DIR>/proms/`,
   subdirectories included (DK: `proms/snd/`, 2026-11-03).
+- `quartus` copies the fork's non-ignored files, or with `REF=<git ref>` the files of
+  that ref, and compiles the `.qpf` at the fork root. It reports errors, the fitter
+  summary and the RAM summary (its MIF column shows each RAM's initialization file).
+  Purpose: check that the Basys 3 changes to shared core files leave the MiSTer build
+  intact, e.g. upstream commit against `Port-to-Basys-3`. Quartus Prime Lite 17.0.2
+  with Cyclone V, default `/tools/intelFPGA_lite/17.0` (2026-11-09). Added as a
+  reusable target instead of a one-off command (refactoring for maintainability).
 - `elab` compiles a copy of VHDL files with `translate_off` ... `translate_on` regions
   blanked, as synthesis skips them (e.g. T48 test bench hooks whose package a project
   does not ship).

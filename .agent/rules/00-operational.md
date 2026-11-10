@@ -46,7 +46,7 @@ done, not what the hardware does (see `30-hdl-conventions.md`).
 ## Filesystem scope
 
 - Read and write only inside the working repository and approved locations: `/tmp`
-  scratch, `ROMDIR` / `ROMZIP` (romsets, read only), the Vivado install.
+  scratch, `ROMDIR` / `ROMZIP` (romsets, read only), the Vivado install, the Quartus install `/tools/intelFPGA_lite/17.0` (MiSTer build checks).
 - Anything else needs the user's explicit permission.
 
 ## Method

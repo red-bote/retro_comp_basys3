@@ -1,0 +1,26 @@
+# Upstream README.MD: Basys 3 port section (branch Port-to-Basys-3, link to
+# rtl/basys3/README.md, the shared core changes).
+--- a/README.MD
++++ b/README.MD
+@@ -11,6 +11,21 @@
+ 
+ ---
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`: see
++[rtl/basys3/README.md](rtl/basys3/README.md).
++
++The Basys 3 version changes two core files shared with the MiSTer project
++(`rtl/kangaroo_dispatcher.sv`, `rtl/ram_rom/rom_loader.sv`):
++
++- ROMs built into the bitstream, selected by a new parameter `ROM_INIT`. The default
++  0 keeps the MiSTer ROM download at start-up.
++- The wait input `WAIT_n` of both Z80s connected to 1. MiSTer builds are unchanged,
++  Quartus already reads the unconnected input as 1.
++
++---
++
+ ## Overview
+ 
+ FPGA implementation of **Kangaroo (1982)**, originally developed and released by Sun Electronics.

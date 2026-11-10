@@ -1,0 +1,161 @@
+# ROM contents at build time for targets without the MiSTer download: zaxxon generic
+# ROM_INIT (default false: MiSTer download unchanged). With true, each ROM dpram gets generic
+# init_file, the name of its contents in the package zaxxon_roms_pkg of the Basys 3 build.
+# dpram.vhd declares init_file (unused, the Basys 3 project uses its own copy).
+--- a/rtl/zaxxon.vhd
++++ b/rtl/zaxxon.vhd
+@@ -119,6 +119,11 @@
+ use ieee.numeric_std.all;
+ 
+ entity zaxxon is
++generic(
++ -- true (Basys 3): ROM contents from the build (generated package zaxxon_roms_pkg).
++ -- false (MiSTer): ROMs loaded at start-up through dl_addr / dl_wr / dl_data.
++ ROM_INIT       : boolean := false
++);
+ port(
+  clock_24       : in std_logic;
+  reset          : in std_logic;
+@@ -184,6 +189,12 @@
+ 
+ architecture struct of zaxxon is
+ 
++ -- ROM_INIT: name of the ROM contents, "" without
++ function rom_file(name : string) return string is
++ begin
++  if ROM_INIT then return name; else return ""; end if;
++ end function;
++
+  signal reset_n   : std_logic;
+  signal clock_vid : std_logic;
+  signal clock_vidn: std_logic;
+@@ -1154,7 +1165,7 @@
+ cpu_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 12) < "000101" else '0'; -- 00000-04FFF
+ 
+ rom_cpu : entity work.dpram
+-generic map( dWidth => 8, aWidth => 15)
++generic map( dWidth => 8, aWidth => 15, init_file => rom_file("zaxxon_cpu"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => cpu_rom_addr,
+@@ -1242,7 +1253,7 @@
+ ch_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 11) = "0001010" else '0'; -- 05000-057FF
+ 
+ bg_graphics_1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 11)
++generic map( dWidth => 8, aWidth => 11, init_file => rom_file("zaxxon_char1"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => ch_code_line,
+@@ -1265,7 +1276,7 @@
+ ch_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 11) = "0001011" else '0'; -- 05800-05FFF
+ 
+ bg_graphics_2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 11)
++generic map( dWidth => 8, aWidth => 11, init_file => rom_file("zaxxon_char2"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => ch_code_line,
+@@ -1287,7 +1298,7 @@
+ map_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0111" else '0'; -- 1C000-17FFF
+ 
+ map_tile_1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 14)
++generic map( dWidth => 8, aWidth => 14, init_file => rom_file("zaxxon_map1"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => map_addr,
+@@ -1309,7 +1320,7 @@
+ map_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "1000" else '0'; -- 20000-1BFFF
+ 
+ map_tile_2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 14)
++generic map( dWidth => 8, aWidth => 14, init_file => rom_file("zaxxon_map2"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => map_addr,
+@@ -1331,7 +1342,7 @@
+ bg_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "00011" else '0'; -- 06000-07FFF
+ 
+ bg_graphics_bits_1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => rom_file("zaxxon_bg1"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => bg_graphics_addr,
+@@ -1353,7 +1364,7 @@
+ bg_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "00100" else '0'; -- 08000-09FFF
+ 
+ bg_graphics_bits_2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => rom_file("zaxxon_bg2"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => bg_graphics_addr,
+@@ -1375,7 +1386,7 @@
+ bg_3_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "00101" else '0'; -- 0A000-0BFFF
+ 
+ bg_graphics_bits_3 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => rom_file("zaxxon_bg3"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => bg_graphics_addr,
+@@ -1397,7 +1408,7 @@
+ sp_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0011" else '0'; -- 0C000-0FFFF
+ 
+ sp_graphics_bits_1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 14)
++generic map( dWidth => 8, aWidth => 14, init_file => rom_file("zaxxon_sp1"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_graphics_addr,
+@@ -1419,7 +1430,7 @@
+ sp_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0100" else '0'; -- 10000-13FFF
+ 
+ sp_graphics_bits_2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 14)
++generic map( dWidth => 8, aWidth => 14, init_file => rom_file("zaxxon_sp2"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_graphics_addr,
+@@ -1441,7 +1452,7 @@
+ sp_3_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0101" else '0'; -- 14000-17FFF
+ 
+ sp_graphics_bits_3 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 14)
++generic map( dWidth => 8, aWidth => 14, init_file => rom_file("zaxxon_sp3"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_graphics_addr,
+@@ -1467,7 +1478,7 @@
+ ch_color_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 8) = "1001000001" else '0'; -- 24100-241FF
+ 
+ char_color: entity work.dpram
+-generic map( dWidth => 8, aWidth => 8)
++generic map( dWidth => 8, aWidth => 8, init_file => rom_file("zaxxon_char_color"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => ch_color_addr,
+@@ -1490,7 +1501,7 @@
+ palette_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 8) = "1001000000" else '0'; -- 24000-240FF
+ 
+ palette: entity work.dpram
+-generic map( dWidth => 8, aWidth => 8)
++generic map( dWidth => 8, aWidth => 8, init_file => rom_file("zaxxon_palette"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => palette_addr,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -29,7 +29,9 @@
+ entity dpram is
+ 	generic (
+ 		dWidth : integer := 8;
+-		aWidth : integer := 10
++		aWidth : integer := 10;
++		-- contents file of the Basys 3 build (rtl/basys3 copy of this file), unused here
++		init_file : string := ""
+ 	);
+ 	port (
+ 		clk_a : in std_logic;

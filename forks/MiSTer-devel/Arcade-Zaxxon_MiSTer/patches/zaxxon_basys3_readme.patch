@@ -1,0 +1,114 @@
+# Creates rtl/basys3/README.md: hardware, build, IO, DIP switches, clock, sound, core
+# changes, third-party additions and license of the Basys 3 port.
+diff --git a/rtl/basys3/README.md b/rtl/basys3/README.md
+new file mode 100644
+index 0000000..3d2b183
+--- /dev/null
++++ b/rtl/basys3/README.md
+@@ -0,0 +1,106 @@
++# Zaxxon - Digilent Basys 3
++
++Zaxxon (1982 Sega), Super Zaxxon (1982 Sega) and Future Spy (1984 Sega), FPGA core by
++darfpga, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Zaxxon_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JA, Digilent PmodAMP2 on Pmod JXADC.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, unzip, python3, openFPGALoader.
++- Romset `zaxxon.zip`, `szaxxon.zip` or `futspy.zip`.
++
++```
++make roms        # unzip ~/roms/zaxxon.zip, write ROM and sample packages to rtl/roms/
++make bitstream   # Vivado batch build of rtl/basys3/zaxxon_basys3.xpr
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, ROM files and Vivado outputs
++```
++
++- `SET=zaxxon` (default), `szaxxon` or `futspy` selects the game. One bitstream holds
++  one game: run `make roms SET=...` and `make bitstream` to change it.
++- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move (Zaxxon, Super Zaxxon: up and down swapped)    |
++| Left Ctrl       | fire                                                |
++| X               | fire 2 (Future Spy)                                 |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JA 1/2/3/4/7    | joystick right/left/down/up/fire (active low)       |
++| sw0-sw7         | DIP switches (down = default, see below)            |
++| sw11 up         | flip screen                                         |
++| sw12 up         | service                                             |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++DIP switches, bank 1 (switch up inverts the default bit, layout of the MRAs in
++`releases/`, default 7F, Future Spy 00):
++
++| Switch  | Setting                    | Default        |
++|---------|----------------------------|----------------|
++| sw0-sw1 | extra ship                 | 10,000         |
++| sw3     | difficulty (Super Zaxxon)  | normal         |
++| sw4-sw5 | lives                      | 3              |
++| sw6     | sound in attract mode      | on             |
++| sw7     | cabinet                    | upright        |
++
++Bank 2 (coinage) is fixed at 1 coin 1 credit, and up and down are swapped for Zaxxon
++and Super Zaxxon (flight controls), as in the MiSTer version.
++
++## Clock
++
++The core runs on one 24 MHz clock with clock enables (pixel 6 MHz, CPU 3 MHz). The scan
++doubler runs on the same clock.
++
++## Sound
++
++On MiSTer the 12 sound effects are WAV samples (800 KB) played from SDRAM, which the
++Basys 3 does not have. `make roms` reduces them to fit the free block RAM (53 KB):
++11 kHz (7.35 kHz for the 22 kHz file), 4-bit ADPCM. `rtl/basys3/zaxxon_wave_rom.vhd`
++decodes them and answers the core's sample reads in place of the SDRAM.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so the ROMs are built into the bitstream from the
++  VHDL package that `make roms` writes. A new generic `ROM_INIT` selects this: true on
++  the Basys 3, default false on MiSTer (`zaxxon.vhd`, `dpram.vhd`).
++- Vivado synthesis errors, accepted by Quartus: the `entity` keyword added to the T80
++  instances (`T80/T80.vhd`, `T80/T80s.vhd`), and two logic operations on vectors of
++  different lengths padded to equal lengths (`zaxxon.vhd`, `T80/T80.vhd`).
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, unmodified, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado, contents
++  from the ROM package.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) darfpga, terms as stated in their headers. Other code keeps
++  the terms stated in its files.
++- Roms, samples and anything generated from them (ROM and sample packages, bitstreams)
++  are not distributed.

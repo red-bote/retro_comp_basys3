@@ -1,0 +1,43 @@
+# T80: instances by entity name without the 'entity' keyword (mcode : work.T80_MCode),
+# accepted by Quartus, rejected by Vivado (VRFC 10-2945). 'entity' added (T80.vhd,
+# T80s.vhd).
+--- a/rtl/T80/T80.vhd
++++ b/rtl/T80/T80.vhd
+@@ -262,7 +262,7 @@
+ 			 else IntE_FF2 & IntE_FF1 & IStatus & DOR(127 downto 112) & DOR(47 downto 0) & DOR(63 downto 48) & DOR(111 downto 64) &
+ 						std_logic_vector(PC) & std_logic_vector(SP) & std_logic_vector(R) & I & Fp & Ap & F & ACC;
+ 
+-	mcode : work.T80_MCode
++	mcode : entity work.T80_MCode
+ 		generic map(
+ 			Mode   => Mode,
+ 			Flag_C => Flag_C,
+@@ -330,7 +330,7 @@
+ 			Write       => Write,
+ 			XYbit_undoc => XYbit_undoc);
+ 
+-	alu : work.T80_ALU
++	alu : entity work.T80_ALU
+ 		generic map(
+ 			Mode   => Mode,
+ 			Flag_C => Flag_C,
+@@ -929,7 +929,7 @@
+ 		end if;
+ 	end process;
+ 
+-	Regs : work.T80_Reg
++	Regs : entity work.T80_Reg
+ 		port map(
+ 			Clk => CLK_n,
+ 			CEN => ClkEn,
+--- a/rtl/T80/T80s.vhd
++++ b/rtl/T80/T80s.vhd
+@@ -111,7 +111,7 @@
+ 
+ begin
+ 
+-	u0 : work.T80
++	u0 : entity work.T80
+ 	generic map(
+ 		Mode => Mode,
+ 		IOWait => IOWait)

@@ -15,10 +15,11 @@ work="/tmp/${PRJ}_diffs"
 # mkpatch <orig> <orig_label> <new> <new_label> <out>: an existing leading '#' header
 # in <out> is kept.
 mkpatch() {
-    local rc=0 hdr=""
+    local rc=0 hdr="" la="a/$2"
+    [ "$2" = /dev/null ] && la=/dev/null
     [ -f "$5" ] && hdr="$(sed -n '/^#/!q;p' "$5")"
     { [ -n "$hdr" ] && printf '%s\n' "$hdr"
-      diff -u --label "a/$2" --label "b/$4" "$1" "$3" || rc=$?
+      diff -u --label "$la" --label "b/$4" "$1" "$3" || rc=$?
     } > "$5.tmp"
     [ "$rc" -le 1 ] || { rm -f "$5.tmp"; echo "error: diff failed for $3" >&2; exit 1; }
     mv "$5.tmp" "$5"
@@ -38,10 +39,8 @@ fi
 # stays as shipped).
 rm -rf "$work"
 mkdir -p "$work" "$META/basys3"
-board_top="$work/$(basename "$BOARD_TOP")"
-cp "$BOARD_TOP_PATH" "$board_top"
-"$T/normalize_file.sh" "$board_top"
-mkpatch "$board_top" "$BOARD_TOP_REL" "$WRAPPER" "$WRAPPER_REL" "$WRAPPER_PATCH"
+read -r board_top board_top_label < <(board_top_base "$work")
+mkpatch "$board_top" "${board_top_label#a/}" "$WRAPPER" "$WRAPPER_REL" "$WRAPPER_PATCH"
 mkpatch "$XDC_ORIG" "$XDC_ORIG_REL" "$XDC" "$XDC_REL" "$XDC_PATCH"
 
 # Derived sources: patch base is a normalized copy of the upstream file, as the wrapper.
