@@ -135,9 +135,239 @@ set, all three romsets available.
 - Build (agent): LUTs 8146 (5153 as memory), block RAM 47 of 50, timing met (WNS
   +8.400 ns, WHS +0.048 ns), `no_clock` 0. `make elab`, `make diffs`, `make check`
   passed.
+- Per-sample SNR (agent, 2026-11-12, scratch script, dividers 4/3). ADPCM: against the
+  decimated signal. Rate: decimated and held, against the original. Played: both.
+
+  | WAV | Sound                     | ADPCM dB | Rate dB | Played dB |
+  |-----|---------------------------|----------|---------|-----------|
+  | 00  | battleship (boss)         |  9.0     | 20.0    |  8.8      |
+  | 01  | laser (electric field)    | 17.1     | 14.4    | 12.6      |
+  | 02  | base missile              | 28.1     | 22.4    | 21.4      |
+  | 03  | homing missile            | 18.3     | 10.0    |  9.5      |
+  | 04  | player ship D (engine)    | 29.6     | 22.4    | 21.6      |
+  | 05  | player ship C (space)     | 26.2     | 17.3    | 16.7      |
+  | 08  | cannon (player shot)      | 15.6     |  5.6    |  5.3      |
+  | 10  | final explosion (22 kHz)  | 25.7     | 24.3    | 21.9      |
+  | 11  | explosion                 | 35.6     | 24.8    | 24.5      |
+  | 20  | alarm 3 (low fuel)        | 14.8     |  5.5    |  5.2      |
+  | 21  | alarm 2 (enemy locked)    | 17.1     |  7.3    |  6.9      |
+  | 23  | shot (coin, turret shot)  | 18.7     | 11.0    | 10.4      |
+
+  The rate figure includes the error of holding each value for 4 (3) output samples,
+  so it overstates the audible loss of high frequencies.
 - If short of quality: lower `SAMPLE_DIV` needs more block RAM (4/2: 60.5 KB). Options:
   sprite ROMs at 8 KB for Zaxxon / Super Zaxxon, samples in QSPI flash (section 3,
   item 6).
+
+## 3c. Backlog: scanline levels (user, 2026-11-10)
+
+- The MiST `scandoubler_new.v` import selects the scanline levels one bit too low
+  (bits 4..1 of each 6-bit colour for 1/2), so the top colour bit is lost on scanlines.
+  Fixed in the Congo Bongo port (its section 3b, `basys3/mist_scandoubler_new.patch`).
+- Hardware (user, 2026-11-10): no visible scanline artefacts in this port (sw14 up).
+  To look at the next time this port is changed: apply the same patch.
+
+## 3d. Experiment: samples in QSPI flash (user, 2026-11-11: go)
+
+Investigation of section 3 item 6. Work in a copy of the fork, `~/tmp/zaxxon_sound_exp/`
+(user, 2026-11-11: `/tmp` is cleared on each VM restart). `cp` of the working tree,
+no git operations. Results carried back into the fork and this spec only after a
+hardware test and user approval.
+
+- Budget: compressed bitstream 1,692,475 bytes. Flash size and part to confirm by the
+  JEDEC ID (Digilent: 32 Mbit). Samples (MRA index 2) 800,410 bytes, at a fixed offset
+  past the bitstream (0x300000 proposed), written with `openFPGALoader -f -o <offset>`.
+- Read rate: the wave player reads one 16-bit word per sound slot, 12 slots per
+  44.1 kHz period (`wav_clk_cnt`, `zaxxon.vhd`): about 530,000 random reads per
+  second, `wave_rd` every 32 cycles of 24 MHz.
+- Flash access: `STARTUPE2` `USRCCLKO` drives CCLK. Data and chip select on the user
+  pins D18, D19, G18, F18, K19 (Digilent XDC, commented out).
+
+Steps:
+
+- E1. Flash-read test bitstream (standalone, not Zaxxon): JEDEC ID (0x9F) and 16 bytes
+  of a test pattern at 0x300000 (READ 0x03), shown on the LEDs. Proves the
+  `STARTUPE2` read path and the openFPGALoader offset write.
+- E2. Zaxxon copy: a flash reader answering `wave_addr` / `wave_rd` / `wave_data` in
+  place of `zaxxon_wave_rom`, full MRA samples. Read command and SPI rate chosen from
+  E1 and the budget above.
+- E3. Hardware comparison with the block RAM samples (section 3b).
+
+E1 (2026-11-11): `exp/flash_test/` (`flash_test.vhd`, XDC from the
+Digilent template, non-project `build_flash_test.tcl`), pattern `ZAXXON QSPI TEST`
+(16 bytes). Build (agent): timing met (WNS +4.770 ns), 0 critical warnings. Hardware
+test below. Two VM restarts (2026-11-11, 10:00 and 10:34: a host process took all CPU
+time, VM stopped by the user) cleared `/tmp`: copy, E1 and E2 recreated in `~/tmp`.
+
+E1 hardware (user, 2026-11-11): JEDEC ID C2 20 16, Macronix 32 Mbit (4 MB, MX25L32
+family), pattern read back (5A, 41). The `STARTUPE2` read path and the
+`openFPGALoader -f -o 0x300000` raw write work. Layout: bitstream below 0x1A0000,
+samples 0x300000-0x3C369A, end of flash 0x400000.
+
+E2 draft (2026-11-11, not built), in the copy:
+
+- `rtl/basys3/zaxxon_wave_flash.vhd`, same ports as `zaxxon_wave_rom` plus
+  `QspiDB`, `QspiCSn`, `ready`, `underrun`. A random flash read per `wave_rd` does
+  not fit the 8 clocks before the core takes the data, so samples are buffered in one
+  RAMB36, per sample (slot):
+  - head: the first 128 bytes, read at start-up. A start or loop plays from the head
+    while the ring refills from the head end.
+  - ring: 128 bytes ahead of the player, refilled in 64-byte bursts when 64 bytes or
+    fewer are left. Round robin over the 12 slots.
+  - underrun (data not yet read): `wave_data` 0, `underrun` pulse.
+- Flash: SCK = 24 MHz / 2 through `STARTUPE2`. Generic `QUAD`: false READ 0x03
+  (default), true Quad Output Fast Read 0x6B with 8 dummy clocks (needs the quad
+  enable bit). Worst case, 12 samples at 44.1 kHz: 1.06 MB/s. Single about 1.4 MB/s,
+  quad about 4.5 MB/s.
+- Generic `FLASH_BASE` (default 0x300000).
+- Sample start / stop addresses copied from `snd_starts` / `snd_stops` (`zaxxon.vhd`).
+- Wrapper: reader in place of `zaxxon_wave_rom`, QSPI ports, led15 = heads loaded,
+  led14 = underrun seen (sticky). XDC: QSPI pin lines enabled. `.xpr`:
+  `zaxxon_wave_flash.vhd` in place of `zaxxon_wave_rom.vhd`.
+- `exp/make_sample_bin.py`: MRA index 2 to `exp/zaxxon_samples.bin` (800,410 bytes,
+  same image in the Zaxxon, Super Zaxxon and Future Spy MRAs). Not committed.
+- Checked: `xvhdl` analysis of the reader. Open: simulation, build, flash write,
+  hardware test. `QUAD` false first: the quad enable bit of the Macronix
+  part is not known.
+- Build (agent, 2026-11-11, user: build without simulation): timing met (WNS +7.852 ns,
+  WHS +0.056 ns), 0 critical warnings, 9,244 LUTs, 31.5 block RAM tiles, bitstream
+  1,375,919 bytes (compressed). Hardware (user, 2026-11-11): works, full samples
+  sound right. LED states (ready, underrun) not reported. E3 (comparison) open.
+- Re-sync (2026-11-12): the fork moved to `.mem` ROM files (`rom_mem.v`) and an sw10
+  test switch. New copy from the fork, E2 changes re-applied (reader, wrapper, `.xpr`,
+  XDC). Previous copy kept as `~/tmp/zaxxon_sound_exp_e2v1/`. `zaxxon_wave.mem` and
+  `zaxxon_wave_pkg.vhd` stay in the `.xpr`, unused. Not built.
+- Hardware (user, 2026-11-12): led15 (ready) and led14 (underrun seen) always on.
+  led14 is sticky and does not tell the cause. Agent inference, to be confirmed: one
+  underrun per address jump (sample stop or non-head restart), inaudible.
+- E2b (user, 2026-11-12: go): underrun split in the reader, `unr_starve` (address c
+  or c + 2: playback reached the fill address) and `unr_jump` (other address).
+  Saturating 16-bit counters, cleared by btnC, in hex on the 7-segment display: sw9
+  down starvation, sw9 up jumps. led15 ready, led14 starvation, led13 jump. XDC: `seg`
+  and `an` lines enabled. `make elab` of the copy passed. Build and test by the user.
+- E2b hardware (user, 2026-11-12): after power-up led15, led14, led13 on, display
+  starvation 0x0E85 (3,717, sw9 down), jumps 0x09AE (2,478, sw9 up). After btnC
+  (counters and core reset): led14, led13 off, 0000, unchanged after a minute of
+  play. No underrun in play: the flash reader keeps up. The power-up underruns come
+  before the first btnC only. Cause not established (rings empty after the head load,
+  or the core's state before its first reset).
+- Proposed for the fork variant: core reset held until the reader's `ready` (heads
+  loaded), so that power-up starts as a btnC reset does.
+
+## 3e. ROMs from $readmemh files (user, 2026-11-11)
+
+- Refactoring, as DK Jr (its section 3c): the ROM and sample contents from `$readmemh`
+  files instead of generated VHDL constant tables. DK Jr synthesis stalled on 64 KB and
+  96 KB constant tables. The latest Zaxxon build took 51 min (synthesis 47 min 30 s,
+  parallel with a DK Jr build). User: change directly, no baseline measurement.
+- `make_zaxxon_roms.sh`: one `<rom>.mem` per ROM (one hex byte per line) and
+  `zaxxon_roms_pkg.vhd` with `ZAXXON_MOD` and `rom_depth` (no rom data).
+- `make_zaxxon_samples.py`: the ADPCM codes to `zaxxon_wave.mem`, the package keeps the
+  tables and `WAVE_CODES_LEN`.
+- New `rtl/basys3/rom_mem.v` (copy of the DK Jr module): dual-port ROM, `$readmemh`.
+  Used by `dpram_vivado.vhd` for instances with contents (the CPU ROM still held at
+  20 KB) and by `zaxxon_wave_rom.vhd` for the codes (port b unused). RAM instances
+  unchanged.
+- `.xpr`: `rom_mem.v` and the 14 `.mem` files. Makefile dependencies, READMEs and the
+  `zaxxon_rom_init` patch header updated.
+- `make elab`, `make diffs`, `make check` passed.
+- Build (user, 2026-11-11): about 22 min (was 51 min). Hardware: works as before.
+
+## 3f. Test mode switch (user, 2026-11-11: sw10)
+
+- sw12 (core input `service`, C100 bit 7) is the service coin: credits while up, up to
+  90 (user test). MAME `zaxxon.cpp`: "NMI enters the test mode", from a separate service
+  switch (`SERVICESW`, NMI on press). The core ties the T80 `NMI_n` to '1'.
+- Core change (patch `zaxxon_test_nmi`): new input `test_nmi` (default '0') on
+  `rtl/zaxxon.vhd`, `NMI_n => not test_nmi` (the T80 takes the falling edge of
+  `NMI_n`). The MiSTer top leaves the port open: NMI stays inactive, no change there.
+- Wrapper: sw10 through a 2-FF synchronizer and a debounce (level stable for 2^18
+  clocks, about 11 ms at 24 MHz), to `test_nmi`. sw10 up enters the test mode.
+- README rows for sw10 and the core change.
+
+## 3g. Sample quality: per-sample dividers, interpolation (user, 2026-11-12)
+
+- Evaluation (scratch script, `~/tmp/zaxxon_wavs/<nn>_interp.wav` for listening):
+  dividers 1 for `20.wav` and `21.wav` (short, high-pitched alarms), linear
+  interpolation between decoded values instead of holding each value for the divider.
+  Codes 55,578 bytes (was 53,519), within the 57,344 bytes of the 14 block RAMs.
+- SNR as played, against the original (best alignment, the interpolation delays by up
+  to `WAVE_DIV` - 1 samples):
+
+  | WAV | Now dB | New dB |
+  |-----|--------|--------|
+  | 00  |  8.8   | 11.0   |
+  | 01  | 12.6   | 13.3   |
+  | 02  | 21.4   | 23.5   |
+  | 03  |  9.5   | 10.5   |
+  | 04  | 21.6   | 23.9   |
+  | 05  | 16.7   | 19.2   |
+  | 08  |  5.3   |  5.8   |
+  | 10  | 21.9   | 25.6   |
+  | 11  | 24.5   | 27.3   |
+  | 20  |  5.2   | 18.1   |
+  | 21  |  6.9   | 21.1   |
+  | 23  | 10.4   | 11.6   |
+
+- Listening test (user): better. Implemented: `make_zaxxon_samples.py` `FULL_RATE`
+  (divider 1 for 20.wav, 21.wav). `zaxxon_wave_rom.vhd` keeps the previous value per
+  sample and outputs `prev + ((cur - prev) * F) >> 8`, `F` = 256 (phase + 1) /
+  `WAVE_DIV` (table `FRAC`), in a fifth state: data ready within 5 clocks (the core
+  takes it after 8).
+- XSIM test (`~/tmp/zaxxon_wave_tb`, scratch): samples 0, 7, 9, 3000 reads each with
+  repeated addresses, against the Python model: 9675 values, 0 mismatches.
+  `make elab`, `make check` passed.
+
+## 3h. Flash sample variant (user, 2026-11-12: go)
+
+The QSPI experiment (3d) as a second build variant of the fork, next to the block RAM
+samples (3b, 3g). User: a variant in this fork instead of a separate repository.
+
+- Wrapper generic `FLASH_SAMPLES` (boolean, default false):
+  - false: `zaxxon_wave_rom` (block RAM, ADPCM), as before. Flash chip select held
+    high, data pins high impedance, 7-segment display blank.
+  - true: `zaxxon_wave_flash` (new file `rtl/basys3/zaxxon_wave_flash.vhd`, from the
+    experiment copy, comments cleaned), full MRA samples from the flash at 0x300000.
+- Core reset held until the reader's `ready` (heads loaded), so that power-up starts
+  as a btnC reset (3d, E2b: underruns only before the first btnC).
+- Underrun counters (E2b) kept in the flash variant until a power-up test shows 0000:
+  7-segment display, sw9 down starvation, sw9 up jumps, led15 ready, led14
+  starvation, led13 jump.
+- XDC: QSPI, `seg` and `an` lines enabled in both variants.
+- `make_zaxxon_samples.py` also writes `rtl/roms/zaxxon_samples.bin` (MRA index 2,
+  800,410 bytes, same image in the three sets).
+- Makefile: `SAMPLES=bram|flash` (default bram). `build.tcl` takes the variant as a
+  second argument and sets the generic on the fileset for the run (the tracked `.xpr`
+  is restored afterwards). The bitstream is copied to
+  `rtl/basys3/zaxxon_basys3_<SAMPLES>.bit`, so both variants can exist. `make load`
+  loads the variant of `SAMPLES`. New target `flash-samples`: `openFPGALoader -b
+  basys3 -f -o 0x300000 rtl/roms/zaxxon_samples.bin`. Refactoring: the bitstream
+  path moves out of the runs directory for both variants (the runs directory holds
+  only the last build).
+- README: variant section and an explainer of user data in the configuration flash
+  (`STARTUPE2`, CCLK, flash layout, offset write, read rate and buffering).
+- Done (2026-11-12): files above, `.gitignore` (`rtl/basys3/*.bit`), patches
+  regenerated (new `zaxxon_wave_flash.patch`). `make elab` passed for both variants
+  (`GENERICS="FLASH_SAMPLES=true"`, new forks tool option, `forks/SPEC.md`), `make
+  check` passed. `zaxxon_samples.bin` from `make roms` identical to the experiment
+  image already in the flash. Build and hardware test by the user.
+- Hardware (user, 2026-11-12): sounds good. After each programming: starvation
+  0x1363 (4,963), jumps 0x0D31 (3,377), not increasing. After btnC always 0. The
+  reset hold did not remove the power-up underruns.
+- Cause (agent, from `rtl/zaxxon.vhd`, to be confirmed): `snd_addrs` and the 8255
+  ports `port_a`/`port_b`/`port_c` have no initial value (0 in the FPGA) and are not
+  cleared by `reset`. Port A = 0 sets `snd_continus` for samples 0, 1, 3, 4, 5, which
+  then play from address 0 upward through the other samples' ranges, until the CPU
+  first writes port A. About 8,340 reads (about 16 ms at 12 x 44.1 kHz). After btnC
+  the ports keep the CPU's values, hence no underruns. Same in the MiSTer build (core
+  behaviour), not a flash reader fault.
+- User (2026-11-12): leave the core alone (a brief pop, only on the first start after
+  programming). Removed: underrun counters, 7-segment display, led14/led13, sw9, the
+  reader's `unr_jump`/`unr_starve` ports, the XDC `seg`/`an` lines. Kept: led15
+  (heads loaded), reset hold. README: underrun and power-up pop described.
+  `make elab` passed for both variants.
+- Experiment copies in `~/tmp` (`zaxxon_sound_exp`, `zaxxon_sound_exp_e2v1`,
+  `zaxxon_wave_tb`, `zaxxon_wavs`) deleted (user, 2026-11-12).
 
 ## 4. Status
 
@@ -150,3 +380,13 @@ set, all three romsets available.
 | 2026-11-09 | hardware test (sound)        | good (user)                  |
 | 2026-11-10 | READMEs                      | basys3 README, root section  |
 | 2026-11-10 | hw test (szaxxon, futspy)    | good (user)                  |
+| 2026-11-11 | QSPI experiment (3d)         | E1, E2 work (user)           |
+| 2026-11-11 | .mem ROM files (3e)          | elab passed, build by user   |
+| 2026-11-11 | 3e build, hardware test      | 22 min, works (user)         |
+| 2026-11-11 | sw12: service coin           | credits to 90 (user), README |
+| 2026-11-11 | sw10 test mode (3f)          | elab, build by user          |
+| 2026-11-12 | sw10 test mode, hardware     | works (user)                 |
+| 2026-11-12 | sample interpolation (3g)    | sim, elab, build by user     |
+| 2026-11-12 | 3g hardware test             | sounds great, kept (user)    |
+| 2026-11-12 | flash variant (3h)           | elab both, build by user     |
+| 2026-11-12 | 3h hardware, both variants   | works (user)                 |

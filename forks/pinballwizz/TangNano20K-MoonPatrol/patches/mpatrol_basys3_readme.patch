@@ -2,7 +2,7 @@
 # additions and license of the Basys 3 port.
 diff --git a/TangNano20K-MoonPatrol/basys3/README.md b/TangNano20K-MoonPatrol/basys3/README.md
 new file mode 100644
-index 0000000..43231e6
+index 0000000..bd1e11f
 --- /dev/null
 +++ b/TangNano20K-MoonPatrol/basys3/README.md
 @@ -0,0 +1,70 @@
@@ -29,7 +29,7 @@ index 0000000..43231e6
 +```
 +make roms        # compile make_vhdl_prom, unzip ~/roms/mpatrol.zip, write PROM VHDL
 +make bitstream   # Vivado batch build of basys3/mpatrol_basys3.xpr
-+make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make load        # program the FPGA over USB-JTAG
 +make clean       # remove roms, PROM VHDL and Vivado outputs
 +```
 +

@@ -1,0 +1,13 @@
+# Port width mismatch, accepted by Quartus (truncated), rejected by Vivado (XSIM 43-4430):
+# the 17-bit remapped CPU ROM address to the 16-bit dpram port b, cut to 16 bits.
+--- a/rtl/dkongjr_rom.v
++++ b/rtl/dkongjr_rom.v
+@@ -89,7 +89,7 @@
+ 	.data_a(I_DA),
+ 
+ 	.clock_b(I_CLKB),
+-	.address_b(W_ADDRB),
++	.address_b(W_ADDRB[15:0]),
+ 	.q_b(O_DB)
+ );
+ 

@@ -1,0 +1,72 @@
+# ROM and sample contents at build time for targets without the MiSTer download:
+# dkongjr_top and dkongjr_rom parameter ROM_INIT (default 0: MiSTer download unchanged).
+# With 1, the roms and wav_rom dprams get generic init_file, the name of their contents
+# in the package dkongjr_roms_pkg of the Basys 3 build. dpram.vhd declares init_file
+# (unused, the Basys 3 project uses its own copy).
+--- a/rtl/dkongjr_top.v
++++ b/rtl/dkongjr_top.v
+@@ -31,6 +31,11 @@
+ 
+ 
+ module dkongjr_top
++#(
++	// 1 (Basys 3): ROM and sample contents from the build (generated package
++	// dkongjr_roms_pkg). 0 (MiSTer): loaded at start-up through dn_addr / dn_wr.
++	parameter ROM_INIT = 0
++)
+ (
+ 	//    FPGA_USE
+ 	input  I_CLK_24576M,
+@@ -212,7 +217,7 @@
+ wire	[15:0]WAVROM_D;
+ 
+ 
+-dkongjr_rom romdata
++dkongjr_rom #(.ROM_INIT(ROM_INIT)) romdata
+ (
+ 	.I_CLKA(W_CLK_24576M),
+ 	.I_CLKB(~W_CLK_12288M),
+--- a/rtl/dkongjr_rom.v
++++ b/rtl/dkongjr_rom.v
+@@ -39,6 +39,9 @@
+ // 0x1E000 - 0x27FFF FALL SOUND SAMPLE (40KB)
+ 
+ module dkongjr_rom
++#(
++	parameter ROM_INIT = 0 // 1: contents from the build (dpram init_file)
++)
+ (
+ 	input		I_CLKA,I_CLKB,
+ 	input		[17:0]I_ADDRA,
+@@ -78,7 +81,7 @@
+     endcase
+ end
+ 
+-dpram #(16) roms
++dpram #(.addr_width_g(16), .init_file(ROM_INIT ? "dkongjr_rom" : "none")) roms
+ (
+ 	.clock_a(I_CLKA),
+ 	.wren_a(I_WEA && (I_ADDRA[17:16] == 2'b0)),
+@@ -108,7 +111,8 @@
+ end
+ 
+ // 16-bit sound samples for analogue sounds. 
+-dpram #(16, 16) wav_rom
++dpram #(.addr_width_g(16), .data_width_g(16),
++	.init_file(ROM_INIT ? "dkongjr_wav" : "none")) wav_rom
+ (
+ 	.clock_a(I_CLKA),
+ 	.wren_a(I_WEA),
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,9 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- contents of the Basys 3 build (rtl/basys3 copy of this file), unused here
++		 init_file : string := "none"
+ 	); 
+ 	PORT
+ 	(

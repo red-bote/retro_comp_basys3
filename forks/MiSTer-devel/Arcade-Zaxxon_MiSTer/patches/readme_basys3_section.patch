@@ -2,7 +2,7 @@
 # rtl/basys3/README.md, the shared core changes).
 --- a/README.md
 +++ b/README.md
-@@ -2,6 +2,19 @@
+@@ -2,6 +2,25 @@
  
  MiSTer port by Dar (darfpga@aol.fr - sourceforge/darfpga)
  
@@ -11,6 +11,10 @@
 +Digilent Basys 3 version on branch `Port-to-Basys-3`: see
 +[rtl/basys3/README.md](rtl/basys3/README.md).
 +
++Two builds: sound samples reduced to fit block RAM (default), or the full samples
++read from the Basys 3 configuration flash. The README describes both, including how a
++design reads user data from the configuration flash.
++
 +The Basys 3 version changes core files shared with the MiSTer project
 +(`rtl/zaxxon.vhd`, `rtl/dpram.vhd`, `rtl/T80/T80.vhd`, `rtl/T80/T80s.vhd`):
 +
@@ -18,6 +22,8 @@
 +  false keeps the MiSTer ROM download at start-up.
 +- Vivado synthesis errors fixed: the `entity` keyword on the T80 instances, and two
 +  logic operations on vectors of different lengths padded to equal lengths.
++- A new input `test_nmi` for the test mode (CPU NMI). The default '0' keeps the NMI
++  inactive on MiSTer.
 +
  ## Description
  

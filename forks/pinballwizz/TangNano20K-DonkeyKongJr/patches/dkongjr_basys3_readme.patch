@@ -1,11 +1,11 @@
-# Creates basys3/README.md: hardware, build, IO, resource use, core changes,
+# Creates basys3/README.md: hardware, build, IO, clock, core changes, sound,
 # third-party additions and license of the Basys 3 port.
 diff --git a/TN20K-DonkeyKongJR/basys3/README.md b/TN20K-DonkeyKongJR/basys3/README.md
 new file mode 100644
-index 0000000..5c2c724
+index 0000000..cc35d40
 --- /dev/null
 +++ b/TN20K-DonkeyKongJR/basys3/README.md
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,120 @@
 +# Donkey Kong Jr. - Digilent Basys 3
 +
 +Donkey Kong Jr. (1982 Nintendo), FPGA core by gaz68 (2019, MiSTer) based on the Donkey
@@ -29,7 +29,7 @@ index 0000000..5c2c724
 +```
 +make roms        # compile make_vhdl_prom, unzip ~/roms/dkongjr.zip, generate PROM VHDL
 +make bitstream   # Vivado batch build of basys3/dkongjr_basys3.xpr
-+make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make load        # program the FPGA over USB-JTAG
 +make clean       # remove roms, PROM VHDL and Vivado outputs
 +```
 +
@@ -64,19 +64,9 @@ index 0000000..5c2c724
 +| 6:4  | coinage | 1 coin 1 credit |
 +| 7    | cabinet | upright         |
 +
-+## Resource use
++## Clock
 +
-+From a Vivado 2020.2 build:
-+
-+| Resource  | Used       | Util.                          |
-+|-----------|------------|--------------------------------|
-+| LUTs      | 3420       | 16.44%                         |
-+| Registers | 1435       | 3.45%                          |
-+| Block RAM | 33 tiles   | 66.00%                         |
-+| DSPs      | 0          | 0.00%                          |
-+| Clock     | 24.576 MHz | WNS +14.012 ns, WHS +0.068 ns  |
-+
-+The core runs on the one 24.576 MHz clock. The slower clocks of the original design
++The core runs on one 24.576 MHz MMCM clock. The slower clocks of the original design
 +are clock enables (core parameter `CLK_CE`).
 +
 +## Core changes for the Basys 3 port

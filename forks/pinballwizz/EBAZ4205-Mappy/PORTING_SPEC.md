@@ -166,6 +166,16 @@ manifest now:
   - b. Clock-enable conversion (deferred list) before the initial commit.
 - Result (user, 2026-11-06): the build with the generated clocks works on hardware.
 
+## 3e. Backlog: scanline levels (user, 2026-11-11)
+
+- The scan doubler selects the scanline levels one bit too low (bits 4..1 of each
+  6-bit colour for 1/2), so the top colour bit is lost on scanlines (sw14 up).
+  Same bug as the MiST import fixed in the MiSTer-devel Congo Bongo port (its section
+  3b, `basys3/mist_scandoubler_new.patch`): 1/2 = `{1'b0, c[5:1]}`,
+  1/4 = `{2'b00, c[5:2]}`, 3/4 = their sum.
+- Fix: core patch on `rtl/scandoubler_new.v` (upstream file of this repository).
+- To look at the next time this port is changed (not hardware tested).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |

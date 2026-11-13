@@ -124,6 +124,14 @@ Sound on hardware at about the level of the other machines (user, 2026-11-10).
 - Build (agent): timing met (WNS +33.490 ns, WHS +0.059 ns). `make elab`, `make diffs`,
   `make check` passed.
 
+## 3c. Backlog: scanline levels (user, 2026-11-10)
+
+- The MiST `scandoubler_new.v` import selects the scanline levels one bit too low
+  (bits 4..1 of each 6-bit colour for 1/2), so the top colour bit is lost on scanlines.
+  Fixed in the Congo Bongo port (its section 3b, `basys3/mist_scandoubler_new.patch`).
+- Hardware (user, 2026-11-10): no visible scanline artefacts in this port (sw14 up).
+  To look at the next time this port is changed: apply the same patch.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |

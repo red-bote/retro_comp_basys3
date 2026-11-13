@@ -138,7 +138,11 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   reusable target instead of a one-off command (refactoring for maintainability).
 - `elab` compiles a copy of VHDL files with `translate_off` ... `translate_on` regions
   blanked, as synthesis skips them (e.g. T48 test bench hooks whose package a project
-  does not ship).
+  does not ship). `GENERICS="<NAME=value> ..."` sets top-level generics, to elaborate
+  a build variant (first use: Zaxxon `FLASH_SAMPLES=true`, 2026-11-12). The top VHDL
+  file is compiled from a copy with the generic defaults replaced: `xelab
+  -generic_top` also applies to VHDL units instantiated from Verilog and fails on them.
+  Refactoring: a tool option instead of a per-machine elaboration script.
 - `check` and `gowin` copy regular files only: a directory in the file list (e.g. a
   nested repository committed as a gitlink) is skipped (2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the
@@ -286,3 +290,16 @@ functional change. Upstream files keep their tab/space convention:
   patch against the normalized file.
 
 DarFPGA-zip repositories keep their normalization rule and existing patches.
+
+## 7. Backlog
+
+- Thread limit in the per-port `build.tcl` (13 copies), user 2026-11-13: to do later.
+  Proposal: `build.tcl` writes a Tcl file with `set_param general.maxThreads` into its
+  `/tmp` work directory and sets it as `TCL.PRE` of synthesis and each implementation
+  step (the `launch_runs` processes ignore a parameter set in `build.tcl`). Default 2,
+  `BUILD_THREADS` to override. No memory cap.
+- Project at the repository root, user 2026-11-13: the MiSTer-devel ports' Vivado
+  project moves from `rtl/basys3/` to `basys3/` (e.g. `Arcade-Zaxxon_MiSTer/basys3/`).
+  After the user has committed `retro_comp_basys3`. Needs a tooling change (`env.sh`
+  joins `$SRC_DIR/$PRJ_DIR`), new `.xpr` source paths, Makefile, ROM scripts, READMEs
+  and regenerated patches. Scope: the five MiSTer-devel ports.

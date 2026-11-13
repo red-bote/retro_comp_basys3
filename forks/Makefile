@@ -21,6 +21,7 @@ help:
 	@echo "  quartus    build the original Quartus project of FORK in /tmp (REF=<git ref>, QUARTUS_SH=<path>)"
 	@echo "  metrics    append the last Vivado build figures to <META>/metrics.csv (NOTE=<text>)"
 	@echo "  elab       compile and elaborate the Basys 3 project in /tmp (xvlog/xvhdl/xelab)"
+	@echo "             GENERICS=\"<NAME=value> ...\": top-level generics (build variants)"
 	@echo "Order: fetch, project (first time), edit in FORK, diffs, check (forks/SPEC.md 5.1)."
 	@echo "project refuses to replace an existing .xpr while basys3 patches are missing (FORCE=1)."
 
@@ -34,6 +35,7 @@ gowin: export GW_SH := $(GW_SH)
 quartus: export REF := $(REF)
 quartus: export QUARTUS_SH := $(QUARTUS_SH)
 metrics: export NOTE := $(NOTE)
+elab: export GENERICS := $(GENERICS)
 
 fetch:
 	$(T)/fetch.sh

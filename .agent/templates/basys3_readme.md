@@ -45,7 +45,7 @@ Requirements:
 ```
 make roms        # compile make_vhdl_prom, unzip ~/roms/<romset>.zip, write PROM VHDL
 make bitstream   # Vivado batch build of basys3/<prj>_basys3.xpr
-make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
+make load        # program the FPGA over USB-JTAG
 make clean       # remove roms, PROM VHDL and Vivado outputs
 ```
 

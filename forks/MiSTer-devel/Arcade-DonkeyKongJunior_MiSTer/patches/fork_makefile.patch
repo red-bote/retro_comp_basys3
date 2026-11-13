@@ -1,0 +1,57 @@
+# Creates Makefile with the user build targets:
+# - roms: ROM script (rtl/tools/make_dkongjr_roms.sh)
+# - bitstream: Vivado batch build of rtl/basys3/dkongjr_basys3.xpr (build.tcl, from /tmp)
+# - load: openFPGALoader, builds first when the bitstream is outdated
+diff --git a/Makefile b/Makefile
+new file mode 100644
+index 0000000..c68f33d
+--- /dev/null
++++ b/Makefile
+@@ -0,0 +1,47 @@
++# Basys 3 build, see rtl/basys3/README.md.
++
++PRJ_DIR   := rtl/basys3
++PRJ       := dkongjr_basys3
++SAMPLE_BITS ?= 8
++VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
++WORK      := /tmp/$(PRJ)_bitstream
++PROMS     := rtl/roms/.done
++BIT       := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
++# bitstream inputs: project, build script, project sources, core sources, ROM files
++DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
++             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/t48_ip rtl/t80asd_ip -type f) \
++             $(wildcard rtl/*.vhd rtl/*.v rtl/*.sv) \
++             $(PRJ_DIR)/rom_mem.v $(wildcard rtl/roms/*.vhd rtl/roms/*.mem)
++
++define BUILD
++	mkdir -p $(WORK)
++	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
++	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
++	rm -rf $(WORK)
++	@echo "Bitstream: $(BIT)"
++endef
++
++.PHONY: help roms bitstream load clean
++
++help:
++	@echo "roms       check dkongjr.zip in ROMDIR (default ~/roms), write the ROM and sample package"
++	@echo "           SAMPLE_BITS=8 (default) or 16 sets the stored sample width"
++	@echo "bitstream  Vivado batch build of $(PRJ_DIR)/$(PRJ).xpr (runs roms if the ROM files are missing)"
++	@echo "load       program the Basys 3 SRAM (openFPGALoader); builds first if the bitstream is missing or older than its inputs"
++	@echo "clean      remove roms, ROM files and Vivado outputs (all regenerated)"
++
++roms $(PROMS):
++	SAMPLE_BITS=$(SAMPLE_BITS) rtl/tools/make_dkongjr_roms.sh
++
++bitstream: $(PROMS)
++	$(BUILD)
++
++$(BIT): $(DEPS)
++	$(BUILD)
++
++load: $(BIT)
++	openFPGALoader -b basys3 $(BIT)
++
++clean:
++	rm -rf rtl/roms
++	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)

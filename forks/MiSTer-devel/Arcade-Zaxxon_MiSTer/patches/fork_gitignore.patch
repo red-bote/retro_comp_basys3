@@ -1,7 +1,8 @@
-# Upstream .gitignore: entries for the Basys 3 build (roms, ROM package, Vivado outputs).
+# Upstream .gitignore: entries for the Basys 3 build (roms, ROM files, Vivado outputs,
+# bitstreams).
 --- a/.gitignore
 +++ b/.gitignore
-@@ -37,3 +37,18 @@
+@@ -37,3 +37,19 @@
  *.xml
  *_netlist
  *.cdf
@@ -16,6 +17,7 @@
 +/rtl/basys3/*.ip_user_files/
 +/rtl/basys3/*.runs/
 +/rtl/basys3/*.sim/
++/rtl/basys3/*.bit
 +.Xil/
 +*.jou
 +*.log

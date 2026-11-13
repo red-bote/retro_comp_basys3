@@ -1,0 +1,33 @@
+# Unconnected dpram clock enables on the ROM instances: Quartus applies the VHDL
+# default 1, Vivado ties an unconnected VHDL input of a Verilog instance to 0, so the
+# ROMs never output data (white screen). enable_a and enable_b connected to 1.
+--- a/rtl/dkongjr_rom.v
++++ b/rtl/dkongjr_rom.v
+@@ -84,11 +84,13 @@
+ dpram #(.addr_width_g(16), .init_file(ROM_INIT ? "dkongjr_rom" : "none")) roms
+ (
+ 	.clock_a(I_CLKA),
++	.enable_a(1'b1),
+ 	.wren_a(I_WEA && (I_ADDRA[17:16] == 2'b0)),
+ 	.address_a(I_ADDRA[15:0]),
+ 	.data_a(I_DA),
+ 
+ 	.clock_b(I_CLKB),
++	.enable_b(1'b1),
+ 	.address_b(W_ADDRB[15:0]),
+ 	.q_b(O_DB)
+ );
+@@ -115,11 +117,13 @@
+ 	.init_file(ROM_INIT ? "dkongjr_wav" : "none")) wav_rom
+ (
+ 	.clock_a(I_CLKA),
++	.enable_a(1'b1),
+ 	.wren_a(I_WEA),
+ 	.address_a(WAV_ADDR),
+ 	.data_a(DA16),
+ 
+ 	.clock_b(I_CLKB),
++	.enable_b(1'b1),
+ 	.address_b(I_ADDRC),
+ 	.q_b(O_DC)
+ );

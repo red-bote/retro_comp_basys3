@@ -282,6 +282,18 @@ Decisions (user, 2026-11-05):
   WHS +0.058 / +0.160 ns (system / VGA clock). The core scan doubler is gone from the
   build (block RAM back to the base port figure). Hardware: works (user).
 
+## 3e. Backlog: scanline levels (user, 2026-11-11)
+
+- The scan doubler selects the scanline levels one bit too low (bits 4..1 of each
+  6-bit colour for 1/2), so the top colour bit is lost on scanlines (sw14 up).
+  Same bug as the MiST import fixed in the MiSTer-devel Congo Bongo port (its section
+  3b, `basys3/mist_scandoubler_new.patch`): 1/2 = `{1'b0, c[5:1]}`,
+  1/4 = `{2'b00, c[5:2]}`, 3/4 = their sum.
+- Fix: the derived `basys3/.../sources_1/new/scandoubler_vga.v` (section 3d), the
+  scan doubler of the build. The upstream `src/scandoubler_new.v` has the same bug
+  but is no longer in the build.
+- To look at the next time this port is changed (not hardware tested).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |

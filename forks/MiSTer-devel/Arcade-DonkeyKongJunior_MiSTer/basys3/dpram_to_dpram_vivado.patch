@@ -1,0 +1,179 @@
+--- a/rtl/dpram.vhd
++++ b/rtl/basys3/dkongjr_basys3.srcs/sources_1/new/dpram_vivado.vhd
+@@ -1,16 +1,31 @@
++-- Copy of rtl/dpram.vhd for the Basys 3 build of Donkey Kong Junior (Vivado). The
++-- original stays in the MiSTer build. The original is a Quartus altsyncram, which
++-- Vivado does not have, and the ROMs and the samples are loaded at start-up through
++-- the MiSTer download, which the Basys 3 does not have. Changes:
++-- - the altsyncram replaced by an inferable dual-port RAM with the same behaviour
++--   (registered address, clock enables, unregistered output, new data on read during
++--   write), the RAM as a shared variable
++-- - generic init_file, the name of a ROM file that make roms writes (<name>.mem, depth
++--   and width in the package dkongjr_roms_pkg, other names: no contents). An instance
++--   with contents is a ROM (rom_mem.v, $readmemh): the Basys 3 top level never writes
++--   it. As a RAM with write ports the 64 KB ROM was rejected (Synth 8-2914), as VHDL
++--   constants the ROMs took over an hour of synthesis.
++-- - a ROM shorter than its address range (samples: 49,152 of 65,536 words) is held at
++--   its length, reads beyond it give 0. A ROM narrower than the port (8-bit samples for
++--   the 16-bit sample port, make roms SAMPLE_BITS=8) is read as the top bits of the
++--   word, low bits 0.
++
+ LIBRARY ieee;
+ USE ieee.std_logic_1164.all;
+-
+-LIBRARY altera_mf;
+-USE altera_mf.altera_mf_components.all;
++USE ieee.numeric_std.all;
++use work.dkongjr_roms_pkg.all;
+ 
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+ 		 data_width_g : integer := 8;
+-		 -- contents of the Basys 3 build (rtl/basys3 copy of this file), unused here
+ 		 init_file : string := "none"
+-	); 
++	);
+ 	PORT
+ 	(
+ 		address_a	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);
+@@ -30,48 +45,99 @@
+ 
+ 
+ ARCHITECTURE SYN OF dpram IS
++	constant depth_rom : natural := rom_depth(init_file);
++	constant has_rom : boolean := depth_rom > 0;
++	constant depth : natural := 2**addr_width_g;
++
++	type ram_t is array(0 to depth-1) of std_logic_vector(data_width_g-1 downto 0);
++	shared variable ram : ram_t := (others => (others => '0'));
++
++	-- ROM: stored width, the file word width when narrower than the port
++	function stored_width return natural is
++	begin
++		if has_rom and rom_width(init_file) < data_width_g then
++			return rom_width(init_file);
++		end if;
++		return data_width_g;
++	end function;
++	constant sw : natural := stored_width;
++
++	component rom_mem is
++		generic (
++			AW    : integer;
++			DW    : integer;
++			DEPTH : integer;
++			MEM_FILE : string
++		);
++		port (
++			clk_a  : in  std_logic;
++			en_a   : in  std_logic;
++			addr_a : in  std_logic_vector(AW-1 downto 0);
++			q_a    : out std_logic_vector(DW-1 downto 0);
++			clk_b  : in  std_logic;
++			en_b   : in  std_logic;
++			addr_b : in  std_logic_vector(AW-1 downto 0);
++			q_b    : out std_logic_vector(DW-1 downto 0)
++		);
++	end component;
++	signal rom_q_a : std_logic_vector(sw-1 downto 0);
++	signal rom_q_b : std_logic_vector(sw-1 downto 0);
+ BEGIN
+-	altsyncram_component : altsyncram
+-	GENERIC MAP (
+-		address_reg_b => "CLOCK1",
+-		clock_enable_input_a => "NORMAL",
+-		clock_enable_input_b => "NORMAL",
+-		clock_enable_output_a => "BYPASS",
+-		clock_enable_output_b => "BYPASS",
+-		indata_reg_b => "CLOCK1",
+-		intended_device_family => "Cyclone V",
+-		lpm_type => "altsyncram",
+-		numwords_a => 2**addr_width_g,
+-		numwords_b => 2**addr_width_g,
+-		operation_mode => "BIDIR_DUAL_PORT",
+-		outdata_aclr_a => "NONE",
+-		outdata_aclr_b => "NONE",
+-		outdata_reg_a => "UNREGISTERED",
+-		outdata_reg_b => "UNREGISTERED",
+-		power_up_uninitialized => "FALSE",
+-		read_during_write_mode_port_a => "NEW_DATA_NO_NBE_READ",
+-		read_during_write_mode_port_b => "NEW_DATA_NO_NBE_READ",
+-		widthad_a => addr_width_g,
+-		widthad_b => addr_width_g,
+-		width_a => data_width_g,
+-		width_b => data_width_g,
+-		width_byteena_a => 1,
+-		width_byteena_b => 1,
+-		wrcontrol_wraddress_reg_b => "CLOCK1"
++gen_rom : if has_rom generate
++	rom : rom_mem
++	generic map (
++		AW    => addr_width_g,
++		DW    => sw,
++		DEPTH => depth_rom,
++		MEM_FILE => init_file & ".mem"
+ 	)
+-	PORT MAP (
+-		address_a => address_a,
+-		address_b => address_b,
+-		clock0 => clock_a,
+-		clock1 => clock_b,
+-		clocken0 => enable_a,
+-		clocken1 => enable_b,
+-		data_a => data_a,
+-		data_b => data_b,
+-		wren_a => wren_a,
+-		wren_b => wren_b,
+-		q_a => q_a,
+-		q_b => q_b
++	port map (
++		clk_a  => clock_a,
++		en_a   => enable_a,
++		addr_a => address_a,
++		q_a    => rom_q_a,
++		clk_b  => clock_b,
++		en_b   => enable_b,
++		addr_b => address_b,
++		q_b    => rom_q_b
+ 	);
+ 
++	-- stored word to the port width: top bits, low bits 0
++	q_a(data_width_g-1 downto data_width_g-sw) <= rom_q_a;
++	q_b(data_width_g-1 downto data_width_g-sw) <= rom_q_b;
++	gen_pad : if sw < data_width_g generate
++		q_a(data_width_g-sw-1 downto 0) <= (others => '0');
++		q_b(data_width_g-sw-1 downto 0) <= (others => '0');
++	end generate;
++end generate;
++
++gen_ram : if not has_rom generate
++	process(clock_a)
++	begin
++		if rising_edge(clock_a) then
++			if enable_a = '1' then
++				if wren_a = '1' then
++					ram(to_integer(unsigned(address_a))) := data_a;
++					q_a <= data_a;
++				else
++					q_a <= ram(to_integer(unsigned(address_a)));
++				end if;
++			end if;
++		end if;
++	end process;
++
++	process(clock_b)
++	begin
++		if rising_edge(clock_b) then
++			if enable_b = '1' then
++				if wren_b = '1' then
++					ram(to_integer(unsigned(address_b))) := data_b;
++					q_b <= data_b;
++				else
++					q_b <= ram(to_integer(unsigned(address_b)));
++				end if;
++			end if;
++		end if;
++	end process;
++end generate;
+ END SYN;

@@ -4,7 +4,10 @@
 # Vivado elaboration reports (e.g. constructs Gowin accepts) without a synthesis run.
 # Writes only to <workdir>.
 #
-# Usage: xpr_elab.py <xpr> <workdir> <top> [<vivado bin dir>]
+# Usage: xpr_elab.py <xpr> <workdir> <top> [<vivado bin dir> [<NAME=value> ...]]
+#        (NAME=value: top-level generics. The top entity is compiled from a copy with
+#        these defaults: xelab -generic_top also applies to VHDL units instantiated
+#        from Verilog, and fails on them.)
 import os
 import re
 import subprocess
@@ -49,6 +52,25 @@ for k, f in enumerate(vhd):
     g = os.path.join(work_abs, "filtered", "%03d_%s" % (k, os.path.basename(f)))
     open(g, "w").write("\n".join(out))
     vhd[k] = g
+# Top-level generics: copy of the top VHDL file with the generic defaults replaced.
+for g in sys.argv[5:]:
+    gname, gval = g.split("=", 1)
+    pat = re.compile(r"(\b%s\s*:\s*[^:;]+:=\s*)[^;)\n]+" % re.escape(gname), re.I)
+    for k, f in enumerate(vhd):
+        text = open(f, errors="replace").read()
+        ent = r"\bentity\s+%s\s+is(.*?)\bend\b" % re.escape(top)
+        m = re.search(ent, text, re.I | re.S)
+        if not m:
+            continue
+        head, n = pat.subn(lambda x: x.group(1) + gval, m.group(1), count=1)
+        if not n:
+            sys.exit("generic %s with a default not found in %s" % (gname, f))
+        out = os.path.join(work_abs, "filtered", "top_%s" % os.path.basename(f))
+        open(out, "w").write(text[:m.start(1)] + head + text[m.end(1):])
+        vhd[k] = out
+        break
+    else:
+        sys.exit("VHDL entity %s not found for generic %s" % (top, gname))
 status = 1 if missing else 0
 if ver:
     r = subprocess.run([V + "xvlog", "--relax", "-sv"] + ver, capture_output=True, text=True)

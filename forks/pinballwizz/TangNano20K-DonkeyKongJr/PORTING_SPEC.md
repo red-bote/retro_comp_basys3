@@ -505,6 +505,16 @@ Synthesis warnings of note (upstream core, no change; review if hardware test fa
 | Synth 8-689 width 12 to 11, ROM7C-7F (W1) | `dkongjr_main.v:238-256` |
 | Synth 8-6901 identifier used before declaration (19) | `dkongjr_main.v`, `scandoubler.v` |
 
+## 3a. Backlog: scanline levels (user, 2026-11-11)
+
+- The scan doubler selects the scanline levels one bit too low (bits 4..1 of each
+  6-bit colour for 1/2), so the top colour bit is lost on scanlines (sw14 up).
+  Same bug as the MiST import fixed in the MiSTer-devel Congo Bongo port (its section
+  3b, `basys3/mist_scandoubler_new.patch`): 1/2 = `{1'b0, c[5:1]}`,
+  1/4 = `{2'b00, c[5:2]}`, 3/4 = their sum.
+- Fix: core patch on `src/scandoubler_new.v` (upstream file of this repository).
+- To look at the next time this port is changed (not hardware tested).
+
 ## 4. Layout deviations from `forks/SPEC.md`
 
 | Item              | Spec                        | Current                             |
@@ -573,8 +583,8 @@ Synthesis warnings of note (upstream core, no change; review if hardware test fa
    One-channel player switch dropped (user, 2026-11-04): `snd_opt <= sw(10) & sw(11) &
    '0'`, always the four-channel player, sw12 reserved. Wrapper tie-off only, the core
    keeps the option (`I_SND_OPT(0)`, Tang default unchanged).
-7. Todo (user, 2026-11-05): drop the "Resource use" section from `basys3/README.md`
-   next time this fork is worked on. Build figures are tracked in `metrics.csv` only.
+7. Done (2026-11-12): the "Resource use" section of `basys3/README.md` is replaced by a
+   short Clock section. Build figures are tracked in `metrics.csv` only.
 
 ## 6. Status
 

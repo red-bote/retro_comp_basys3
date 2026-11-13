@@ -1,0 +1,22 @@
+# Test mode: the core ties the T80 NMI inactive, but the Zaxxon service switch enters
+# the test mode through the NMI (MAME zaxxon.cpp). New input test_nmi drives NMI_n. The
+# default '0' keeps the NMI inactive in the MiSTer build, which leaves the port open.
+--- a/rtl/zaxxon.vhd
++++ b/rtl/zaxxon.vhd
+@@ -168,6 +168,7 @@
+  sw2_input      : in  std_logic_vector( 7 downto 0);
+  
+  service        : in std_logic;
++ test_nmi       : in std_logic := '0'; -- service switch: NMI, test mode
+  flip_screen    : in std_logic;
+     
+  dl_addr        : in  std_logic_vector(17 downto 0);
+@@ -1128,7 +1129,7 @@
+   CEN     => cpu_ena,
+   WAIT_n  => not pause,
+   INT_n   => cpu_irq_n,
+-  NMI_n   => '1', --cpu_nmi_n,
++  NMI_n   => not test_nmi,
+   BUSRQ_n => '1',
+   M1_n    => cpu_m1_n,
+   MREQ_n  => cpu_mreq_n,

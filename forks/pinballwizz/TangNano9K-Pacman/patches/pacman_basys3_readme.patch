@@ -2,7 +2,7 @@
 # third-party additions and license of the Basys 3 port.
 diff --git a/TangNano9k-Pacman/basys3/README.md b/TangNano9k-Pacman/basys3/README.md
 new file mode 100644
-index 0000000..3973044
+index 0000000..c56196a
 --- /dev/null
 +++ b/TangNano9k-Pacman/basys3/README.md
 @@ -0,0 +1,99 @@
@@ -28,7 +28,7 @@ index 0000000..3973044
 +```
 +make roms        # compile make_vhdl_prom, unzip romsets from ~/roms, write PROM VHDL
 +make bitstream   # Vivado batch build of basys3/pacman_basys3.xpr
-+make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make load        # program the FPGA over USB-JTAG
 +make clean       # remove roms, PROM VHDL and Vivado outputs
 +```
 +

@@ -2,7 +2,7 @@
 # third-party additions and license of the Basys 3 port.
 diff --git a/EBAZ4205-Mappy/basys3/README.md b/EBAZ4205-Mappy/basys3/README.md
 new file mode 100644
-index 0000000..de5107d
+index 0000000..8673726
 --- /dev/null
 +++ b/EBAZ4205-Mappy/basys3/README.md
 @@ -0,0 +1,88 @@
@@ -28,7 +28,7 @@ index 0000000..de5107d
 +```
 +make roms        # compile make_vhdl_prom, unzip ~/roms/mappy.zip, write PROM VHDL
 +make bitstream   # Vivado batch build of basys3/mappy_basys3.xpr
-+make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make load        # program the FPGA over USB-JTAG
 +make clean       # remove roms, PROM VHDL and Vivado outputs
 +```
 +

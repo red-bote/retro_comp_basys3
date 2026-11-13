@@ -1,0 +1,348 @@
+--- /dev/null
++++ b/rtl/basys3/congo_bongo_basys3.srcs/sources_1/new/congo_bongo_basys3.vhd
+@@ -0,0 +1,345 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Congo Bongo
++-- Source: none (the MiSTer top Arcade-CongoBongo.sv is not used). Core:
++--   congo_bongo by darfpga (https://github.com/MiSTer-devel/Arcade-CongoBongo_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/10/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): (c) darfpga, terms as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JA, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JXADC, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   jump          Left Ctrl      fire
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines
++--   sw13      15 kHz RGB
++--   sw12      service
++--   sw11      flip screen
++--   sw10      diagonal joystick: directions turned 45 degrees (MiSTer OSD option)
++--   sw0-sw7   DIP switch bank 1, down = default, up inverts the default bit
++--             (MRA default 7F). Bank 2 (coinage) fixed at 33.
++--  Clock: 1 MMCM, 24 MHz (core and scandoubler)
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++---------------------------------------------------------------------------------
++entity congo_bongo_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : in  std_logic_vector(4 downto 0);
++    JXADC       : out std_logic_vector(3 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end congo_bongo_basys3;
++------------------------------------------------------------------------------
++architecture struct of congo_bongo_basys3 is
++
++    -- DIP bank 1 default (MRA switches default)
++    constant DSW1_DEFAULT  : std_logic_vector(7 downto 0) := x"7F";
++
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal dsw1            : std_logic_vector(7 downto 0);
++    signal p_up            : std_logic;
++    signal p_down          : std_logic;
++    signal p_left          : std_logic;
++    signal p_right         : std_logic;
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal sd_r            : std_logic_vector(5 downto 0);
++    signal sd_g            : std_logic_vector(5 downto 0);
++    signal sd_b            : std_logic_vector(5 downto 0);
++    signal sd_hs_n         : std_logic;
++    signal sd_vs_n         : std_logic;
++    signal video_r_x2      : std_logic_vector(5 downto 0);
++    signal video_g_x2      : std_logic_vector(5 downto 0);
++    signal video_b_x2      : std_logic_vector(5 downto 0);
++    signal hsync_x2        : std_logic;
++    signal vsync_x2        : std_logic;
++    signal scanlines       : std_logic_vector(1 downto 0);
++    --
++    signal audio_l         : std_logic_vector(15 downto 0);
++    signal audio_pwm       : std_logic;
++    --
++    signal kbd_intr        : std_logic;
++    signal kbd_scancode    : std_logic_vector(7 downto 0);
++    signal kbd_joy         : std_logic_vector(9 downto 0);
++    signal kbd_fn_pulse    : std_logic_vector(7 downto 0);
++    signal kbd_fn_toggle   : std_logic_vector(7 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal ps2_clk_meta    : std_logic;
++    signal ps2_clk_s       : std_logic;
++    signal ps2_dat_meta    : std_logic;
++    signal ps2_dat_s       : std_logic;
++    signal btn_meta        : std_logic_vector(3 downto 0);
++    signal btn_s           : std_logic_vector(3 downto 0);
++    signal stick_meta      : std_logic_vector(4 downto 0);
++    signal stick_s         : std_logic_vector(4 downto 0);
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of btn_meta, btn_s, stick_meta, stick_s : signal is "TRUE";
++    attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s, ps2_dat_meta, ps2_dat_s : signal is "TRUE";
++    --
++
++---------------------------------------------------------------------------
++begin
++
++    -- btnC reset, held until the MMCM locks
++    reset <= btnC or not pll_lock;
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM 24 MHz (core master clock clock_24, scandoubler)
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- inputs (active high). The cocktail controls share the player 1 controls.
++    -- sw10 up: diagonal joystick as the MiSTer top (up = up and right, down = down and
++    -- left, right = right and down, left = left and up).
++    process(joy_BBBBFRLDU, sw)
++    begin
++        if sw(10) = '0' then
++            p_up    <= joy_BBBBFRLDU(0);
++            p_down  <= joy_BBBBFRLDU(1);
++            p_left  <= joy_BBBBFRLDU(2);
++            p_right <= joy_BBBBFRLDU(3);
++        else
++            p_up    <= joy_BBBBFRLDU(0) and joy_BBBBFRLDU(3);
++            p_down  <= joy_BBBBFRLDU(1) and joy_BBBBFRLDU(2);
++            p_left  <= joy_BBBBFRLDU(2) and joy_BBBBFRLDU(0);
++            p_right <= joy_BBBBFRLDU(3) and joy_BBBBFRLDU(1);
++        end if;
++    end process;
++
++    -- DIP switch bank 1: switch up inverts the default bit
++    dsw1 <= DSW1_DEFAULT xor sw(7 downto 0);
++
++    congo_bongo : entity work.congo_bongo
++    generic map (
++        ROM_INIT => true
++    )
++    port map (
++        clock_24        => clock_24,
++        reset           => reset,
++        pause           => '0',
++        video_r         => video_r,
++        video_g         => video_g,
++        video_b         => video_b,
++        video_clk       => open,
++        video_csync     => open,
++        video_hblank    => video_hblank,
++        video_vblank    => video_vblank,
++        video_hs        => video_hs,
++        video_vs        => video_vs,
++        video_ce        => open,
++        audio_out_l     => audio_l,
++        audio_out_r     => open,
++        coin1           => joy_BBBBFRLDU(7),
++        coin2           => '0',
++        start1          => joy_BBBBFRLDU(5),
++        start2          => joy_BBBBFRLDU(6),
++        left            => p_left,
++        right           => p_right,
++        up              => p_up,
++        down            => p_down,
++        fire            => joy_BBBBFRLDU(4),
++        left_c          => p_left,
++        right_c         => p_right,
++        up_c            => p_up,
++        down_c          => p_down,
++        fire_c          => joy_BBBBFRLDU(4),
++        sw1_input       => dsw1,
++        sw2_input       => x"33",
++        service         => sw(12),
++        flip_screen     => not sw(11),
++        dl_addr         => (others => '0'),
++        dl_wr           => '0',
++        dl_data         => (others => '0'),
++        dbg_cpu_addr    => open
++    );
++
++------------------------------------------------------------------------------
++    -- scan doubler at 24 MHz, it samples its input at clk_sys / 4 = 6 MHz, the pixel
++    -- rate. Syncs active low (as from the core), black during blanking.
++
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            if video_hblank = '1' or video_vblank = '1' then
++                sd_r <= (others => '0');
++                sd_g <= (others => '0');
++                sd_b <= (others => '0');
++            else
++                sd_r <= video_r & video_r;
++                sd_g <= video_g & video_g;
++                sd_b <= video_b & video_b & video_b;
++            end if;
++            sd_hs_n <= video_hs;
++            sd_vs_n <= video_vs;
++        end if;
++    end process;
++
++    -- sw14 up: scanlines, alternate lines at 50 % brightness (31 kHz output only)
++    scanlines <= "10" when sw(14) = '1' else "00";
++
++    dblscan : entity work.scandoubler
++    port map (
++        clk_sys   => clock_24,
++        scanlines => scanlines,
++        r_in      => sd_r,
++        g_in      => sd_g,
++        b_in      => sd_b,
++        hs_in     => sd_hs_n,
++        vs_in     => sd_vs_n,
++        r_out     => video_r_x2,
++        g_out     => video_g_x2,
++        b_out     => video_b_x2,
++        hs_out    => hsync_x2,
++        vs_out    => vsync_x2
++    );
++
++-------------------------------------------------------------------------
++    -- vga outputs
++
++    -- sw13 down: 31 kHz VGA (scandoubler), up: 15 kHz TV with composite sync on HS
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            if sw(13) = '0' then
++                vga_r <= video_r_x2(5 downto 2);
++                vga_g <= video_g_x2(5 downto 2);
++                vga_b <= video_b_x2(5 downto 2);
++                hsync <= hsync_x2;
++                vsync <= vsync_x2;
++            else
++                vga_r <= sd_r(5 downto 2);
++                vga_g <= sd_g(5 downto 2);
++                vga_b <= sd_b(5 downto 2);
++                hsync <= sd_hs_n and sd_vs_n; -- composite sync, active low
++                vsync <= '1';
++            end if;
++        end if;
++    end process;
++
++------------------------------------------------------------------------------
++    -- keyboard
++
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            ps2_clk_meta <= ps2_clk;
++            ps2_clk_s    <= ps2_clk_meta;
++            ps2_dat_meta <= ps2_dat;
++            ps2_dat_s    <= ps2_dat_meta;
++        end if;
++    end process;
++
++    keyboard : entity work.io_ps2_keyboard
++    port map (
++        clk       => clock_24,
++        kbd_clk   => ps2_clk_s,
++        kbd_dat   => ps2_dat_s,
++        interrupt => kbd_intr,
++        scancode  => kbd_scancode
++    );
++
++    joystick : entity work.kbd_joystick
++    port map (
++        clk           => clock_24,
++        kbdint        => kbd_intr,
++        kbdscancode   => kbd_scancode,
++        joy_BBBBFRLDU => kbd_joy,
++        fn_pulse      => kbd_fn_pulse,
++        fn_toggle     => kbd_fn_toggle
++    );
++
++------------------------------------------------------------------------------
++    -- buttons and JA joystick (active low, pins 1/2/3/4/7 = R/L/D/U/fire):
++    -- 2-FF synchronizers, ORed with the keyboard
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            btn_meta   <= btnU & btnD & btnL & btnR;
++            btn_s      <= btn_meta;
++            stick_meta <= JA;
++            stick_s    <= stick_meta;
++        end if;
++    end process;
++
++    joy_BBBBFRLDU(0) <= kbd_joy(0) or not stick_s(3); -- up
++    joy_BBBBFRLDU(1) <= kbd_joy(1) or not stick_s(2); -- down
++    joy_BBBBFRLDU(2) <= kbd_joy(2) or not stick_s(1); -- left
++    joy_BBBBFRLDU(3) <= kbd_joy(3) or not stick_s(0); -- right
++    joy_BBBBFRLDU(4) <= kbd_joy(4) or not stick_s(4); -- jump
++    joy_BBBBFRLDU(5) <= kbd_joy(5) or btn_s(1); -- start 1: btnL
++    joy_BBBBFRLDU(6) <= kbd_joy(6) or btn_s(0); -- start 2: btnR
++    joy_BBBBFRLDU(7) <= kbd_joy(7) or btn_s(3) or btn_s(2); -- coin: btnU, btnD
++    joy_BBBBFRLDU(8) <= kbd_joy(8); -- unused
++
++------------------------------------------------------------------------------
++    -- Audio: unsigned 16-bit (MiSTer AUDIO_S = 0), 1-bit delta-sigma DAC to the PmodAMP2
++
++    u_dac : entity work.dac
++    generic map (
++        msbi_g => 15
++    )
++    port map (
++        clk_i   => clock_24,
++        res_n_i => '1',
++        dac_i   => audio_l,
++        dac_o   => audio_pwm
++    );
++
++    JXADC(0) <= audio_pwm;
++    JXADC(1) <= '1';        -- PmodAMP2 GAIN (JXADC2), active low: fixed low gain
++    JXADC(2) <= '0';
++    JXADC(3) <= not sw(15); -- PmodAMP2 SHUTD (JXADC4), active low: sw15 up = audio off
++
++    led <= (others => '0');
++
++------------------------------------------------------------------------
++end struct;

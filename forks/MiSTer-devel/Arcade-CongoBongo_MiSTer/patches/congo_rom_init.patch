@@ -1,0 +1,197 @@
+# ROM contents at build time for targets without the MiSTer download: congo_bongo and
+# congo_sound_board generic ROM_INIT (default false: MiSTer download unchanged). With
+# true, each ROM dpram gets generic init_file, the name of its contents in the package
+# congo_roms_pkg of the Basys 3 build. dpram.vhd declares init_file (unused, the
+# Basys 3 project uses its own copy).
+--- a/rtl/congo_bongo.vhd
++++ b/rtl/congo_bongo.vhd
+@@ -60,6 +60,11 @@
+ use ieee.numeric_std.all;
+ 
+ entity congo_bongo is
++generic(
++ -- true (Basys 3): ROM contents from the build (generated package congo_roms_pkg).
++ -- false (MiSTer): ROMs loaded at start-up through dl_addr / dl_wr / dl_data.
++ ROM_INIT       : boolean := false
++);
+ port(
+  clock_24       : in std_logic;
+  reset          : in std_logic;
+@@ -112,6 +117,12 @@
+ 
+ architecture struct of congo_bongo is
+ 
++ -- ROM_INIT: name of the ROM contents, "" without
++ function rom_file(name : string) return string is
++ begin
++  if ROM_INIT then return name; else return ""; end if;
++ end function;
++
+  signal reset_n   : std_logic;
+  signal clock_vid : std_logic;
+  signal clock_vidn: std_logic;
+@@ -893,7 +904,7 @@
+ 
+ cpu_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 15) = "000" else '0'; -- 00000-07FFF
+ rom_cpu : entity work.dpram
+-generic map( dWidth => 8, aWidth => 15)
++generic map( dWidth => 8, aWidth => 15, init_file => rom_file("congo_cpu"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => cpu_addr(14 downto 0),
+@@ -983,7 +994,7 @@
+ 
+ ch_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 12) = "001000" else '0'; -- 08000-08FFF
+ ch_graphics_1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 12)
++generic map( dWidth => 8, aWidth => 12, init_file => rom_file("congo_char1"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => ch_code_line_1,
+@@ -1003,7 +1014,7 @@
+ --);
+ ch_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 12) = "001001" else '0'; -- 09000-09FFF
+ ch_graphics_2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 12)
++generic map( dWidth => 8, aWidth => 12, init_file => rom_file("congo_char2"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => ch_code_line_2,
+@@ -1024,7 +1035,7 @@
+ 
+ map_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "00101" else '0'; -- 0A000-0BFFF
+ map_tile_1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => rom_file("congo_map1"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => map_addr,
+@@ -1044,7 +1055,7 @@
+ --);
+ map_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "00110" else '0'; -- 0C000-0DFFF
+ map_tile_2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => rom_file("congo_map2"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => map_addr,
+@@ -1064,7 +1075,7 @@
+ --);
+ bg_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "00111" else '0'; -- 0E000-0FFFF
+ bg_graphics_bits_1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => rom_file("congo_bg1"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => bg_graphics_addr,
+@@ -1084,7 +1095,7 @@
+ --);
+ bg_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "01000" else '0'; -- 10000-11FFF
+ bg_graphics_bits_2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => rom_file("congo_bg2"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => bg_graphics_addr,
+@@ -1105,7 +1116,7 @@
+ 
+ bg_3_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "01001" else '0'; -- 12000-13FFF
+ bg_graphics_bits_3 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => rom_file("congo_bg3"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => bg_graphics_addr,
+@@ -1126,7 +1137,7 @@
+ 
+ sp_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0110" else '0'; -- 18000-1BFFF
+ sp_graphics_bits_1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 14)
++generic map( dWidth => 8, aWidth => 14, init_file => rom_file("congo_sp1"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_graphics_addr,
+@@ -1147,7 +1158,7 @@
+ 
+ sp_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0101" else '0'; -- 14000-17FFF
+ sp_graphics_bits_2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 14)
++generic map( dWidth => 8, aWidth => 14, init_file => rom_file("congo_sp2"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_graphics_addr,
+@@ -1168,7 +1179,7 @@
+ 
+ sp_3_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0111" else '0'; -- 1C000-1FFFF
+ sp_graphics_bits_3 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 14)
++generic map( dWidth => 8, aWidth => 14, init_file => rom_file("congo_sp3"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_graphics_addr,
+@@ -1181,6 +1192,7 @@
+ 
+ --congo_sound_board 
+ sound_board : entity work.congo_sound_board
++generic map( ROM_INIT => ROM_INIT)
+ port map(
+  clock_24  => clock_24,
+  reset     => reset, 
+@@ -1204,7 +1216,7 @@
+ 
+ palette_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 8) = "1000100000" else '0'; -- 22000-220FF
+ palette : entity work.dpram
+-generic map( dWidth => 8, aWidth => 8)
++generic map( dWidth => 8, aWidth => 8, init_file => rom_file("congo_palette"))
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => palette_addr,
+--- a/rtl/congo_sound_board.vhd
++++ b/rtl/congo_sound_board.vhd
+@@ -35,6 +35,11 @@
+ use ieee.numeric_std.all;
+ 
+ entity congo_sound_board is
++generic(
++ -- true (Basys 3): ROM contents from the build (generated package congo_roms_pkg).
++ -- false (MiSTer): ROMs loaded at start-up through dl_addr / dl_wr / dl_data.
++ ROM_INIT       : boolean := false
++);
+ port(
+  clock_24    : in std_logic;
+  reset       : in std_logic;
+@@ -53,6 +58,12 @@
+ end congo_sound_board;
+ 
+ architecture struct of congo_sound_board is
++
++ -- ROM_INIT: name of the ROM contents, "" without
++ function rom_file(name : string) return string is
++ begin
++  if ROM_INIT then return name; else return ""; end if;
++ end function;
+  
+  signal reset_n   : std_logic;
+  signal clock_24n : std_logic;
+@@ -240,7 +251,7 @@
+ 
+ cpu_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "10000" else '0'; -- 20000-21FFF
+ rom_cpu : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => rom_file("congo_snd"))
+ port map(
+  clk_a  => clock_24n,
+  addr_a => cpu_addr(12 downto 0),
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -29,7 +29,9 @@
+ entity dpram is
+ 	generic (
+ 		dWidth : integer := 8;
+-		aWidth : integer := 10
++		aWidth : integer := 10;
++		-- contents file of the Basys 3 build (rtl/basys3 copy of this file), unused here
++		init_file : string := ""
+ 	);
+ 	port (
+ 		clk_a : in std_logic;

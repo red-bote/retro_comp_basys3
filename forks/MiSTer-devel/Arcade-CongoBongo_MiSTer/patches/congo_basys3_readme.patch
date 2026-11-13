@@ -1,0 +1,114 @@
+# Creates rtl/basys3/README.md: hardware, build, IO, DIP switches, clock, sound, core
+# changes, third-party additions and license of the Basys 3 port.
+diff --git a/rtl/basys3/README.md b/rtl/basys3/README.md
+new file mode 100644
+index 0000000..f94ece9
+--- /dev/null
++++ b/rtl/basys3/README.md
+@@ -0,0 +1,106 @@
++# Congo Bongo - Digilent Basys 3
++
++Congo Bongo (1983 Sega), FPGA core by darfpga, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-CongoBongo_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JA, Digilent PmodAMP2 on Pmod JXADC.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, unzip, openFPGALoader.
++- Romset `congo.zip`. The files are found by CRC-32, so the MAME names
++  (`congo1.u35` ...) and the MRA names (`congo_rev_c_rom1.u21` ...) both work.
++
++```
++make roms        # unzip ~/roms/congo.zip, write the ROM package to rtl/roms/
++make bitstream   # Vivado batch build of rtl/basys3/congo_bongo_basys3.xpr
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, ROM files and Vivado outputs
++```
++
++- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move                                                |
++| Left Ctrl       | jump                                                |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JA 1/2/3/4/7    | joystick right/left/down/up/jump (active low)       |
++| sw0-sw7         | DIP switches (down = default, see below)            |
++| sw10 up         | diagonal joystick: directions turned 45 degrees     |
++| sw11 up         | flip screen                                         |
++| sw12 up         | service                                             |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++With sw10 up, as the MiSTer "Diagonal joystick" option, up moves up and right, right
++moves right and down, down moves down and left and left moves left and up, for a
++joystick mounted at 45 degrees.
++
++DIP switches, bank 1 (switch up inverts the default bit, layout of
++`releases/Congo Bongo.mra`, default 7F):
++
++| Switch  | Setting                | Default        |
++|---------|------------------------|----------------|
++| sw0-sw1 | bonus at               | 10,000         |
++| sw2-sw3 | difficulty             | easy           |
++| sw4-sw5 | lives                  | 3              |
++| sw6     | sound in attract mode  | on             |
++| sw7     | cabinet                | upright        |
++
++Bank 2 (coinage) is fixed at 1 coin 1 credit, as in the MiSTer version.
++
++## Clock
++
++The core runs on one 24 MHz clock with clock enables (pixel 6 MHz). The scan doubler
++runs on the same clock.
++
++## Sound
++
++Two SN76489 sound chips and five samples (bass, congas, rim, gorilla). The samples are
++part of the core (`rtl/congo_samples.vhd`) and play from block RAM as on MiSTer.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so the ROMs are built into the bitstream from the
++  VHDL package that `make roms` writes. A new generic `ROM_INIT` selects this: true on
++  the Basys 3, default false on MiSTer (`congo_bongo.vhd`, `congo_sound_board.vhd`,
++  `dpram.vhd`).
++- Vivado synthesis error, accepted by Quartus: a logic operation on vectors of
++  different lengths padded to equal lengths (`congo_bongo.vhd`).
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado, contents
++  from the ROM package.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) darfpga, terms as stated in their headers. Other code keeps
++  the terms stated in its files.
++- Roms and anything generated from them (ROM package, bitstreams) are not distributed.

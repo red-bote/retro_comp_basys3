@@ -644,6 +644,17 @@ later (2026-11-03).
 - Not yet: Vivado build, hardware test, `basys3/README.md`, upstream README section,
   `make gowin`.
 
+## 3b. Backlog: scanline levels (user, 2026-11-11)
+
+- The scan doubler selects the scanline levels one bit too low (bits 4..1 of each
+  6-bit colour for 1/2), so the top colour bit is lost on scanlines (sw14 up).
+  Same bug as the MiST import fixed in the MiSTer-devel Congo Bongo port (its section
+  3b, `basys3/mist_scandoubler_new.patch`): 1/2 = `{1'b0, c[5:1]}`,
+  1/4 = `{2'b00, c[5:2]}`, 3/4 = their sum.
+- Fix: core patch on `src/scandoubler_new.v` (upstream file of this repository,
+  `I_SCANLINES`).
+- To look at the next time this port is changed (not hardware tested).
+
 ## 4. Plan
 
 1. User: clone upstream, create branch `Port-to-Basys-3`.
@@ -660,8 +671,8 @@ later (2026-11-03).
    and scanlines (2i, in the core). Clock enables: maybe/todo (2i).
 9. Pending: Basys 3 build and listening test (gaz68 player, re-authored ROM), resource
    table in `basys3/README.md`, `make metrics`, `make gowin`, Tang test, commits.
-10. Todo (user, 2026-11-05): drop the "Resource use" section from `basys3/README.md`
-   next time this fork is worked on. Build figures are tracked in `metrics.csv` only.
+10. Done (2026-11-12): the "Resource use" section of `basys3/README.md` is replaced by a
+   short Clock section. Build figures are tracked in `metrics.csv` only.
 
 ## 5. Status
 

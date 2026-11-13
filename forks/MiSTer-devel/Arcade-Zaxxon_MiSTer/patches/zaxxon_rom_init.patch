@@ -1,6 +1,6 @@
 # ROM contents at build time for targets without the MiSTer download: zaxxon generic
 # ROM_INIT (default false: MiSTer download unchanged). With true, each ROM dpram gets generic
-# init_file, the name of its contents in the package zaxxon_roms_pkg of the Basys 3 build.
+# init_file, the name of its ROM file (<name>.mem) in the Basys 3 build.
 # dpram.vhd declares init_file (unused, the Basys 3 project uses its own copy).
 --- a/rtl/zaxxon.vhd
 +++ b/rtl/zaxxon.vhd

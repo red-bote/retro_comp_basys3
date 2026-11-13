@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/rtl/basys3/zaxxon_basys3.srcs/sources_1/new/zaxxon_basys3.vhd
-@@ -0,0 +1,375 @@
+@@ -0,0 +1,431 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Zaxxon, Super Zaxxon and Future Spy
 +-- Source: none (the MiSTer top Arcade-Zaxxon.sv is not used). Core:
@@ -35,12 +35,17 @@
 +--   sw15      audio off
 +--   sw14      scanlines
 +--   sw13      15 kHz RGB
-+--   sw12      service
++--   sw12      service coin (credits while up)
 +--   sw11      flip screen
++--   sw10      test mode (core input test_nmi: CPU NMI)
 +--   sw0-sw7   DIP switch bank 1, down = default, up inverts the default bit
 +--             (MRA default 7F, Future Spy 00). Bank 2 (coinage) fixed at 33.
 +--  Clock: 1 MMCM, 24 MHz (core and scandoubler)
-+--  Sound: the samples (SDRAM on MiSTer) reduced to fit block RAM (zaxxon_wave_rom)
++--  Sound: the samples (SDRAM on MiSTer), generic FLASH_SAMPLES:
++--   false: reduced to fit block RAM (zaxxon_wave_rom)
++--   true:  full samples from the QSPI configuration flash at 0x300000
++--          (zaxxon_wave_flash). Core held in reset until the sample heads are
++--          loaded (led15).
 +--
 +-- Other details: see basys3/README.md
 +---------------------------------------------------------------------------------
@@ -50,6 +55,9 @@
 +use work.zaxxon_roms_pkg.all;
 +---------------------------------------------------------------------------------
 +entity zaxxon_basys3 is
++generic(
++    FLASH_SAMPLES : boolean := false
++);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -67,7 +75,9 @@
 +    ps2_dat     : inout std_logic;
 +    JA          : in  std_logic_vector(4 downto 0);
 +    JXADC       : out std_logic_vector(3 downto 0);
-+    led         : out std_logic_vector(15 downto 0)
++    led         : out std_logic_vector(15 downto 0);
++    QspiDB      : inout std_logic_vector(3 downto 0);
++    QspiCSn     : out std_logic
 +);
 +end zaxxon_basys3;
 +------------------------------------------------------------------------------
@@ -135,20 +145,26 @@
 +    signal btn_s           : std_logic_vector(3 downto 0);
 +    signal stick_meta      : std_logic_vector(4 downto 0);
 +    signal stick_s         : std_logic_vector(4 downto 0);
++    signal test_meta       : std_logic;
++    signal test_s          : std_logic;
++    signal test_cnt        : unsigned(17 downto 0) := (others => '0');
++    signal test_sw         : std_logic := '0';
 +    attribute ASYNC_REG    : string;
 +    attribute ASYNC_REG of btn_meta, btn_s, stick_meta, stick_s : signal is "TRUE";
++    attribute ASYNC_REG of test_meta, test_s : signal is "TRUE";
 +    attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s, ps2_dat_meta, ps2_dat_s : signal is "TRUE";
 +    --
 +    signal hs_data_out     : std_logic_vector(7 downto 0);
 +    signal wave_addr       : std_logic_vector(19 downto 0);
 +    signal wave_rd         : std_logic;
 +    signal wave_data       : std_logic_vector(15 downto 0);
++    signal wave_ready      : std_logic;
 +
 +---------------------------------------------------------------------------
 +begin
 +
-+    -- btnC reset, held until the MMCM locks
-+    reset <= btnC or not pll_lock;
++    -- btnC reset, held until the MMCM locks and the sound samples are ready
++    reset <= btnC or not pll_lock or not wave_ready;
 +
 +---------------------------------------------------------------------------
 +    -- Clock: MMCM 24 MHz (core master clock clock_24, scandoubler)
@@ -210,6 +226,7 @@
 +        sw1_input       => dsw1,
 +        sw2_input       => x"33",
 +        service         => sw(12),
++        test_nmi        => test_sw,
 +        flip_screen     => not sw(11),
 +        dl_addr         => (others => '0'),
 +        dl_wr           => '0',
@@ -224,14 +241,34 @@
 +    );
 +
 +------------------------------------------------------------------------------
-+    -- sound samples from block RAM, read by the core's wave player in place of SDRAM
-+    wave_rom : entity work.zaxxon_wave_rom
-+    port map (
-+        clk       => clock_24,
-+        wave_rd   => wave_rd,
-+        wave_addr => wave_addr,
-+        wave_data => wave_data
-+    );
++    -- sound samples, read by the core's wave player in place of SDRAM
++    gen_wave_rom : if not FLASH_SAMPLES generate
++        -- block RAM. Flash not used: chip select high, data pins released.
++        wave_rom : entity work.zaxxon_wave_rom
++        port map (
++            clk       => clock_24,
++            wave_rd   => wave_rd,
++            wave_addr => wave_addr,
++            wave_data => wave_data
++        );
++        wave_ready <= '1';
++        QspiCSn <= '1';
++        QspiDB  <= (others => 'Z');
++    end generate;
++
++    gen_wave_flash : if FLASH_SAMPLES generate
++        -- QSPI configuration flash (make flash-samples writes the image)
++        wave_flash : entity work.zaxxon_wave_flash
++        port map (
++            clk        => clock_24,
++            wave_rd    => wave_rd,
++            wave_addr  => wave_addr,
++            wave_data  => wave_data,
++            QspiDB     => QspiDB,
++            QspiCSn    => QspiCSn,
++            ready      => wave_ready
++        );
++    end generate;
 +
 +------------------------------------------------------------------------------
 +    -- scan doubler at 24 MHz, it samples its input at clk_sys / 4 = 6 MHz, the pixel
@@ -341,6 +378,24 @@
 +        end if;
 +    end process;
 +
++    -- sw10 test mode: 2-FF synchronizer, debounce (level stable for 2^18 clocks,
++    -- about 11 ms), so that one switch press gives one NMI
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            test_meta <= sw(10);
++            test_s    <= test_meta;
++            if test_s = test_sw then
++                test_cnt <= (others => '0');
++            elsif test_cnt = (test_cnt'range => '1') then
++                test_sw  <= test_s;
++                test_cnt <= (others => '0');
++            else
++                test_cnt <= test_cnt + 1;
++            end if;
++        end if;
++    end process;
++
 +    joy_BBBBFRLDU(0) <= kbd_joy(0) or not stick_s(3); -- up
 +    joy_BBBBFRLDU(1) <= kbd_joy(1) or not stick_s(2); -- down
 +    joy_BBBBFRLDU(2) <= kbd_joy(2) or not stick_s(1); -- left
@@ -372,7 +427,8 @@
 +    JXADC(2) <= '0';
 +    JXADC(3) <= not sw(15); -- PmodAMP2 SHUTD (JXADC4), active low: sw15 up = audio off
 +
-+    led <= (others => '0');
++    -- flash samples: led15 heads loaded
++    led <= (wave_ready and to_sl(FLASH_SAMPLES)) & "000000000000000";
 +
 +------------------------------------------------------------------------
 +end struct;

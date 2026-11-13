@@ -141,6 +141,8 @@ Status: base port tested on hardware (user, 2026-11-06, section 3c).
 - Z80 clock enable at 18 MHz (section 3b), fix as a later commit.
 - Clock-enable conversion at the original rates (18.432 MHz master).
 - DIP switches, 15 kHz output, scanlines, test switch (core changes).
+  Scanlines: the core `scandoubler_new.v` has the scanline level bug (Congo Bongo
+  port section 3b), inactive with `scanlines => "00"`. Fix it when sw14 is added.
 - 640x480 VGA (`scandoubler_vga.v` with `V_TOTAL` 282).
 - `xpr_elab.py`: compile VHDL per `.xpr` file type, not all with `--2008`.
 

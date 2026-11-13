@@ -1,12 +1,12 @@
-# Creates basys3/README.md: hardware, build, IO, resource use, core changes, sound (with
+# Creates basys3/README.md: hardware, build, IO, clock, core changes, sound (with
 # the known differences from the arcade board), third-party additions and license of
 # the Basys 3 port.
 diff --git a/TN20K-DonkeyKong/basys3/README.md b/TN20K-DonkeyKong/basys3/README.md
 new file mode 100644
-index 0000000..e753236
+index 0000000..c51744b
 --- /dev/null
 +++ b/TN20K-DonkeyKong/basys3/README.md
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,133 @@
 +# Donkey Kong - Digilent Basys 3
 +
 +Donkey Kong (1981 Nintendo), FPGA core by Katsumi Degawa, VHDL translation by d18c7db,
@@ -31,7 +31,7 @@ index 0000000..e753236
 +```
 +make roms        # compile make_vhdl_prom, unzip ~/roms/dkong.zip, generate PROM VHDL
 +make bitstream   # Vivado batch build of basys3/dkong_basys3.xpr
-+make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make load        # program the FPGA over USB-JTAG
 +make clean       # remove roms, PROM VHDL and Vivado outputs
 +```
 +
@@ -69,17 +69,11 @@ index 0000000..e753236
 +| 6:4  | coinage | 1 coin 1 credit |
 +| 7    | cabinet | upright         |
 +
-+## Resource use
++## Clock
 +
-+From a Vivado 2020.2 build:
-+
-+| Resource  | Used       | Util.                          |
-+|-----------|------------|--------------------------------|
-+| LUTs      | 3337       | 16.04%                         |
-+| Registers | 1350       | 3.25%                          |
-+| Block RAM | 19 tiles   | 38.00%                         |
-+| DSPs      | 0          | 0.00%                          |
-+| Clock     | 24.576 MHz | WNS +15.453 ns, WHS +0.080 ns  |
++The core runs from one 24.576 MHz MMCM clock, from which 12.288 MHz and the other core
++clocks are derived, as upstream. Converting to clock enables on the master clock is in
++the backlog for investigation.
 +
 +## Core changes for the Basys 3 port
 +
@@ -103,8 +97,7 @@ index 0000000..e753236
 +sound circuits. `tools/dk_wave.bin` (8-bit, 11,025 Hz) holds the three walk sounds run01,
 +run02, run03, stomp and jump of MAME's former `dkong` sample set (2004 set, separate from
 +the `dkong.zip` ROM set). `make roms` re-authors it from `samples/dkong.zip` when present,
-+else uses the tracked file, and writes `proms/snd/dkong_wav.vhd`. The upstream file held
-+run03 only.
++else uses the tracked file, and writes `proms/snd/dkong_wav.vhd`.
 +
 +They play on three channels of the sample player of the gaz68 MiSTer core
 +(<https://github.com/gaz68/Arcade-DonkeyKongJunior_MiSTer>), as in the Donkey Kong Jr.
@@ -120,8 +113,8 @@ index 0000000..e753236
 +  (power-on and btnC), a side effect of its trigger detection.
 +- Samples are fixed recordings: no variation per trigger, retriggers restart the sample.
 +- Sound CPU decay (the board's DAC-08 discharge circuit) and the low-pass filter follow
-+  the gaz68 MiSTer core models, as in the Donkey Kong Jr. port. sw11 and sw10 turn them
-+  off.
++  the gaz68 MiSTer core models, as in the Donkey Kong Jr. Basys 3 version. sw11 and sw10
++  turn them off.
 +
 +## Third-party additions
 +

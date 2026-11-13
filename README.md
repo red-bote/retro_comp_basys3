@@ -53,6 +53,21 @@ Development prerequisites:
 - Tools: gcc, unzip, make, git, and `openFPGALoader` (<https://github.com/trabucayre/openFPGALoader>).
 - Machine firmware romsets supplied by the user (section 4).
 
+USB-JTAG connection (`make load`):
+- JTAG loading into SRAM works with the mode jumper JP1 in any position. JP1 only
+  selects the configuration source at power-on.
+- In a Linux guest under VirtualBox, the Basys 3 can drop from the guest. Two settings
+  may reduce this:
+  - USB autosuspend off in the guest: add `usbcore.autosuspend=-1` to
+    `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`, run `sudo update-grub`,
+    reboot.
+  - A permanent VirtualBox USB device filter (VM Settings, USB) for the Basys 3:
+    Vendor ID `0403`, Product ID `6010` (Digilent FTDI FT2232H).
+- `tools/openfpgaloader_log.sh` logs each `openFPGALoader` run (exit code, device
+  present before and after) to compare disconnect rates: link it as
+  `~/.local/bin/openFPGALoader` (ahead of the real binary in `PATH`), then
+  `tools/openfpgaloader_log.sh --stats`.
+
 ## 3. Standard Peripherals and IO Interface
 
 | Peripheral | Board Connection | Interface Details |

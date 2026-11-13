@@ -1,0 +1,387 @@
+--- /dev/null
++++ b/rtl/basys3/dkongjr_basys3.srcs/sources_1/new/dkongjr_basys3.vhd
+@@ -0,0 +1,384 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Donkey Kong Junior
++-- Source: none (the MiSTer top Arcade-DonkeyKongJunior.sv is not used). Core:
++--   dkongjr_top by gaz68 (https://github.com/MiSTer-devel/Arcade-DonkeyKongJunior_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/10/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): (c) gaz68, Katsumi Degawa and others, terms as stated in their
++--    headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JA, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JXADC, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   jump          Left Ctrl      fire
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines
++--   sw13      15 kHz RGB
++--   sw11      flip screen
++--   sw0-sw7   DIP switches, down = default, up inverts the default bit (MRA default 80)
++--  Clock: 1 MMCM, 24.576 MHz (core and scandoubler)
++--  Sound: filter on, analog volume 70 % (MiSTer OSD defaults)
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++---------------------------------------------------------------------------------
++entity dkongjr_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : in  std_logic_vector(4 downto 0);
++    JXADC       : out std_logic_vector(3 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end dkongjr_basys3;
++------------------------------------------------------------------------------
++architecture struct of dkongjr_basys3 is
++
++    -- DIP switch default (MRA switches default)
++    constant DSW_DEFAULT   : std_logic_vector(7 downto 0) := x"80";
++
++    signal clock_24        : std_logic; -- 24.576 MHz
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal reset_n         : std_logic;
++    signal dsw             : std_logic_vector(7 downto 0);
++    signal o_pix           : std_logic;
++    signal o_pix_r         : std_logic := '0';
++    signal hblank0         : std_logic;
++    signal hbl             : std_logic_vector(8 downto 0) := (others => '0');
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs_n      : std_logic;
++    signal video_vs_n      : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal sd_r            : std_logic_vector(5 downto 0);
++    signal sd_g            : std_logic_vector(5 downto 0);
++    signal sd_b            : std_logic_vector(5 downto 0);
++    signal sd_hs_n         : std_logic;
++    signal sd_vs_n         : std_logic;
++    signal video_r_x2      : std_logic_vector(5 downto 0);
++    signal video_g_x2      : std_logic_vector(5 downto 0);
++    signal video_b_x2      : std_logic_vector(5 downto 0);
++    signal hsync_x2        : std_logic;
++    signal vsync_x2        : std_logic;
++    signal scanlines       : std_logic_vector(1 downto 0);
++    --
++    signal audio_l         : std_logic_vector(15 downto 0);
++    signal audio_u         : unsigned(15 downto 0);
++    signal audio_pwm       : std_logic;
++    --
++    signal kbd_intr        : std_logic;
++    signal kbd_scancode    : std_logic_vector(7 downto 0);
++    signal kbd_joy         : std_logic_vector(9 downto 0);
++    signal kbd_fn_pulse    : std_logic_vector(7 downto 0);
++    signal kbd_fn_toggle   : std_logic_vector(7 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal ps2_clk_meta    : std_logic;
++    signal ps2_clk_s       : std_logic;
++    signal ps2_dat_meta    : std_logic;
++    signal ps2_dat_s       : std_logic;
++    signal btn_meta        : std_logic_vector(3 downto 0);
++    signal btn_s           : std_logic_vector(3 downto 0);
++    signal stick_meta      : std_logic_vector(4 downto 0);
++    signal stick_s         : std_logic_vector(4 downto 0);
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of btn_meta, btn_s, stick_meta, stick_s : signal is "TRUE";
++    attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s, ps2_dat_meta, ps2_dat_s : signal is "TRUE";
++
++    -- the core is Verilog: component declaration for the instance
++    component dkongjr_top is
++        generic (
++            ROM_INIT : integer := 0
++        );
++        port (
++            I_CLK_24576M  : in  std_logic;
++            I_RESETn      : in  std_logic;
++            dn_addr       : in  std_logic_vector(18 downto 0);
++            dn_data       : in  std_logic_vector(7 downto 0);
++            dn_wr         : in  std_logic;
++            O_PIX         : out std_logic;
++            I_U1, I_D1, I_L1, I_R1, I_J1 : in std_logic;
++            I_U2, I_D2, I_L2, I_R2, I_J2 : in std_logic;
++            I_S1, I_S2, I_C1, I_SF       : in std_logic;
++            I_ANLG_VOL    : in  std_logic_vector(3 downto 0);
++            I_DIP_SW      : in  std_logic_vector(7 downto 0);
++            H_OFFSET      : in  std_logic_vector(8 downto 0);
++            V_OFFSET      : in  std_logic_vector(8 downto 0);
++            flip_screen   : in  std_logic;
++            O_VGA_R       : out std_logic_vector(2 downto 0);
++            O_VGA_G       : out std_logic_vector(2 downto 0);
++            O_VGA_B       : out std_logic_vector(1 downto 0);
++            O_H_BLANK     : out std_logic;
++            O_V_BLANK     : out std_logic;
++            O_VGA_H_SYNCn : out std_logic;
++            O_VGA_V_SYNCn : out std_logic;
++            O_SOUND_DAT   : out std_logic_vector(15 downto 0);
++            pause         : in  std_logic;
++            hs_address    : in  std_logic_vector(15 downto 0);
++            hs_data_out   : out std_logic_vector(7 downto 0);
++            hs_data_in    : in  std_logic_vector(7 downto 0);
++            hs_write      : in  std_logic;
++            hs_access     : in  std_logic
++        );
++    end component;
++    --
++
++---------------------------------------------------------------------------
++begin
++
++    -- btnC reset, held until the MMCM locks. The core reset is active low.
++    reset   <= btnC or not pll_lock;
++    reset_n <= not reset;
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM 24.576 MHz (core master clock I_CLK_24576M, scandoubler)
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- inputs, active low into the core. Player 2 shares the player 1 controls.
++    -- DIP switches: switch up inverts the default bit.
++    dsw <= DSW_DEFAULT xor sw(7 downto 0);
++
++    dkongjr : dkongjr_top
++    generic map (
++        ROM_INIT => 1
++    )
++    port map (
++        I_CLK_24576M  => clock_24,
++        I_RESETn      => reset_n,
++        dn_addr       => (others => '0'),
++        dn_data       => (others => '0'),
++        dn_wr         => '0',
++        O_PIX         => o_pix,
++        I_U1          => not joy_BBBBFRLDU(0),
++        I_D1          => not joy_BBBBFRLDU(1),
++        I_L1          => not joy_BBBBFRLDU(2),
++        I_R1          => not joy_BBBBFRLDU(3),
++        I_J1          => not joy_BBBBFRLDU(4),
++        I_U2          => not joy_BBBBFRLDU(0),
++        I_D2          => not joy_BBBBFRLDU(1),
++        I_L2          => not joy_BBBBFRLDU(2),
++        I_R2          => not joy_BBBBFRLDU(3),
++        I_J2          => not joy_BBBBFRLDU(4),
++        I_S1          => not joy_BBBBFRLDU(5),
++        I_S2          => not joy_BBBBFRLDU(6),
++        I_C1          => not joy_BBBBFRLDU(7),
++        I_SF          => '1',
++        I_ANLG_VOL    => "0000",
++        I_DIP_SW      => dsw,
++        H_OFFSET      => (others => '0'),
++        V_OFFSET      => (others => '0'),
++        flip_screen   => sw(11),
++        O_VGA_R       => video_r,
++        O_VGA_G       => video_g,
++        O_VGA_B       => video_b,
++        O_H_BLANK     => hblank0,
++        O_V_BLANK     => video_vblank,
++        O_VGA_H_SYNCn => video_hs_n,
++        O_VGA_V_SYNCn => video_vs_n,
++        O_SOUND_DAT   => audio_l,
++        pause         => '0',
++        hs_address    => (others => '0'),
++        hs_data_out   => open,
++        hs_data_in    => (others => '0'),
++        hs_write      => '0',
++        hs_access     => '0'
++    );
++
++    -- hblank delayed by 8 pixels, as the MiSTer top (hbl[8], shifted on the rising
++    -- edge of the pixel clock O_PIX)
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            o_pix_r <= o_pix;
++            if o_pix_r = '0' and o_pix = '1' then
++                hbl <= hbl(7 downto 0) & hblank0;
++            end if;
++        end if;
++    end process;
++    video_hblank <= hbl(8);
++
++------------------------------------------------------------------------------
++    -- scan doubler at 24.576 MHz, it samples its input at clk_sys / 4, the pixel
++    -- rate (6.144 MHz). Syncs active low (as from the core), black during blanking.
++
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            if video_hblank = '1' or video_vblank = '1' then
++                sd_r <= (others => '0');
++                sd_g <= (others => '0');
++                sd_b <= (others => '0');
++            else
++                sd_r <= video_r & video_r;
++                sd_g <= video_g & video_g;
++                sd_b <= video_b & video_b & video_b;
++            end if;
++            sd_hs_n <= video_hs_n;
++            sd_vs_n <= video_vs_n;
++        end if;
++    end process;
++
++    -- sw14 up: scanlines, alternate lines at 50 % brightness (31 kHz output only)
++    scanlines <= "10" when sw(14) = '1' else "00";
++
++    dblscan : entity work.scandoubler
++    port map (
++        clk_sys   => clock_24,
++        scanlines => scanlines,
++        r_in      => sd_r,
++        g_in      => sd_g,
++        b_in      => sd_b,
++        hs_in     => sd_hs_n,
++        vs_in     => sd_vs_n,
++        r_out     => video_r_x2,
++        g_out     => video_g_x2,
++        b_out     => video_b_x2,
++        hs_out    => hsync_x2,
++        vs_out    => vsync_x2
++    );
++
++-------------------------------------------------------------------------
++    -- vga outputs
++
++    -- sw13 down: 31 kHz VGA (scandoubler), up: 15 kHz TV with composite sync on HS
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            if sw(13) = '0' then
++                vga_r <= video_r_x2(5 downto 2);
++                vga_g <= video_g_x2(5 downto 2);
++                vga_b <= video_b_x2(5 downto 2);
++                hsync <= hsync_x2;
++                vsync <= vsync_x2;
++            else
++                vga_r <= sd_r(5 downto 2);
++                vga_g <= sd_g(5 downto 2);
++                vga_b <= sd_b(5 downto 2);
++                hsync <= sd_hs_n and sd_vs_n; -- composite sync, active low
++                vsync <= '1';
++            end if;
++        end if;
++    end process;
++
++------------------------------------------------------------------------------
++    -- keyboard
++
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            ps2_clk_meta <= ps2_clk;
++            ps2_clk_s    <= ps2_clk_meta;
++            ps2_dat_meta <= ps2_dat;
++            ps2_dat_s    <= ps2_dat_meta;
++        end if;
++    end process;
++
++    keyboard : entity work.io_ps2_keyboard
++    port map (
++        clk       => clock_24,
++        kbd_clk   => ps2_clk_s,
++        kbd_dat   => ps2_dat_s,
++        interrupt => kbd_intr,
++        scancode  => kbd_scancode
++    );
++
++    joystick : entity work.kbd_joystick
++    port map (
++        clk           => clock_24,
++        kbdint        => kbd_intr,
++        kbdscancode   => kbd_scancode,
++        joy_BBBBFRLDU => kbd_joy,
++        fn_pulse      => kbd_fn_pulse,
++        fn_toggle     => kbd_fn_toggle
++    );
++
++------------------------------------------------------------------------------
++    -- buttons and JA joystick (active low, pins 1/2/3/4/7 = R/L/D/U/fire):
++    -- 2-FF synchronizers, ORed with the keyboard
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            btn_meta   <= btnU & btnD & btnL & btnR;
++            btn_s      <= btn_meta;
++            stick_meta <= JA;
++            stick_s    <= stick_meta;
++        end if;
++    end process;
++
++    joy_BBBBFRLDU(0) <= kbd_joy(0) or not stick_s(3); -- up
++    joy_BBBBFRLDU(1) <= kbd_joy(1) or not stick_s(2); -- down
++    joy_BBBBFRLDU(2) <= kbd_joy(2) or not stick_s(1); -- left
++    joy_BBBBFRLDU(3) <= kbd_joy(3) or not stick_s(0); -- right
++    joy_BBBBFRLDU(4) <= kbd_joy(4) or not stick_s(4); -- jump
++    joy_BBBBFRLDU(5) <= kbd_joy(5) or btn_s(1); -- start 1: btnL
++    joy_BBBBFRLDU(6) <= kbd_joy(6) or btn_s(0); -- start 2: btnR
++    joy_BBBBFRLDU(7) <= kbd_joy(7) or btn_s(3) or btn_s(2); -- coin: btnU, btnD
++    joy_BBBBFRLDU(8) <= kbd_joy(8); -- unused
++
++------------------------------------------------------------------------------
++    -- Audio: signed 16-bit to offset binary, 1-bit delta-sigma DAC to the PmodAMP2
++
++    audio_u <= unsigned(not audio_l(15) & audio_l(14 downto 0));
++
++    u_dac : entity work.dac
++    generic map (
++        msbi_g => 15
++    )
++    port map (
++        clk_i   => clock_24,
++        res_n_i => '1',
++        dac_i   => std_logic_vector(audio_u),
++        dac_o   => audio_pwm
++    );
++
++    JXADC(0) <= audio_pwm;
++    JXADC(1) <= '1';        -- PmodAMP2 GAIN (JXADC2), active low: fixed low gain
++    JXADC(2) <= '0';
++    JXADC(3) <= not sw(15); -- PmodAMP2 SHUTD (JXADC4), active low: sw15 up = audio off
++
++    led <= (others => '0');
++
++------------------------------------------------------------------------
++end struct;

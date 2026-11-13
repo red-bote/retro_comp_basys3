@@ -1,44 +1,58 @@
 # Creates Makefile with the user build targets:
 # - roms: ROM script (rtl/tools/make_zaxxon_roms.sh), SET=zaxxon|szaxxon|futspy
-# - bitstream: Vivado batch build of rtl/basys3/zaxxon_basys3.xpr (build.tcl, from /tmp)
+# - bitstream: Vivado batch build of rtl/basys3/zaxxon_basys3.xpr (build.tcl, from /tmp),
+#   SAMPLES=bram|flash, copied to rtl/basys3/zaxxon_basys3_<SAMPLES>.bit
 # - load: openFPGALoader, builds first when the bitstream is outdated
+# - flash-samples: sample image to the QSPI flash at 0x300000 (flash variant)
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..6051b00
+index 0000000..c471344
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,63 @@
 +# Basys 3 build, see rtl/basys3/README.md.
 +
 +PRJ_DIR   := rtl/basys3
 +PRJ       := zaxxon_basys3
 +VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
 +SET       ?= zaxxon
++SAMPLES   ?= bram
++FLASH_OFS := 0x300000
 +WORK      := /tmp/$(PRJ)_bitstream
 +PROMS     := rtl/roms/.done
-+BIT       := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
++RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SAMPLES).bit
 +# bitstream inputs: project, build script, project sources, core sources, ROM files
 +DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
 +             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/T80 -type f) $(PRJ_DIR)/zaxxon_wave_rom.vhd \
++             $(PRJ_DIR)/zaxxon_wave_flash.vhd $(PRJ_DIR)/rom_mem.v \
 +             $(wildcard rtl/*.vhd rtl/*.v) \
-+             $(wildcard rtl/roms/*.vhd)
++             $(wildcard rtl/roms/*.vhd rtl/roms/*.mem)
 +
 +define BUILD
 +	mkdir -p $(WORK)
 +	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
-+	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
++	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr \
++	    $(SAMPLES)
 +	rm -rf $(WORK)
++	cp $(RUN_BIT) $(BIT)
 +	@echo "Bitstream: $(BIT)"
 +endef
 +
-+.PHONY: help roms bitstream load clean
++.PHONY: help roms bitstream load flash-samples clean
 +
 +help:
-+	@echo "roms       unzip <SET>.zip from ROMDIR (default ~/roms), write the ROM .mem files"
++	@echo "roms       unzip <SET>.zip from ROMDIR (default ~/roms), write the ROM files"
 +	@echo "           SET=zaxxon (default), szaxxon or futspy selects the game"
-+	@echo "bitstream  Vivado batch build of $(PRJ_DIR)/$(PRJ).xpr (runs roms if the ROM files are missing)"
-+	@echo "load       program the Basys 3 SRAM (openFPGALoader); builds first if the bitstream is missing or older than its inputs"
-+	@echo "clean      remove roms, ROM files and Vivado outputs (all regenerated)"
++	@echo "bitstream  Vivado batch build of $(PRJ_DIR)/$(PRJ).xpr"
++	@echo "           to $(PRJ_DIR)/$(PRJ)_<SAMPLES>.bit (runs roms if missing)"
++	@echo "           SAMPLES=bram (default): reduced sound samples in block RAM"
++	@echo "           SAMPLES=flash: full sound samples from the QSPI flash"
++	@echo "load       program the Basys 3 SRAM (openFPGALoader), SAMPLES variant."
++	@echo "           Builds first if the bitstream is missing or older than its inputs"
++	@echo "flash-samples  write the sound sample image to the QSPI flash at $(FLASH_OFS)"
++	@echo "           (once per board, same image for all sets). Runs roms if missing."
++	@echo "clean      remove roms, ROM files, bitstreams and Vivado outputs"
 +
 +roms $(PROMS):
 +	SET=$(SET) rtl/tools/make_zaxxon_roms.sh
@@ -52,6 +66,10 @@ index 0000000..6051b00
 +load: $(BIT)
 +	openFPGALoader -b basys3 $(BIT)
 +
++flash-samples: $(PROMS)
++	openFPGALoader -b basys3 -f -o $(FLASH_OFS) rtl/roms/zaxxon_samples.bin
++
 +clean:
 +	rm -rf rtl/roms rtl/tools/unzip
 +	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)
++	rm -f $(PRJ_DIR)/$(PRJ)_bram.bit $(PRJ_DIR)/$(PRJ)_flash.bit

@@ -1,0 +1,46 @@
+# Creates rtl/tools/make_dkongjr_roms.sh. It checks dkongjr.zip in ROMDIR or ROMZIP and
+# writes the ROM and sample files rtl/roms/dkongjr_rom.mem, dkongjr_wav.mem and their
+# sizes dkongjr_roms_pkg.vhd for the Basys 3 project, with make_dkongjr_roms.py.
+diff --git a/rtl/tools/make_dkongjr_roms.sh b/rtl/tools/make_dkongjr_roms.sh
+new file mode 100755
+index 0000000..7491d5f
+--- /dev/null
++++ b/rtl/tools/make_dkongjr_roms.sh
+@@ -0,0 +1,37 @@
++#!/bin/bash
++# Generate the ROM and sample contents of the Basys 3 build into ../roms/:
++#   1. check ROMZIP (comma-separated) or ${ROMDIR:-~/roms}/dkongjr.zip
++#   2. write the ROM files (make_dkongjr_roms.py): the MiSTer download image of
++#      releases/Donkey Kong Junior (US, Set F-2).mra (ROM parts by CRC-32, samples
++#      inline in the MRA) as dkongjr_rom.mem and dkongjr_wav.mem, and their depth and
++#      width as dkongjr_roms_pkg.vhd, read by the dpram copy of the Basys 3 project with
++#      dkongjr_top parameter ROM_INIT = 1. SAMPLE_BITS=8 (default) keeps
++#      the top 8 bits of the 16-bit samples (half the block RAM), 16 all bits
++#   3. create ../roms/.done, a marker file the Makefile checks before a bitstream build
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++MRA="$HERE/../../releases/Donkey Kong Junior (US, Set F-2).mra"
++SAMPLE_BITS="${SAMPLE_BITS:-8}"
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    romzips=("${ROMDIR:-$HOME/roms}/dkongjr.zip")
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_dkongjr_roms.py" "$ROM_DIR" "$MRA" "$SAMPLE_BITS" \
++    "${romzips[@]}"
++
++touch "$ROM_DIR/.done"
++echo "ROM files in $ROM_DIR:"
++ls -1 "$ROM_DIR"

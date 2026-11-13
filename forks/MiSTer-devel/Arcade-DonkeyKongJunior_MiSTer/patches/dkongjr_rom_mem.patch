@@ -1,0 +1,41 @@
+# Creates rtl/basys3/rom_mem.v: dual-port ROM with $readmemh contents, used by the dpram
+# copy of the Basys 3 project for instances with contents (block RAM, fast synthesis).
+diff --git a/rtl/basys3/rom_mem.v b/rtl/basys3/rom_mem.v
+new file mode 100644
+index 0000000..08b8187
+--- /dev/null
++++ b/rtl/basys3/rom_mem.v
+@@ -0,0 +1,33 @@
++// Dual-port ROM with contents from a $readmemh file, for the Basys 3 build of Donkey
++// Kong Junior (instantiated by the dpram copy for instances with contents). Vivado
++// reads the file at synthesis and maps the ROM to block RAM. The same ROMs as VHDL
++// constants took over an hour of synthesis. Registered address with clock enable as
++// the dpram ports, reads beyond DEPTH give 0.
++
++module rom_mem #(
++    parameter AW = 16,
++    parameter DW = 8,
++    parameter DEPTH = 65536,
++    parameter MEM_FILE = "none"
++) (
++    input               clk_a,
++    input               en_a,
++    input      [AW-1:0] addr_a,
++    output reg [DW-1:0] q_a,
++    input               clk_b,
++    input               en_b,
++    input      [AW-1:0] addr_b,
++    output reg [DW-1:0] q_b
++);
++
++reg [DW-1:0] mem [0:DEPTH-1];
++
++initial $readmemh(MEM_FILE, mem);
++
++always @(posedge clk_a)
++    if (en_a) q_a <= (addr_a < DEPTH) ? mem[addr_a] : {DW{1'b0}};
++
++always @(posedge clk_b)
++    if (en_b) q_b <= (addr_b < DEPTH) ? mem[addr_b] : {DW{1'b0}};
++
++endmodule

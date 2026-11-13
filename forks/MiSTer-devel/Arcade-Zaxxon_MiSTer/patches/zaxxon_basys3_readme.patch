@@ -2,15 +2,20 @@
 # changes, third-party additions and license of the Basys 3 port.
 diff --git a/rtl/basys3/README.md b/rtl/basys3/README.md
 new file mode 100644
-index 0000000..3d2b183
+index 0000000..bf174ef
 --- /dev/null
 +++ b/rtl/basys3/README.md
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,204 @@
 +# Zaxxon - Digilent Basys 3
 +
 +Zaxxon (1982 Sega), Super Zaxxon (1982 Sega) and Future Spy (1984 Sega), FPGA core by
 +darfpga, based on the MiSTer core
 +(<https://github.com/MiSTer-devel/Arcade-Zaxxon_MiSTer>).
++
++Two builds differ only in where the sound samples come from (see Sound):
++
++- block RAM (default): samples reduced to fit the FPGA, nothing else to set up.
++- flash: the full original samples, read from the Basys 3 configuration flash.
 +
 +## Hardware
 +
@@ -27,14 +32,26 @@ index 0000000..3d2b183
 +- Romset `zaxxon.zip`, `szaxxon.zip` or `futspy.zip`.
 +
 +```
-+make roms        # unzip ~/roms/zaxxon.zip, write ROM and sample packages to rtl/roms/
-+make bitstream   # Vivado batch build of rtl/basys3/zaxxon_basys3.xpr
-+make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
-+make clean       # remove roms, ROM files and Vivado outputs
++make roms           # unzip ~/roms/zaxxon.zip, write ROM and sample files to rtl/roms/
++make bitstream      # Vivado batch build, rtl/basys3/zaxxon_basys3_bram.bit
++make load           # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean          # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++Flash sample build:
++
++```
++make flash-samples           # write the sample image to the flash at 0x300000, once
++make bitstream SAMPLES=flash # rtl/basys3/zaxxon_basys3_flash.bit
++make load SAMPLES=flash
 +```
 +
 +- `SET=zaxxon` (default), `szaxxon` or `futspy` selects the game. One bitstream holds
 +  one game: run `make roms SET=...` and `make bitstream` to change it.
++- `SAMPLES=bram` (default) or `flash` selects the sample build. Both bitstreams can
++  exist side by side.
++- `make flash-samples` is needed once per board: the sample image is the same in all
++  three sets, and it stays in the flash until overwritten.
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
 +- `VIVADO=<path>` selects the Vivado binary.
 +
@@ -52,8 +69,9 @@ index 0000000..3d2b183
 +| btnC            | reset                                               |
 +| JA 1/2/3/4/7    | joystick right/left/down/up/fire (active low)       |
 +| sw0-sw7         | DIP switches (down = default, see below)            |
++| sw10 up         | test mode (CPU NMI, as the service switch in MAME)  |
 +| sw11 up         | flip screen                                         |
-+| sw12 up         | service                                             |
++| sw12 up         | service coin: adds credits while up (up to 90)      |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
 +| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
@@ -73,6 +91,8 @@ index 0000000..3d2b183
 +Bank 2 (coinage) is fixed at 1 coin 1 credit, and up and down are swapped for Zaxxon
 +and Super Zaxxon (flight controls), as in the MiSTer version.
 +
++Flash build: led15 is on once the sample heads are loaded from the flash.
++
 +## Clock
 +
 +The core runs on one 24 MHz clock with clock enables (pixel 6 MHz, CPU 3 MHz). The scan
@@ -80,10 +100,85 @@ index 0000000..3d2b183
 +
 +## Sound
 +
-+On MiSTer the 12 sound effects are WAV samples (800 KB) played from SDRAM, which the
-+Basys 3 does not have. `make roms` reduces them to fit the free block RAM (53 KB):
-+11 kHz (7.35 kHz for the 22 kHz file), 4-bit ADPCM. `rtl/basys3/zaxxon_wave_rom.vhd`
-+decodes them and answers the core's sample reads in place of the SDRAM.
++On MiSTer the 12 sound effects are WAV samples, 800,410 bytes in all (16-bit mono,
++44.1 kHz, one file at 22.05 kHz), stored in SDRAM. The core's wave player reads them
++one 16-bit word at a time, for up to 12 sounds at once: up to 529,200 reads per
++second, each answered within 8 clocks. The Basys 3 has no SDRAM, and its 50 block RAMs
++(225 KB) mostly hold the game ROMs. Both builds keep the wave player unchanged and
++answer its reads in place of the SDRAM, from different storage.
++
++### Block RAM build
++
++`make roms` shrinks the samples to 55 KB, which fits the free block RAM:
++
++- Rate: each sample is decimated to 11 kHz (mean of 4 samples), 7.35 kHz for the
++  22.05 kHz file. The two alarms (low fuel, enemy locked) are short and high-pitched,
++  and stay at 44.1 kHz.
++- Coding: 4-bit IMA ADPCM, which stores the step from one sample to the next rather
++  than the sample itself (4 bits instead of 16).
++
++`zaxxon_wave_rom.vhd` decodes the codes as the player asks for them. It keeps one
++decoder state per sound, and between two decoded values it interpolates linearly
++rather than repeating the value, which removes most of the step noise of the lower
++rate. The player plays a sound in address order, so one decoder per sound is enough.
++A jump back to the start restarts it.
++
++### Flash build
++
++The full samples are read from the Basys 3 configuration flash.
++
++#### User data in the configuration flash
++
++At power-up an FPGA such as the Artix-7 loads its configuration from a SPI flash on the
++board (Basys 3 jumper JP1 in the QSPI position). The Basys 3 flash holds 4 MB (32
++Mbit), and a compressed bitstream of this design takes about 1.4 MB. The rest is free
++for user data, and a design can read it once configuration is done. This is common on
++Xilinx 7-series boards, for example for soft processor software or, here, sound
++samples.
++
++- Pins: the flash data lines (D00-D03) and chip select are multi-function pins, user
++  I/O after configuration (`QspiDB`, `QspiCSn` in the XDC). The flash clock is the
++  dedicated configuration pin CCLK, which user logic cannot place directly. The
++  `STARTUPE2` primitive gives access: its input `USRCCLKO` drives CCLK. The first few
++  `USRCCLKO` edges after configuration switch the clock source and do not reach the
++  pin, so the reader starts with a few clocks with chip select high.
++- Layout: bitstream from 0x000000 (below 0x1A0000), samples at 0x300000-0x3C369A,
++  end of flash 0x400000. The samples sit well past the bitstream, so writing a
++  bitstream to the flash later does not need to touch them.
++- Writing: `openFPGALoader -f -o 0x300000 zaxxon_samples.bin` (`make flash-samples`)
++  writes a raw file at an offset. openFPGALoader loads a JTAG-to-SPI bridge into the
++  FPGA for this, so the FPGA must be programmed again afterwards (`make load
++  SAMPLES=flash`). The game bitstream is loaded over JTAG as usual. The flash only
++  holds the samples.
++- Reading: SPI READ (0x03) with a 24-bit address, single data line, flash clock
++  12 MHz (24 MHz / 2). A read needs 32 clocks of command and address before the
++  first data bit, about 2.7 us: far too slow for one flash read per player read
++  (within 8 clocks of 24 MHz, 333 ns). Reads are therefore done in bursts ahead of
++  the player.
++
++#### Buffering
++
++`zaxxon_wave_flash.vhd` keeps two buffers per sound in one block RAM (12 x 256
++bytes):
++
++- head: the first 128 bytes of the sound, read once at start-up. The core starts and
++  loops a sound from its first address, so a start plays from the head at once, and
++  the flash has 64 words (1.45 ms at 44.1 kHz) to catch up.
++- ring: the 128 bytes ahead of the player. When 64 bytes or fewer are left ahead, the
++  reader queues a 64-byte burst for that sound. Requests are served round robin.
++
++Worst case, all 12 sounds at 44.1 kHz need 1.06 MB/s. A 64-byte burst takes 32 + 512
++flash clocks at 12 MHz, about 1.4 MB/s, so the flash keeps ahead.
++
++A read the buffers cannot answer is an underrun: the player gets 0 for that word.
++A read outside the buffered range refills the ring from its address. The core is
++held in reset until the heads are loaded (led15).
++
++After programming, the core's sound ports start at 0 (no initial value) until the
++game first writes them, and five looping sounds briefly play from address 0 through
++the other samples. This is the core's behaviour on MiSTer too. With the flash it
++causes underruns and a short pop on the first start after programming, not after a
++btnC reset.
 +
 +## Core changes for the Basys 3 port
 +
@@ -91,24 +186,27 @@ index 0000000..3d2b183
 +
 +- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
 +  The Basys 3 has no such download, so the ROMs are built into the bitstream from the
-+  VHDL package that `make roms` writes. A new generic `ROM_INIT` selects this: true on
++  files that `make roms` writes. A new generic `ROM_INIT` selects this: true on
 +  the Basys 3, default false on MiSTer (`zaxxon.vhd`, `dpram.vhd`).
 +- Vivado synthesis errors, accepted by Quartus: the `entity` keyword added to the T80
 +  instances (`T80/T80.vhd`, `T80/T80s.vhd`), and two logic operations on vectors of
 +  different lengths padded to equal lengths (`zaxxon.vhd`, `T80/T80.vhd`).
++- Test mode: the core ties the CPU NMI inactive. A new input `test_nmi` drives it
++  (sw10 on the Basys 3). Its default '0' keeps the NMI inactive on MiSTer
++  (`zaxxon.vhd`).
 +
 +## Third-party additions
 +
 +- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
 +  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
 +  and audio DAC, unmodified, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
-+- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado, contents
-+  from the ROM package.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado. ROM
++  contents from the ROM files through `rom_mem.v`.
 +
 +## License
 +
 +- The additions and changes made for the Basys 3 port are MIT licensed.
 +- Core files (`rtl/*`): (c) darfpga, terms as stated in their headers. Other code keeps
 +  the terms stated in its files.
-+- Roms, samples and anything generated from them (ROM and sample packages, bitstreams)
++- Roms, samples and anything generated from them (ROM and sample files, bitstreams)
 +  are not distributed.
