@@ -26,9 +26,12 @@ if not noeol:
 mode = "100755" if os.access(full, os.X_OK) else "100644"
 sha = subprocess.run(["git", "hash-object", full], capture_output=True, text=True,
                      check=True).stdout.strip()[:7]
+# A path with spaces ends with a tab in the +++ line (as git writes it): GNU patch
+# reads the file name up to a tab, otherwise up to the first space.
+tab = "\t" if " " in path else ""
 o = [l if l.startswith("#") else "# " + l for l in header.split("\n")]
 o += ["diff --git a/%s b/%s" % (path, path), "new file mode %s" % mode,
-      "index 0000000..%s" % sha, "--- /dev/null", "+++ b/%s" % path,
+      "index 0000000..%s" % sha, "--- /dev/null", "+++ b/%s%s" % (path, tab),
       "@@ -0,0 +1,%d @@" % len(lines) if len(lines) != 1 else "@@ -0,0 +1 @@"]
 o += ["+" + l for l in lines]
 if noeol:

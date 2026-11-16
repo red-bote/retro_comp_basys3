@@ -95,8 +95,9 @@ for f, e in failed:
     print("xvhdl failed:", f, e)
     status = 1
 subprocess.run([V + "xvlog", V + "../data/verilog/src/glbl.v"], capture_output=True)
+# xpm: Xilinx parameterized macros (e.g. xpm_memory_dprom in rom_mem.v), precompiled.
 r = subprocess.run([V + "xelab", "-debug", "off", "--relax", top, "-L", "unisims_ver", "-L",
-                    "unisim", "work.glbl"], capture_output=True, text=True)
+                    "unisim", "-L", "xpm", "work.glbl"], capture_output=True, text=True)
 built = False
 for l in r.stdout.splitlines():
     if l.startswith(("ERROR", "WARNING", "Built")):

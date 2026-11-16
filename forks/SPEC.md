@@ -39,7 +39,22 @@ in those repositories).
   text back (also on error).
 - DarFPGA-zip repositories are unchanged (user, 2026-10-28).
 - The Vivado project imports the upstream sources in place (`$PPRDIR/../src/...`);
-  `<PRJ>.srcs/sources_1/new/` holds only the wrapper `<TOP>.vhd` (user, 2026-10-28).
+  `<PRJ>.srcs/sources_1/new/` holds the wrapper `<TOP>.vhd` (user, 2026-10-28), the
+  `DERIVED` copies and, since 2026-11-13 (user), the HDL files written for the Basys 3
+  build (`NEW_SRCS`).
+- Pmod assignment of the MiSTer-devel ports (user, 2026-11-15): joystick on Pmod
+  JXADC (wrapper port `JXADC(4 downto 0)` in, pins 1/2/3/4/7 = J3/L3/M2/N2/K3 =
+  right/left/down/up/fire, XDC pull-ups), PmodAMP2 on Pmod JA (wrapper port
+  `JA(3 downto 0)` out, pins 1/2/4 = AIN/GAIN/SHUTD on J1/L2/G2). This reverses the
+  2026-11-05 standard for these five ports only. The pinballwizz forks, the
+  sf-darfpga contrib ports and the docs (`.agent/rules/30-hdl-conventions.md`,
+  `README.md`, templates) keep joystick on JA and PmodAMP2 on JXADC for now.
+- Project outside `<SRC_DIR>` (user, 2026-11-13, first: Zaxxon): `machine.conf`
+  `B3_DIR=<dir>` places the Basys 3 directory at `<dir>` below the repository root
+  (default `<SRC_DIR>/<PRJ_DIR>`). With `B3_DIR=basys3` the fork's additions are
+  `basys3/` (project, build script, README), `basys3/tools/` (ROM scripts)
+  and `basys3/roms/` (generated ROM files): `<SRC_DIR>` holds only upstream files and
+  core patches. Paths in the `.xpr`: `$PPRDIR/../<SRC_DIR>/...`, `$PPRDIR/roms/...`.
 - Core changes are patches applied to the upstream files in the fork; the patched
   upstream files are tracked in the fork (candidate pull-request content).
 
@@ -175,9 +190,14 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   cpu) in the cross-boundary phase (2026-10-31). Elapsed time also follows host load.
   Judge a trend over several builds, or repeat a run with `synth.tcl`, before blaming
   a change.
+- `tools/dev/xdc_check.tcl` (2026-11-16, DK Jr clock constraints): opens a routed
+  checkpoint, reads extra constraints (e.g. new generated clocks) and writes
+  `check_timing` and the timing summary. Checks constraints before a build.
 - `tools/dev/synth.tcl`: synthesis only (`synth_1`) of a project copy in `/tmp`, for
   build-time comparisons of variants (e.g. a parameter changed in the copy). Run copies
-  one after another so they do not compete for CPU.
+  one after another so they do not compete for CPU. Options (2026-11-16, Zaxxon
+  synthesis time): `flatten=<mode>`, `top=<entity>`, `generic=<NAME=value>`, `ooc`,
+  passed to `synth_design` in the Vivado process.
 - Purpose: show resource and build-time changes per commit, so a disproportionate
   increase (e.g. in `xbound_s`, 2026-10-31: 763 s of 811 s) is visible and can be
   traced to a change.
@@ -233,6 +253,12 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   - `DERIVED="<upstream path>:<name> ..."`: a modified copy of an upstream file,
     generated as `sources_1/new/<name>` by `make project`, like the wrapper. Its patch
     `basys3/<upstream stem>_to_<name stem>.patch` is written by `make diffs`.
+  - `NEW_SRCS="<name> ..."`: HDL files written for the Basys 3 build (e.g. sample
+    readers, ROM modules), as `sources_1/new/<name>`. Each is recorded as the creation
+    patch `basys3/<name stem>_new.patch`, applied by `make project` and written by
+    `make diffs`, like a wrapper without a board top. Refactoring (2026-11-13): such
+    files were creation patches in `patches/` beside the project, now all port HDL is
+    in `sources_1/new/`.
 - Step 4 creates the empty project, the board top copy as wrapper, the master XDC and
   the clk_wiz sources in the fork.
 - Step 5: the `.xpr` imports the upstream sources in place; each core change is written
@@ -298,8 +324,22 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   `/tmp` work directory and sets it as `TCL.PRE` of synthesis and each implementation
   step (the `launch_runs` processes ignore a parameter set in `build.tcl`). Default 2,
   `BUILD_THREADS` to override. No memory cap.
-- Project at the repository root, user 2026-11-13: the MiSTer-devel ports' Vivado
-  project moves from `rtl/basys3/` to `basys3/` (e.g. `Arcade-Zaxxon_MiSTer/basys3/`).
-  After the user has committed `retro_comp_basys3`. Needs a tooling change (`env.sh`
-  joins `$SRC_DIR/$PRJ_DIR`), new `.xpr` source paths, Makefile, ROM scripts, READMEs
-  and regenerated patches. Scope: the five MiSTer-devel ports.
+- High score saving in the configuration flash, timer auto-save (user, 2026-11-16,
+  todo, next up): `docs/hiscore-flash.md`. Not for the Zaxxon flash sample build.
+- CX78+ two-button input (user, 2026-11-16, draft): `docs/cx78-two-button.md`.
+  First port: `MiSTer-devel/Arcade-Scramble_MiSTer` (base port 2026-11-16, check and
+  elab passed, build and test by the user).
+- Arkanoid port and CX30 paddle input (user, 2026-11-16): survey and plan in
+  `MiSTer-devel/Arcade-Arkanoid_MISTer/PORTING_SPEC.md` and `docs/cx30-paddle.md`.
+- Paths with spaces in creation patches (2026-11-16, MiSTer alternative MRAs such as
+  `releases/_alternatives/_Congo Bongo/Tip Top (3 board stack).mra`):
+  `creation_patch.py` ends such a `+++` name with a tab, as git does (GNU patch reads
+  a name up to a tab, otherwise up to the first space). `check.sh` reads the
+  `---`/`+++` names up to a tab or the end of the line (was the second field).
+- Done (2026-11-13): project at the repository root (`B3_DIR`, section 2) for all five
+  MiSTer-devel ports (Zaxxon `PORTING_SPEC.md` section 3i, the others as listed in
+  their specs), hand-written HDL in `sources_1/new/` (`NEW_SRCS`: Zaxxon, DK Jr).
+- Tooling for `B3_DIR` (2026-11-13): `paths.sh` derives the project path from it,
+  `elab.sh` uses the `.xpr` path of `paths.sh`, `check.sh` regenerates and compares
+  the `B3_DIR` tree too when it lies outside `<SRC_DIR>`. Refactoring: one setting
+  instead of per-tool path joins.

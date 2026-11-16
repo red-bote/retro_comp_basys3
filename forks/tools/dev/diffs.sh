@@ -51,6 +51,11 @@ derived_files | while read -r orig orig_rel target target_rel p; do
     mkpatch "$base" "$orig_rel" "$target" "$target_rel" "$p"
 done
 
+# New sources: creation patches against /dev/null, as a wrapper without a board top.
+new_files | while read -r target target_rel p; do
+    mkpatch /dev/null /dev/null "$target" "$target_rel" "$p"
+done
+
 # Third-party imports: a patch only when the import differs from the original.
 third_party_imports | while read -r orig imp p; do
     if cmp -s "$orig" "$imp"; then

@@ -4,11 +4,13 @@
 # non-ignored files to /tmp/<PRJ>_check/fork, regenerates <SRC_DIR> there (pristine,
 # fetch, extract, normalize, patch, project) and the repository-level files the patches
 # create or modify, and compares the non-ignored file sets and contents of <SRC_DIR>
-# and of those files. Exit status 1 when they differ.
+# and of those files. A Basys 3 directory outside <SRC_DIR> (machine.conf B3_DIR) is
+# regenerated and compared as a whole. Exit status 1 when they differ.
 
 set -euo pipefail
 
 . "$(dirname "$0")/env.sh"
+. "$TOOLS/paths.sh"
 export META
 
 work="/tmp/${PRJ}_check"
@@ -27,8 +29,11 @@ git -C "$copy" init -q
 # ones restored from the archive, so the patches regenerate them.
 zip="$META/dloads/$SRC_DIR.zip"
 FORK="$copy" "$TOOLS/fetch.sh"
-awk '/^--- /{ old = $2; next } /^\+\+\+ /{ print old, $2 }' "$META"/patches/*.patch |
-    sed 's#\(^\| \)[ab]/#\1#g' | sort -u | while read -r old new; do
+# Paths may contain spaces: the name runs to a tab or the end of the line.
+awk '/^--- /{ old = substr($0, 5); sub(/\t.*/, "", old); next }
+     /^\+\+\+ /{ new = substr($0, 5); sub(/\t.*/, "", new); print old "\t" new }' \
+    "$META"/patches/*.patch |
+    sed 's#\(^\|\t\)[ab]/#\1#g' | sort -u | while IFS=$'\t' read -r old new; do
     case "$new" in "$SRC_DIR"/*) continue ;; esac
     echo "$new" >> "$work/root.lst"
     if [ "$old" = /dev/null ]; then
@@ -40,6 +45,13 @@ done
 touch "$work/root.lst"
 
 rm -rf "${copy:?}/$SRC_DIR"
+# Basys 3 directory outside <SRC_DIR>: regenerated (patches, project) like <SRC_DIR>.
+b3_out=""
+case "$B3_REL/" in
+"$SRC_DIR"/*) ;;
+*)  b3_out="$B3_REL"
+    rm -rf "${copy:?}/$B3_REL" ;;
+esac
 FORK="$copy" "$TOOLS/extract.sh"
 # Upstream files count as tracked (as in the fork), regardless of the ignore rules.
 git -C "$copy" add -f -- "$SRC_DIR"
@@ -49,7 +61,7 @@ FORK="$copy" "$TOOLS/project.sh"
 
 # Non-ignored file lists of <SRC_DIR> in the fork and in the regenerated copy.
 list() {
-    { git -C "$1" ls-files -co --exclude-standard -- "$SRC_DIR" |
+    { git -C "$1" ls-files -co --exclude-standard -- "$SRC_DIR" ${b3_out:+"$b3_out"} |
           while read -r f; do [ -e "$1/$f" ] && echo "$f"; done
       while read -r f; do [ -e "$1/$f" ] && echo "$f"; done < "$work/root.lst"
     } | sort -u

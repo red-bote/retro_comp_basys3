@@ -7,9 +7,10 @@
 #        (GENERICS: top-level generics, e.g. a build variant)
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
+. "$TOOLS/paths.sh"
 bin="$(dirname "${VIVADO:-/tools/Xilinx/Vivado/2020.2/bin/vivado}")"
 work="/tmp/${PRJ}_elab"
 rm -rf "$work"
 read -r -a generics <<< "${GENERICS:-}"
-python3 -I "$TOOLS/xpr_elab.py" "$ROOT/$SRC_DIR/$PRJ_DIR/$PRJ.xpr" "$work" "$TOP" "$bin" \
+python3 -I "$TOOLS/xpr_elab.py" "$XPR" "$work" "$TOP" "$bin" \
     ${generics[@]+"${generics[@]}"}

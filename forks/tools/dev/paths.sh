@@ -1,7 +1,9 @@
 # Derived paths shared by project.sh and diffs.sh (sourced after env.sh: ROOT, META,
 # FORKS). Relative forms (*_REL) are used as patch header labels.
 
-B3_REL="$SRC_DIR/$PRJ_DIR"
+# Basys 3 directory below the repository root: machine.conf B3_DIR, default
+# <SRC_DIR>/<PRJ_DIR> (forks/SPEC.md section 2).
+B3_REL="${B3_DIR:-$SRC_DIR/$PRJ_DIR}"
 B3="$ROOT/$B3_REL"
 XPR="$B3/$PRJ.xpr"
 
@@ -57,6 +59,18 @@ derived_files() {
         echo "$ROOT/$SRC_DIR/$src $SRC_DIR/$src" \
             "$B3/$PRJ.srcs/sources_1/new/$name $B3_REL/$PRJ.srcs/sources_1/new/$name" \
             "$META/basys3/$(basename "${src%.*}")_to_${name%.*}.patch"
+    done
+}
+
+# New sources (machine.conf NEW_SRCS="<name> ..."): files written for the Basys 3
+# build, as sources_1/new/<name> beside the wrapper. Each is recorded as the creation
+# patch $META/basys3/<name stem>_new.patch, written by make diffs like the wrapper
+# patch. new_files prints one "<target> <target_rel> <patch>" line per entry.
+new_files() {
+    local name
+    for name in ${NEW_SRCS:-}; do
+        echo "$B3/$PRJ.srcs/sources_1/new/$name $B3_REL/$PRJ.srcs/sources_1/new/$name" \
+            "$META/basys3/${name%.*}_new.patch"
     done
 }
 

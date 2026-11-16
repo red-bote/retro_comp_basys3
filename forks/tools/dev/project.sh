@@ -59,6 +59,12 @@ derived_files | while read -r orig orig_rel target target_rel p; do
     apply_to "$base" "$target" "$p"
 done
 
+new_files | while read -r target target_rel p; do
+    echo "new: $target_rel"
+    : > "$work/empty_new"
+    apply_to "$work/empty_new" "$target" "$p"
+done
+
 step "3/6 XDC (Digilent template + patch)"
 apply_to "$XDC_ORIG" "$XDC" "$XDC_PATCH"
 
