@@ -1,0 +1,124 @@
+# Creates basys3/README.md: hardware, build, IO, DIP switches, joystick mode, clock, core
+# changes, third-party additions and license of the Basys 3 port.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..85663b6
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,116 @@
++# Scramble - Digilent Basys 3
++
++Scramble (1981 Konami) and Super Cobra (1981 Konami), FPGA core by MikeJ, based on the
++MiSTer core (<https://github.com/MiSTer-devel/Arcade-Scramble_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari CX40 joystick or CX78+ gamepad (7800 two-button mode) on Pmod
++  JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, unzip, openFPGALoader.
++- Romset `scramble.zip`, `scrambles.zip` (with `scramble.zip`) or `scobra.zip`.
++
++```
++make roms           # unzip ~/roms/scrambles.zip and scramble.zip, write ROM files
++make bitstream      # Vivado batch build, basys3/scramble_basys3_scrambles.bit
++make load           # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean          # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++- `SET=scrambles` (default, Stern), `scramble` (Konami) or `scobra` (Super Cobra)
++  selects the game. One bitstream holds one game, named after it:
++  `make bitstream SET=scobra` writes `basys3/scramble_basys3_scobra.bit`, and runs
++  `make roms` first when the ROM files are of another set.
++- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
++- `VIVADO=<path>` selects the Vivado binary.
++
++Scramble: the MiSTer MRA is for the Stern set `scrambles`, a MAME clone set that takes
++its sound ROMs and colour PROM from `scramble.zip`. `SET=scramble` builds the MAME
++parent set (Konami) in the same layout, same hardware.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move                                                |
++| Left Ctrl       | shoot                                               |
++| X               | bomb                                                |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | gamepad right/left/down/up (active low)             |
++| JXADC 7         | sw12 down: CX40 fire, shoot and bomb                |
++| JXADC 9         | sw12 up: CX78+ left button, shoot                   |
++| JXADC 8         | sw12 up: CX78+ right button, bomb                   |
++| sw0-sw11        | DIP switches (down = default, see below)            |
++| sw12 down       | CX40 joystick                                       |
++| sw12 up         | CX78+ gamepad, two buttons                          |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Joystick mode (sw12):
++
++- Down (default), CX40: JXADC pin 7 is an input with pull-up. The fire button gives
++  shoot and bomb together. A CX78+ in its 2600 mode works the same way.
++- Up, CX78+: JXADC pin 7 is driven high, the supply of the CX78+ buttons in 7800 mode.
++  Pins 8 and 9 read the buttons (active high, pull-downs). A CX40 fire button does not
++  register in this mode.
++
++led1 and led0 show shoot and bomb from the joystick. Adapter:
++`retro_comp_basys3/docs/cx78-two-button.md`.
++
++DIP switches (switch up inverts the default bit, layout of the MRAs in `releases/`):
++
++| Switch   | Scramble                  | Super Cobra               | Default        |
++|----------|---------------------------|---------------------------|----------------|
++| sw0      | lives (bit 0)             | continue                  | 3, continue 4x |
++| sw1      | lives (bit 1)             | lives                     | 3              |
++| sw9-sw10 | coinage                   | coinage                   | 1 coin 1 credit|
++| sw11     | cabinet                   | cabinet                   | upright        |
++
++## Clock
++
++The core runs on one 24.576 MHz clock with clock enables (pixel 6.144 MHz, sound CPU
++1.755 MHz). The MMCM gives 24.574 MHz. The scan doubler runs on the same clock.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so the ROMs are built into the bitstream from the
++  files that `make roms` writes. A new generic `ROM_INIT` selects this: true on the
++  Basys 3, default false on MiSTer (`scramble_top.vhd`, `scramble.vhd`,
++  `scramble_video.vhd`, `scramble_audio.vhd`, `scramble_pack.vhd`, `dpram.vhd`).
++- Vivado synthesis errors, accepted by Quartus: the `entity` keyword added to the
++  instances by entity name (`scramble*.vhd`, `T80/T80.vhd`, `T80/T80s.vhd`), and the
++  stars generator instantiated as a component (`scramble_video.vhd`).
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, unmodified, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, ROM contents from the ROM files
++  through `rom_mem.v`.
++- `mult18x18_vivado.vhd`: copy of `rtl/MULT18X18.vhd`, the Altera `lpm_mult` replaced
++  by an inferred multiply.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) MikeJ, terms as stated in their headers. Other code keeps
++  the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

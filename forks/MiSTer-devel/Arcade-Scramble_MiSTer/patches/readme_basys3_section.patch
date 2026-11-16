@@ -1,0 +1,25 @@
+# Upstream README.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the shared core changes).
+--- a/README.md
++++ b/README.md
+@@ -3,6 +3,20 @@
+ MiSTer port by Sorgelig
+ Copyright (c) MikeJ - Feb 2007
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`: see
++[basys3/README.md](basys3/README.md). Games: Scramble and Super Cobra, with an Atari
++CX78+ two-button gamepad (shoot, bomb) or a keyboard.
++
++The Basys 3 version changes core files shared with the MiSTer project
++(`rtl/scramble*.vhd`, `rtl/dpram.vhd`, `rtl/T80/T80.vhd`, `rtl/T80/T80s.vhd`):
++
++- ROMs built into the bitstream, selected by a new generic `ROM_INIT`. The default
++  false keeps the MiSTer ROM download at start-up.
++- Vivado synthesis errors fixed: the `entity` keyword on instances by entity name, and
++  the stars generator instantiated as a component.
++
+ ## Description
+ 
+ A simulation model of Konami's Scramble hardware.

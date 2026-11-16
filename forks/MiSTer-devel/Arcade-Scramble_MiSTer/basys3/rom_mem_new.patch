@@ -1,0 +1,47 @@
+--- /dev/null
++++ b/basys3/scramble_basys3.srcs/sources_1/new/rom_mem.v
+@@ -0,0 +1,44 @@
++//-------------------------------------------------------------------------------
++// Dual-port ROM with contents from a $readmemh file, for Basys 3 builds
++//-------------------------------------------------------------------------------
++//
++// 11/16/2026: initial Basys 3 release by Red~Bote
++//
++//-------------------------------------------------------------------------------
++// License: MIT (see LICENSE)
++//-------------------------------------------------------------------------------
++//
++// Vivado reads MEM_FILE at synthesis and maps the ROM to block RAM. This synthesizes
++// much faster than VHDL constant tables (DK Jr: over an hour as constants).
++//
++// Registered address, clock enable per port. Reads beyond DEPTH give 0.
++//
++//-------------------------------------------------------------------------------
++
++module rom_mem #(
++    parameter AW = 16,
++    parameter DW = 8,
++    parameter DEPTH = 65536,
++    parameter MEM_FILE = "none"
++) (
++    input               clk_a,
++    input               en_a,
++    input      [AW-1:0] addr_a,
++    output reg [DW-1:0] q_a,
++    input               clk_b,
++    input               en_b,
++    input      [AW-1:0] addr_b,
++    output reg [DW-1:0] q_b
++);
++
++reg [DW-1:0] mem [0:DEPTH-1];
++
++initial $readmemh(MEM_FILE, mem);
++
++always @(posedge clk_a)
++    if (en_a) q_a <= (addr_a < DEPTH) ? mem[addr_a] : {DW{1'b0}};
++
++always @(posedge clk_b)
++    if (en_b) q_b <= (addr_b < DEPTH) ? mem[addr_b] : {DW{1'b0}};
++
++endmodule

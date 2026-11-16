@@ -1,0 +1,57 @@
+--- a/rtl/MULT18X18.vhd
++++ b/basys3/scramble_basys3.srcs/sources_1/new/mult18x18_vivado.vhd
+@@ -1,9 +1,12 @@
+ 
++-- Copy of rtl/MULT18X18.vhd for the Basys 3 build. The MiSTer build uses the original.
++--
++-- One change: the Altera lpm_mult megafunction (a black box in Vivado) is replaced by
++-- an inferred signed multiply (DSP48).
++
+ LIBRARY ieee;
+ USE ieee.std_logic_1164.all;
+-
+-LIBRARY lpm;
+-USE lpm.all;
++USE ieee.numeric_std.all;
+ 
+ ENTITY MULT18X18 IS
+ 	PORT
+@@ -17,37 +20,8 @@
+ 
+ ARCHITECTURE SYN OF mult18x18 IS
+ 
+-	COMPONENT lpm_mult
+-	GENERIC (
+-		lpm_hint		: STRING;
+-		lpm_representation		: STRING;
+-		lpm_type		: STRING;
+-		lpm_widtha		: NATURAL;
+-		lpm_widthb		: NATURAL;
+-		lpm_widthp		: NATURAL
+-	);
+-	PORT (
+-			dataa	: IN STD_LOGIC_VECTOR (17 DOWNTO 0);
+-			datab	: IN STD_LOGIC_VECTOR (17 DOWNTO 0);
+-			result	: OUT STD_LOGIC_VECTOR (35 DOWNTO 0)
+-	);
+-	END COMPONENT;
+-
+ BEGIN
+-	lpm_mult_component : lpm_mult
+-	GENERIC MAP (
+-		lpm_hint => "MAXIMIZE_SPEED=5",
+-		lpm_representation => "SIGNED",
+-		lpm_type => "LPM_MULT",
+-		lpm_widtha => 18,
+-		lpm_widthb => 18,
+-		lpm_widthp => 36
+-	)
+-	PORT MAP (
+-		dataa => A,
+-		datab => B,
+-		result => P
+-	);
++	P <= std_logic_vector(signed(A) * signed(B));
+ 
+ END SYN;
+ 

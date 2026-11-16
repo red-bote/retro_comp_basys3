@@ -1,0 +1,175 @@
+# ROM contents at build time for targets without the MiSTer download: scramble_top
+# generic ROM_INIT (default false: MiSTer download unchanged), passed to scramble,
+# scramble_video and scramble_audio. With true, each ROM dpram gets generic init_file,
+# the name of its ROM file (<name>.mem) in the Basys 3 build (scramble_pack rom_file).
+# The ROM instances also get the 'entity' keyword (see scramble_entity_keyword.patch).
+# dpram.vhd declares init_file (unused, the Basys 3 project uses its own copy).
+--- a/rtl/scramble_pack.vhd
++++ b/rtl/scramble_pack.vhd
+@@ -18,4 +18,18 @@
+     constant I_HWSEL_MIMONKEY : integer := 12; -- Mighty Monkey (use mimonscr bootleg ROMs to avoid writing the ROM decryptor)
+     constant I_HWSEL_CAVELON  : integer := 13; -- Cavelon
+ 
++    -- Contents file name of a ROM instance, passed as dpram generic init_file.
++    -- rom_init true (Basys 3): the name, make roms writes <name>.mem.
++    -- rom_init false (MiSTer): "", no contents, ROMs loaded through dl_addr/dl_wr.
++    function rom_file(rom_init : boolean; name : string) return string;
++
++end;
++
++package body scramble_pack is
++
++    function rom_file(rom_init : boolean; name : string) return string is
++    begin
++        if rom_init then return name; else return ""; end if;
++    end function;
++
+ end;
+--- a/rtl/scramble_top.vhd
++++ b/rtl/scramble_top.vhd
+@@ -47,6 +47,11 @@
+   use work.scramble_pack.all;
+ 
+ entity SCRAMBLE_TOP is
++generic (
++	-- True (Basys 3): ROM contents built into the bitstream (scramble_pack rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dl_addr / dl_wr / dl_data.
++	ROM_INIT         : boolean := false
++);
+ port (
+ 	O_VIDEO_R        : out std_logic_vector(7 downto 0);
+ 	O_VIDEO_G        : out std_logic_vector(7 downto 0);
+@@ -104,6 +109,9 @@
+ begin
+ 
+ u_scramble : entity work.SCRAMBLE
++generic map (
++	ROM_INIT              => ROM_INIT
++)
+ port map (
+ 	I_HWSEL               => I_HWSEL,
+ 	I_GALAXIAN_VIDEO      => I_GALAXIAN_VIDEO,
+@@ -153,6 +161,9 @@
+ -- audio subsystem
+ --
+ u_audio : entity work.SCRAMBLE_AUDIO
++generic map (
++	ROM_INIT           => ROM_INIT
++)
+ port map (
+ 	I_HWSEL            => I_HWSEL,
+ 	--
+--- a/rtl/scramble.vhd
++++ b/rtl/scramble.vhd
+@@ -47,6 +47,9 @@
+   use work.scramble_pack.all;
+ 
+ entity SCRAMBLE is
++  generic (
++    ROM_INIT              : boolean := false
++  );
+   port (
+     I_HWSEL               : in    integer;
+     I_GALAXIAN_VIDEO      : in    std_logic;
+@@ -256,6 +259,9 @@
+   hcma_f <= not hcma when FlipVertical='1' else hcma;
+   
+   u_video : entity work.SCRAMBLE_VIDEO
++    generic map (
++      ROM_INIT        => ROM_INIT
++    )
+     port map (
+       I_HWSEL         => I_HWSEL,
+       I_GALAXIAN      => I_GALAXIAN_VIDEO,
+@@ -634,7 +640,7 @@
+   --
+   --
+   --  roms / rams
+-	pgm_rom : work.dpram generic map (15,8)
++	pgm_rom : entity work.dpram generic map (15,8,rom_file(ROM_INIT,"scramble_pgm"))
+ 	port map
+ 	(
+ 		clk_a_i  => clk,
+--- a/rtl/scramble_video.vhd
++++ b/rtl/scramble_video.vhd
+@@ -47,6 +47,9 @@
+   use work.scramble_pack.all;
+ 
+ entity SCRAMBLE_VIDEO is
++  generic (
++    ROM_INIT              : boolean := false
++  );
+   port (
+     I_HWSEL               : in  integer;
+     I_GALAXIAN            : in  std_logic;
+@@ -498,7 +501,7 @@
+ 
+   end process;
+ 
+-	obj_rom0 : work.dpram generic map (13,8) --5H
++	obj_rom0 : entity work.dpram generic map (13,8,rom_file(ROM_INIT,"scramble_obj0")) --5H
+ 	port map
+ 	(
+ 		clk_a_i  => clk,
+@@ -515,7 +518,7 @@
+ 
+ 	obj_rom_0_wr <= '1' when dl_wr = '1' and dl_addr(15 downto 13) = "101" else '0'; -- A000-BFFF
+ 
+-	obj_rom1 : work.dpram generic map (13,8) --5F
++	obj_rom1 : entity work.dpram generic map (13,8,rom_file(ROM_INIT,"scramble_obj1")) --5F
+ 	port map
+ 	(
+ 		clk_a_i  => clk,
+@@ -790,7 +793,7 @@
+   end process;
+ 
+ 	-- BRAM Version
+-	col_rom : work.dpram generic map (5,8)
++	col_rom : entity work.dpram generic map (5,8,rom_file(ROM_INIT,"scramble_col"))
+ 	port map
+ 	(
+ 		clk_a_i  => clk,
+@@ -807,7 +810,7 @@
+ 	col_rom_wr <= '1' when dl_wr = '1' and (dl_addr(15 downto 5) = (x"E0"&"000")) else '0'; -- E000-E01F
+ 
+ 	-- 10K
+-	col_rom2 : work.dpram generic map (5,8)
++	col_rom2 : entity work.dpram generic map (5,8,rom_file(ROM_INIT,"scramble_col2"))
+ 	port map
+ 	(
+       clk_a_i  => clk,
+--- a/rtl/scramble_audio.vhd
++++ b/rtl/scramble_audio.vhd
+@@ -47,6 +47,9 @@
+   use work.scramble_pack.all;
+ 
+ entity SCRAMBLE_AUDIO is
++  generic (
++    ROM_INIT           : boolean := false
++  );
+   port (
+     I_HWSEL            : in    integer;
+     --
+@@ -284,7 +287,7 @@
+ 
+   end process;
+ 
+-  snd_rom : work.dpram generic map (13,8)
++  snd_rom : entity work.dpram generic map (13,8,rom_file(ROM_INIT,"scramble_snd"))
+ 	port map
+ 	(
+       clk_a_i  => clk,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -9,7 +9,10 @@
+ 
+ generic (
+ 	 addr_width_g : integer := 8;
+-	 data_width_g : integer := 8
++	 data_width_g : integer := 8;
++	 -- ROM contents file name (scramble_pack rom_file), unused here. Read by the
++	 -- Basys 3 copy dpram_vivado.vhd.
++	 init_file    : string  := ""
+ );
+ port (
+ 	clk_a_i  : in  std_logic;

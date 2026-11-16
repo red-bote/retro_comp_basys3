@@ -1,0 +1,103 @@
+# Instances by entity name without the 'entity' keyword (u_vram : work.dpram), accepted
+# by Quartus, rejected by Vivado (VRFC 10-2945): 'entity' added to the RAM and multiplier
+# instances. MC_STARS, defined after its user in scramble_video.vhd, is instantiated as
+# a component. The ROM instances get the keyword in scramble_rom_init.patch.
+--- a/rtl/scramble.vhd
++++ b/rtl/scramble.vhd
+@@ -660,7 +660,7 @@
+ 					else rom_bank & cpu_addr(13 downto 0) when I_HWSEL = I_HWSEL_CAVELON 
+ 	            else cpu_addr(14 downto 0);
+ 
+-	u_cpu_ram : work.dpram2 generic map (11,8)
++	u_cpu_ram : entity work.dpram2 generic map (11,8)
+ 	port map
+ 	(
+ 		clk_a_i  => clk,
+--- a/rtl/scramble_video.vhd
++++ b/rtl/scramble_video.vhd
+@@ -107,6 +107,20 @@
+ --   1K R
+ architecture RTL of SCRAMBLE_VIDEO is
+ 
++  -- MC_STARS is defined after this architecture in this file: component instance.
++  component MC_STARS is
++    port (
++      I_CLK         : in  std_logic;
++      I_H_FLIP      : in  std_logic;
++      I_V_SYNC      : in  std_logic;
++      I_8HF         : in  std_logic;
++      I_256HnX      : in  std_logic;
++      I_1VF         : in  std_logic;
++      I_STARSON     : in  std_logic;
++      O_RGB         : out std_logic_vector(5 downto 0)
++    );
++  end component;
++
+   type array_3x5 is array (2 downto 0) of std_logic_vector(4 downto 0);
+   -- timing
+   signal ld                   : std_logic;
+@@ -350,7 +364,7 @@
+      end if;
+   end process;
+ 
+-	u_vram : work.dpram generic map (10,8)
++	u_vram : entity work.dpram generic map (10,8)
+ 	port map
+ 	(
+ 		clk_a_i  => clk,
+@@ -402,7 +416,7 @@
+     end if;
+   end process;
+ 
+-	u_object_ram : work.dpram generic map (8,8)
++	u_object_ram : entity work.dpram generic map (8,8)
+ 	port map
+ 	(
+ 		clk_a_i  => clk,
+@@ -720,7 +734,7 @@
+     end if;
+   end process;
+ 
+-	u_sprite_ram : work.dpram generic map (11,8)
++	u_sprite_ram : entity work.dpram generic map (11,8)
+ 	port map
+ 	(
+ 		clk_a_i  => clk,
+@@ -919,7 +933,7 @@
+     end if;
+   end process;
+ 
+-	stars : work.MC_STARS
++	stars : MC_STARS
+ 	port map (
+ 		I_CLK     => CLK,
+ 		I_H_FLIP  => I_HCMA,
+--- a/rtl/scramble_audio.vhd
++++ b/rtl/scramble_audio.vhd
+@@ -326,7 +326,7 @@
+     end if;
+   end process;
+ 
+-	u_ram_6c_6d : work.dpram generic map (10,8)
++	u_ram_6c_6d : entity work.dpram generic map (10,8)
+ 	port map
+ 	(
+         addr_a_i => cpu_addr(9 downto 0),
+@@ -739,7 +739,7 @@
+     audio_in_m_out_3D <= (('0' & ym2149_3D_audio & "000000000"))- ym2149_3D_audio_pipe(3); -- signed
+   end process;
+ 
+-  mult_3C : work.MULT18X18
++  mult_3C : entity work.MULT18X18
+       port map
+       (
+         P => audio_mult_3C,-- 35..0 -- audio 8bit on 32..25 33 sign bit,
+@@ -748,7 +748,7 @@
+         B(16 downto  0) => ym2149_3C_k
+       );
+ 
+-  mult_3D : work.MULT18X18
++  mult_3D : entity work.MULT18X18
+       port map
+       (
+         P => audio_mult_3D,-- 35..0 -- audio 8bit on 32..25 33 sign bit,
