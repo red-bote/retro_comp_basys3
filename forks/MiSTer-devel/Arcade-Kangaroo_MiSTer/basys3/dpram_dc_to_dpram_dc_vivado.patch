@@ -2,13 +2,13 @@
 # Vivado build. The altsyncram body is replaced by an inferable dual-port RAM with
 # init_file ($readmemh). The MiSTer build keeps dpram_dc.sv.
 --- a/rtl/ram_rom/dpram_dc.sv
-+++ b/rtl/basys3/kangaroo_basys3.srcs/sources_1/new/dpram_dc_vivado.sv
++++ b/basys3/kangaroo_basys3.srcs/sources_1/new/dpram_dc_vivado.sv
 @@ -28,6 +28,12 @@
  //  the older/atomic value in event order and must not be relied on.
  //
  //============================================================================
-+//  dpram_dc_vivado: copy of rtl/ram_rom/dpram_dc.sv for the Basys 3 (Vivado) build of
-+//  this core. Why: dpram_dc.sv instantiates the Intel altsyncram primitive, which
++//  Copy of rtl/ram_rom/dpram_dc.sv (as dpram_dc_vivado.sv) for the Basys 3 (Vivado)
++//  build of this core. Why: dpram_dc.sv instantiates the Intel altsyncram primitive, which
 +//  Vivado does not have. What changed: the RAM body is an inferable dual-port RAM
 +//  with init_file ($readmemh). The module name and ports are kept, so the core uses
 +//  this file in place of dpram_dc.sv. The MiSTer build keeps dpram_dc.sv.
@@ -30,9 +30,9 @@
 -localparam ORA_CB  = (outdata_reg_a == "CLOCK1");     // output register clocked by clock_b
 -localparam ORB_CB  = (outdata_reg_b == "CLOCK1");
 +// Basys 3 (Vivado): inferable dual-port block RAM in place of altsyncram, as the
-+// Verilator model of dpram_dc.sv minus byte enables and output registers (no instance in this
-+// core uses them). Write-first read (NEW_DATA). init_file is a $readmemh file, so the
-+// ROM contents can be built into the bitstream.
++// Verilator model of dpram_dc.sv minus byte enables and output registers (no instance
++// in this core uses them). Write-first read (NEW_DATA). init_file is a $readmemh file,
++// so the ROM contents can be built into the bitstream.
 +reg [width_a-1:0] mem [0:2**widthad_a-1];
 +reg [width_a-1:0] qa_r, qb_r;
  

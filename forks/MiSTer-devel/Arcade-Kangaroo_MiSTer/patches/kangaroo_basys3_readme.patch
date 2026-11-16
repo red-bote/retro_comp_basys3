@@ -1,11 +1,11 @@
-# Creates rtl/basys3/README.md: hardware, build, IO, DIP switches, clock, core changes,
+# Creates basys3/README.md: hardware, build, IO, DIP switches, clock, core changes,
 # third-party additions and license of the Basys 3 port.
-diff --git a/rtl/basys3/README.md b/rtl/basys3/README.md
+diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..1362cec
+index 0000000..7ecfd7a
 --- /dev/null
-+++ b/rtl/basys3/README.md
-@@ -0,0 +1,104 @@
++++ b/basys3/README.md
+@@ -0,0 +1,126 @@
 +# Kangaroo - Digilent Basys 3
 +
 +Kangaroo (1982 Sun Electronics) and Funky Fish (1981 Sun Electronics), FPGA core by
@@ -17,28 +17,50 @@ index 0000000..1362cec
 +- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
 +- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
 +- USB keyboard on the Basys 3 USB-HID host port.
-+- Optional: Atari-style joystick on Pmod JA, Digilent PmodAMP2 on Pmod JXADC.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
 +
 +## Build
 +
 +Requirements:
 +
-+- Vivado 2020.2, make, unzip, openFPGALoader.
-+- Romset `kangaroo.zip` or `fnkyfish.zip`.
++- Vivado 2020.2, make, python3, openFPGALoader.
++- Romset `kangaroo.zip` or `fnkyfish.zip`. The other Kangaroo sets also need
++  `kangaroo.zip` (see below).
 +
 +```
-+make roms        # unzip ~/roms/kangaroo.zip, write the ROM files into rtl/roms/
-+make bitstream   # Vivado batch build of rtl/basys3/kangaroo_basys3.xpr
++make roms        # read ~/roms/kangaroo.zip, write the ROM files into basys3/roms/
++make bitstream   # Vivado batch build, basys3/kangaroo_basys3_kangaroo.bit
 +make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
-+make clean       # remove roms, ROM files and Vivado outputs
++make clean       # remove roms, ROM files, bitstreams and Vivado outputs
 +```
 +
-+- `SET=kangaroo` (default) or `fnkyfish` selects the game. One bitstream holds one
-+  game: run `make roms SET=...` and `make bitstream` to change it. `make roms` also
-+  writes `rtl/roms/kangaroo_set_pkg.vhd`, which tells the top level whether the board
-+  has the MB8841 protection MCU (Funky Fish has none), as the MiSTer mod byte does, and
-+  the DIP switch default of the game.
-+- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
++Another set, e.g. the bootleg:
++
++```
++make bitstream SET=kangaroob   # ROM files of the set first, then the bitstream
++make load SET=kangaroob
++```
++
++- `SET` selects the game. One bitstream holds one game, named after the set, so the
++  bitstreams of several sets can exist side by side. `make bitstream SET=...` writes
++  the ROM files of that set first when `basys3/roms/` holds another set.
++  `make load SET=...` loads the bitstream of that set, and builds it if it is missing.
++
++  | SET                  | Game                       | Romsets                          |
++  |----------------------|----------------------------|----------------------------------|
++  | `kangaroo` (default) | Kangaroo                   | `kangaroo.zip`                   |
++  | `kangarooa`          | Kangaroo (Atari)           | `kangarooa.zip`, `kangaroo.zip`  |
++  | `kangarool`          | Kangaroo (Löwen-Automaten) | `kangarool.zip`, `kangaroo.zip`  |
++  | `kangaroob`          | Kangaroo (bootleg, no MCU) | `kangaroob.zip`, `kangaroo.zip`  |
++  | `fnkyfish`           | Funky Fish                 | `fnkyfish.zip`                   |
++
++  The ROMs are taken from the set's MRA in `releases/` and found by checksum (CRC),
++  as on MiSTer, so the clone sets read the ROMs they share from `kangaroo.zip`.
++
++- `make roms` also writes `basys3/roms/kangaroo_set_pkg.vhd`, which tells the top
++  level whether the board has the MB8841 protection MCU (Funky Fish and the bootleg
++  have none), as the MiSTer mod byte does, and the DIP switch default of the game.
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
 +
 +## IO
@@ -52,7 +74,7 @@ index 0000000..1362cec
 +| btnU, btnD      | coin                                           |
 +| btnL / btnR     | start 1 player / 2 players                     |
 +| btnC            | reset                                          |
-+| JA 1/2/3/4/7    | joystick right/left/down/up/fire (active low)  |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)  |
 +| sw0-sw7         | DIP switches (down = default, see below)       |
 +| sw12 up         | service                                        |
 +| sw13 down       | 31 kHz VGA                                     |

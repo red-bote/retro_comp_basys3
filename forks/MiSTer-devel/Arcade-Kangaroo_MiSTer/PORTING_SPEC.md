@@ -175,6 +175,81 @@ hardware), scan doubler clock fix (3d). Hardware test passed (user).
 - Hardware (user, 2026-11-10): no visible scanline artefacts in this port (sw14 up).
   To look at the next time this port is changed: apply the same patch.
 
+## 3i. Basys 3 files at the repository root (user, 2026-11-13)
+
+As Zaxxon (its `PORTING_SPEC.md` sections 3i, 3j): `rtl/basys3/` moved to `basys3/`,
+`rtl/tools/` and `rtl/roms/` below it, so `rtl/` holds only upstream files and core
+patches.
+
+- `machine.conf`: `B3_DIR=basys3`, `UNZIP_DIR=basys3/tools/unzip`.
+- `.xpr`: core sources `$PPRDIR/../rtl/...`, ROM files `$PPRDIR/roms/...`. Stale Vivado
+  outputs (`.cache`, `.gen`, `.hw`, `.ip_user_files`, `.sim`) removed, `.runs` kept.
+- Makefile, `.gitignore`, READMEs, ROM scripts (make_kangaroo_roms.sh): new paths.
+- Comments: wrapper header `Source:` line dropped (no source top). Port comments
+  start with a capital letter and end with a period. `ROM_INIT` and `init_file`
+  comments of the core patches reworded.
+- Patches: creation patches with the new paths, core patches with changed files
+  rewritten, `make diffs`.
+- Checks: `make check`, `make elab`, `make roms`. Build by the user.
+
+## 3j. Pmod swap: joystick on JXADC, PmodAMP2 on JA (user, 2026-11-15)
+
+User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` section 2).
+
+| Device    | Before                    | After                                         |
+|-----------|---------------------------|-----------------------------------------------|
+| Joystick  | JA 1/2/3/4/7, `JA` in     | JXADC 1/2/3/4/7 (J3/L3/M2/N2/K3), `JXADC` in  |
+| PmodAMP2  | JXADC 1/2/4, `JXADC` out  | JA 1/2/4 (J1/L2/G2), `JA` out                 |
+
+- Wrapper: port directions and widths swapped, joystick synchronizer reads `JXADC`,
+  audio drives `JA(3 downto 0)`, header and comments updated.
+- XDC: JA and JXADC sections rebuilt from the Digilent master, pull-ups on the
+  joystick pins (JXADC).
+- README: hardware line and IO table.
+- Checks: `make check`, `make elab`. Build and hardware test by the user.
+
+## 3k. Alternative Kangaroo sets (user, 2026-11-16: fire away)
+
+User: the three clone romsets are now in `~/roms`. Sets per
+`releases/_alternatives/_Kangaroo/`:
+
+| SET         | MRA                        | Zips (clone first)              | MCU | Differs from kangaroo |
+|-------------|----------------------------|---------------------------------|-----|-----------------------|
+| `kangarooa` | Kangaroo (Atari)           | `kangarooa.zip`, `kangaroo.zip` | yes | main4, main5          |
+| `kangarool` | Kangaroo (Löwen-Automaten) | `kangarool.zip`, `kangaroo.zip` | yes | main5                 |
+| `kangaroob` | Kangaroo (Bootleg)         | `kangaroob.zip`, `kangaroo.zip` | no  | main5, mod byte 00    |
+
+- The clone MRAs name the ROMs by board position (e.g. `136008-101.ic7`), the parent
+  zip by MAME name (`tvg_75.0`). As the MiSTer MRA loader, parts are found by CRC in
+  the MRA's zip list, clone zip first.
+- Refactoring (favoured over a third hard-coded file list): new
+  `basys3/tools/make_kangaroo_roms.py` reads the set's MRA (indices 0, 1, 2, 5, 6,
+  `repeat` fill parts), finds each part by CRC, checks size and CRC, and writes the
+  `.mem` files as before. `make_kangaroo_roms.sh` keeps the SET table (MRA path, DIP
+  default) and the package. `kangaroo` and `fnkyfish` keep their output, compared
+  byte for byte before and after.
+- `KANGAROO_MCU_PRESENT` from bit 1 of the MRA mod byte (index 5), as before.
+  Kangaroo DIP default 00 for the clones (MRA default).
+- `ROMZIP` (comma-separated) still overrides the zip list. The `unzip/` directory is
+  no longer used.
+- Makefile `help`, `basys3/README.md` (sets, requirements), creation patches.
+- Checks: `make roms` for all five sets (CRC checks), `make check`. Build and
+  hardware test by the user, one set at a time.
+
+## 3l. Bitstream per set (user, 2026-11-16)
+
+User: name the bitstream after the set, as Zaxxon names it after `SAMPLES`.
+
+- `make bitstream` copies the run output to `basys3/kangaroo_basys3_<SET>.bit`, so the
+  bitstreams of several sets can exist side by side.
+- `make_kangaroo_roms.sh` writes the set name into `basys3/roms/.done` (was empty).
+  When `SET` differs from it, the Makefile regenerates the ROM files first
+  (`make bitstream SET=...` needs no separate `make roms`).
+- `make load SET=...` loads that set's bitstream. It builds it when missing, and
+  rebuilds it when older than its inputs only while the ROM files are of that set.
+- `make clean` removes the per-set bitstreams. `.gitignore`: `/basys3/*.bit`.
+- Makefile `help` rewritten in the Zaxxon layout. README build section.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -191,3 +266,7 @@ hardware), scan doubler clock fix (3d). Hardware test passed (user).
 | 2026-11-10 | Funky Fish (3g), build       | bitstream, timing met        |
 | 2026-11-10 | hardware test (fnkyfish)     | runs, switches as MRA (user) |
 | 2026-11-10 | sw1 down = upright           | good (user)                  |
+| 2026-11-13 | basys3/ at repo root (3i)    | check, elab, build by user   |
+| 2026-11-15 | Pmod swap (3j)               | check, elab, build by user   |
+| 2026-11-16 | alternative sets (3k)        | roms (5 sets), check         |
+| 2026-11-16 | bitstream per set (3l)       | make -n, check               |

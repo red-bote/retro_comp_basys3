@@ -1,5 +1,5 @@
---- a/rtl/basys3/kangaroo_basys3.xpr
-+++ b/rtl/basys3/kangaroo_basys3.xpr
+--- a/basys3/kangaroo_basys3.xpr
++++ b/basys3/kangaroo_basys3.xpr
 @@ -74,13 +74,332 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
@@ -46,154 +46,154 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../chip_pool_pkg.sv">
++      <File Path="$PPRDIR/../rtl/chip_pool_pkg.sv">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../ram_pool_pkg.sv">
++      <File Path="$PPRDIR/../rtl/ram_pool_pkg.sv">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../kangaroo_dispatcher.sv">
++      <File Path="$PPRDIR/../rtl/kangaroo_dispatcher.sv">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../boards/kangaroo/Kangaroo_CPU.sv">
++      <File Path="$PPRDIR/../rtl/boards/kangaroo/Kangaroo_CPU.sv">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../boards/kangaroo/Kangaroo_SND.sv">
++      <File Path="$PPRDIR/../rtl/boards/kangaroo/Kangaroo_SND.sv">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/mb88_sv/mb88_core.sv">
++      <File Path="$PPRDIR/../rtl/cpu/mb88_sv/mb88_core.sv">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/mb88_sv/mb88.sv">
++      <File Path="$PPRDIR/../rtl/cpu/mb88_sv/mb88.sv">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../ram_rom/spram.vhd">
++      <File Path="$PPRDIR/../rtl/ram_rom/spram.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../ram_rom/rom_loader.sv">
++      <File Path="$PPRDIR/../rtl/ram_rom/rom_loader.sv">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80/T80_Pack.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80/T80_Pack.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80/T80_ALU.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80/T80_ALU.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80/T80_Reg.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80/T80_Reg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80/T80_MCode.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80/T80_MCode.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80/T80.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80/T80.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80/T80s.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80/T80s.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sound/jt49/hdl/jt49.v">
++      <File Path="$PPRDIR/../rtl/sound/jt49/hdl/jt49.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sound/jt49/hdl/jt49_bus.v">
++      <File Path="$PPRDIR/../rtl/sound/jt49/hdl/jt49_bus.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sound/jt49/hdl/jt49_div.v">
++      <File Path="$PPRDIR/../rtl/sound/jt49/hdl/jt49_div.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sound/jt49/hdl/jt49_cen.v">
++      <File Path="$PPRDIR/../rtl/sound/jt49/hdl/jt49_cen.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sound/jt49/hdl/jt49_eg.v">
++      <File Path="$PPRDIR/../rtl/sound/jt49/hdl/jt49_eg.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sound/jt49/hdl/jt49_exp.v">
++      <File Path="$PPRDIR/../rtl/sound/jt49/hdl/jt49_exp.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sound/jt49/hdl/jt49_noise.v">
++      <File Path="$PPRDIR/../rtl/sound/jt49/hdl/jt49_noise.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
@@ -207,105 +207,105 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_main0.mem">
++      <File Path="$PPRDIR/roms/kangaroo_main0.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_main1.mem">
++      <File Path="$PPRDIR/roms/kangaroo_main1.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_main2.mem">
++      <File Path="$PPRDIR/roms/kangaroo_main2.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_main3.mem">
++      <File Path="$PPRDIR/roms/kangaroo_main3.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_main4.mem">
++      <File Path="$PPRDIR/roms/kangaroo_main4.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_main5.mem">
++      <File Path="$PPRDIR/roms/kangaroo_main5.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_snd.mem">
++      <File Path="$PPRDIR/roms/kangaroo_snd.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_blit0.mem">
++      <File Path="$PPRDIR/roms/kangaroo_blit0.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_blit1.mem">
++      <File Path="$PPRDIR/roms/kangaroo_blit1.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_blit2.mem">
++      <File Path="$PPRDIR/roms/kangaroo_blit2.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_blit3.mem">
++      <File Path="$PPRDIR/roms/kangaroo_blit3.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_blit.mem">
++      <File Path="$PPRDIR/roms/kangaroo_blit.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_mcu_prog.mem">
++      <File Path="$PPRDIR/roms/kangaroo_mcu_prog.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_mcu_prot.mem">
++      <File Path="$PPRDIR/roms/kangaroo_mcu_prot.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/kangaroo_set_pkg.vhd">
++      <File Path="$PPRDIR/roms/kangaroo_set_pkg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>

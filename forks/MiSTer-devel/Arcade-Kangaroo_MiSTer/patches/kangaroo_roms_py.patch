@@ -1,0 +1,95 @@
+# Creates basys3/tools/make_kangaroo_roms.py: writes the ROM files of a set from its MRA,
+# finding each ROM by CRC in the set's zips (clone zip first, as the MiSTer MRA loader),
+# for the Kangaroo clone sets kangarooa, kangarool, kangaroob and the existing sets.
+diff --git a/basys3/tools/make_kangaroo_roms.py b/basys3/tools/make_kangaroo_roms.py
+new file mode 100755
+index 0000000..5c5a149
+--- /dev/null
++++ b/basys3/tools/make_kangaroo_roms.py
+@@ -0,0 +1,86 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from a set's MRA and its zips.
++#
++# Each ROM part is found by CRC in the zips, in the given order (clone zip first),
++# as the MiSTer MRA loader does. The clone MRAs name the ROMs by board position, the
++# parent zip by MAME name, so names alone do not match. Size and CRC are checked.
++#
++# Output in <rom dir>, one hex byte per line ($readmemh):
++#   - Index 0: kangaroo_main0-5.mem, 6 x 4 KB (fill parts included).
++#   - Index 1: kangaroo_snd.mem.
++#   - Index 2: kangaroo_blit0-3.mem in MRA order, and kangaroo_blit.mem (all 16 KB).
++#   - Index 6: kangaroo_mcu_prog.mem and kangaroo_mcu_prot.mem, 2 KB each. Zeros
++#     when the MRA has no index 6 (no MB8841).
++#
++# Prints the MCU flag: bit 1 of the index 5 mod byte.
++#
++# Usage: make_kangaroo_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The output contains ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++
++def part_data(part):
++    # Fill part: <part repeat="0x2000">FF</part>.
++    if part.get("repeat"):
++        return bytes([int(str(part.text).strip(), 16)]) * int(str(part.get("repeat")), 0)
++    # Inline bytes: <part>02</part>.
++    if not part.get("crc"):
++        return bytes(int(b, 16) for b in str(part.text).split())
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++roms = {}
++for rom in root.findall("rom"):
++    idx = int(str(rom.get("index")))
++    if idx in (0, 1, 2, 5, 6):
++        roms[idx] = [part_data(p) for p in rom.findall("part")]
++
++
++def write(name, data):
++    with open(os.path.join(rom_dir, name), "w") as f:
++        f.write("".join("%02x\n" % b for b in data))
++
++
++def expect(idx, size):
++    data = b"".join(roms.get(idx, []))
++    if len(data) != size:
++        sys.exit("error: MRA index %d is %d bytes, expected %d" % (idx, len(data), size))
++    return data
++
++
++main = expect(0, 6 * 4096)
++for k in range(6):
++    write("kangaroo_main%d.mem" % k, main[k * 4096:(k + 1) * 4096])
++write("kangaroo_snd.mem", expect(1, 4096))
++blit = expect(2, 4 * 4096)
++for k in range(4):
++    write("kangaroo_blit%d.mem" % k, blit[k * 4096:(k + 1) * 4096])
++write("kangaroo_blit.mem", blit)
++if 6 in roms:
++    mcu = expect(6, 4096)
++else:
++    mcu = bytes(4096)
++write("kangaroo_mcu_prog.mem", mcu[:2048])
++write("kangaroo_mcu_prot.mem", mcu[2048:])
++
++mod = b"".join(roms.get(5, [b"\x00"]))[0]
++print((mod >> 1) & 1)

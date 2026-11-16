@@ -1,5 +1,5 @@
 # Upstream README.MD: Basys 3 port section (branch Port-to-Basys-3, link to
-# rtl/basys3/README.md, the shared core changes).
+# basys3/README.md, the shared core changes).
 --- a/README.MD
 +++ b/README.MD
 @@ -11,6 +11,21 @@
@@ -9,7 +9,7 @@
 +## Basys 3 port
 +
 +Digilent Basys 3 version on branch `Port-to-Basys-3`: see
-+[rtl/basys3/README.md](rtl/basys3/README.md).
++[basys3/README.md](basys3/README.md).
 +
 +The Basys 3 version changes two core files shared with the MiSTer project
 +(`rtl/kangaroo_dispatcher.sv`, `rtl/ram_rom/rom_loader.sv`):

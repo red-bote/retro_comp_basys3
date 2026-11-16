@@ -1,12 +1,12 @@
 # Creates the Basys 3 top level kangaroo_basys3.vhd around kangaroo_dispatcher (no board
 # top in the MiSTer core to derive it from): MMCM, inputs, DIPs, scan doubler, audio.
 --- /dev/null
-+++ b/rtl/basys3/kangaroo_basys3.srcs/sources_1/new/kangaroo_basys3.vhd
-@@ -0,0 +1,371 @@
++++ b/basys3/kangaroo_basys3.srcs/sources_1/new/kangaroo_basys3.vhd
+@@ -0,0 +1,372 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Kangaroo and Funky Fish (make roms SET=kangaroo|fnkyfish)
-+-- Source: none (the MiSTer top Arcade-Kangaroo.sv is not used). Core:
-+--   kangaroo_dispatcher by Rodimus (https://github.com/MiSTer-devel/Arcade-Kangaroo_MiSTer)
++-- Core: kangaroo_dispatcher by Rodimus
++--   (https://github.com/MiSTer-devel/Arcade-Kangaroo_MiSTer)
 +---------------------------------------------------------------------------------
 +--
 +-- 11/07/2026: initial Basys 3 release by Red~Bote
@@ -22,8 +22,8 @@
 +--  Connections:
 +--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
 +--   USB keyboard on the USB-HID host connector (MAME default keys)
-+--   Atari-type joystick on Pmod JA, pins 1/2/3/4/7 = right/left/down/up/fire
-+--   PmodAMP2 with speaker on Pmod JXADC, pins 1/2/4
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
 +--  Controls       keyboard       stick          button
 +--   move          arrows         stick
 +--   jump          up             up
@@ -66,8 +66,8 @@
 +    vsync       : out std_logic;
 +    ps2_clk     : in  std_logic;
 +    ps2_dat     : inout std_logic;
-+    JA          : in  std_logic_vector(4 downto 0);
-+    JXADC       : out std_logic_vector(3 downto 0);
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
 +    led         : out std_logic_vector(15 downto 0)
 +);
 +end kangaroo_basys3;
@@ -169,11 +169,11 @@
 +---------------------------------------------------------------------------
 +begin
 +
-+    -- btnC reset, held until the MMCM locks. The core reset is active low.
++    -- Reset: btnC, held until the MMCM locks. The core reset is active low.
 +    reset_n <= not btnC and pll_lock;
 +
 +---------------------------------------------------------------------------
-+    -- Clock: MMCM 10 MHz (core master clock clk_10m) and 40 MHz (scandoubler)
++    -- Clock: MMCM 10 MHz (core master clock clk_10m) and 40 MHz (scandoubler).
 +    clk_wiz_0 : entity work.clk_wiz_0
 +    port map (
 +        reset    => mmcm_reset,
@@ -184,14 +184,14 @@
 +    );
 +
 +---------------------------------------------------------------------------
-+    -- inputs (active high): in0 {coin_r, coin_l, start2, start1, service},
++    -- Inputs (active high): in0 {coin_r, coin_l, start2, start1, service},
 +    -- in1/in2 {3'b0, punch, down, up, left, right}. Jump is up. Player 2 shares the
 +    -- player 1 controls (alternating play).
 +    in0 <= '0' & joy_BBBBFRLDU(7) & joy_BBBBFRLDU(6) & joy_BBBBFRLDU(5) & sw(12);
 +    in1 <= "000" & joy_BBBBFRLDU(4) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(0) & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(3);
 +    in2 <= in1;
 +
-+    -- DIP switches: MRA bit layout, switch up inverts the set default (make roms)
++    -- DIP switches: MRA bit layout, switch up inverts the set default (make roms).
 +    dsw0 <= KANGAROO_DSW_DEFAULT xor sw(7 downto 0);
 +
 +    kangaroo : kangaroo_dispatcher
@@ -231,9 +231,9 @@
 +    );
 +
 +------------------------------------------------------------------------------
-+    -- scan doubler at 40 MHz: it samples its input at clk_sys / 4 = 10 MHz, every pixel of
-+    -- the core (two per source pixel, the odd one with the KOS1 colour mask).
-+    -- Syncs active low, black during blanking.
++    -- Scan doubler at 40 MHz: it samples its input at clk_sys / 4 = 10 MHz, every pixel
++    -- of the core (two per source pixel, the odd one with the KOS1 colour mask). Syncs
++    -- active low, black during blanking.
 +
 +    process(clock_10)
 +    begin
@@ -252,7 +252,7 @@
 +        end if;
 +    end process;
 +
-+    -- sw14 up: scanlines, alternate lines at 50 % brightness (31 kHz output only)
++    -- Scanlines with sw14 up: alternate lines at 50 % brightness (31 kHz output only).
 +    scanlines <= "10" when sw(14) = '1' else "00";
 +
 +    dblscan : entity work.scandoubler
@@ -272,9 +272,10 @@
 +    );
 +
 +-------------------------------------------------------------------------
-+    -- vga outputs
++    -- VGA outputs.
 +
-+    -- sw13 down: 31 kHz VGA (scandoubler), up: 15 kHz TV with composite sync on HS
++    -- Video mode. sw13 down: 31 kHz VGA (scandoubler). Up: 15 kHz TV with composite
++    -- sync on HS.
 +    process(clock_40)
 +    begin
 +        if rising_edge(clock_40) then
@@ -295,7 +296,7 @@
 +    end process;
 +
 +------------------------------------------------------------------------------
-+    -- keyboard
++    -- Keyboard.
 +
 +    process(clock_10)
 +    begin
@@ -327,14 +328,14 @@
 +    );
 +
 +------------------------------------------------------------------------------
-+    -- buttons and JA joystick (active low, pins 1/2/3/4/7 = R/L/D/U/fire):
-+    -- 2-FF synchronizers, ORed with the keyboard
++    -- Buttons and JXADC joystick (active low, pins 1/2/3/4/7 = R/L/D/U/fire):
++    -- 2-FF synchronizers, ORed with the keyboard.
 +    process(clock_10)
 +    begin
 +        if rising_edge(clock_10) then
 +            btn_meta   <= btnU & btnD & btnL & btnR;
 +            btn_s      <= btn_meta;
-+            stick_meta <= JA;
++            stick_meta <= JXADC;
 +            stick_s    <= stick_meta;
 +        end if;
 +    end process;
@@ -350,7 +351,7 @@
 +    joy_BBBBFRLDU(8) <= kbd_joy(8);
 +
 +------------------------------------------------------------------------------
-+    -- Audio: signed 16-bit to offset binary, 1-bit delta-sigma DAC to the PmodAMP2
++    -- Audio: signed 16-bit to offset binary, 1-bit delta-sigma DAC to the PmodAMP2.
 +
 +    sound_u <= unsigned(not sound_l(15) & sound_l(14 downto 0));
 +
@@ -365,10 +366,10 @@
 +        dac_o   => audio_pwm
 +    );
 +
-+    JXADC(0) <= audio_pwm;
-+    JXADC(1) <= '1';        -- PmodAMP2 GAIN (JXADC2), active low: fixed low gain
-+    JXADC(2) <= '0';
-+    JXADC(3) <= not sw(15); -- PmodAMP2 SHUTD (JXADC4), active low: sw15 up = audio off
++    JA(0) <= audio_pwm;
++    JA(1) <= '1';        -- PmodAMP2 GAIN (JA2), active low: fixed low gain
++    JA(2) <= '0';
++    JA(3) <= not sw(15); -- PmodAMP2 SHUTD (JA4), active low: sw15 up = audio off
 +
 +    led <= (others => '0');
 +

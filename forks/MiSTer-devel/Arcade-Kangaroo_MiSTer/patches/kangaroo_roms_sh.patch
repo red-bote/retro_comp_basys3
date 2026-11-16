@@ -1,39 +1,53 @@
-# Creates rtl/tools/make_kangaroo_roms.sh. It unzips the romset from ROMDIR
-# (kangaroo.zip) or ROMZIP into rtl/tools/unzip/ and writes one $readmemh file per ROM
-# into rtl/roms/, in the layout of releases/Kangaroo.mra, read by the Basys 3 project.
-diff --git a/rtl/tools/make_kangaroo_roms.sh b/rtl/tools/make_kangaroo_roms.sh
+# Creates basys3/tools/make_kangaroo_roms.sh: the SET table (MRA, zips, DIP default) for
+# kangaroo, fnkyfish, kangarooa, kangarool, kangaroob. make_kangaroo_roms.py writes one
+# $readmemh file per ROM into basys3/roms/, the script adds kangaroo_set_pkg.vhd.
+diff --git a/basys3/tools/make_kangaroo_roms.sh b/basys3/tools/make_kangaroo_roms.sh
 new file mode 100755
-index 0000000..f4301be
+index 0000000..c7a4568
 --- /dev/null
-+++ b/rtl/tools/make_kangaroo_roms.sh
-@@ -0,0 +1,116 @@
++++ b/basys3/tools/make_kangaroo_roms.sh
+@@ -0,0 +1,79 @@
 +#!/bin/bash
 +# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
-+#   1. SET=kangaroo (default) or fnkyfish selects the game (releases/Kangaroo.mra,
-+#      releases/Funky Fish.mra)
-+#   2. unzip ROMZIP (comma-separated) or ${ROMDIR:-~/roms}/<SET>.zip into unzip/
-+#   3. write one $readmemh file (one hex byte per line) per ROM, in the layout of the
-+#      MRA (indices 0, 1, 2, 6): kangaroo_main0-5.mem, kangaroo_snd.mem,
-+#      kangaroo_blit0-3.mem and kangaroo_blit.mem (the blitter's 16 KB copy),
-+#      kangaroo_mcu_prog.mem, kangaroo_mcu_prot.mem. The core reads them with
-+#      kangaroo_dispatcher parameter ROM_INIT = 1. Funky Fish has no MB8841: main4-5
-+#      are FF (MRA fill), the MCU files are 0.
-+#   4. write kangaroo_set_pkg.vhd for the top level: KANGAROO_MCU_PRESENT (bit 1 of
++#   1. SET selects the game and its MRA in releases/:
++#        kangaroo (default)  Kangaroo.mra
++#        fnkyfish            Funky Fish.mra
++#        kangarooa           _alternatives/_Kangaroo/Kangaroo (Atari).mra
++#        kangarool           _alternatives/_Kangaroo/Kangaroo (Löwen-Automaten).mra
++#        kangaroob           _alternatives/_Kangaroo/Kangaroo (Bootleg).mra
++#      The clone sets read their ROMs from <SET>.zip and kangaroo.zip, as the MRA.
++#   2. make_kangaroo_roms.py finds each ROM of the MRA by CRC in ROMZIP
++#      (comma-separated) or in the set's zips in ${ROMDIR:-~/roms}, and writes one
++#      $readmemh file per ROM (one hex byte per line): kangaroo_main0-5.mem,
++#      kangaroo_snd.mem, kangaroo_blit0-3.mem and kangaroo_blit.mem (the blitter's
++#      16 KB copy), kangaroo_mcu_prog.mem, kangaroo_mcu_prot.mem. The core reads them
++#      with kangaroo_dispatcher parameter ROM_INIT = 1. Funky Fish and the bootleg
++#      have no MB8841: the MCU files are 0.
++#   3. Write kangaroo_set_pkg.vhd for the top level: KANGAROO_MCU_PRESENT (bit 1 of
 +#      the MRA index 5 mod byte) and KANGAROO_DSW_DEFAULT (DIP switches with all
-+#      switches down: MRA default 00, Funky Fish 02, upright cabinet)
-+#   5. create ../roms/.done, a marker file the Makefile checks before a bitstream build
++#      switches down: MRA default 00, Funky Fish 02, upright cabinet).
++#   4. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
 +set -euo pipefail
 +
 +HERE="$(cd "$(dirname "$0")" && pwd)"
 +ROM_DIR="$HERE/../roms"
-+UNZIP="$HERE/unzip"
++REL="$HERE/../../releases"
++ALT="$REL/_alternatives/_Kangaroo"
 +SET="${SET:-kangaroo}"
 +
 +case "$SET" in
-+    kangaroo) mcu=1 dsw=00 ;;
-+    fnkyfish) mcu=0 dsw=02 ;;
++    kangaroo)  mra="$REL/Kangaroo.mra" zips=kangaroo dsw=00 ;;
++    fnkyfish)  mra="$REL/Funky Fish.mra" zips=fnkyfish dsw=02 ;;
++    kangarooa) mra="$ALT/Kangaroo (Atari).mra"
++               zips=kangarooa,kangaroo dsw=00 ;;
++    kangarool) mra="$ALT/Kangaroo (Löwen-Automaten).mra"
++               zips=kangarool,kangaroo dsw=00 ;;
++    kangaroob) mra="$ALT/Kangaroo (Bootleg).mra"
++               zips=kangaroob,kangaroo dsw=00 ;;
 +    *)
-+        echo "error: unknown SET=$SET (kangaroo, fnkyfish)" >&2
++        echo "error: unknown SET=$SET" >&2
++        echo "       (kangaroo, fnkyfish, kangarooa, kangarool, kangaroob)" >&2
 +        exit 1
 +        ;;
 +esac
@@ -41,7 +55,11 @@ index 0000000..f4301be
 +if [ -n "${ROMZIP:-}" ]; then
 +    IFS=, read -r -a romzips <<< "$ROMZIP"
 +else
-+    romzips=("${ROMDIR:-$HOME/roms}/$SET.zip")
++    IFS=, read -r -a names <<< "$zips"
++    romzips=()
++    for n in "${names[@]}"; do
++        romzips+=("${ROMDIR:-$HOME/roms}/$n.zip")
++    done
 +fi
 +for z in "${romzips[@]}"; do
 +    if [ ! -f "$z" ]; then
@@ -50,68 +68,13 @@ index 0000000..f4301be
 +    fi
 +done
 +
-+rm -rf "$UNZIP" "$ROM_DIR"
-+mkdir -p "$UNZIP" "$ROM_DIR"
-+for z in "${romzips[@]}"; do
-+    unzip -q -o "$z" -d "$UNZIP"
-+done
-+cd "$UNZIP"
++rm -rf "$HERE/unzip" "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++mcu="$(python3 -I "$HERE/make_kangaroo_roms.py" "$mra" "$ROM_DIR" "${romzips[@]}")"
 +
-+# mem <output> <input file>...: concatenated bytes, one hex byte per line
-+mem() {
-+    local out="$1"
-+    shift
-+    cat "$@" | od -An -v -tx1 -w1 | tr -d ' ' > "$ROM_DIR/$out"
-+}
-+
-+# fill <output> <byte> <count>: <count> lines of <byte>
-+fill() {
-+    printf "$2\n%.0s" $(seq "$3") > "$ROM_DIR/$1"
-+}
-+
-+if [ "$SET" = kangaroo ]; then
-+    # index 0: main CPU, 6 x 4 KB
-+    mem kangaroo_main0.mem tvg_75.0
-+    mem kangaroo_main1.mem tvg_76.1
-+    mem kangaroo_main2.mem tvg_77.2
-+    mem kangaroo_main3.mem tvg_78.3
-+    mem kangaroo_main4.mem tvg_79.4
-+    mem kangaroo_main5.mem tvg_80.5
-+    # index 1: sound CPU
-+    mem kangaroo_snd.mem tvg_81.8
-+    # index 2: blitter, MRA order v0, v2, v1, v3 (blit0-3), and the same 16 KB as one ROM
-+    mem kangaroo_blit0.mem tvg_83.v0
-+    mem kangaroo_blit1.mem tvg_85.v2
-+    mem kangaroo_blit2.mem tvg_84.v1
-+    mem kangaroo_blit3.mem tvg_86.v3
-+    mem kangaroo_blit.mem tvg_83.v0 tvg_85.v2 tvg_84.v1 tvg_86.v3
-+    # index 6: MB8841 program and protection PROM
-+    mem kangaroo_mcu_prog.mem mb8841_477m.ic29
-+    mem kangaroo_mcu_prot.mem tvg_82.12
-+else
-+    # index 0: main CPU, 4 x 4 KB and 8 KB of FF
-+    mem kangaroo_main0.mem tvg_64.0
-+    mem kangaroo_main1.mem tvg_65.1
-+    mem kangaroo_main2.mem tvg_66.2
-+    mem kangaroo_main3.mem tvg_67.3
-+    fill kangaroo_main4.mem ff 4096
-+    fill kangaroo_main5.mem ff 4096
-+    # index 1: sound CPU
-+    mem kangaroo_snd.mem tvg_68.8
-+    # index 2: blitter, MRA order v0, v2, v1, v3 (blit0-3), and the same 16 KB as one ROM
-+    mem kangaroo_blit0.mem tvg_69.v0
-+    mem kangaroo_blit1.mem tvg_71.v2
-+    mem kangaroo_blit2.mem tvg_70.v1
-+    mem kangaroo_blit3.mem tvg_72.v3
-+    mem kangaroo_blit.mem tvg_69.v0 tvg_71.v2 tvg_70.v1 tvg_72.v3
-+    # no MB8841 (no index 6)
-+    fill kangaroo_mcu_prog.mem 00 2048
-+    fill kangaroo_mcu_prot.mem 00 2048
-+fi
-+
-+# set constants for the top level (generated, contains no ROM data)
++# Set constants for the top level (generated, contains no ROM data).
 +printf '%s\n' \
-+    "-- Generated by rtl/tools/make_kangaroo_roms.sh (SET=$SET), do not edit." \
++    "-- Generated by basys3/tools/make_kangaroo_roms.sh (SET=$SET), do not edit." \
 +    "library ieee;" \
 +    "use ieee.std_logic_1164.all;" \
 +    "" \
@@ -120,6 +83,6 @@ index 0000000..f4301be
 +    "    constant KANGAROO_DSW_DEFAULT : std_logic_vector(7 downto 0) := x\"$dsw\";" \
 +    "end package;" > "$ROM_DIR/kangaroo_set_pkg.vhd"
 +
-+touch "$ROM_DIR/.done"
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
 +echo "ROM files ($SET) in $ROM_DIR:"
 +ls -1 "$ROM_DIR"
