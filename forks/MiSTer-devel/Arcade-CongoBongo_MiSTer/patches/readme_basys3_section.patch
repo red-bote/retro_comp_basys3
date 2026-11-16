@@ -1,5 +1,5 @@
 # Upstream README.md: Basys 3 port section (branch Port-to-Basys-3, link to
-# rtl/basys3/README.md, the shared core changes).
+# basys3/README.md, the shared core changes).
 --- a/README.md
 +++ b/README.md
 @@ -2,6 +2,19 @@
@@ -9,7 +9,7 @@
 +## Basys 3 port
 +
 +Digilent Basys 3 version on branch `Port-to-Basys-3`: see
-+[rtl/basys3/README.md](rtl/basys3/README.md).
++[basys3/README.md](basys3/README.md).
 +
 +The Basys 3 version changes core files shared with the MiSTer project
 +(`rtl/congo_bongo.vhd`, `rtl/congo_sound_board.vhd`, `rtl/dpram.vhd`):

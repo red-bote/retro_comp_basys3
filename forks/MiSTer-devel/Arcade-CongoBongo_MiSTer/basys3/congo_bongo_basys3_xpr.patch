@@ -1,5 +1,5 @@
---- a/rtl/basys3/congo_bongo_basys3.xpr
-+++ b/rtl/basys3/congo_bongo_basys3.xpr
+--- a/basys3/congo_bongo_basys3.xpr
++++ b/basys3/congo_bongo_basys3.xpr
 @@ -36,6 +36,7 @@
      <Option Name="ActiveSimSet" Val="sim_1"/>
      <Option Name="DefaultLib" Val="xil_defaultlib"/>
@@ -33,37 +33,37 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../t80/T80_Pack.vhd">
++      <File Path="$PPRDIR/../rtl/t80/T80_Pack.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../t80/T80_MCode.vhd">
++      <File Path="$PPRDIR/../rtl/t80/T80_MCode.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../t80/T80_ALU.vhd">
++      <File Path="$PPRDIR/../rtl/t80/T80_ALU.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../t80/T80_Reg.vhd">
++      <File Path="$PPRDIR/../rtl/t80/T80_Reg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../t80/T80.vhd">
++      <File Path="$PPRDIR/../rtl/t80/T80.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../t80/T80se.vhd">
++      <File Path="$PPRDIR/../rtl/t80/T80se.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
@@ -75,55 +75,55 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sn76489/sn76489_attenuator.vhd">
++      <File Path="$PPRDIR/../rtl/sn76489/sn76489_attenuator.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sn76489/sn76489_clock_div.vhd">
++      <File Path="$PPRDIR/../rtl/sn76489/sn76489_clock_div.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sn76489/sn76489_latch_ctrl.vhd">
++      <File Path="$PPRDIR/../rtl/sn76489/sn76489_latch_ctrl.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sn76489/sn76489_noise.vhd">
++      <File Path="$PPRDIR/../rtl/sn76489/sn76489_noise.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sn76489/sn76489_tone.vhd">
++      <File Path="$PPRDIR/../rtl/sn76489/sn76489_tone.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../sn76489/sn76489_top.vhd">
++      <File Path="$PPRDIR/../rtl/sn76489/sn76489_top.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../congo_samples.vhd">
++      <File Path="$PPRDIR/../rtl/congo_samples.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../samples_player.vhd">
++      <File Path="$PPRDIR/../rtl/samples_player.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/congo_roms_pkg.vhd">
++      <File Path="$PPRDIR/roms/congo_roms_pkg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
@@ -135,7 +135,7 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../gen_ram.vhd">
++      <File Path="$PPRDIR/../rtl/gen_ram.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
@@ -153,13 +153,13 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../congo_sound_board.vhd">
++      <File Path="$PPRDIR/../rtl/congo_sound_board.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../congo_bongo.vhd">
++      <File Path="$PPRDIR/../rtl/congo_bongo.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>

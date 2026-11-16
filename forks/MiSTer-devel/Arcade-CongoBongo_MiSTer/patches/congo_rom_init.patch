@@ -10,18 +10,20 @@
  
  entity congo_bongo is
 +generic(
-+ -- true (Basys 3): ROM contents from the build (generated package congo_roms_pkg).
-+ -- false (MiSTer): ROMs loaded at start-up through dl_addr / dl_wr / dl_data.
++ -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++ -- False (MiSTer): ROMs loaded at start-up through dl_addr / dl_wr / dl_data.
 + ROM_INIT       : boolean := false
 +);
  port(
   clock_24       : in std_logic;
   reset          : in std_logic;
-@@ -112,6 +117,12 @@
+@@ -112,6 +117,14 @@
  
  architecture struct of congo_bongo is
  
-+ -- ROM_INIT: name of the ROM contents, "" without
++ -- Contents name of a ROM instance, passed as dpram generic init_file.
++ -- ROM_INIT true: the name of the ROM in the generated package congo_roms_pkg.
++ -- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
 + function rom_file(name : string) return string is
 + begin
 +  if ROM_INIT then return name; else return ""; end if;
@@ -30,7 +32,7 @@
   signal reset_n   : std_logic;
   signal clock_vid : std_logic;
   signal clock_vidn: std_logic;
-@@ -893,7 +904,7 @@
+@@ -893,7 +906,7 @@
  
  cpu_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 15) = "000" else '0'; -- 00000-07FFF
  rom_cpu : entity work.dpram
@@ -39,7 +41,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => cpu_addr(14 downto 0),
-@@ -983,7 +994,7 @@
+@@ -983,7 +996,7 @@
  
  ch_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 12) = "001000" else '0'; -- 08000-08FFF
  ch_graphics_1 : entity work.dpram
@@ -48,7 +50,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => ch_code_line_1,
-@@ -1003,7 +1014,7 @@
+@@ -1003,7 +1016,7 @@
  --);
  ch_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 12) = "001001" else '0'; -- 09000-09FFF
  ch_graphics_2 : entity work.dpram
@@ -57,7 +59,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => ch_code_line_2,
-@@ -1024,7 +1035,7 @@
+@@ -1024,7 +1037,7 @@
  
  map_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "00101" else '0'; -- 0A000-0BFFF
  map_tile_1 : entity work.dpram
@@ -66,7 +68,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => map_addr,
-@@ -1044,7 +1055,7 @@
+@@ -1044,7 +1057,7 @@
  --);
  map_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "00110" else '0'; -- 0C000-0DFFF
  map_tile_2 : entity work.dpram
@@ -75,7 +77,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => map_addr,
-@@ -1064,7 +1075,7 @@
+@@ -1064,7 +1077,7 @@
  --);
  bg_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "00111" else '0'; -- 0E000-0FFFF
  bg_graphics_bits_1 : entity work.dpram
@@ -84,7 +86,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => bg_graphics_addr,
-@@ -1084,7 +1095,7 @@
+@@ -1084,7 +1097,7 @@
  --);
  bg_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "01000" else '0'; -- 10000-11FFF
  bg_graphics_bits_2 : entity work.dpram
@@ -93,7 +95,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => bg_graphics_addr,
-@@ -1105,7 +1116,7 @@
+@@ -1105,7 +1118,7 @@
  
  bg_3_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "01001" else '0'; -- 12000-13FFF
  bg_graphics_bits_3 : entity work.dpram
@@ -102,7 +104,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => bg_graphics_addr,
-@@ -1126,7 +1137,7 @@
+@@ -1126,7 +1139,7 @@
  
  sp_1_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0110" else '0'; -- 18000-1BFFF
  sp_graphics_bits_1 : entity work.dpram
@@ -111,7 +113,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => sp_graphics_addr,
-@@ -1147,7 +1158,7 @@
+@@ -1147,7 +1160,7 @@
  
  sp_2_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0101" else '0'; -- 14000-17FFF
  sp_graphics_bits_2 : entity work.dpram
@@ -120,7 +122,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => sp_graphics_addr,
-@@ -1168,7 +1179,7 @@
+@@ -1168,7 +1181,7 @@
  
  sp_3_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 14) = "0111" else '0'; -- 1C000-1FFFF
  sp_graphics_bits_3 : entity work.dpram
@@ -129,7 +131,7 @@
  port map(
   clk_a  => clock_vidn,
   addr_a => sp_graphics_addr,
-@@ -1181,6 +1192,7 @@
+@@ -1181,6 +1194,7 @@
  
  --congo_sound_board 
  sound_board : entity work.congo_sound_board
@@ -137,7 +139,7 @@
  port map(
   clock_24  => clock_24,
   reset     => reset, 
-@@ -1204,7 +1216,7 @@
+@@ -1204,7 +1218,7 @@
  
  palette_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 8) = "1000100000" else '0'; -- 22000-220FF
  palette : entity work.dpram
@@ -153,19 +155,21 @@
  
  entity congo_sound_board is
 +generic(
-+ -- true (Basys 3): ROM contents from the build (generated package congo_roms_pkg).
-+ -- false (MiSTer): ROMs loaded at start-up through dl_addr / dl_wr / dl_data.
++ -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++ -- False (MiSTer): ROMs loaded at start-up through dl_addr / dl_wr / dl_data.
 + ROM_INIT       : boolean := false
 +);
  port(
   clock_24    : in std_logic;
   reset       : in std_logic;
-@@ -53,6 +58,12 @@
+@@ -53,6 +58,14 @@
  end congo_sound_board;
  
  architecture struct of congo_sound_board is
 +
-+ -- ROM_INIT: name of the ROM contents, "" without
++ -- Contents name of a ROM instance, passed as dpram generic init_file.
++ -- ROM_INIT true: the name of the ROM in the generated package congo_roms_pkg.
++ -- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
 + function rom_file(name : string) return string is
 + begin
 +  if ROM_INIT then return name; else return ""; end if;
@@ -173,7 +177,7 @@
   
   signal reset_n   : std_logic;
   signal clock_24n : std_logic;
-@@ -240,7 +251,7 @@
+@@ -240,7 +253,7 @@
  
  cpu_rom_we <= '1' when dl_wr = '1' and dl_addr(17 downto 13) = "10000" else '0'; -- 20000-21FFF
  rom_cpu : entity work.dpram
@@ -184,13 +188,14 @@
   addr_a => cpu_addr(12 downto 0),
 --- a/rtl/dpram.vhd
 +++ b/rtl/dpram.vhd
-@@ -29,7 +29,9 @@
+@@ -29,7 +29,10 @@
  entity dpram is
  	generic (
  		dWidth : integer := 8;
 -		aWidth : integer := 10
 +		aWidth : integer := 10;
-+		-- contents file of the Basys 3 build (rtl/basys3 copy of this file), unused here
++		-- ROM name (rom_file in congo_bongo.vhd), unused here. Read by the Basys 3
++		-- copy dpram_vivado.vhd.
 +		init_file : string := ""
  	);
  	port (

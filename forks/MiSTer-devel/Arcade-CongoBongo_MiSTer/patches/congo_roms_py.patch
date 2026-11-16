@@ -1,0 +1,54 @@
+# Creates basys3/tools/make_congo_roms.py: the MiSTer download image of a set from its
+# MRA, parts found by CRC in the set's zips, for congo and tiptop.
+diff --git a/basys3/tools/make_congo_roms.py b/basys3/tools/make_congo_roms.py
+new file mode 100755
+index 0000000..adf29ea
+--- /dev/null
++++ b/basys3/tools/make_congo_roms.py
+@@ -0,0 +1,46 @@
++#!/usr/bin/env python3
++# Write the MiSTer download image (MRA index 0) of a set from its MRA and zips.
++#
++# Each ROM part is found by CRC in the zips, in the given order, as the MiSTer MRA
++# loader does. The MRA names differ from the MAME names (e.g. congo_rev_c_rom1.u21 is
++# congo1.u35), and the Tip Top MRA names congo.zip only, while its own ROMs are in
++# tiptop.zip. Fill parts (repeat="...") and inline bytes are supported.
++#
++# Usage: make_congo_roms.py <mra> <image> <zip> [<zip> ...]
++# The image contains ROM data: do not commit or distribute.
++
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, out = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++
++def part_data(part):
++    if not part.get("crc"):
++        data = bytes(int(b, 16) for b in str(part.text).split())
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        with open(out, "wb") as f:
++            for p in rom.findall("part"):
++                f.write(part_data(p))
++        break
++else:
++    sys.exit("error: no index 0 in %s" % mra)

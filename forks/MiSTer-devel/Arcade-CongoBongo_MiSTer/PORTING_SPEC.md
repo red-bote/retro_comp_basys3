@@ -121,6 +121,62 @@ switches, flip and scanlines good on hardware (user, 2026-11-10).
   sources (Mappy, Dig Dug, Moon Patrol, DK, DK Jr, Pac-Man family). Kangaroo, Zaxxon
   and Naughty Boy show no visible artefacts: backlog in their specs (user, 2026-11-10).
 
+## 3c. Basys 3 files at the repository root (user, 2026-11-13)
+
+As Zaxxon (its `PORTING_SPEC.md` sections 3i, 3j): `rtl/basys3/` moved to `basys3/`,
+`rtl/tools/` and `rtl/roms/` below it, so `rtl/` holds only upstream files and core
+patches.
+
+- `machine.conf`: `B3_DIR=basys3`, `UNZIP_DIR=basys3/tools/unzip`.
+- `.xpr`: core sources `$PPRDIR/../rtl/...`, ROM files `$PPRDIR/roms/...`. Stale Vivado
+  outputs (`.cache`, `.gen`, `.hw`, `.ip_user_files`, `.sim`) removed, `.runs` kept.
+- Makefile, `.gitignore`, READMEs, ROM scripts (make_congo_roms.sh): new paths.
+- Comments: wrapper header `Source:` line dropped (no source top). Port comments
+  start with a capital letter and end with a period. `ROM_INIT` and `init_file`
+  comments of the core patches reworded.
+- Patches: creation patches with the new paths, core patches with changed files
+  rewritten, `make diffs`.
+- Checks: `make check`, `make elab`, `make roms`. Build by the user.
+
+## 3d. Pmod swap: joystick on JXADC, PmodAMP2 on JA (user, 2026-11-15)
+
+User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` section 2).
+
+| Device    | Before                    | After                                         |
+|-----------|---------------------------|-----------------------------------------------|
+| Joystick  | JA 1/2/3/4/7, `JA` in     | JXADC 1/2/3/4/7 (J3/L3/M2/N2/K3), `JXADC` in  |
+| PmodAMP2  | JXADC 1/2/4, `JXADC` out  | JA 1/2/4 (J1/L2/G2), `JA` out                 |
+
+- Wrapper: port directions and widths swapped, joystick synchronizer reads `JXADC`,
+  audio drives `JA(3 downto 0)`, header and comments updated.
+- XDC: JA and JXADC sections rebuilt from the Digilent master, pull-ups on the
+  joystick pins (JXADC).
+- README: hardware line and IO table.
+- Checks: `make check`, `make elab`. Build and hardware test by the user.
+
+## 3e. Alternative set: Tip Top (user, 2026-11-16: go for it)
+
+Tip Top (`tiptop`, Sega 1983), on the Congo Bongo core (MRA `rbf` CongoBongo). MRA
+`_alternatives/_Congo Bongo/Tip Top (3 board stack).mra` from
+`MiSTer-devel/MRA-Alternatives_MiSTer`, copied to the fork's `releases/` (no ROM data).
+
+- Differs from `congo`: the 4 main CPU ROMs (`tiptop1-4`) and the palette PROM
+  (`mr018.u68`). The MRA names only `congo.zip`, but the Tip Top ROMs are in
+  `tiptop.zip` (local, MAME split set): zips `tiptop.zip`, `congo.zip`, parts by CRC.
+- Refactoring (favoured over a second hard-coded part list): new
+  `basys3/tools/make_congo_roms.py` builds the download image (MRA index 0) from the
+  set's MRA, parts by CRC in the zips, `repeat` and inline parts. The script keeps the
+  SET table (MRA, zips) and the package. `congo` output compared byte for byte
+  before and after. The `unzip/` directory is no longer used.
+- DIP default as the MRA (same for both sets).
+- Bitstream per set, as Kangaroo (its `PORTING_SPEC.md` section 3l): `make bitstream`
+  writes `basys3/<PRJ>_<SET>.bit`, `basys3/roms/.done` holds the set name, the
+  Makefile regenerates the ROM files when `SET` differs, `make load SET=...` loads
+  that set's bitstream (builds it when missing). `.gitignore`: `/basys3/*.bit`.
+- Makefile `help` in the Zaxxon layout, README build section.
+- Checks: `make roms` for both sets (every part found by CRC), `make check`. Build
+  and hardware test by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -132,3 +188,6 @@ switches, flip and scanlines good on hardware (user, 2026-11-10).
 | 2026-11-10 | hardware test (sw14)         | scanlines good (user)        |
 | 2026-11-10 | hardware test                | controls, sound, DIPs, flip  |
 | 2026-11-10 | READMEs                      | basys3 README, root section  |
+| 2026-11-13 | basys3/ at repo root (3c)    | check, elab, build by user   |
+| 2026-11-15 | Pmod swap (3d)               | check, elab, build by user   |
+| 2026-11-16 | alternative set (3e)         | roms, check, build by user   |

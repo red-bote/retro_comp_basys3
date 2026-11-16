@@ -1,14 +1,15 @@
-# Creates rtl/basys3/README.md: hardware, build, IO, DIP switches, clock, sound, core
+# Creates basys3/README.md: hardware, build, IO, DIP switches, clock, sound, core
 # changes, third-party additions and license of the Basys 3 port.
-diff --git a/rtl/basys3/README.md b/rtl/basys3/README.md
+diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..f94ece9
+index 0000000..d1200cb
 --- /dev/null
-+++ b/rtl/basys3/README.md
-@@ -0,0 +1,106 @@
++++ b/basys3/README.md
+@@ -0,0 +1,125 @@
 +# Congo Bongo - Digilent Basys 3
 +
-+Congo Bongo (1983 Sega), FPGA core by darfpga, based on the MiSTer core
++Congo Bongo (1983 Sega) and Tip Top (1983 Sega), FPGA core by darfpga, based on the
++MiSTer core
 +(<https://github.com/MiSTer-devel/Arcade-CongoBongo_MiSTer>).
 +
 +## Hardware
@@ -16,24 +17,42 @@ index 0000000..f94ece9
 +- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
 +- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
 +- USB keyboard on the Basys 3 USB-HID host port.
-+- Optional: Atari-style joystick on Pmod JA, Digilent PmodAMP2 on Pmod JXADC.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
 +
 +## Build
 +
 +Requirements:
 +
-+- Vivado 2020.2, make, unzip, openFPGALoader.
-+- Romset `congo.zip`. The files are found by CRC-32, so the MAME names
-+  (`congo1.u35` ...) and the MRA names (`congo_rev_c_rom1.u21` ...) both work.
++- Vivado 2020.2, make, python3, openFPGALoader.
++- Romset `congo.zip`, for Tip Top also `tiptop.zip`. The files are found by CRC-32,
++  so the MAME names (`congo1.u35` ...) and the MRA names (`congo_rev_c_rom1.u21` ...)
++  both work.
 +
 +```
-+make roms        # unzip ~/roms/congo.zip, write the ROM package to rtl/roms/
-+make bitstream   # Vivado batch build of rtl/basys3/congo_bongo_basys3.xpr
++make roms        # read ~/roms/congo.zip, write the ROM package to basys3/roms/
++make bitstream   # Vivado batch build, basys3/congo_bongo_basys3_congo.bit
 +make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
-+make clean       # remove roms, ROM files and Vivado outputs
++make clean       # remove roms, ROM files, bitstreams and Vivado outputs
 +```
 +
-+- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
++Tip Top:
++
++```
++make bitstream SET=tiptop   # ROM package of the set first, then the bitstream
++make load SET=tiptop
++```
++
++- `SET` selects the game. One bitstream holds one game, named after the set, so the
++  bitstreams of both sets can exist side by side.
++
++  | SET               | Game                    | Romsets                    |
++  |-------------------|-------------------------|----------------------------|
++  | `congo` (default) | Congo Bongo (Rev C)     | `congo.zip`                |
++  | `tiptop`          | Tip Top (3 board stack) | `tiptop.zip`, `congo.zip`  |
++
++  The ROMs are taken from the set's MRA in `releases/` (Tip Top from
++  `releases/_alternatives/`, from MiSTer-devel/MRA-Alternatives_MiSTer).
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
 +
 +## IO
@@ -47,7 +66,7 @@ index 0000000..f94ece9
 +| btnU, btnD      | coin                                                |
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |
-+| JA 1/2/3/4/7    | joystick right/left/down/up/jump (active low)       |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/jump (active low)       |
 +| sw0-sw7         | DIP switches (down = default, see below)            |
 +| sw10 up         | diagonal joystick: directions turned 45 degrees     |
 +| sw11 up         | flip screen                                         |
