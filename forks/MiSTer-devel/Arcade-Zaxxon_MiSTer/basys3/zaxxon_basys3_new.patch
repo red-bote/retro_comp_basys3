@@ -1,10 +1,9 @@
 --- /dev/null
-+++ b/rtl/basys3/zaxxon_basys3.srcs/sources_1/new/zaxxon_basys3.vhd
-@@ -0,0 +1,431 @@
++++ b/basys3/zaxxon_basys3.srcs/sources_1/new/zaxxon_basys3.vhd
+@@ -0,0 +1,432 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Zaxxon, Super Zaxxon and Future Spy
-+-- Source: none (the MiSTer top Arcade-Zaxxon.sv is not used). Core:
-+--   zaxxon by darfpga (https://github.com/MiSTer-devel/Arcade-Zaxxon_MiSTer)
++-- Core: zaxxon by darfpga (https://github.com/MiSTer-devel/Arcade-Zaxxon_MiSTer)
 +---------------------------------------------------------------------------------
 +--
 +-- 11/09/2026: initial Basys 3 release by Red~Bote
@@ -19,8 +18,8 @@
 +--  Connections:
 +--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
 +--   USB keyboard on the USB-HID host connector (MAME default keys)
-+--   Atari-type joystick on Pmod JA, pins 1/2/3/4/7 = right/left/down/up/fire
-+--   PmodAMP2 with speaker on Pmod JXADC, pins 1/2/4
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
 +--  Game set: chosen at build time (make roms SET=zaxxon|szaxxon|futspy), read from
 +--   the generated package zaxxon_roms_pkg
 +--  Controls       keyboard       stick          button
@@ -73,8 +72,8 @@
 +    vsync       : out std_logic;
 +    ps2_clk     : in  std_logic;
 +    ps2_dat     : inout std_logic;
-+    JA          : in  std_logic_vector(4 downto 0);
-+    JXADC       : out std_logic_vector(3 downto 0);
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
 +    led         : out std_logic_vector(15 downto 0);
 +    QspiDB      : inout std_logic_vector(3 downto 0);
 +    QspiCSn     : out std_logic
@@ -88,11 +87,11 @@
 +        if b then return '1'; else return '0'; end if;
 +    end function;
 +
-+    -- MRA mod byte of the game set (generated package zaxxon_roms_pkg)
++    -- MRA mod byte of the game set (generated package zaxxon_roms_pkg).
 +    constant MOD_BYTE      : std_logic_vector(7 downto 0) := ZAXXON_MOD;
 +    constant SUPERZAXXON   : std_logic := to_sl(MOD_BYTE = x"01");
 +    constant FUTURESPY     : std_logic := to_sl(MOD_BYTE = x"02");
-+    -- DIP bank 1 default (MRA switches default): 7F, Future Spy 00
++    -- DIP bank 1 default (MRA switches default): 7F, Future Spy 00.
 +    function dsw1_mra_default return std_logic_vector is
 +    begin
 +        if FUTURESPY = '1' then return x"00"; else return x"7F"; end if;
@@ -163,11 +162,11 @@
 +---------------------------------------------------------------------------
 +begin
 +
-+    -- btnC reset, held until the MMCM locks and the sound samples are ready
++    -- Reset: btnC, held until the MMCM locks and the sound samples are ready.
 +    reset <= btnC or not pll_lock or not wave_ready;
 +
 +---------------------------------------------------------------------------
-+    -- Clock: MMCM 24 MHz (core master clock clock_24, scandoubler)
++    -- Clock: MMCM 24 MHz (core master clock clock_24, scandoubler).
 +    clk_wiz_0 : entity work.clk_wiz_0
 +    port map (
 +        reset    => mmcm_reset,
@@ -177,12 +176,12 @@
 +    );
 +
 +---------------------------------------------------------------------------
-+    -- inputs (active high). Zaxxon and Super Zaxxon swap up and down, as the MiSTer
++    -- Inputs (active high). Zaxxon and Super Zaxxon swap up and down, as the MiSTer
 +    -- top. Player 2 and the cocktail controls share the player 1 controls.
 +    p_up   <= joy_BBBBFRLDU(0) when FUTURESPY = '1' else joy_BBBBFRLDU(1);
 +    p_down <= joy_BBBBFRLDU(1) when FUTURESPY = '1' else joy_BBBBFRLDU(0);
 +
-+    -- DIP switch bank 1: switch up inverts the default bit
++    -- DIP switch bank 1: switch up inverts the default bit.
 +    dsw1 <= DSW1_DEFAULT xor sw(7 downto 0);
 +
 +    zaxxon : entity work.zaxxon
@@ -241,9 +240,9 @@
 +    );
 +
 +------------------------------------------------------------------------------
-+    -- sound samples, read by the core's wave player in place of SDRAM
++    -- Sound samples, read by the core's wave player in place of SDRAM.
 +    gen_wave_rom : if not FLASH_SAMPLES generate
-+        -- block RAM. Flash not used: chip select high, data pins released.
++        -- Block RAM. Flash not used: chip select high, data pins released.
 +        wave_rom : entity work.zaxxon_wave_rom
 +        port map (
 +            clk       => clock_24,
@@ -257,7 +256,7 @@
 +    end generate;
 +
 +    gen_wave_flash : if FLASH_SAMPLES generate
-+        -- QSPI configuration flash (make flash-samples writes the image)
++        -- QSPI configuration flash (make flash-samples writes the image).
 +        wave_flash : entity work.zaxxon_wave_flash
 +        port map (
 +            clk        => clock_24,
@@ -271,7 +270,7 @@
 +    end generate;
 +
 +------------------------------------------------------------------------------
-+    -- scan doubler at 24 MHz, it samples its input at clk_sys / 4 = 6 MHz, the pixel
++    -- Scan doubler at 24 MHz. It samples its input at clk_sys / 4 = 6 MHz, the pixel
 +    -- rate. Syncs active low (as from the core), black during blanking.
 +
 +    process(clock_24)
@@ -291,7 +290,7 @@
 +        end if;
 +    end process;
 +
-+    -- sw14 up: scanlines, alternate lines at 50 % brightness (31 kHz output only)
++    -- Scanlines with sw14 up: alternate lines at 50 % brightness (31 kHz output only).
 +    scanlines <= "10" when sw(14) = '1' else "00";
 +
 +    dblscan : entity work.scandoubler
@@ -311,9 +310,10 @@
 +    );
 +
 +-------------------------------------------------------------------------
-+    -- vga outputs
++    -- VGA outputs.
 +
-+    -- sw13 down: 31 kHz VGA (scandoubler), up: 15 kHz TV with composite sync on HS
++    -- Video mode. sw13 down: 31 kHz VGA (scandoubler). Up: 15 kHz TV with composite
++    -- sync on HS.
 +    process(clock_24)
 +    begin
 +        if rising_edge(clock_24) then
@@ -334,7 +334,7 @@
 +    end process;
 +
 +------------------------------------------------------------------------------
-+    -- keyboard
++    -- Keyboard.
 +
 +    process(clock_24)
 +    begin
@@ -366,20 +366,20 @@
 +    );
 +
 +------------------------------------------------------------------------------
-+    -- buttons and JA joystick (active low, pins 1/2/3/4/7 = R/L/D/U/fire):
-+    -- 2-FF synchronizers, ORed with the keyboard
++    -- Buttons and JXADC joystick (active low, pins 1/2/3/4/7 = R/L/D/U/fire):
++    -- 2-FF synchronizers, ORed with the keyboard.
 +    process(clock_24)
 +    begin
 +        if rising_edge(clock_24) then
 +            btn_meta   <= btnU & btnD & btnL & btnR;
 +            btn_s      <= btn_meta;
-+            stick_meta <= JA;
++            stick_meta <= JXADC;
 +            stick_s    <= stick_meta;
 +        end if;
 +    end process;
 +
-+    -- sw10 test mode: 2-FF synchronizer, debounce (level stable for 2^18 clocks,
-+    -- about 11 ms), so that one switch press gives one NMI
++    -- Test mode (sw10): 2-FF synchronizer, debounce (level stable for 2^18 clocks,
++    -- about 11 ms), so that one switch press gives one NMI.
 +    process(clock_24)
 +    begin
 +        if rising_edge(clock_24) then
@@ -407,7 +407,7 @@
 +    joy_BBBBFRLDU(8) <= kbd_joy(8); -- fire 2: X
 +
 +------------------------------------------------------------------------------
-+    -- Audio: signed 16-bit to offset binary, 1-bit delta-sigma DAC to the PmodAMP2
++    -- Audio: signed 16-bit to offset binary, 1-bit delta-sigma DAC to the PmodAMP2.
 +
 +    audio_u <= unsigned(not audio_l(15) & audio_l(14 downto 0));
 +
@@ -422,12 +422,13 @@
 +        dac_o   => audio_pwm
 +    );
 +
-+    JXADC(0) <= audio_pwm;
-+    JXADC(1) <= '1';        -- PmodAMP2 GAIN (JXADC2), active low: fixed low gain
-+    JXADC(2) <= '0';
-+    JXADC(3) <= not sw(15); -- PmodAMP2 SHUTD (JXADC4), active low: sw15 up = audio off
++    JA(0) <= audio_pwm;
++    JA(1) <= '1';        -- PmodAMP2 GAIN (JA2), active low: fixed low gain
++    JA(2) <= '0';
++    JA(3) <= not sw(15); -- PmodAMP2 SHUTD (JA4), active low: sw15 up = audio off
 +
-+    -- flash samples: led15 heads loaded
++    -- Flash build: led15 on once the sample heads (first 128 bytes of each sound) are
++    -- loaded from the flash and the core leaves reset. Off in the block RAM build.
 +    led <= (wave_ready and to_sl(FLASH_SAMPLES)) & "000000000000000";
 +
 +------------------------------------------------------------------------

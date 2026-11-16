@@ -1,21 +1,22 @@
 --- a/rtl/dpram.vhd
-+++ b/rtl/basys3/zaxxon_basys3.srcs/sources_1/new/dpram_vivado.vhd
-@@ -19,10 +19,25 @@
++++ b/basys3/zaxxon_basys3.srcs/sources_1/new/dpram_vivado.vhd
+@@ -19,10 +19,26 @@
  -- generic ram.
  --
  -- -----------------------------------------------------------------------
 +--
-+-- Copy of rtl/dpram.vhd for the Basys 3 build of Zaxxon (Vivado). The original stays
-+-- in the MiSTer build. The ROMs of the core are dpram instances loaded at start-up
-+-- through the MiSTer download, which the Basys 3 does not have, and the RAM written
-+-- from two processes is a signal with two drivers, which Vivado does not infer as a
-+-- dual-port block RAM. Changes: the RAM as a shared variable, and generic init_file,
-+-- the name of a ROM file that make roms writes (<name>.mem, length in the package
-+-- zaxxon_roms_pkg, "": no contents). An instance with contents is a ROM (rom_mem.v,
-+-- $readmemh): the Basys 3 top level never writes it, and Vivado maps the file to block
-+-- RAM faster than VHDL constant tables. A ROM shorter than its address range (CPU ROM:
-+-- 20 KB of 32 KB) is held at its length, to leave block RAM for the sound samples.
-+-- Reads beyond it give 0.
++-- Copy of rtl/dpram.vhd for the Basys 3 build. The MiSTer build uses the original.
++--
++-- Two changes:
++--   - The RAM is a shared variable instead of a signal. Quartus accepts a signal
++--     written from two processes, Vivado does not infer a dual-port block RAM from it.
++--   - New generic init_file: when set, the instance is a ROM loaded from
++--     <init_file>.mem (written by make roms) through rom_mem.v and $readmemh. This
++--     replaces the MiSTer ROM download, which the Basys 3 does not have.
++--
++-- A ROM is sized to its actual length (from zaxxon_roms_pkg), not its address range.
++-- The CPU ROM, for example, is 20 KB of 32 KB, which leaves block RAM for the sound
++-- samples. Reads past the end give 0.
 +--
 +-- -----------------------------------------------------------------------
  
@@ -26,15 +27,16 @@
  
  -- -----------------------------------------------------------------------
  
-@@ -30,7 +45,6 @@
+@@ -30,8 +46,6 @@
  	generic (
  		dWidth : integer := 8;
  		aWidth : integer := 10;
--		-- contents file of the Basys 3 build (rtl/basys3 copy of this file), unused here
+-		-- ROM contents file name (rom_file in zaxxon.vhd), unused here. Read by the
+-		-- Basys 3 copy dpram_vivado.vhd.
  		init_file : string := ""
  	);
  	port (
-@@ -51,21 +65,68 @@
+@@ -52,21 +66,68 @@
  -- -----------------------------------------------------------------------
  
  architecture rtl of dpram is
@@ -110,7 +112,7 @@
  				q_a <= d_a;
  			else
  				q_a <= ram(to_integer(unsigned(addr_a)));
-@@ -77,13 +138,14 @@
+@@ -78,13 +139,14 @@
  	begin
  		if rising_edge(clk_b) then
  			if we_b = '1' then

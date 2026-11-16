@@ -1,13 +1,10 @@
-# Creates rtl/basys3/zaxxon_wave_rom.vhd (Basys 3 project): the sound samples from
-# block RAM in place of the MiSTer SDRAM. It answers the core's wave_addr / wave_rd /
-# wave_data reads with decimated 4-bit IMA ADPCM (zaxxon_wave.mem, zaxxon_wave_pkg),
-# interpolated linearly between decoded values.
-diff --git a/rtl/basys3/zaxxon_wave_rom.vhd b/rtl/basys3/zaxxon_wave_rom.vhd
-new file mode 100644
-index 0000000..27829e0
+# Creates basys3/zaxxon_basys3.srcs/sources_1/new/zaxxon_wave_rom.vhd (Basys 3
+# project): the sound samples from block RAM in place of the MiSTer SDRAM. It answers
+# the core's wave_addr / wave_rd / wave_data reads with decimated 4-bit IMA ADPCM
+# (zaxxon_wave.mem, zaxxon_wave_pkg), interpolated linearly between decoded values.
 --- /dev/null
-+++ b/rtl/basys3/zaxxon_wave_rom.vhd
-@@ -0,0 +1,255 @@
++++ b/basys3/zaxxon_basys3.srcs/sources_1/new/zaxxon_wave_rom.vhd
+@@ -0,0 +1,291 @@
 +---------------------------------------------------------------------------------
 +-- Zaxxon sound samples from block RAM, for the Basys 3 build (no SDRAM)
 +---------------------------------------------------------------------------------
@@ -18,24 +15,34 @@ index 0000000..27829e0
 +-- License: MIT (see LICENSE)
 +---------------------------------------------------------------------------------
 +--
-+-- Answers the sample reads of the core's wave player (rtl/zaxxon.vhd) in place of
-+-- the MiSTer SDRAM: on each wave_rd pulse, wave_data is the 16-bit sample at byte
-+-- address wave_addr of the MiSTer sample image, ready within 5 clocks (the core
-+-- takes it 8 clocks after wave_rd).
++-- Answers the sample reads of the core's wave player (rtl/zaxxon.vhd) in place of the
++-- MiSTer SDRAM.
 +--
-+-- The samples are held in the generated file zaxxon_wave.mem (block RAM, rom_mem.v,
-+-- tables in the package zaxxon_wave_pkg, rtl/tools/make_zaxxon_samples.py): per
-+-- sample decimated by WAVE_DIV and coded as 4-bit IMA ADPCM. The player reads each
-+-- sample in address order (step 0 or 2 bytes, or a jump back to the start), so one
-+-- decoder state per sample is enough:
-+--   - same address as before: the current value again
-+--   - next address: every WAVE_DIV steps the next code is decoded
-+--   - any other address: decoding restarts at the first code of the sample
-+-- Between two decoded values the output is interpolated linearly: at divider phase p
-+-- (0 to WAVE_DIV-1, 0 right after a decode) prev + (cur - prev) * (p+1) / WAVE_DIV,
-+-- with the fraction in 1/256 steps (table FRAC). Phase WAVE_DIV-1 gives the decoded
-+-- value. Delay: WAVE_DIV-1 output samples.
++-- On each wave_rd pulse, wave_data is the 16-bit sample at byte address wave_addr of
++-- the MiSTer sample image. It is ready within 5 clocks. The core takes it 8 clocks
++-- after wave_rd.
++--
++-- Storage: each sample is decimated by WAVE_DIV and coded as 4-bit IMA ADPCM. The
++-- codes are in zaxxon_wave.mem (block RAM through rom_mem.v), the tables in the
++-- package zaxxon_wave_pkg. make roms writes both (make_zaxxon_samples.py).
++--
++-- Decoding: the player reads each sample in address order, so one decoder state per
++-- sample is enough:
++--
++--   - Same address as before: the current value again.
++--   - Next address: the next code is decoded every WAVE_DIV steps.
++--   - Any other address: decoding restarts at the first code of the sample.
++--
++-- Interpolation: between two decoded values the output moves linearly from prev to
++-- cur. At divider phase p (0 right after a decode):
++--
++--     out = prev + (cur - prev) * (p + 1) / WAVE_DIV
++--
++-- The fraction is in 1/256 steps (table FRAC). The last phase gives the decoded value,
++-- so the output lags by WAVE_DIV - 1 samples.
++--
 +---------------------------------------------------------------------------------
++
 +library ieee;
 +use ieee.std_logic_1164.all;
 +use ieee.numeric_std.all;
@@ -52,6 +59,7 @@ index 0000000..27829e0
 +
 +architecture rtl of zaxxon_wave_rom is
 +
++    -- IMA ADPCM step size and index tables.
 +    type steps_t is array(0 to 88) of integer range 0 to 32767;
 +    constant STEPS : steps_t := (
 +        7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
@@ -60,9 +68,11 @@ index 0000000..27829e0
 +        1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
 +        3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487,
 +        12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767);
++
 +    type index_t is array(0 to 7) of integer range -1 to 8;
 +    constant INDEX : index_t := (-1, -1, -1, -1, 2, 4, 6, 8);
 +
++    -- Decoder state types, one entry per sample.
 +    subtype snd_t is integer range 0 to 12;   -- 12: address of no sample
 +    subtype pred_t is integer range -32768 to 32767;
 +    subtype idx_t is integer range 0 to 88;
@@ -74,7 +84,7 @@ index 0000000..27829e0
 +    subtype frac_t is integer range 0 to 256;
 +    type frac_a is array(0 to 11, 0 to 15) of frac_t;
 +
-+    -- interpolation fraction per sample and divider phase, 256 = decoded value
++    -- Interpolation fraction per sample and divider phase, 256 = decoded value.
 +    function frac_init return frac_a is
 +        variable f : frac_a;
 +    begin
@@ -89,9 +99,10 @@ index 0000000..27829e0
 +        end loop;
 +        return f;
 +    end function;
++
 +    constant FRAC : frac_a := frac_init;
 +
-+    -- sample of a byte address (start to stop, the player stops at or after stop)
++    -- Sample of a byte address (start to stop, the player stops at or after stop).
 +    function snd_of(a : unsigned(19 downto 0)) return snd_t is
 +    begin
 +        for s in 0 to 11 loop
@@ -102,16 +113,21 @@ index 0000000..27829e0
 +        return 12;
 +    end function;
 +
++    -- Read request.
 +    signal rd_r      : std_logic := '0';
 +    signal st        : integer range 0 to 4 := 0;
 +    signal a_r       : unsigned(19 downto 0);
 +    signal s_r       : snd_t := 12;
++
++    -- Decoder state per sample.
 +    signal last_a    : addr_a := (others => (others => '1'));
 +    signal ptr       : ptr_a := (others => 0);
 +    signal pred      : pred_a := (others => 0);
 +    signal prev      : pred_a := (others => 0);
 +    signal idx       : idx_a := (others => 0);
 +    signal phase     : phase_a := (others => 0);
++
++    -- Decode and interpolation of the current request.
 +    signal dec_pred  : pred_t;
 +    signal dec_idx   : idx_t;
 +    signal rom_addr  : natural range 0 to WAVE_CODES_LEN-1;
@@ -128,7 +144,9 @@ index 0000000..27829e0
 +            AW       : integer;
 +            DW       : integer;
 +            DEPTH    : integer;
-+            MEM_FILE : string
++            MEM_FILE : string;
++            XPM      : integer;
++            PORT_B   : integer
 +        );
 +        port (
 +            clk_a  : in  std_logic;
@@ -146,13 +164,16 @@ index 0000000..27829e0
 +
 +    assert WAVE_CODES_LEN <= 2**ROM_AW report "zaxxon_wave.mem too long" severity failure;
 +
-+    -- sample data, block RAM (port b unused)
++    -- Sample codes in block RAM, single port, as an XPM ROM: inferred, a ROM of this
++    -- size takes 20 min of synthesis (rom_mem.v).
 +    codes : rom_mem
 +    generic map (
 +        AW       => ROM_AW,
 +        DW       => 8,
 +        DEPTH    => WAVE_CODES_LEN,
-+        MEM_FILE => "zaxxon_wave.mem"
++        MEM_FILE => "zaxxon_wave.mem",
++        XPM      => 1,
++        PORT_B   => 0
 +    )
 +    port map (
 +        clk_a  => clk,
@@ -177,28 +198,33 @@ index 0000000..27829e0
 +    begin
 +        if rising_edge(clk) then
 +            rd_r <= wave_rd;
++
 +            case st is
++
 +            when 0 =>
-+                -- read request: address and sample
++                -- Wait for a read request, latch its address and sample.
 +                if wave_rd = '1' and rd_r = '0' then
 +                    a_r <= unsigned(wave_addr);
 +                    s_r <= snd_of(unsigned(wave_addr));
 +                    st  <= 1;
 +                end if;
++
 +            when 1 =>
++                -- Compare the address with the last one of its sample.
 +                s  := s_r;
 +                st <= 0;
 +                if s < 12 then
 +                    if a_r = last_a(s) then
-+                        -- same output again
++                        -- Same address: same output again.
 +                        ip_prev <= prev(s);
 +                        ip_cur  <= pred(s);
 +                        ip_f    <= FRAC(s, phase(s));
 +                        st <= 4;
++
 +                    elsif a_r = last_a(s) + 2 then
++                        -- Next address: decode the next code, or advance the phase.
 +                        last_a(s) <= a_r;
 +                        if phase(s) + 1 = WAVE_DIV(s) then
-+                            -- next code
 +                            phase(s) <= 0;
 +                            p := ptr(s) + 1;
 +                            ptr(s)   <= p;
@@ -214,8 +240,10 @@ index 0000000..27829e0
 +                            ip_f    <= FRAC(s, phase(s) + 1);
 +                            st <= 4;
 +                        end if;
++
 +                    else
-+                        -- (re)start: first code of the sample, decoder state 0
++                        -- Other address: restart at the first code of the sample,
++                        -- decoder state 0.
 +                        last_a(s) <= a_r;
 +                        phase(s)  <= 0;
 +                        p := WAVE_BASE(s);
@@ -227,11 +255,13 @@ index 0000000..27829e0
 +                        st <= 2;
 +                    end if;
 +                end if;
++
 +            when 2 =>
-+                -- block RAM read
++                -- Block RAM read.
 +                st <= 3;
++
 +            when 3 =>
-+                -- IMA ADPCM decode of one code
++                -- IMA ADPCM decode of one code.
 +                if nib_hi = '1' then
 +                    code := unsigned(rom_q(7 downto 4));
 +                else
@@ -246,6 +276,7 @@ index 0000000..27829e0
 +                if np > 32767 then np := 32767; elsif np < -32768 then np := -32768; end if;
 +                ni := dec_idx + INDEX(to_integer(code(2 downto 0)));
 +                if ni > 88 then ni := 88; elsif ni < 0 then ni := 0; end if;
++
 +                pred(s_r) <= np;
 +                prev(s_r) <= dec_pred;
 +                idx(s_r)  <= ni;
@@ -253,11 +284,13 @@ index 0000000..27829e0
 +                ip_cur  <= np;
 +                ip_f    <= FRAC(s_r, 0);
 +                st <= 4;
++
 +            when 4 =>
-+                -- interpolation: prev + ((cur - prev) * f) / 256 (rounded down)
++                -- Interpolation: prev + ((cur - prev) * f) / 256 (rounded down).
 +                ip := to_signed(ip_cur - ip_prev, 17) * to_signed(ip_f, 10);
 +                wave_data <= std_logic_vector(resize(shift_right(ip, 8) + ip_prev, 16));
 +                st <= 0;
++
 +            end case;
 +        end if;
 +    end process;

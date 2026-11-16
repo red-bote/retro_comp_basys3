@@ -1,5 +1,5 @@
---- a/rtl/basys3/zaxxon_basys3.xpr
-+++ b/rtl/basys3/zaxxon_basys3.xpr
+--- a/basys3/zaxxon_basys3.xpr
++++ b/basys3/zaxxon_basys3.xpr
 @@ -36,6 +36,7 @@
      <Option Name="ActiveSimSet" Val="sim_1"/>
      <Option Name="DefaultLib" Val="xil_defaultlib"/>
@@ -12,7 +12,7 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
        <Filter Type="Srcs"/>
-+      <File Path="$PPRDIR/../Sega_Crypt.v">
++      <File Path="$PPRDIR/../rtl/Sega_Crypt.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
@@ -40,31 +40,31 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../T80/T80_MCode.vhd">
++      <File Path="$PPRDIR/../rtl/T80/T80_MCode.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../T80/T80_ALU.vhd">
++      <File Path="$PPRDIR/../rtl/T80/T80_ALU.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../T80/T80_Reg.vhd">
++      <File Path="$PPRDIR/../rtl/T80/T80_Reg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../T80/T80.vhd">
++      <File Path="$PPRDIR/../rtl/T80/T80.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../T80/T80s.vhd">
++      <File Path="$PPRDIR/../rtl/T80/T80s.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
@@ -76,123 +76,123 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../dec_315_5013.vhd">
++      <File Path="$PPRDIR/../rtl/dec_315_5013.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../dec_315_5061.vhd">
++      <File Path="$PPRDIR/../rtl/dec_315_5061.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/rom_mem.v">
++      <File Path="$PSRCDIR/sources_1/new/rom_mem.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_cpu.mem">
-+        <FileInfo>
-+          <Attr Name="UsedIn" Val="synthesis"/>
-+          <Attr Name="UsedIn" Val="implementation"/>
-+          <Attr Name="UsedIn" Val="simulation"/>
-+        </FileInfo>
-+      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_char1.mem">
++      <File Path="$PPRDIR/roms/zaxxon_cpu.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_char2.mem">
++      <File Path="$PPRDIR/roms/zaxxon_char1.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_bg1.mem">
++      <File Path="$PPRDIR/roms/zaxxon_char2.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_bg2.mem">
++      <File Path="$PPRDIR/roms/zaxxon_bg1.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_bg3.mem">
++      <File Path="$PPRDIR/roms/zaxxon_bg2.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_sp1.mem">
++      <File Path="$PPRDIR/roms/zaxxon_bg3.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_sp2.mem">
++      <File Path="$PPRDIR/roms/zaxxon_sp1.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_sp3.mem">
++      <File Path="$PPRDIR/roms/zaxxon_sp2.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_map1.mem">
++      <File Path="$PPRDIR/roms/zaxxon_sp3.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_map2.mem">
++      <File Path="$PPRDIR/roms/zaxxon_map1.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_palette.mem">
++      <File Path="$PPRDIR/roms/zaxxon_map2.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_char_color.mem">
++      <File Path="$PPRDIR/roms/zaxxon_palette.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_wave.mem">
++      <File Path="$PPRDIR/roms/zaxxon_char_color.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_roms_pkg.vhd">
++      <File Path="$PPRDIR/roms/zaxxon_wave.mem">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PPRDIR/roms/zaxxon_roms_pkg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
@@ -204,7 +204,7 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../gen_ram.vhd">
++      <File Path="$PPRDIR/../rtl/gen_ram.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
@@ -222,25 +222,25 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../zaxxon.vhd">
++      <File Path="$PPRDIR/../rtl/zaxxon.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/zaxxon_wave_pkg.vhd">
++      <File Path="$PPRDIR/roms/zaxxon_wave_pkg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/zaxxon_wave_rom.vhd">
++      <File Path="$PSRCDIR/sources_1/new/zaxxon_wave_rom.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/zaxxon_wave_flash.vhd">
++      <File Path="$PSRCDIR/sources_1/new/zaxxon_wave_flash.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="simulation"/>

@@ -1,12 +1,10 @@
-# Creates rtl/basys3/zaxxon_wave_flash.vhd (Basys 3 project, flash variant): the full
-# sound samples from the QSPI configuration flash (STARTUPE2 CCLK) in place of the MiSTer
-# SDRAM, buffered per sample (head, ring) in one block RAM.
-diff --git a/rtl/basys3/zaxxon_wave_flash.vhd b/rtl/basys3/zaxxon_wave_flash.vhd
-new file mode 100644
-index 0000000..bada334
+# Creates basys3/zaxxon_basys3.srcs/sources_1/new/zaxxon_wave_flash.vhd (Basys 3
+# project, flash variant): the full sound samples from the QSPI configuration flash
+# (STARTUPE2 CCLK) in place of the MiSTer SDRAM, buffered per sample (head, ring) in
+# one block RAM.
 --- /dev/null
-+++ b/rtl/basys3/zaxxon_wave_flash.vhd
-@@ -0,0 +1,415 @@
++++ b/basys3/zaxxon_basys3.srcs/sources_1/new/zaxxon_wave_flash.vhd
+@@ -0,0 +1,454 @@
 +---------------------------------------------------------------------------------
 +-- Zaxxon sound samples from the Basys 3 QSPI configuration flash (no SDRAM)
 +---------------------------------------------------------------------------------
@@ -17,36 +15,49 @@ index 0000000..bada334
 +-- License: MIT (see LICENSE)
 +---------------------------------------------------------------------------------
 +--
-+-- Answers the sample reads of the core's wave player (rtl/zaxxon.vhd) in place of
-+-- the MiSTer SDRAM, with the full MiSTer sample image (MRA index 2, 800,410 bytes)
-+-- written to the flash at FLASH_BASE (make flash-samples). Same read ports as
-+-- zaxxon_wave_rom: on each wave_rd pulse, wave_data is the 16-bit sample at byte
-+-- address wave_addr, ready within 4 clocks (the core takes it 8 clocks after
-+-- wave_rd). ready is high once the heads are loaded (the Basys 3 top level holds the
-+-- core in reset until then).
++-- Answers the sample reads of the core's wave player (rtl/zaxxon.vhd) in place of the
++-- MiSTer SDRAM. make flash-samples writes the full MiSTer sample image (MRA index 2,
++-- 800,410 bytes) to the flash at FLASH_BASE.
 +--
-+-- A random flash read per wave_rd does not fit in 8 clocks, so the samples are
-+-- buffered in one block RAM, per sample (slot 0-11, the sample of an address):
-+--   - head: the first HEAD_B bytes, read once at start-up. A start or a loop of a
++-- The read ports are the same as in zaxxon_wave_rom. On each wave_rd pulse,
++-- wave_data is the 16-bit sample at byte address wave_addr. It is ready within 4
++-- clocks. The core takes it 8 clocks after wave_rd.
++--
++-- Output ready goes high once the heads are loaded. The Basys 3 top level holds the
++-- core in reset until then.
++--
++-- Buffering: a flash read per wave_rd does not fit in 8 clocks, so the samples are
++-- buffered in one block RAM. Each sample has a slot (0-11) with two regions:
++--
++--   - Head: the first HEAD_B bytes, read once at start-up. A start or a loop of a
 +--     sample plays from the head while the ring is refilled from the head end.
-+--   - ring: RING_B bytes of the sample ahead of the player. The flash reader fills
++--   - Ring: RING_B bytes of the sample ahead of the player. The flash reader fills
 +--     it in bursts of BURST_B bytes when fewer than BURST_B bytes are left ahead.
-+-- Head and ring are both indexed by address bits 6..1: any 64 consecutive words of
-+-- a sample have distinct positions.
 +--
-+-- Per slot: c = consumer address (last ring address read, or the head end), f = fill
-+-- address (next byte to read from the flash). The ring holds [c, f), f - c <= RING_B.
-+-- A read past the head outside [c, f) is an underrun: wave_data 0. A read away
-+-- from the ring (not c or c + 2) refills the ring from its address.
++-- Both regions are indexed by address bits 6..1, so any 64 consecutive words of a
++-- sample have distinct positions.
 +--
-+-- Flash: SCK = clk / 2 (12 MHz at 24 MHz) to the CCLK pin through STARTUPE2.
-+--   QUAD false: READ 0x03, single SPI (data on DQ1).
-+--   QUAD true:  Quad Output Fast Read 0x6B, 8 dummy clocks, data on DQ3-0. Needs the
-+--               flash quad enable bit, which is part dependent (tested board: JEDEC
-+--               ID C2 20 16, Macronix MX25L32 family). Not tested.
-+-- Worst case, all 12 samples playing at 44.1 kHz: 1.06 MB/s. Single SPI bursts give
-+-- about 1.4 MB/s, quad about 4.5 MB/s.
++-- Ring pointers, per slot:
++--
++--   - c: consumer address, the last ring address read (or the head end).
++--   - f: fill address, the next byte to read from the flash.
++--
++-- The ring holds [c, f), with f - c <= RING_B. A read past the head outside [c, f)
++-- is an underrun and gives 0. A read away from the ring (not c or c + 2) refills the
++-- ring from its address.
++--
++-- Flash: SCK = clk / 2 (12 MHz at 24 MHz), to the CCLK pin through STARTUPE2.
++--
++--   - QUAD false: READ 0x03, single SPI, data on DQ1.
++--   - QUAD true: Quad Output Fast Read 0x6B, 8 dummy clocks, data on DQ3-0. Not
++--     tested. It needs the flash quad enable bit, which is part dependent (tested
++--     board: JEDEC ID C2 20 16, Macronix MX25L32 family).
++--
++-- Bandwidth: all 12 samples playing at 44.1 kHz need 1.06 MB/s. Single SPI bursts
++-- give about 1.4 MB/s, quad about 4.5 MB/s.
++--
 +---------------------------------------------------------------------------------
++
 +library ieee;
 +use ieee.std_logic_1164.all;
 +use ieee.numeric_std.all;
@@ -65,13 +76,13 @@ index 0000000..bada334
 +    wave_data : out std_logic_vector(15 downto 0);
 +    QspiDB    : inout std_logic_vector(3 downto 0);
 +    QspiCSn   : out std_logic;
-+    ready     : out std_logic    -- heads loaded
++    ready     : out std_logic    -- all sample heads loaded
 +);
 +end zaxxon_wave_flash;
 +
 +architecture rtl of zaxxon_wave_flash is
 +
-+    -- sample start and stop byte addresses, as snd_starts / snd_stops in zaxxon.vhd
++    -- Sample start and stop byte addresses, as snd_starts / snd_stops in zaxxon.vhd.
 +    type addr_tab_t is array(0 to 11) of unsigned(19 downto 0);
 +    constant START : addr_tab_t := (
 +        x"0002C", x"0756A", x"0BB1C", x"1B3B4", x"251C4", x"354E6",
@@ -80,13 +91,14 @@ index 0000000..bada334
 +        x"0753E", x"0BAF0", x"1B388", x"25198", x"354BA", x"42FCC",
 +        x"5C8EC", x"85D22", x"AB76E", x"AC7BA", x"AE2AC", x"C369A");
 +
++    -- Buffer sizes in bytes.
 +    constant HEAD_B  : integer := 128;   -- 64 words, block RAM region 0 of a slot
 +    constant RING_B  : integer := 128;   -- 64 words, block RAM region 1 of a slot
 +    constant BURST_B : integer := 64;    -- 32 words per refill
 +
 +    subtype snd_t is integer range 0 to 12;   -- 12: address of no sample
 +
-+    -- sample of a byte address (start to stop, the player stops at or after stop)
++    -- Sample of a byte address (start to stop, the player stops at or after stop).
 +    function snd_of(a : unsigned(19 downto 0)) return snd_t is
 +    begin
 +        for s in 0 to 11 loop
@@ -97,12 +109,13 @@ index 0000000..bada334
 +        return 12;
 +    end function;
 +
++    -- First address after the head of a sample.
 +    function head_end(s : integer) return unsigned is
 +    begin
 +        return START(s) + HEAD_B;
 +    end function;
 +
-+    -- block RAM: address slot(3:0) & region & word(5:0), 2048 x 16
++    -- Block RAM: address slot(3:0) & region & word(5:0), 2048 x 16.
 +    type mem_t is array(0 to 2047) of std_logic_vector(15 downto 0);
 +    signal mem    : mem_t;
 +    signal mem_we : std_logic := '0';
@@ -111,10 +124,11 @@ index 0000000..bada334
 +    signal mem_ra : unsigned(10 downto 0) := (others => '0');
 +    signal mem_q  : std_logic_vector(15 downto 0);
 +
++    -- Ring pointers per slot: consumer address c, fill address f.
 +    signal c_a : addr_tab_t := (others => (others => '0'));
 +    signal f_a : addr_tab_t := (others => (others => '0'));
 +
-+    -- player side
++    -- Player side.
 +    signal rd_r   : std_logic := '0';
 +    signal pst    : integer range 0 to 3 := 0;
 +    signal a_r    : unsigned(19 downto 0) := (others => '0');
@@ -122,7 +136,7 @@ index 0000000..bada334
 +    signal hit    : std_logic := '0';
 +    signal rdy    : std_logic := '0';
 +
-+    -- flash side
++    -- Flash side.
 +    type cst_t is (C_PWR, C_WAKE, C_IDLE, C_CMD, C_DUMMY, C_DATA, C_END, C_GAP);
 +    signal cst      : cst_t := C_PWR;
 +    signal pwr_cnt  : unsigned(17 downto 0) := (others => '0');   -- about 11 ms
@@ -145,11 +159,13 @@ index 0000000..bada334
 +    signal baddr    : unsigned(19 downto 0) := (others => '0');
 +    signal bregion  : std_logic := '0';
 +
++    -- Flash read command and address.
 +    function rd_cmd return std_logic_vector is
 +    begin
 +        if QUAD then return x"6B"; end if;
 +        return x"03";
 +    end function;
++
 +
 +    function flash_addr(a : unsigned(19 downto 0)) return std_logic_vector is
 +    begin
@@ -180,6 +196,7 @@ index 0000000..bada334
 +        USRDONETS => '1'
 +    );
 +
++    -- Flash pins. WP# and HOLD# high except while quad data is read.
 +    QspiCSn   <= cs_n;
 +    QspiDB(0) <= dq0_out when dq0_oe = '1' else 'Z';
 +    QspiDB(1) <= 'Z';
@@ -188,7 +205,7 @@ index 0000000..bada334
 +
 +    ready <= rdy;
 +
-+    -- sample buffer, simple dual-port block RAM
++    -- Sample buffer, simple dual-port block RAM.
 +    process(clk)
 +    begin
 +        if rising_edge(clk) then
@@ -208,10 +225,13 @@ index 0000000..bada334
 +            mem_we   <= '0';
 +
 +            ------------------------------------------------------------------
-+            -- flash reader (before the player: a player reset of f wins)
++            -- Flash reader. It comes before the player, so a player reset of f wins.
++            ------------------------------------------------------------------
++
 +            case cst is
++
 +            when C_PWR =>
-+                -- flash power-up after configuration
++                -- Flash power-up after configuration.
 +                sck  <= '0';
 +                cs_n <= '1';
 +                pwr_cnt <= pwr_cnt + 1;
@@ -222,7 +242,7 @@ index 0000000..bada334
 +                end if;
 +
 +            when C_WAKE =>
-+                -- 8 clocks with CS high: STARTUPE2 ignores the first CCLK edges
++                -- 8 clocks with CS high: STARTUPE2 ignores the first CCLK edges.
 +                if ph = '0' then
 +                    sck <= '0';
 +                    ph  <= '1';
@@ -237,12 +257,13 @@ index 0000000..bada334
 +                end if;
 +
 +            when C_IDLE =>
++                -- Start the next burst: heads first, then ring refills.
 +                sck <= '0';
 +                ph  <= '0';
 +                bcnt <= 0;
 +                wcnt <= 0;
 +                if init = '1' then
-+                    -- head of sample init_s
++                    -- Head of sample init_s.
 +                    bs      <= init_s;
 +                    bstart  <= START(init_s);
 +                    baddr   <= START(init_s);
@@ -251,8 +272,9 @@ index 0000000..bada334
 +                    tx      <= rd_cmd & flash_addr(START(init_s));
 +                    cs_n    <= '0';
 +                    cst     <= C_CMD;
++
 +                else
-+                    -- ring refill of slot rr when fewer than BURST_B bytes are ahead
++                    -- Ring refill of slot rr when fewer than BURST_B bytes are ahead.
 +                    if f_a(rr) <= STOP(rr) and f_a(rr) - c_a(rr) <= BURST_B then
 +                        bs      <= rr;
 +                        bstart  <= f_a(rr);
@@ -267,7 +289,7 @@ index 0000000..bada334
 +                end if;
 +
 +            when C_CMD =>
-+                -- command and address on DQ0, mode 0: out while SCK low
++                -- Command and address on DQ0, mode 0: out while SCK low.
 +                if ph = '0' then
 +                    sck     <= '0';
 +                    dq0_out <= tx(31);
@@ -289,7 +311,7 @@ index 0000000..bada334
 +                end if;
 +
 +            when C_DUMMY =>
-+                -- quad: 8 dummy clocks, DQ0, DQ2, DQ3 released on the first falling edge
++                -- Quad: 8 dummy clocks. DQ0, DQ2, DQ3 released on the first falling edge.
 +                if ph = '0' then
 +                    sck     <= '0';
 +                    dq0_oe  <= '0';
@@ -307,7 +329,7 @@ index 0000000..bada334
 +                end if;
 +
 +            when C_DATA =>
-+                -- flash shifts out on the falling edge, sampled with the rising edge
++                -- The flash shifts out on the falling edge, sampled with the rising edge.
 +                if ph = '0' then
 +                    sck <= '0';
 +                    ph  <= '1';
@@ -323,7 +345,7 @@ index 0000000..bada334
 +                    end if;
 +                    rx <= rx_n;
 +                    if wdone then
-+                        -- byte at baddr first: little-endian 16-bit sample
++                        -- Byte at baddr first: little-endian 16-bit sample.
 +                        bcnt   <= 0;
 +                        mem_we <= '1';
 +                        mem_wa <= to_unsigned(bs, 4) & bregion & baddr(6 downto 1);
@@ -340,6 +362,7 @@ index 0000000..bada334
 +                end if;
 +
 +            when C_END =>
++                -- Burst done. After the last head, the player may start.
 +                sck     <= '0';
 +                cs_n    <= '1';
 +                dq0_oe  <= '1';
@@ -357,66 +380,80 @@ index 0000000..bada334
 +                        init_s <= init_s + 1;
 +                    end if;
 +                elsif f_a(bs) = bstart then
-+                    -- burst still wanted (no player reset meanwhile)
++                    -- Burst still wanted (no player reset meanwhile).
 +                    f_a(bs) <= bstart + BURST_B;
 +                end if;
 +                cst <= C_GAP;
 +
 +            when C_GAP =>
-+                -- CS high time
++                -- CS high time.
 +                if bcnt = 2 then
 +                    cst <= C_IDLE;
 +                else
 +                    bcnt <= bcnt + 1;
 +                end if;
++
 +            end case;
 +
 +            ------------------------------------------------------------------
-+            -- player side
++            -- Player side.
++            ------------------------------------------------------------------
++
 +            rd_r <= wave_rd;
++
 +            case pst is
++
 +            when 0 =>
++                -- Wait for a read request, latch its address and sample.
 +                if wave_rd = '1' and rd_r = '0' then
 +                    a_r <= unsigned(wave_addr);
 +                    s_r <= snd_of(unsigned(wave_addr));
 +                    pst <= 1;
 +                end if;
++
 +            when 1 =>
++                -- Look up the address in the head or the ring.
 +                s   := s_r;
 +                hit <= '0';
 +                if s < 12 and rdy = '1' then
 +                    if a_r < head_end(s) then
-+                        -- head: (re)start, ring refilled from the head end
++                        -- Head: start or restart, ring refilled from the head end.
 +                        mem_ra <= to_unsigned(s, 4) & '0' & a_r(6 downto 1);
 +                        hit    <= '1';
 +                        if c_a(s) /= head_end(s) then
 +                            c_a(s) <= head_end(s);
 +                            f_a(s) <= head_end(s);
 +                        end if;
++
 +                    else
++                        -- Ring: a hit inside [c, f), else an underrun.
 +                        mem_ra <= to_unsigned(s, 4) & '1' & a_r(6 downto 1);
 +                        c_a(s) <= a_r;
 +                        if a_r >= c_a(s) and a_r < f_a(s) then
 +                            hit <= '1';
 +                        else
 +                            if a_r < c_a(s) or a_r > f_a(s) then
-+                                -- jump: refill from here
++                                -- Jump: refill from here.
 +                                f_a(s) <= a_r;
 +                            end if;
 +                        end if;
 +                    end if;
 +                end if;
 +                pst <= 2;
++
 +            when 2 =>
-+                -- block RAM read
++                -- Block RAM read.
 +                pst <= 3;
++
 +            when 3 =>
++                -- Output the word, or 0 on an underrun.
 +                if hit = '1' then
 +                    wave_data <= mem_q;
 +                else
 +                    wave_data <= (others => '0');
 +                end if;
 +                pst <= 0;
++
 +            end case;
 +        end if;
 +    end process;

@@ -1,33 +1,35 @@
 # Creates Makefile with the user build targets:
-# - roms: ROM script (rtl/tools/make_zaxxon_roms.sh), SET=zaxxon|szaxxon|futspy
-# - bitstream: Vivado batch build of rtl/basys3/zaxxon_basys3.xpr (build.tcl, from /tmp),
-#   SAMPLES=bram|flash, copied to rtl/basys3/zaxxon_basys3_<SAMPLES>.bit
+# - roms: ROM script (basys3/tools/make_zaxxon_roms.sh), SET=zaxxon|szaxxon|futspy
+# - bitstream: Vivado batch build of basys3/zaxxon_basys3.xpr (build.tcl, from /tmp),
+#   SAMPLES=bram|flash, copied to basys3/zaxxon_basys3_<SAMPLES>.bit
 # - load: openFPGALoader, builds first when the bitstream is outdated
 # - flash-samples: sample image to the QSPI flash at 0x300000 (flash variant)
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..c471344
+index 0000000..95a646d
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,63 @@
-+# Basys 3 build, see rtl/basys3/README.md.
+@@ -0,0 +1,82 @@
++# Basys 3 build, see basys3/README.md.
 +
-+PRJ_DIR   := rtl/basys3
++PRJ_DIR   := basys3
 +PRJ       := zaxxon_basys3
 +VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
 +SET       ?= zaxxon
 +SAMPLES   ?= bram
 +FLASH_OFS := 0x300000
++# Sample area for erase-samples: 0x300000-0x3CFFFF, the image rounded up to 64 KB.
++FLASH_LEN := 0xD0000
++ERASE_BIN := /tmp/$(PRJ)_erase.bin
 +WORK      := /tmp/$(PRJ)_bitstream
-+PROMS     := rtl/roms/.done
++PROMS     := basys3/roms/.done
 +RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
 +BIT       := $(PRJ_DIR)/$(PRJ)_$(SAMPLES).bit
-+# bitstream inputs: project, build script, project sources, core sources, ROM files
++# Bitstream inputs: project, build script, project sources, core sources, ROM files.
 +DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
-+             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/T80 -type f) $(PRJ_DIR)/zaxxon_wave_rom.vhd \
-+             $(PRJ_DIR)/zaxxon_wave_flash.vhd $(PRJ_DIR)/rom_mem.v \
++             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/T80 -type f) \
 +             $(wildcard rtl/*.vhd rtl/*.v) \
-+             $(wildcard rtl/roms/*.vhd rtl/roms/*.mem)
++             $(wildcard basys3/roms/*.vhd basys3/roms/*.mem)
 +
 +define BUILD
 +	mkdir -p $(WORK)
@@ -39,23 +41,34 @@ index 0000000..c471344
 +	@echo "Bitstream: $(BIT)"
 +endef
 +
-+.PHONY: help roms bitstream load flash-samples clean
++.PHONY: help roms bitstream load flash-samples erase-samples clean
 +
 +help:
-+	@echo "roms       unzip <SET>.zip from ROMDIR (default ~/roms), write the ROM files"
-+	@echo "           SET=zaxxon (default), szaxxon or futspy selects the game"
-+	@echo "bitstream  Vivado batch build of $(PRJ_DIR)/$(PRJ).xpr"
-+	@echo "           to $(PRJ_DIR)/$(PRJ)_<SAMPLES>.bit (runs roms if missing)"
-+	@echo "           SAMPLES=bram (default): reduced sound samples in block RAM"
-+	@echo "           SAMPLES=flash: full sound samples from the QSPI flash"
-+	@echo "load       program the Basys 3 SRAM (openFPGALoader), SAMPLES variant."
-+	@echo "           Builds first if the bitstream is missing or older than its inputs"
-+	@echo "flash-samples  write the sound sample image to the QSPI flash at $(FLASH_OFS)"
-+	@echo "           (once per board, same image for all sets). Runs roms if missing."
-+	@echo "clean      remove roms, ROM files, bitstreams and Vivado outputs"
++	@echo "Usage: make <target> [VAR=value ...]"
++	@echo
++	@echo "Targets:"
++	@echo "  roms           Write the ROM and sample files from the romset to basys3/roms/."
++	@echo "  bitstream      Build the bitstream with Vivado (about 20 minutes)."
++	@echo "                 Output: $(PRJ_DIR)/$(PRJ)_<SAMPLES>.bit. Runs roms if needed."
++	@echo "  load           Program the FPGA over JTAG (lost at power-off)."
++	@echo "                 Builds first if the bitstream is missing or out of date."
++	@echo "  flash-samples  Write the sound samples to the configuration flash at"
++	@echo "                 $(FLASH_OFS). Needed once per board for SAMPLES=flash."
++	@echo "  erase-samples  Erase the sound samples from the configuration flash"
++	@echo "                 (writes 0xFF over the sample area, the rest is kept)."
++	@echo "  clean          Remove the ROM files, bitstreams and Vivado outputs."
++	@echo
++	@echo "Variables:"
++	@echo "  SET=<game>     zaxxon (default), szaxxon or futspy."
++	@echo "                 Run make roms after a change."
++	@echo "  SAMPLES=<b>    bram (default): reduced sound samples in block RAM."
++	@echo "                 flash: full sound samples from the configuration flash."
++	@echo "  ROMDIR=<dir>   Directory with <SET>.zip (default ~/roms)."
++	@echo "  ROMZIP=<zip>   Romset file, in place of ROMDIR/<SET>.zip."
++	@echo "  VIVADO=<path>  Vivado binary (default $(VIVADO))."
 +
 +roms $(PROMS):
-+	SET=$(SET) rtl/tools/make_zaxxon_roms.sh
++	SET=$(SET) basys3/tools/make_zaxxon_roms.sh
 +
 +bitstream: $(PROMS)
 +	$(BUILD)
@@ -67,9 +80,15 @@ index 0000000..c471344
 +	openFPGALoader -b basys3 $(BIT)
 +
 +flash-samples: $(PROMS)
-+	openFPGALoader -b basys3 -f -o $(FLASH_OFS) rtl/roms/zaxxon_samples.bin
++	openFPGALoader -b basys3 -f -o $(FLASH_OFS) basys3/roms/zaxxon_samples.bin
++
++# openFPGALoader has no range erase: write erased bytes (0xFF) over the sample area.
++erase-samples:
++	head -c $$(($(FLASH_LEN))) /dev/zero | tr '\000' '\377' > $(ERASE_BIN)
++	openFPGALoader -b basys3 -f -o $(FLASH_OFS) $(ERASE_BIN)
++	rm -f $(ERASE_BIN)
 +
 +clean:
-+	rm -rf rtl/roms rtl/tools/unzip
++	rm -rf basys3/roms basys3/tools/unzip
 +	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)
 +	rm -f $(PRJ_DIR)/$(PRJ)_bram.bit $(PRJ_DIR)/$(PRJ)_flash.bit

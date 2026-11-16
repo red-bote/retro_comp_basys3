@@ -369,6 +369,102 @@ samples (3b, 3g). User: a variant in this fork instead of a separate repository.
 - Experiment copies in `~/tmp` (`zaxxon_sound_exp`, `zaxxon_sound_exp_e2v1`,
   `zaxxon_wave_tb`, `zaxxon_wavs`) deleted (user, 2026-11-12).
 
+## 3i. Basys 3 files at the repository root (user, 2026-11-13)
+
+User: move `rtl/basys3/` to `basys3/`, and `rtl/tools/`, `rtl/roms/` below it, so
+`rtl/` holds only the upstream files and the core patches.
+
+| Before                  | After                     |
+|-------------------------|---------------------------|
+| `rtl/basys3/`           | `basys3/`                 |
+| `rtl/tools/`            | `basys3/tools/`           |
+| `rtl/roms/` (generated) | `basys3/roms/`            |
+
+- `machine.conf`: `B3_DIR=basys3` (forks tooling, `forks/SPEC.md` section 2).
+- `.xpr`: core sources `$PPRDIR/../rtl/...`, ROM files `$PPRDIR/roms/...`.
+- ROM scripts: `zaxxon.vhd` read from `$HERE/../../rtl/`. `roms/` and `releases/`
+  keep their relative paths (`$HERE/../roms`, `$HERE/../../releases`).
+- Makefile (`PRJ_DIR`, ROM paths, script path), `.gitignore`, both READMEs, the
+  `dpram.vhd` comment of the `zaxxon_rom_init` patch.
+- Patches: creation patches with the new paths, `make diffs`.
+- Done (2026-11-13): files moved, stale Vivado outputs of `rtl/basys3/` removed (the
+  two bitstreams kept). Project regenerated from metadata (`make project FORCE=1`),
+  `.srcs` identical to before. All creation patches, `fork_gitignore`,
+  `readme_basys3_section`, `zaxxon_rom_init` (`dpram.vhd` comment) and the project
+  patches regenerated. `make roms`, `make check` (17 files under `basys3/` compared),
+  `make elab` (both variants) passed. Congo Bongo and Dig Dug `make check` passed with
+  the changed tooling. Build by the user.
+
+## 3j. New sources in sources_1/new (user, 2026-11-13)
+
+User: the files written for this port belong in `sources_1/new/`, beside the wrapper.
+
+| Before                         | After                                       |
+|--------------------------------|---------------------------------------------|
+| `basys3/rom_mem.v`             | `basys3/zaxxon_basys3.srcs/sources_1/new/`  |
+| `basys3/zaxxon_wave_rom.vhd`   | `basys3/zaxxon_basys3.srcs/sources_1/new/`  |
+| `basys3/zaxxon_wave_flash.vhd` | `basys3/zaxxon_basys3.srcs/sources_1/new/`  |
+
+- `machine.conf` `NEW_SRCS` (forks tooling, `forks/SPEC.md` section 5). Patches
+  `basys3/<stem>_new.patch` replace `patches/zaxxon_rom_mem.patch`,
+  `zaxxon_wave_rom.patch`, `zaxxon_wave_flash.patch`.
+- `.xpr` paths `$PSRCDIR/sources_1/new/...`. Makefile: the three files are covered by
+  the `.srcs` dependency.
+- Same change: comments of both sample readers rewritten with more white space, the
+  wrapper header `Source:` line dropped (no source top).
+- Checks: `make check`, `make elab` (both variants).
+
+## 3k. Pmod swap: joystick on JXADC, PmodAMP2 on JA (user, 2026-11-15)
+
+User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` section 2).
+
+| Device    | Before                    | After                                         |
+|-----------|---------------------------|-----------------------------------------------|
+| Joystick  | JA 1/2/3/4/7, `JA` in     | JXADC 1/2/3/4/7 (J3/L3/M2/N2/K3), `JXADC` in  |
+| PmodAMP2  | JXADC 1/2/4, `JXADC` out  | JA 1/2/4 (J1/L2/G2), `JA` out                 |
+
+- Wrapper: port directions and widths swapped, joystick synchronizer reads `JXADC`,
+  audio drives `JA(3 downto 0)`, header and comments updated.
+- XDC: JA and JXADC sections rebuilt from the Digilent master, pull-ups on the
+  joystick pins (JXADC).
+- README: hardware line and IO table.
+- Checks: `make check`, `make elab`. Build and hardware test by the user.
+
+## 3l. Synthesis time: rom_mem.v on xpm_memory_dprom (user, 2026-11-16)
+
+Synthesis of the block RAM variant took 23.6 min, 21 min of it in Cross Boundary and
+Area Optimization. Experiments (synthesis only, `forks/tools/dev/synth.tcl` options,
+copies in `~/tmp`):
+
+| Run                                           | Cross boundary | Synthesis |
+|-----------------------------------------------|----------------|-----------|
+| Full design, as built                         | 21:57          | 23:33     |
+| Full design, `flatten=none`                   | 37:01          | 38:27     |
+| Core `zaxxon` alone, out of context           | 3:50           | 4:01      |
+| `zaxxon_wave_rom` alone, out of context       | 20:12          | 20:29     |
+| `zaxxon_wave_rom` alone, codes in XPM ROM     | 0:16           | 0:39      |
+| Full design, sample codes in XPM (final)      | 4:09           | 4:49      |
+
+- The flash variant (no `zaxxon_wave_rom`) built in about 7 min, the block RAM variant
+  in about 26 min (user builds 2026-11-15).
+- Cause: Vivado analyses the contents of an inferred ROM. The sample codes are 55 KB.
+  `xpm_memory_*` with `MEMORY_OPTIMIZATION = "false"` maps the same `.mem` file to
+  block RAM without that analysis (same 16 RAMB36E1).
+- First change (all ROMs on `xpm_memory_dprom`, full design 1:39): rejected.
+  Vivado 2020.2 crashes (segfault in block RAM generation) on an `xpm_memory_dprom`
+  with port B unused (the sample reader). XPM rounds a 20 KB ROM up to 32 KB (CPU ROM
+  8 RAMB36 instead of 5) and puts the small ROMs in block RAM (inferred: LUTs): 52
+  block RAM tiles of 50 (49.5 before).
+- Change (user, 2026-11-16): `rom_mem.v` keeps the inferred ROM by default. Parameter
+  `XPM = 1` selects the XPM macro, `PORT_B = 1` `xpm_memory_dprom`, `PORT_B = 0`
+  `xpm_memory_sprom` (q_b 0). Only the sample codes of `zaxxon_wave_rom` use it
+  (`XPM => 1, PORT_B => 0`, 16 RAMB36 as inferred). The core ROMs stay inferred
+  (about 4 min). Reads at or beyond `DEPTH` give 0 in both forms. Identical copy in
+  DK Jr (its section 3h, inferred there).
+- Final: synthesis 4:49 (was 23:33), 49.5 block RAM tiles, 4875 LUTs (as before).
+  Checks: `make check`, `make elab` (both variants). Build and hardware test by the
+  user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -390,3 +486,9 @@ samples (3b, 3g). User: a variant in this fork instead of a separate repository.
 | 2026-11-12 | 3g hardware test             | sounds great, kept (user)    |
 | 2026-11-12 | flash variant (3h)           | elab both, build by user     |
 | 2026-11-12 | 3h hardware, both variants   | works (user)                 |
+| 2026-11-13 | basys3/ at repo root (3i)    | check, elab, build by user   |
+| 2026-11-13 | comments, README spacing     | check, elab both             |
+| 2026-11-13 | sources_1/new (3j)           | check, elab both             |
+| 2026-11-13 | make erase-samples           | dry run, flash test by user  |
+| 2026-11-15 | Pmod swap (3k)               | check, elab, build by user   |
+| 2026-11-16 | sample ROM on XPM (3l)       | synth 4:49, check, elab      |

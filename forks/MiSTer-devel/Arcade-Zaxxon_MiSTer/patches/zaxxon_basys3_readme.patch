@@ -1,18 +1,18 @@
-# Creates rtl/basys3/README.md: hardware, build, IO, DIP switches, clock, sound, core
+# Creates basys3/README.md: hardware, build, IO, DIP switches, clock, sound, core
 # changes, third-party additions and license of the Basys 3 port.
-diff --git a/rtl/basys3/README.md b/rtl/basys3/README.md
+diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..bf174ef
+index 0000000..9c38484
 --- /dev/null
-+++ b/rtl/basys3/README.md
-@@ -0,0 +1,204 @@
++++ b/basys3/README.md
+@@ -0,0 +1,249 @@
 +# Zaxxon - Digilent Basys 3
 +
 +Zaxxon (1982 Sega), Super Zaxxon (1982 Sega) and Future Spy (1984 Sega), FPGA core by
 +darfpga, based on the MiSTer core
 +(<https://github.com/MiSTer-devel/Arcade-Zaxxon_MiSTer>).
 +
-+Two builds differ only in where the sound samples come from (see Sound):
++There are two builds that differ only in how the sound samples are handled (see Sound):
 +
 +- block RAM (default): samples reduced to fit the FPGA, nothing else to set up.
 +- flash: the full original samples, read from the Basys 3 configuration flash.
@@ -22,7 +22,7 @@ index 0000000..bf174ef
 +- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
 +- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
 +- USB keyboard on the Basys 3 USB-HID host port.
-+- Optional: Atari-style joystick on Pmod JA, Digilent PmodAMP2 on Pmod JXADC.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
 +
 +## Build
 +
@@ -32,8 +32,8 @@ index 0000000..bf174ef
 +- Romset `zaxxon.zip`, `szaxxon.zip` or `futspy.zip`.
 +
 +```
-+make roms           # unzip ~/roms/zaxxon.zip, write ROM and sample files to rtl/roms/
-+make bitstream      # Vivado batch build, rtl/basys3/zaxxon_basys3_bram.bit
++make roms           # unzip ~/roms/zaxxon.zip, write ROM and sample files to basys3/roms/
++make bitstream      # Vivado batch build, basys3/zaxxon_basys3_bram.bit
 +make load           # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
 +make clean          # remove roms, ROM files, bitstreams and Vivado outputs
 +```
@@ -42,8 +42,9 @@ index 0000000..bf174ef
 +
 +```
 +make flash-samples           # write the sample image to the flash at 0x300000, once
-+make bitstream SAMPLES=flash # rtl/basys3/zaxxon_basys3_flash.bit
++make bitstream SAMPLES=flash # basys3/zaxxon_basys3_flash.bit
 +make load SAMPLES=flash
++make erase-samples           # erase the sample image from the flash, if no longer wanted
 +```
 +
 +- `SET=zaxxon` (default), `szaxxon` or `futspy` selects the game. One bitstream holds
@@ -67,7 +68,7 @@ index 0000000..bf174ef
 +| btnU, btnD      | coin                                                |
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |
-+| JA 1/2/3/4/7    | joystick right/left/down/up/fire (active low)       |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
 +| sw0-sw7         | DIP switches (down = default, see below)            |
 +| sw10 up         | test mode (CPU NMI, as the service switch in MAME)  |
 +| sw11 up         | flip screen                                         |
@@ -100,28 +101,38 @@ index 0000000..bf174ef
 +
 +## Sound
 +
-+On MiSTer the 12 sound effects are WAV samples, 800,410 bytes in all (16-bit mono,
-+44.1 kHz, one file at 22.05 kHz), stored in SDRAM. The core's wave player reads them
-+one 16-bit word at a time, for up to 12 sounds at once: up to 529,200 reads per
-+second, each answered within 8 clocks. The Basys 3 has no SDRAM, and its 50 block RAMs
-+(225 KB) mostly hold the game ROMs. Both builds keep the wave player unchanged and
-+answer its reads in place of the SDRAM, from different storage.
++On MiSTer the 12 sound effects are WAV samples stored in SDRAM:
++
++- 800,410 bytes in all.
++- 16-bit mono, 44.1 kHz (one file at 22.05 kHz).
++
++The core's wave player reads them one 16-bit word at a time, for up to 12 sounds at
++once: up to 529,200 reads per second, each answered within 8 clocks.
++
++The Basys 3 has no SDRAM, and its 50 block RAMs (225 KB) mostly hold the game ROMs.
++
++Both builds keep the wave player unchanged and answer its reads in place of the
++SDRAM, from different storage.
 +
 +### Block RAM build
 +
 +`make roms` shrinks the samples to 55 KB, which fits the free block RAM:
 +
 +- Rate: each sample is decimated to 11 kHz (mean of 4 samples), 7.35 kHz for the
-+  22.05 kHz file. The two alarms (low fuel, enemy locked) are short and high-pitched,
-+  and stay at 44.1 kHz.
++  22.05 kHz file.
++
++  The two alarms (low fuel, enemy locked) are short and high-pitched, and stay at
++  44.1 kHz.
++
 +- Coding: 4-bit IMA ADPCM, which stores the step from one sample to the next rather
 +  than the sample itself (4 bits instead of 16).
 +
-+`zaxxon_wave_rom.vhd` decodes the codes as the player asks for them. It keeps one
-+decoder state per sound, and between two decoded values it interpolates linearly
-+rather than repeating the value, which removes most of the step noise of the lower
-+rate. The player plays a sound in address order, so one decoder per sound is enough.
-+A jump back to the start restarts it.
++`zaxxon_wave_rom.vhd` decodes the codes as the player asks for them:
++
++- One decoder state per sound. The player plays a sound in address order, so one
++  decoder per sound is enough. A jump back to the start restarts it.
++- Between two decoded values it interpolates linearly rather than repeating the
++  value, which removes most of the step noise of the lower rate.
 +
 +### Flash build
 +
@@ -129,56 +140,90 @@ index 0000000..bf174ef
 +
 +#### User data in the configuration flash
 +
-+At power-up an FPGA such as the Artix-7 loads its configuration from a SPI flash on the
-+board (Basys 3 jumper JP1 in the QSPI position). The Basys 3 flash holds 4 MB (32
-+Mbit), and a compressed bitstream of this design takes about 1.4 MB. The rest is free
-+for user data, and a design can read it once configuration is done. This is common on
-+Xilinx 7-series boards, for example for soft processor software or, here, sound
-+samples.
++At power-up an FPGA such as the Artix-7 loads its configuration from a SPI flash on
++the board (Basys 3 jumper JP1 in the QSPI position).
++
++The Basys 3 flash holds 4 MB (32 Mbit), and a compressed bitstream of this design
++takes about 1.4 MB. The rest is free for user data, and a design can read it once
++configuration is done.
++
++This is common on Xilinx 7-series boards, for example for soft processor software
++or, here, sound samples.
 +
 +- Pins: the flash data lines (D00-D03) and chip select are multi-function pins, user
-+  I/O after configuration (`QspiDB`, `QspiCSn` in the XDC). The flash clock is the
-+  dedicated configuration pin CCLK, which user logic cannot place directly. The
-+  `STARTUPE2` primitive gives access: its input `USRCCLKO` drives CCLK. The first few
-+  `USRCCLKO` edges after configuration switch the clock source and do not reach the
-+  pin, so the reader starts with a few clocks with chip select high.
-+- Layout: bitstream from 0x000000 (below 0x1A0000), samples at 0x300000-0x3C369A,
-+  end of flash 0x400000. The samples sit well past the bitstream, so writing a
-+  bitstream to the flash later does not need to touch them.
++  I/O after configuration (`QspiDB`, `QspiCSn` in the XDC).
++
++  The flash clock is the dedicated configuration pin CCLK, which user logic cannot
++  place directly. The `STARTUPE2` primitive gives access: its input `USRCCLKO` drives
++  CCLK.
++
++  The first few `USRCCLKO` edges after configuration switch the clock source and do
++  not reach the pin, so the reader starts with a few clocks with chip select high.
++
++- Layout:
++
++  | Address             | Contents                    |
++  |---------------------|-----------------------------|
++  | 0x000000-0x1A0000   | bitstream (about 1.4 MB)    |
++  | 0x300000-0x3C369A   | samples                     |
++  | 0x400000            | end of flash                |
++
++  The samples sit well past the bitstream, so writing a bitstream to the flash later
++  does not need to touch them.
++
 +- Writing: `openFPGALoader -f -o 0x300000 zaxxon_samples.bin` (`make flash-samples`)
-+  writes a raw file at an offset. openFPGALoader loads a JTAG-to-SPI bridge into the
-+  FPGA for this, so the FPGA must be programmed again afterwards (`make load
-+  SAMPLES=flash`). The game bitstream is loaded over JTAG as usual. The flash only
-+  holds the samples.
++  writes a raw file at an offset.
++
++  openFPGALoader loads a JTAG-to-SPI bridge into the FPGA for this, so the FPGA must
++  be programmed again afterwards (`make load SAMPLES=flash`).
++
++  The game bitstream is loaded over JTAG as usual. The flash only holds the samples.
++
++- Erasing: `make erase-samples` writes 0xFF (the erased state) over 0x300000-0x3CFFFF.
++  openFPGALoader has no erase for a range, only `--bulk-erase` for the whole flash,
++  which would also remove a bitstream stored there.
++
 +- Reading: SPI READ (0x03) with a 24-bit address, single data line, flash clock
-+  12 MHz (24 MHz / 2). A read needs 32 clocks of command and address before the
-+  first data bit, about 2.7 us: far too slow for one flash read per player read
-+  (within 8 clocks of 24 MHz, 333 ns). Reads are therefore done in bursts ahead of
-+  the player.
++  12 MHz (24 MHz / 2).
++
++  A read needs 32 clocks of command and address before the first data bit, about
++  2.7 us: far too slow for one flash read per player read (within 8 clocks of 24 MHz,
++  333 ns). Reads are therefore done in bursts ahead of the player.
 +
 +#### Buffering
 +
 +`zaxxon_wave_flash.vhd` keeps two buffers per sound in one block RAM (12 x 256
 +bytes):
 +
-+- head: the first 128 bytes of the sound, read once at start-up. The core starts and
-+  loops a sound from its first address, so a start plays from the head at once, and
-+  the flash has 64 words (1.45 ms at 44.1 kHz) to catch up.
-+- ring: the 128 bytes ahead of the player. When 64 bytes or fewer are left ahead, the
-+  reader queues a 64-byte burst for that sound. Requests are served round robin.
++- head: the first 128 bytes of the sound, read once at start-up.
 +
-+Worst case, all 12 sounds at 44.1 kHz need 1.06 MB/s. A 64-byte burst takes 32 + 512
-+flash clocks at 12 MHz, about 1.4 MB/s, so the flash keeps ahead.
++  The core starts and loops a sound from its first address, so a start plays from
++  the head at once, and the flash has 64 words (1.45 ms at 44.1 kHz) to catch up.
 +
-+A read the buffers cannot answer is an underrun: the player gets 0 for that word.
-+A read outside the buffered range refills the ring from its address. The core is
-+held in reset until the heads are loaded (led15).
++- ring: the 128 bytes ahead of the player.
 +
-+After programming, the core's sound ports start at 0 (no initial value) until the
-+game first writes them, and five looping sounds briefly play from address 0 through
-+the other samples. This is the core's behaviour on MiSTer too. With the flash it
-+causes underruns and a short pop on the first start after programming, not after a
-+btnC reset.
++  When 64 bytes or fewer are left ahead, the reader queues a 64-byte burst for that
++  sound. Requests are served round robin.
++
++Bandwidth, worst case:
++
++- All 12 sounds at 44.1 kHz need 1.06 MB/s.
++- A 64-byte burst takes 32 + 512 flash clocks at 12 MHz, about 1.4 MB/s, so the
++  flash keeps ahead.
++
++Underruns:
++
++- A read the buffers cannot answer is an underrun: the player gets 0 for that word.
++- A read outside the buffered range refills the ring from its address.
++- The core is held in reset until the heads are loaded (led15).
++
++Start after programming:
++
++- The core's sound ports start at 0 (no initial value) until the game first writes
++  them, and five looping sounds briefly play from address 0 through the other
++  samples. This is the core's behaviour on MiSTer too.
++- With the flash it causes underruns and a short pop on the first start after
++  programming, not after a btnC reset.
 +
 +## Core changes for the Basys 3 port
 +
