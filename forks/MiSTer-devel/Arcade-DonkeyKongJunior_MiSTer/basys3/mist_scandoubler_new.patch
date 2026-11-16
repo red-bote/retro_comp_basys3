@@ -1,5 +1,5 @@
 --- a/third_party/mist/scandoubler_new.v
-+++ b/rtl/basys3/dkongjr_basys3.srcs/sources_1/imports/mist/scandoubler_new.v
++++ b/basys3/dkongjr_basys3.srcs/sources_1/imports/mist/scandoubler_new.v
 @@ -77,26 +77,29 @@
  		if(!scanline || !scanlines) begin
  			r_out <= { sd_out[17:12] };

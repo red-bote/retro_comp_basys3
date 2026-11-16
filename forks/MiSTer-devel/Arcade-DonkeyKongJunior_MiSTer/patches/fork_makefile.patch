@@ -1,57 +1,86 @@
 # Creates Makefile with the user build targets:
-# - roms: ROM script (rtl/tools/make_dkongjr_roms.sh)
-# - bitstream: Vivado batch build of rtl/basys3/dkongjr_basys3.xpr (build.tcl, from /tmp)
+# - roms: ROM script (basys3/tools/make_dkongjr_roms.sh)
+# - bitstream: Vivado batch build of basys3/dkongjr_basys3.xpr (build.tcl, from /tmp)
 # - load: openFPGALoader, builds first when the bitstream is outdated
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..c68f33d
+index 0000000..de14236
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,47 @@
-+# Basys 3 build, see rtl/basys3/README.md.
+@@ -0,0 +1,76 @@
++# Basys 3 build, see basys3/README.md.
 +
-+PRJ_DIR   := rtl/basys3
++PRJ_DIR   := basys3
 +PRJ       := dkongjr_basys3
 +SAMPLE_BITS ?= 8
++SET       ?= dkongjr
 +VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
 +WORK      := /tmp/$(PRJ)_bitstream
-+PROMS     := rtl/roms/.done
-+BIT       := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
-+# bitstream inputs: project, build script, project sources, core sources, ROM files
++PROMS     := basys3/roms/.done
++RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SET).bit
++# Set of the current ROM files (make_dkongjr_roms.sh writes it into .done).
++ROMS_SET  := $(shell cat $(PROMS) 2>/dev/null)
++# Bitstream inputs: project, build script, project sources, core sources, ROM files.
 +DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
 +             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/t48_ip rtl/t80asd_ip -type f) \
 +             $(wildcard rtl/*.vhd rtl/*.v rtl/*.sv) \
-+             $(PRJ_DIR)/rom_mem.v $(wildcard rtl/roms/*.vhd rtl/roms/*.mem)
++             $(wildcard basys3/roms/*.vhd basys3/roms/*.mem)
 +
 +define BUILD
 +	mkdir -p $(WORK)
 +	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
 +	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
 +	rm -rf $(WORK)
++	cp $(RUN_BIT) $(BIT)
 +	@echo "Bitstream: $(BIT)"
 +endef
 +
 +.PHONY: help roms bitstream load clean
 +
 +help:
-+	@echo "roms       check dkongjr.zip in ROMDIR (default ~/roms), write the ROM and sample package"
-+	@echo "           SAMPLE_BITS=8 (default) or 16 sets the stored sample width"
-+	@echo "bitstream  Vivado batch build of $(PRJ_DIR)/$(PRJ).xpr (runs roms if the ROM files are missing)"
-+	@echo "load       program the Basys 3 SRAM (openFPGALoader); builds first if the bitstream is missing or older than its inputs"
-+	@echo "clean      remove roms, ROM files and Vivado outputs (all regenerated)"
++	@echo "Usage: make <target> [VAR=value ...]"
++	@echo
++	@echo "Targets:"
++	@echo "  roms             Write the ROM and sample files of SET to basys3/roms/."
++	@echo "  bitstream        Build the bitstream of SET with Vivado."
++	@echo "                   Output: $(PRJ_DIR)/$(PRJ)_<SET>.bit. Runs roms if needed."
++	@echo "  load             Program the FPGA over JTAG with the bitstream of SET"
++	@echo "                   (lost at power-off). Builds it first if it is missing."
++	@echo "  clean            Remove the ROM files, bitstreams and Vivado outputs."
++	@echo
++	@echo "Variables:"
++	@echo "  SET=<game>       dkongjr (default) or dkongjrj (Japan)."
++	@echo "  SAMPLE_BITS=<n>  Stored sample width: 8 (default) or 16."
++	@echo "                   Run make roms after a change."
++	@echo "  ROMDIR=<dir>     Directory with the romsets (default ~/roms)."
++	@echo "  ROMZIP=<zips>    Romset files, comma-separated, in place of ROMDIR."
++	@echo "  VIVADO=<path>    Vivado binary (default $(VIVADO))."
++
++ifneq ($(ROMS_SET),$(SET))
++# ROM files of another set, or none: make roms runs for SET first.
++.PHONY: $(PROMS)
++endif
 +
 +roms $(PROMS):
-+	SAMPLE_BITS=$(SAMPLE_BITS) rtl/tools/make_dkongjr_roms.sh
++	SET=$(SET) SAMPLE_BITS=$(SAMPLE_BITS) basys3/tools/make_dkongjr_roms.sh
 +
 +bitstream: $(PROMS)
 +	$(BUILD)
 +
++ifeq ($(ROMS_SET),$(SET))
 +$(BIT): $(DEPS)
 +	$(BUILD)
++else
++# The ROM files are of another set: an existing bitstream of SET is loaded as it is.
++$(BIT):
++	$(MAKE) bitstream SET=$(SET)
++endif
 +
 +load: $(BIT)
 +	openFPGALoader -b basys3 $(BIT)
 +
 +clean:
-+	rm -rf rtl/roms
++	rm -rf basys3/roms
 +	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)
++	rm -f $(PRJ_DIR)/$(PRJ)_*.bit

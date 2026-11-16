@@ -1,0 +1,131 @@
+# Creates basys3/README.md: the Basys 3 version of Donkey Kong Junior (hardware, build,
+# sets, IO, DIP switches, clock, sound, core changes, third-party additions, license).
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..736a5f7
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,123 @@
++# Donkey Kong Junior - Digilent Basys 3
++
++Donkey Kong Junior (1982 Nintendo), FPGA core by gaz68, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-DonkeyKongJunior_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- Romset `dkongjr.zip`, for the Japanese version also `dkongjrj.zip`. The files are
++  found by CRC-32, so the MAME names and the MRA names both work.
++
++```
++make roms        # read ~/roms/dkongjr.zip, write ROM and sample files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/dkongjr_basys3_dkongjr.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++Japanese version:
++
++```
++make bitstream SET=dkongjrj   # ROM files of the set first, then the bitstream
++make load SET=dkongjrj
++```
++
++- `SET` selects the game. One bitstream holds one game, named after the set, so the
++  bitstreams of both sets can exist side by side.
++
++  | SET                 | Game                        | Romsets                       |
++  |---------------------|-----------------------------|-------------------------------|
++  | `dkongjr` (default) | Donkey Kong Junior (US F-2) | `dkongjr.zip`                 |
++  | `dkongjrj`          | Donkey Kong Jr. (Japan)     | `dkongjrj.zip`, `dkongjr.zip` |
++
++  The ROMs are taken from the set's MRA in `releases/` (the Japanese version from
++  `releases/_alternatives/`, from MiSTer-devel/MRA-Alternatives_MiSTer).
++- `SAMPLE_BITS=8` (default) stores the top 8 bits of the 16-bit sound samples, half
++  the block RAM. `SAMPLE_BITS=16` keeps all bits. Run `make roms` after a change.
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move                                                |
++| Left Ctrl       | jump                                                |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/jump (active low)       |
++| sw0-sw7         | DIP switches (down = default, see below)            |
++| sw11 up         | flip screen                                         |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls.
++
++DIP switches (switch up inverts the default bit, layout of
++`releases/Donkey Kong Junior (US, Set F-2).mra`, default 80):
++
++| Switch  | Setting   | Default          |
++|---------|-----------|------------------|
++| sw0-sw1 | lives     | 3                |
++| sw2-sw3 | bonus     | 10,000           |
++| sw4-sw6 | coinage   | 1 coin 1 credit  |
++| sw7     | cabinet   | upright          |
++
++## Clock
++
++The core runs on one 24.576 MHz clock, the MiSTer clock, and derives further clocks
++in logic as the original board: pixel counter bits, the object circuit and the sound
++CPU. The scan doubler runs on 24.576 MHz too.
++
++## Sound
++
++An i8035 sound CPU and the discrete sounds of the original board as samples. The
++samples are part of the MRA (inline data) and play from block RAM, as on MiSTer.
++Filter on and analog volume at the MiSTer defaults.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs and samples into the core
++  at start-up. The Basys 3 has no such download, so they are built into the bitstream
++  from the files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1
++  on the Basys 3, default 0 on MiSTer (`dkongjr_top.v`, `dkongjr_rom.v`, `dpram.vhd`).
++- Vivado elaboration error, accepted by Quartus: a 17-bit address on a 16-bit RAM
++  port, cut to 16 bits (`dkongjr_rom.v`).
++- ROM enables: the ROM instances leave their enable inputs open. Quartus applies the
++  VHDL default '1', Vivado ties them to 0, so the ROMs never output data. They are now
++  connected to 1 (`dkongjr_rom.v`).
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado (the
++  original uses the Quartus `altsyncram`), ROM contents from the files of `make roms`.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) gaz68, Katsumi Degawa and others, terms as stated in their
++  headers. Other code keeps the terms stated in its files.
++- Roms and anything generated from them (ROM and sample files, bitstreams) are not
++  distributed.

@@ -169,6 +169,99 @@ Answers (user, 2026-11-10):
   1 min), timing summary WNS +15.770 ns, WHS +0.122 ns, LUTs 2593, block RAM 39 of 50.
 - Hardware (user): everything works as advertised.
 
+## 3e. Basys 3 files at the repository root (user, 2026-11-13)
+
+As Zaxxon (its `PORTING_SPEC.md` sections 3i, 3j): `rtl/basys3/` moved to `basys3/`,
+`rtl/tools/` and `rtl/roms/` below it, so `rtl/` holds only upstream files and core
+patches.
+
+- `machine.conf`: `B3_DIR=basys3`, `UNZIP_DIR=basys3/tools/unzip`.
+- `.xpr`: core sources `$PPRDIR/../rtl/...`, ROM files `$PPRDIR/roms/...`. Stale Vivado
+  outputs (`.cache`, `.gen`, `.hw`, `.ip_user_files`, `.sim`) removed, `.runs` kept.
+- Makefile, `.gitignore`, READMEs, ROM scripts (make_dkongjr_roms.sh, make_dkongjr_roms.py): new paths.
+- `rom_mem.v` (written for this port) moved to `sources_1/new/`: `machine.conf`
+  `NEW_SRCS`, patch `basys3/rom_mem_new.patch` replaces `patches/dkongjr_rom_mem.patch`
+  (`forks/SPEC.md` section 5). Comment header as Zaxxon's `rom_mem.v`.
+- Comments: wrapper header `Source:` line dropped (no source top). Port comments
+  start with a capital letter and end with a period. `ROM_INIT` and `init_file`
+  comments of the core patches reworded.
+- Patches: creation patches with the new paths, core patches with changed files
+  rewritten, `make diffs`.
+- Checks: `make check`, `make elab`, `make roms`. Build by the user.
+
+## 3f. Pmod swap: joystick on JXADC, PmodAMP2 on JA (user, 2026-11-15)
+
+User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` section 2).
+
+| Device    | Before                    | After                                         |
+|-----------|---------------------------|-----------------------------------------------|
+| Joystick  | JA 1/2/3/4/7, `JA` in     | JXADC 1/2/3/4/7 (J3/L3/M2/N2/K3), `JXADC` in  |
+| PmodAMP2  | JXADC 1/2/4, `JXADC` out  | JA 1/2/4 (J1/L2/G2), `JA` out                 |
+
+- Wrapper: port directions and widths swapped, joystick synchronizer reads `JXADC`,
+  audio drives `JA(3 downto 0)`, header and comments updated.
+- XDC: JA and JXADC sections rebuilt from the Digilent master, pull-ups on the
+  joystick pins (JXADC).
+- README: hardware line and IO table.
+- Checks: `make check`, `make elab`. Build and hardware test by the user.
+
+## 3g. Alternative set: Donkey Kong Jr. (Japan) (user, 2026-11-16: go for it)
+
+`dkongjrj`, MRA `_alternatives/_Donkey Kong Junior/Donkey Kong Jr. (Japan).mra` from
+`MiSTer-devel/MRA-Alternatives_MiSTer`, copied to the fork's `releases/` (no ROM data).
+
+- Differs from `dkongjr`: 5 program ROMs (`c_5ba`, `c_5ca`, `c_5ea`, `v_3pa`, `v_3na`)
+  and the hiscore table. Zips `dkongjrj.zip`, `dkongjr.zip`, parts by CRC
+  (`make_dkongjr_roms.py` already reads the MRA by CRC).
+- `make_dkongjr_roms.sh`: SET table (MRA, zips). `dkongjr` output unchanged.
+- Bitstream per set, as Kangaroo (its `PORTING_SPEC.md` section 3l): `make bitstream`
+  writes `basys3/<PRJ>_<SET>.bit`, `basys3/roms/.done` holds the set name, the
+  Makefile regenerates the ROM files when `SET` differs, `make load SET=...` loads
+  that set's bitstream (builds it when missing). `.gitignore`: `/basys3/*.bit`.
+- Makefile `help` in the Zaxxon layout, README build section.
+- Checks: `make roms` for both sets (every part found by CRC), `make check`. Build
+  and hardware test by the user.
+
+## 3h. Synthesis time: rom_mem.v on xpm_memory_dprom (user, 2026-11-16)
+
+As Zaxxon (its `PORTING_SPEC.md` section 3l): `rom_mem.v` (identical copy) gets the
+parameters `XPM` (default 0, inferred ROM as before) and `PORT_B`. DK Jr keeps the
+inferred ROMs: no change in its build. Whether its 160 KB of ROMs (synthesis 11:28)
+gain from `XPM = 1` is open: XPM rounds a depth up to a power of two (block RAM).
+
+- Checks: `make check`, `make elab`.
+
+## 3i. Finish: READMEs, clock constraints, XPM test (user, 2026-11-16: do DK Jr next)
+
+- READMEs: `basys3/README.md` (template `.agent/templates/basys3_readme.md`, as the
+  other MiSTer ports) and a Basys 3 section in the root `README.txt` (as Naughty Boy),
+  creation patch `dkongjr_basys3_readme`, core patch `readme_basys3_section`.
+- Clock constraints: the user build (2026-11-15) reports 917 `no_clock` endpoints,
+  roots: H/V counter bits (`hv/H_CNT_r[0..3,10]`, `V_CLK`, `V_BLANK`), object
+  circuit clocks (`obj/CLK_3E`, `CLK_4L`, `W_4L_Q`, `W_5F2_Q[2:0]`), the T48 ALE, and
+  Z80 outputs that gate latches (`A[15:7]`, `MREQ`, `WR_n`, `RFSH_n`, request
+  inhibits). Plan below, after analysis of the core.
+- XPM test (2026-11-16, synthesis only, copies): `XPM = 1, PORT_B = 1` on both ROMs
+  crashes Vivado (segfault in `HARTGRamGen::genDPBRam`, as Zaxxon's dual-port ROM).
+  Inferred ROMs: synthesis 15:31, 39 block RAM tiles (the run shared the host with a
+  checkpoint check, user builds took 11:28). DK Jr keeps the inferred ROMs.
+- READMEs done: `basys3/README.md`, root `README.txt` section, `make check` passed.
+- Clock constraints, first try: 28 generated clocks in the XDC, `-edges` waveforms for
+  the counter-derived clocks (all aligned to `H_CNT_r = 0`), `-divide_by` for the
+  data-dependent ones, Z80 strobes at the Z80 clock period. Checked against the routed
+  checkpoint of the user build 2026-11-15 (`forks/tools/dev/xdc_check.tcl`): 0
+  `no_clock`, setup WNS -225.8 ns (40 endpoints), hold WHS -3.0 ns (194). Causes:
+  time borrowing through the `obj` latch `W_6H_Q` (gate `W_5F2_Q[1]`), rounding of
+  the chained line and frame clocks (1-ns requirements for `vblank`), same-edge pairs
+  (`hcnt10` to `hcnt0`), and clock skew of a route made without these constraints
+  (hold). MiSTer ships no constraints for these clocks either.
+- Options to the user: A. exceptions (`set_max_time_borrow 0` on the `obj` latches,
+  `vblank`/`vclk` asynchronous to the fast clocks, multicycle for same-edge pairs)
+  and a build. B. no generated clocks, as MiSTer. C. clock-enable conversion.
+- On hold (user, 2026-11-16: get everything tracked first). The draft constraints are
+  not in the XDC patch: copy in `~/tmp/dkjr_generated_clocks_draft.xdc` (28 clocks,
+  untracked), reproducible from the list above.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -180,3 +273,8 @@ Answers (user, 2026-11-10):
 | 2026-11-11 | hardware test                | white screen (user)          |
 | 2026-11-11 | ROM enables (3d), build      | bitstream, 25 min            |
 | 2026-11-11 | hardware test                | works (user)                 |
+| 2026-11-13 | basys3/ at repo root (3e)    | check, elab, build by user   |
+| 2026-11-15 | Pmod swap (3f)               | check, elab, build by user   |
+| 2026-11-16 | alternative set (3g)         | roms, check, build by user   |
+| 2026-11-16 | rom_mem.v XPM option (3h)    | check, elab                  |
+| 2026-11-16 | READMEs, clocks on hold (3i) | check                        |
