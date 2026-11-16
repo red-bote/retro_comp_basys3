@@ -1,5 +1,5 @@
---- a/rtl/basys3/naughty_boy_basys3.xpr
-+++ b/rtl/basys3/naughty_boy_basys3.xpr
+--- a/basys3/naughty_boy_basys3.xpr
++++ b/basys3/naughty_boy_basys3.xpr
 @@ -74,13 +74,200 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
@@ -46,119 +46,119 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80_Pack.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80_Pack.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80_ALU.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80_ALU.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80_Reg.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80_Reg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80_MCode.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80_MCode.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../cpu/T80se.vhd">
++      <File Path="$PPRDIR/../rtl/cpu/T80se.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../gen_ram.vhd">
++      <File Path="$PPRDIR/../rtl/gen_ram.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../naughty_boy_video.vhd">
++      <File Path="$PPRDIR/../rtl/naughty_boy_video.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../naughty_boy_effect1.vhd">
++      <File Path="$PPRDIR/../rtl/naughty_boy_effect1.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../naughty_boy_effect2.vhd">
++      <File Path="$PPRDIR/../rtl/naughty_boy_effect2.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../naughty_boy_effect3.vhd">
++      <File Path="$PPRDIR/../rtl/naughty_boy_effect3.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../naughty_boy_effect4.vhd">
++      <File Path="$PPRDIR/../rtl/naughty_boy_effect4.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../naughty_boy_noise.vhd">
++      <File Path="$PPRDIR/../rtl/naughty_boy_noise.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../tms3615.vhd">
++      <File Path="$PPRDIR/../rtl/tms3615.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../prom_palette_1.vhd">
++      <File Path="$PPRDIR/../rtl/prom_palette_1.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../prom_palette_2.vhd">
++      <File Path="$PPRDIR/../rtl/prom_palette_2.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../roms/naughty_boy_roms_pkg.vhd">
++      <File Path="$PPRDIR/roms/naughty_boy_roms_pkg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
@@ -172,7 +172,7 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../naughty_boy.vhd">
++      <File Path="$PPRDIR/../rtl/naughty_boy.vhd">
 +        <FileInfo SFType="VHDL2008">
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>

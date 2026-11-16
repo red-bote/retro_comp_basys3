@@ -10,18 +10,20 @@
  
  entity naughty_boy is
 +generic(
-+ -- true (Basys 3): ROM contents from the build (generated package naughty_boy_roms_pkg).
-+ -- false (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++ -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++ -- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
 + ROM_INIT     : boolean := false
 +);
  port(
   clock_50     : in std_logic;
   clock_12     : in std_logic;
-@@ -41,6 +46,12 @@
+@@ -41,6 +46,14 @@
  
  architecture struct of naughty_boy is
  
-+ -- ROM_INIT: name of the ROM contents, "" without
++ -- Contents name of a ROM instance, passed as dpram generic init_file.
++ -- ROM_INIT true: the name of the ROM in the generated package naughty_boy_roms_pkg.
++ -- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
 + function rom_file(name : string) return string is
 + begin
 +  if ROM_INIT then return name; else return ""; end if;
@@ -30,7 +32,7 @@
   signal reset_n: std_logic;
  
   signal clock_12n : std_logic;
-@@ -337,7 +348,7 @@
+@@ -337,7 +350,7 @@
  rom21_cs <= '1' when dn_addr(15 downto 12) = "0111" else '0';
  
  -- foreground graphix ROM graph2 bit0
@@ -39,7 +41,7 @@
  port map
  (
   clock_a   => clock_12,
-@@ -357,7 +368,7 @@
+@@ -357,7 +370,7 @@
  --);
  
  -- foreground graphix ROM graph2 bit1
@@ -48,7 +50,7 @@
  port map
  (
   clock_a   => clock_12,
-@@ -377,7 +388,7 @@
+@@ -377,7 +390,7 @@
  --);
  
  -- background graphix ROM graph1 bit0
@@ -57,7 +59,7 @@
  port map
  (
   clock_a   => clock_12,
-@@ -397,7 +408,7 @@
+@@ -397,7 +410,7 @@
  --);
  
  -- background graphix ROM graph1 bit1
@@ -66,7 +68,7 @@
  port map
  (
   clock_a   => clock_12,
-@@ -434,7 +445,7 @@
+@@ -434,7 +447,7 @@
  
  
  -- Program PROM 0x0000-0x3FFF
@@ -77,13 +79,14 @@
   clock_a   => clock_12,
 --- a/rtl/dpram.vhd
 +++ b/rtl/dpram.vhd
-@@ -7,7 +7,9 @@
+@@ -7,7 +7,10 @@
  entity dpram is
  	generic (
  		 addr_width_g : integer := 8;
 -		 data_width_g : integer := 8
 +		 data_width_g : integer := 8;
-+		 -- contents of the Basys 3 build (rtl/basys3 copy of this file), unused here
++		 -- ROM name (rom_file in naughty_boy.vhd), unused here. Read by the Basys 3
++		 -- copy dpram_vivado.vhd.
 +		 init_file : string := ""
  	); 
  	PORT

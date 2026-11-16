@@ -1,27 +1,27 @@
 # Creates Makefile with the user build targets:
-# - roms: ROM script (rtl/tools/make_naughty_boy_roms.sh), SET=naughtyb|popflamen
-# - bitstream: Vivado batch build of rtl/basys3/naughty_boy_basys3.xpr (build.tcl)
+# - roms: ROM script (basys3/tools/make_naughty_boy_roms.sh), SET=naughtyb|popflamen
+# - bitstream: Vivado batch build of basys3/naughty_boy_basys3.xpr (build.tcl)
 # - load: openFPGALoader, builds first when the bitstream is outdated
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..c4a026c
+index 0000000..bdf9412
 --- /dev/null
 +++ b/Makefile
 @@ -0,0 +1,47 @@
-+# Basys 3 build, see rtl/basys3/README.md.
++# Basys 3 build, see basys3/README.md.
 +
-+PRJ_DIR   := rtl/basys3
++PRJ_DIR   := basys3
 +PRJ       := naughty_boy_basys3
 +VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
 +SET       ?= naughtyb
 +WORK      := /tmp/$(PRJ)_bitstream
-+PROMS     := rtl/roms/.done
++PROMS     := basys3/roms/.done
 +BIT       := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
-+# bitstream inputs: project, build script, project sources, core sources, ROM files
++# Bitstream inputs: project, build script, project sources, core sources, ROM files.
 +DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
 +             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/cpu -type f) \
 +             $(wildcard rtl/*.vhd) \
-+             $(wildcard rtl/roms/*.vhd)
++             $(wildcard basys3/roms/*.vhd)
 +
 +define BUILD
 +	mkdir -p $(WORK)
@@ -41,7 +41,7 @@ index 0000000..c4a026c
 +	@echo "clean      remove roms, ROM files and Vivado outputs (all regenerated)"
 +
 +roms $(PROMS):
-+	SET=$(SET) rtl/tools/make_naughty_boy_roms.sh
++	SET=$(SET) basys3/tools/make_naughty_boy_roms.sh
 +
 +bitstream: $(PROMS)
 +	$(BUILD)
@@ -53,5 +53,5 @@ index 0000000..c4a026c
 +	openFPGALoader -b basys3 $(BIT)
 +
 +clean:
-+	rm -rf rtl/roms rtl/tools/unzip
++	rm -rf basys3/roms basys3/tools/unzip
 +	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)

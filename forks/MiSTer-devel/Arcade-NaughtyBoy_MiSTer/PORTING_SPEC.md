@@ -132,6 +132,39 @@ Sound on hardware at about the level of the other machines (user, 2026-11-10).
 - Hardware (user, 2026-11-10): no visible scanline artefacts in this port (sw14 up).
   To look at the next time this port is changed: apply the same patch.
 
+## 3d. Basys 3 files at the repository root (user, 2026-11-13)
+
+As Zaxxon (its `PORTING_SPEC.md` sections 3i, 3j): `rtl/basys3/` moved to `basys3/`,
+`rtl/tools/` and `rtl/roms/` below it, so `rtl/` holds only upstream files and core
+patches.
+
+- `machine.conf`: `B3_DIR=basys3`, `UNZIP_DIR=basys3/tools/unzip`.
+- `.xpr`: core sources `$PPRDIR/../rtl/...`, ROM files `$PPRDIR/roms/...`. Stale Vivado
+  outputs (`.cache`, `.gen`, `.hw`, `.ip_user_files`, `.sim`) removed, `.runs` kept.
+- Makefile, `.gitignore`, READMEs, ROM scripts (make_naughty_boy_roms.sh): new paths.
+- Comments: wrapper header `Source:` line dropped (no source top). Port comments
+  start with a capital letter and end with a period. `ROM_INIT` and `init_file`
+  comments of the core patches reworded.
+- Patches: creation patches with the new paths, core patches with changed files
+  rewritten, `make diffs`.
+- Checks: `make check`, `make elab`, `make roms`. Build by the user.
+
+## 3e. Pmod swap: joystick on JXADC, PmodAMP2 on JA (user, 2026-11-15)
+
+User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` section 2).
+
+| Device    | Before                    | After                                         |
+|-----------|---------------------------|-----------------------------------------------|
+| Joystick  | JA 1/2/3/4/7, `JA` in     | JXADC 1/2/3/4/7 (J3/L3/M2/N2/K3), `JXADC` in  |
+| PmodAMP2  | JXADC 1/2/4, `JXADC` out  | JA 1/2/4 (J1/L2/G2), `JA` out                 |
+
+- Wrapper: port directions and widths swapped, joystick synchronizer reads `JXADC`,
+  audio drives `JA(3 downto 0)`, header and comments updated.
+- XDC: JA and JXADC sections rebuilt from the Digilent master, pull-ups on the
+  joystick pins (JXADC).
+- README: hardware line and IO table.
+- Checks: `make check`, `make elab`. Build and hardware test by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -144,3 +177,5 @@ Sound on hardware at about the level of the other machines (user, 2026-11-10).
 | 2026-11-10 | x8 default, sw10 up = x1     | bitstream, timing met        |
 | 2026-11-10 | READMEs                      | basys3 README, root section  |
 | 2026-11-10 | hardware test (popflamen)    | good (user)                  |
+| 2026-11-13 | basys3/ at repo root (3d)    | check, elab, build by user   |
+| 2026-11-15 | Pmod swap (3e)               | check, elab, build by user   |

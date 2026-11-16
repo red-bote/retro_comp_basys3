@@ -1,10 +1,9 @@
 --- /dev/null
-+++ b/rtl/basys3/naughty_boy_basys3.srcs/sources_1/new/naughty_boy_basys3.vhd
++++ b/basys3/naughty_boy_basys3.srcs/sources_1/new/naughty_boy_basys3.vhd
 @@ -0,0 +1,333 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Naughty Boy and Pop Flamer (bootleg conversion)
-+-- Source: none (the MiSTer top Arcade-NaughtyBoy.sv is not used). Core:
-+--   naughty_boy by darfpga (https://github.com/MiSTer-devel/Arcade-NaughtyBoy_MiSTer)
++-- Core: naughty_boy by darfpga (https://github.com/MiSTer-devel/Arcade-NaughtyBoy_MiSTer)
 +---------------------------------------------------------------------------------
 +--
 +-- 11/09/2026: initial Basys 3 release by Red~Bote
@@ -19,8 +18,8 @@
 +--  Connections:
 +--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
 +--   USB keyboard on the USB-HID host connector (MAME default keys)
-+--   Atari-type joystick on Pmod JA, pins 1/2/3/4/7 = right/left/down/up/fire
-+--   PmodAMP2 with speaker on Pmod JXADC, pins 1/2/4
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
 +--  Game set: chosen at build time (make roms SET=naughtyb|popflamen)
 +--  Controls       keyboard       stick          button
 +--   move          arrows         stick
@@ -64,8 +63,8 @@
 +    vsync       : out std_logic;
 +    ps2_clk     : in  std_logic;
 +    ps2_dat     : inout std_logic;
-+    JA          : in  std_logic_vector(4 downto 0);
-+    JXADC       : out std_logic_vector(3 downto 0);
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
 +    led         : out std_logic_vector(15 downto 0)
 +);
 +end naughty_boy_basys3;
@@ -125,11 +124,11 @@
 +---------------------------------------------------------------------------
 +begin
 +
-+    -- btnC reset, held until the MMCM locks
++    -- Reset: btnC, held until the MMCM locks.
 +    reset <= btnC or not pll_lock;
 +
 +---------------------------------------------------------------------------
-+    -- Clock: MMCM 12 MHz (core master clock clock_12) and 24 MHz (scandoubler)
++    -- Clock: MMCM 12 MHz (core master clock clock_12) and 24 MHz (scandoubler).
 +    clk_wiz_0 : entity work.clk_wiz_0
 +    port map (
 +        reset    => mmcm_reset,
@@ -140,11 +139,11 @@
 +    );
 +
 +---------------------------------------------------------------------------
-+    -- inputs (active high): player buttons {left, right, down, up, fire}, as the
++    -- Inputs (active high): player buttons {left, right, down, up, fire}, as the
 +    -- MiSTer top. Player 2 shares the player 1 controls.
 +    p1_btns <= joy_BBBBFRLDU(2) & joy_BBBBFRLDU(3) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(0) & joy_BBBBFRLDU(4);
 +
-+    -- DIP switches, layout of the MiSTer top {cabinet, difficulty, 0, 1, bonus, lives}
++    -- DIP switches, layout of the MiSTer top {cabinet, difficulty, 0, 1, bonus, lives}.
 +    dip_switch <= sw(5) & sw(4) & "01" & sw(3 downto 2) & sw(1 downto 0);
 +
 +    naughty_boy : entity work.naughty_boy
@@ -178,7 +177,7 @@
 +    );
 +
 +------------------------------------------------------------------------------
-+    -- scan doubler at 24 MHz, it samples its input at clk_sys / 4 = 6 MHz, the pixel
++    -- Scan doubler at 24 MHz. It samples its input at clk_sys / 4 = 6 MHz, the pixel
 +    -- rate. Syncs active low (as from the core), black during blanking.
 +
 +    process(clock_12)
@@ -198,7 +197,7 @@
 +        end if;
 +    end process;
 +
-+    -- sw14 up: scanlines, alternate lines at 50 % brightness (31 kHz output only)
++    -- Scanlines with sw14 up: alternate lines at 50 % brightness (31 kHz output only).
 +    scanlines <= "10" when sw(14) = '1' else "00";
 +
 +    dblscan : entity work.scandoubler
@@ -218,9 +217,10 @@
 +    );
 +
 +-------------------------------------------------------------------------
-+    -- vga outputs
++    -- VGA outputs.
 +
-+    -- sw13 down: 31 kHz VGA (scandoubler), up: 15 kHz TV with composite sync on HS
++    -- Video mode. sw13 down: 31 kHz VGA (scandoubler). Up: 15 kHz TV with composite
++    -- sync on HS.
 +    process(clock_24)
 +    begin
 +        if rising_edge(clock_24) then
@@ -241,7 +241,7 @@
 +    end process;
 +
 +------------------------------------------------------------------------------
-+    -- keyboard
++    -- Keyboard.
 +
 +    process(clock_12)
 +    begin
@@ -273,14 +273,14 @@
 +    );
 +
 +------------------------------------------------------------------------------
-+    -- buttons and JA joystick (active low, pins 1/2/3/4/7 = R/L/D/U/fire):
-+    -- 2-FF synchronizers, ORed with the keyboard
++    -- Buttons and JXADC joystick (active low, pins 1/2/3/4/7 = R/L/D/U/fire):
++    -- 2-FF synchronizers, ORed with the keyboard.
 +    process(clock_12)
 +    begin
 +        if rising_edge(clock_12) then
 +            btn_meta   <= btnU & btnD & btnL & btnR;
 +            btn_s      <= btn_meta;
-+            stick_meta <= JA;
++            stick_meta <= JXADC;
 +            stick_s    <= stick_meta;
 +        end if;
 +    end process;
@@ -325,10 +325,10 @@
 +        dac_o   => audio_pwm
 +    );
 +
-+    JXADC(0) <= audio_pwm;
-+    JXADC(1) <= '1';        -- PmodAMP2 GAIN (JXADC2), active low: fixed low gain
-+    JXADC(2) <= '0';
-+    JXADC(3) <= not sw(15); -- PmodAMP2 SHUTD (JXADC4), active low: sw15 up = audio off
++    JA(0) <= audio_pwm;
++    JA(1) <= '1';        -- PmodAMP2 GAIN (JA2), active low: fixed low gain
++    JA(2) <= '0';
++    JA(3) <= not sw(15); -- PmodAMP2 SHUTD (JA4), active low: sw15 up = audio off
 +
 +    led <= (others => '0');
 +

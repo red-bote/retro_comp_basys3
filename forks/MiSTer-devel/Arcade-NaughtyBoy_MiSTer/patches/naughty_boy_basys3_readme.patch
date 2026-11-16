@@ -1,10 +1,10 @@
-# Creates rtl/basys3/README.md: hardware, build, IO, DIP switches, clock, sound, core
+# Creates basys3/README.md: hardware, build, IO, DIP switches, clock, sound, core
 # changes, third-party additions and license of the Basys 3 port.
-diff --git a/rtl/basys3/README.md b/rtl/basys3/README.md
+diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..ff3f194
+index 0000000..a8ed0e5
 --- /dev/null
-+++ b/rtl/basys3/README.md
++++ b/basys3/README.md
 @@ -0,0 +1,96 @@
 +# Naughty Boy - Digilent Basys 3
 +
@@ -16,7 +16,7 @@ index 0000000..ff3f194
 +- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
 +- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
 +- USB keyboard on the Basys 3 USB-HID host port.
-+- Optional: Atari-style joystick on Pmod JA, Digilent PmodAMP2 on Pmod JXADC.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
 +
 +## Build
 +
@@ -26,8 +26,8 @@ index 0000000..ff3f194
 +- Romset `naughtyb.zip`, or `popflamen.zip` for Pop Flamer.
 +
 +```
-+make roms        # unzip ~/roms/naughtyb.zip, write the ROM package to rtl/roms/
-+make bitstream   # Vivado batch build of rtl/basys3/naughty_boy_basys3.xpr
++make roms        # unzip ~/roms/naughtyb.zip, write the ROM package to basys3/roms/
++make bitstream   # Vivado batch build of basys3/naughty_boy_basys3.xpr
 +make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
 +make clean       # remove roms, ROM files and Vivado outputs
 +```
@@ -48,7 +48,7 @@ index 0000000..ff3f194
 +| btnU, btnD      | coin                                           |
 +| btnL / btnR     | start 1 player / 2 players                     |
 +| btnC            | reset                                          |
-+| JA 1/2/3/4/7    | joystick right/left/down/up/fire (active low)  |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)  |
 +| sw0-sw5         | DIP switches (down = default, see below)       |
 +| sw10 up         | audio at the core's level (default: x8)        |
 +| sw11 up         | flip screen                                    |

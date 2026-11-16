@@ -1,6 +1,6 @@
 --- a/rtl/dpram.vhd
-+++ b/rtl/basys3/naughty_boy_basys3.srcs/sources_1/new/dpram_vivado.vhd
-@@ -1,16 +1,22 @@
++++ b/basys3/naughty_boy_basys3.srcs/sources_1/new/dpram_vivado.vhd
+@@ -1,17 +1,22 @@
  LIBRARY ieee;
  USE ieee.std_logic_1164.all;
 +USE ieee.numeric_std.all;
@@ -20,20 +20,21 @@
  	generic (
  		 addr_width_g : integer := 8;
  		 data_width_g : integer := 8;
--		 -- contents of the Basys 3 build (rtl/basys3 copy of this file), unused here
+-		 -- ROM name (rom_file in naughty_boy.vhd), unused here. Read by the Basys 3
+-		 -- copy dpram_vivado.vhd.
  		 init_file : string := ""
 -	); 
 +	);
  	PORT
  	(
  		address_a	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);
-@@ -30,48 +36,48 @@
+@@ -31,48 +36,48 @@
  
  
  ARCHITECTURE SYN OF dpram IS
 +	type ram_t is array(0 to 2**addr_width_g-1) of std_logic_vector(data_width_g-1 downto 0);
 +
-+	-- contents of the ROM init_file, zeros without
++	-- Contents of the ROM init_file, zeros without one.
 +	function ram_init return ram_t is
 +		constant rom : rom_t := rom_data(init_file);
 +		variable r : ram_t := (others => (others => '0'));

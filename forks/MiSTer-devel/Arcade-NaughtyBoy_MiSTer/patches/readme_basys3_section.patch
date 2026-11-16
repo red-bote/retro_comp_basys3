@@ -1,5 +1,5 @@
 # Upstream README.txt: Basys 3 port section (branch Port-to-Basys-3, link to
-# rtl/basys3/README.md, the shared core changes).
+# basys3/README.md, the shared core changes).
 --- a/README.txt
 +++ b/README.txt
 @@ -4,6 +4,12 @@
@@ -7,7 +7,7 @@
  -- darfpga : GitHub, sourceforge
  ---------------------------------------------------------------------------------
 +-- Basys 3 port
-+--   Digilent Basys 3 version on branch Port-to-Basys-3: see rtl/basys3/README.md.
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
 +--   It changes two core files shared with the MiSTer project (rtl/naughty_boy.vhd,
 +--   rtl/dpram.vhd): ROMs built into the bitstream, selected by a new generic
 +--   ROM_INIT. The default false keeps the MiSTer ROM download at start-up.
