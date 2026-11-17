@@ -112,6 +112,16 @@ CX78+ (`retro_comp_basys3/docs/cx78-two-button.md`).
 - DIP switches (user, 2026-11-16: fine): switch up inverts the MRA default bit.
   sw0-sw7 DIP byte 1 (`I_PB` mask), sw8-sw11 DIP byte 2 bits 0-3 (`I_PC` mask).
   Used: sw0, sw1 (lives, Super Cobra continue), sw9, sw10 (coinage), sw11 (cabinet).
+- Audio gain (user, 2026-11-16: volume low on hardware, digital gain chosen over the
+  PmodAMP2 GAIN pin): wrapper generic `AUDIO_SHIFT` (default 1, x2), the core output
+  shifted left before the DAC, saturated at full scale. Comparison builds (user,
+  2026-11-17: x1, x2, x4): `make bitstream AUDIO_SHIFT=<n>` sets the generic through
+  `build.tcl` (second argument, `<name>=<value>` list, fileset generic) and names the
+  bitstream `<PRJ>_<SET>_a<n>.bit`. Refactoring: a build option instead of edited
+  copies, reusable by the other ports. The core level is as on MiSTer
+  (`{audio, 6'd0}`, MiSTer volume control), the sum of two AY chips with headroom.
+- Gain x2 default (user, 2026-11-17, after the hardware comparison of x1, x2, x4: x4
+  first, then x2).
 - Video: upper 6 bits per channel into the scan doubler, upper 4 to the VGA. Core
   syncs active high, inverted for the scan doubler.
 
@@ -153,3 +163,6 @@ CX78+ (`retro_comp_basys3/docs/cx78-two-button.md`).
 | 2026-11-16 | build, hardware (user)       | CX78+ shoot and bomb work    |
 | 2026-11-16 | sw12 CX40 / CX78+ mode       | elab, check passed           |
 | 2026-11-16 | sw12 mode, hardware (user)   | CX40, CX78+ (both modes) work|
+| 2026-11-16 | audio gain x2 (volume low)   | elab, check passed           |
+| 2026-11-17 | AUDIO_SHIFT build option     | x1, x2, x4 built, timing met |
+| 2026-11-17 | gain x2 default (user)       | elab, check passed           |

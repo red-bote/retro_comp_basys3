@@ -4,12 +4,13 @@
 #   copied to basys3/scramble_basys3_<SET>.bit
 # - load: openFPGALoader, builds first when the bitstream is outdated
 # - clean: roms, ROM files, Vivado outputs, bitstreams
+# - AUDIO_SHIFT=<n>: audio gain generic, bitstream basys3/scramble_basys3_<SET>_a<n>.bit
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..92e5e35
+index 0000000..74d92fb
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,79 @@
 +# Basys 3 build, see basys3/README.md.
 +
 +PRJ_DIR   := basys3
@@ -19,7 +20,10 @@ index 0000000..92e5e35
 +WORK      := /tmp/$(PRJ)_bitstream
 +PROMS     := basys3/roms/.done
 +RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
-+BIT       := $(PRJ_DIR)/$(PRJ)_$(SET).bit
++# Audio gain 2**AUDIO_SHIFT (top-level generic). Unset: the default of the top level.
++AUDIO_SHIFT ?=
++GENERICS  := $(if $(AUDIO_SHIFT),AUDIO_SHIFT=$(AUDIO_SHIFT))
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SET)$(if $(AUDIO_SHIFT),_a$(AUDIO_SHIFT)).bit
 +# Set of the current ROM files (make_scramble_roms.sh writes it into .done).
 +ROMS_SET  := $(shell cat $(PROMS) 2>/dev/null)
 +# Bitstream inputs: project, build script, project sources, core sources, ROM files.
@@ -31,7 +35,8 @@ index 0000000..92e5e35
 +define BUILD
 +	mkdir -p $(WORK)
 +	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
-+	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
++	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl \
++	    -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr "$(GENERICS)"
 +	rm -rf $(WORK)
 +	cp $(RUN_BIT) $(BIT)
 +	@echo "Bitstream: $(BIT)"
@@ -53,6 +58,7 @@ index 0000000..92e5e35
 +	@echo "Variables:"
 +	@echo "  SET=<game>     scrambles (default, Stern), scramble (Konami) or scobra"
 +	@echo "                 (Super Cobra)."
++	@echo "  AUDIO_SHIFT=<n> Audio gain 2**n (default 1, x2). Bitstream name gets _a<n>."
 +	@echo "  ROMDIR=<dir>   Directory with the romsets (default ~/roms)."
 +	@echo "  ROMZIP=<zips>  Romset files, comma-separated, in place of ROMDIR."
 +	@echo "  VIVADO=<path>  Vivado binary (default $(VIVADO))."
@@ -74,7 +80,7 @@ index 0000000..92e5e35
 +else
 +# The ROM files are of another set: an existing bitstream of SET is loaded as it is.
 +$(BIT):
-+	$(MAKE) bitstream SET=$(SET)
++	$(MAKE) bitstream SET=$(SET) AUDIO_SHIFT=$(AUDIO_SHIFT)
 +endif
 +
 +load: $(BIT)

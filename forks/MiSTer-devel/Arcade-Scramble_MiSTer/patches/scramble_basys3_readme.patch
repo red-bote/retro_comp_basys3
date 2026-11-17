@@ -1,11 +1,11 @@
-# Creates basys3/README.md: hardware, build, IO, DIP switches, joystick mode, clock, core
-# changes, third-party additions and license of the Basys 3 port.
+# Creates basys3/README.md: hardware, build, IO, DIP switches, joystick mode, clock, audio
+# gain, core changes, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..85663b6
+index 0000000..8f00567
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,123 @@
 +# Scramble - Digilent Basys 3
 +
 +Scramble (1981 Konami) and Super Cobra (1981 Konami), FPGA core by MikeJ, based on the
@@ -37,6 +37,8 @@ index 0000000..85663b6
 +  selects the game. One bitstream holds one game, named after it:
 +  `make bitstream SET=scobra` writes `basys3/scramble_basys3_scobra.bit`, and runs
 +  `make roms` first when the ROM files are of another set.
++- `AUDIO_SHIFT=<n>` sets the audio gain to 2^n (default 1, x2), for example
++  `make bitstream AUDIO_SHIFT=2` writes `basys3/scramble_basys3_scrambles_a2.bit`.
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
 +- `VIVADO=<path>` selects the Vivado binary.
 +
@@ -92,6 +94,11 @@ index 0000000..85663b6
 +
 +The core runs on one 24.576 MHz clock with clock enables (pixel 6.144 MHz, sound CPU
 +1.755 MHz). The MMCM gives 24.574 MHz. The scan doubler runs on the same clock.
++
++## Audio
++
++The core sound output is amplified x2 before the DAC (`AUDIO_SHIFT`, see Build),
++limited to full scale. MiSTer has a volume control for this, the Basys 3 does not.
 +
 +## Core changes for the Basys 3 port
 +
