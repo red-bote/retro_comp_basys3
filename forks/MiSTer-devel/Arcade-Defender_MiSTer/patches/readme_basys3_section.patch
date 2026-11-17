@@ -1,0 +1,25 @@
+# Upstream README.txt: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the shared core changes).
+--- a/README.txt
++++ b/README.txt
+@@ -49,6 +49,20 @@
+ -- Joystick support.
+ -- 
+ -- 
++---------------------------------------------------------------------------------
++
++Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md. Game:
++Defender, with an Atari CX78+ two-button gamepad, a CX40 joystick or a keyboard.
++
++The Basys 3 version changes core files shared with the MiSTer project
++(rtl/defender.vhd, rtl/dpram.vhd, rtl/williams_sound_board.vhd):
++
++- ROMs and CMOS RAM defaults built into the bitstream, selected by a new generic
++  ROM_INIT. The default false keeps the MiSTer ROM download at start-up.
++- Vivado synthesis errors fixed: the entity keyword on instances by entity name.
++
+ ---------------------------------------------------------------------------------
+ 
+                                 *** Attention ***

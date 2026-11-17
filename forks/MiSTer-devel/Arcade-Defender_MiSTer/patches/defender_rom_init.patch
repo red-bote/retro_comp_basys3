@@ -1,0 +1,92 @@
+# ROM and CMOS contents at build time for the Basys 3 (no download there): generic
+# ROM_INIT (default false, MiSTer unchanged), init_file <name> on the ROM and CMOS
+# dpram instances, read by the Basys 3 dpram copy. The ROM instance lines also get the
+# entity keyword (Vivado VRFC 10-2945). dpram.vhd declares init_file, unused.
+--- a/rtl/defender.vhd
++++ b/rtl/defender.vhd
+@@ -122,6 +122,9 @@
+ use ieee.numeric_std.all;
+ 
+ entity defender is
++generic(
++	ROM_INIT       : boolean := false -- Basys 3: ROM and CMOS contents from <name>.mem
++);
+ port(
+ 	clock_6        : in  std_logic;
+ 	reset          : in  std_logic;
+@@ -159,6 +162,15 @@
+ 
+ architecture struct of defender is
+ 
++-- ROM contents file of a ROM instance: "<name>" with ROM_INIT, else none (download).
++function rom_file(rom_init : boolean; name : string) return string is
++begin
++	if rom_init then
++		return name;
++	end if;
++	return "";
++end function;
++
+ 	signal clock_6n   : std_logic;
+ 	signal cpu_a      : std_logic_vector(15 downto 0);
+ 	signal cpu_addr   : std_logic_vector(15 downto 0);
+@@ -540,7 +552,8 @@
+ cmos_cs  <= '1' when (dn_addr(15 downto 8)  = "01110100") or  (dn_nvram='1') else '0';
+ roms_cs  <= '1' when dn_addr(15 downto 12) = "1000"     else '0';
+ 
+-cpu_prog_rom : work.dpram generic map (aWidth => 15, dWidth => 8)
++cpu_prog_rom : entity work.dpram
++generic map (aWidth => 15, dWidth => 8, init_file => rom_file(ROM_INIT, "defender_prog"))
+ port map
+ (
+ 	clk_a  => dn_clk,
+@@ -599,7 +612,7 @@
+ 
+ -- cmos ram 
+ cmos_ram : entity work.dpram
+-generic map( dWidth => 4, aWidth => 8)
++generic map( dWidth => 4, aWidth => 8, init_file => rom_file(ROM_INIT, "defender_cmos"))
+ port map(
+ 	clk_a  => dn_clk,
+ 	we_a   => (dn_wr or dn_nvram_wr) and cmos_cs,
+@@ -615,7 +628,8 @@
+ );
+ 
+ -- cpu to video addr decoder
+-cpu_video_addr_decoder : work.dpram generic map (aWidth => 9, dWidth => 8)
++cpu_video_addr_decoder : entity work.dpram
++generic map (aWidth => 9, dWidth => 8, init_file => rom_file(ROM_INIT, "defender_dec2"))
+ port map
+ (
+ 	clk_a  => dn_clk,
+@@ -629,7 +643,8 @@
+ );
+ 
+ -- video scan addr decoder
+-video_scan_addr_decoder : work.dpram generic map (aWidth => 9, dWidth => 8)
++video_scan_addr_decoder : entity work.dpram
++generic map (aWidth => 9, dWidth => 8, init_file => rom_file(ROM_INIT, "defender_dec3"))
+ port map
+ (
+ 	clk_a  => dn_clk,
+@@ -773,7 +788,7 @@
+ end process;
+ 
+ snd_rom : entity work.dpram
+-generic map( dWidth => 8, aWidth => 12)
++generic map( dWidth => 8, aWidth => 12, init_file => rom_file(ROM_INIT, "defender_snd"))
+ port map(
+ 	clk_a  => clock_6,
+ 	addr_a => snd_addr,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -29,7 +29,8 @@
+ entity dpram is
+ 	generic (
+ 		dWidth : integer := 8;
+-		aWidth : integer := 10
++		aWidth : integer := 10;
++		init_file : string := "" -- Basys 3 build only (contents file), unused here
+ 	);
+ 	port (
+ 		clk_a : in std_logic;

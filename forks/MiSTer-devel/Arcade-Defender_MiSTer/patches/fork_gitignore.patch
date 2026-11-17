@@ -1,0 +1,24 @@
+# Upstream .gitignore: entries for the Basys 3 build (roms, ROM files, Vivado outputs,
+# bitstreams).
+--- a/.gitignore
++++ b/.gitignore
+@@ -37,3 +37,19 @@ c5_pin_model_dump.txt
+ *.xml
+ *_netlist
+ *.cdf
++
++# Basys 3 build: roms, files generated from them, Vivado outputs
++*.zip
++/basys3/tools/unzip/
++/basys3/roms/
++/basys3/*.cache/
++/basys3/*.gen/
++/basys3/*.hw/
++/basys3/*.ip_user_files/
++/basys3/*.runs/
++/basys3/*.sim/
++/basys3/*.bit
++.Xil/
++*.jou
++*.log
++*.str

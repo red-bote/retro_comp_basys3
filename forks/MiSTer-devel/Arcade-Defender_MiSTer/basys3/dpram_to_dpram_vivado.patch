@@ -1,0 +1,86 @@
+--- a/rtl/dpram.vhd
++++ b/basys3/defender_basys3.srcs/sources_1/new/dpram_vivado.vhd
+@@ -19,6 +19,14 @@
+ -- generic ram.
+ --
+ -- -----------------------------------------------------------------------
++--
++-- Copy of rtl/dpram.vhd for the Basys 3 build. The MiSTer build uses the original.
++--
++-- One change: new generic init_file. When set, the RAM is ram_mem.v with initial
++-- contents from <init_file>.mem (written by make roms, $readmemh). This replaces the
++-- MiSTer ROM and CMOS download, which the Basys 3 does not have.
++--
++-- -----------------------------------------------------------------------
+ 
+ library IEEE;
+ use IEEE.STD_LOGIC_1164.ALL;
+@@ -30,7 +38,7 @@
+ 	generic (
+ 		dWidth : integer := 8;
+ 		aWidth : integer := 10;
+-		init_file : string := "" -- Basys 3 build only (contents file), unused here
++		init_file : string := ""
+ 	);
+ 	port (
+ 		clk_a : in std_logic;
+@@ -57,8 +65,51 @@
+ 	ATTRIBUTE ramstyle OF ram : SIGNAL IS "no_rw_check";
+ 	signal addr_a_reg: std_logic_vector((aWidth-1) downto 0);
+ 	signal addr_b_reg: std_logic_vector((aWidth-1) downto 0);
++
++	component ram_mem is
++		generic (
++			AW       : integer;
++			DW       : integer;
++			MEM_FILE : string
++		);
++		port (
++			clk_a  : in  std_logic;
++			we_a   : in  std_logic;
++			addr_a : in  std_logic_vector(AW-1 downto 0);
++			d_a    : in  std_logic_vector(DW-1 downto 0);
++			q_a    : out std_logic_vector(DW-1 downto 0);
++			clk_b  : in  std_logic;
++			we_b   : in  std_logic;
++			addr_b : in  std_logic_vector(AW-1 downto 0);
++			d_b    : in  std_logic_vector(DW-1 downto 0);
++			q_b    : out std_logic_vector(DW-1 downto 0)
++		);
++	end component;
+ begin
+ 
++gen_init : if init_file /= "" generate
++	mem : ram_mem
++		generic map (
++			AW       => aWidth,
++			DW       => dWidth,
++			MEM_FILE => init_file & ".mem"
++		)
++		port map (
++			clk_a  => clk_a,
++			we_a   => we_a,
++			addr_a => addr_a,
++			d_a    => d_a,
++			q_a    => q_a,
++			clk_b  => clk_b,
++			we_b   => we_b,
++			addr_b => addr_b,
++			d_b    => d_b,
++			q_b    => q_b
++		);
++end generate;
++
++gen_ram : if init_file = "" generate
++
+ -- -----------------------------------------------------------------------
+ 	process(clk_a)
+ 	begin
+@@ -84,5 +135,7 @@
+ 		end if;
+ 	end process;
+ 	
++end generate;
++
+ end architecture;
+ 

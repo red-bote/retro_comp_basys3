@@ -1,0 +1,108 @@
+# Creates basys3/tools/make_defender_roms.sh: parts and repeats of the Defender MRA,
+# CMOS defaults from the MRA hex part. Writes one $readmemh file per ROM into
+# basys3/roms/ in the MiSTer download layout.
+diff --git a/basys3/tools/make_defender_roms.sh b/basys3/tools/make_defender_roms.sh
+new file mode 100755
+index 0000000..f4f5197
+--- /dev/null
++++ b/basys3/tools/make_defender_roms.sh
+@@ -0,0 +1,99 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
++#   1. SET=defender (default, the only set so far) selects the game. Unzip ROMZIP
++#      (comma-separated) or the set's zip in ${ROMDIR:-~/roms} into unzip/.
++#   2. Concatenate the ROMs in the layout of the MiSTer download image (index 0), with
++#      the repeats of the MRA in releases/ ("Defender (Red Label).mra"). The CMOS RAM
++#      defaults (bookkeeping, high scores, game adjustments) are the hex part of the
++#      MRA, read from the MRA file.
++#   3. Write one $readmemh file per ROM (<name>.mem, one hex value per line), cut from
++#      the image at the core's download addresses (rtl/defender.vhd), read by the
++#      dpram copy of the Basys 3 project with defender generic ROM_INIT = true. The
++#      CMOS RAM is 4 bits wide: low nibble of each byte.
++#   4. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++UNZIP="$HERE/unzip"
++SET="${SET:-defender}"
++
++# Download image parts as "<file>:<repeat>", "cmos" for the MRA hex part, "zero:<n>"
++# for n zero bytes.
++case "$SET" in
++defender)
++    ZIPS="defender"
++    MRA="$HERE/../../releases/Defender (Red Label).mra"
++    PARTS="defend.1:1 defend.4:1 defend.2:1 defend.3:1 defend.9:1 defend.12:1
++        defend.8:1 defend.11:1 defend.7:1 defend.10:1 defend.6:2 decoder.2:1
++        decoder.3:1 cmos zero:2816 defend.snd:2" ;;
++*)
++    echo "error: SET=$SET, expected defender" >&2
++    exit 1 ;;
++esac
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    romzips=()
++    for z in $ZIPS; do
++        romzips+=("${ROMDIR:-$HOME/roms}/$z.zip")
++    done
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$UNZIP" "$ROM_DIR"
++mkdir -p "$UNZIP" "$ROM_DIR"
++for z in "${romzips[@]}"; do
++    unzip -q -o "$z" -d "$UNZIP"
++done
++cd "$UNZIP"
++
++# CMOS defaults: the MRA part without attributes, hex text to binary.
++awk '/<part>$/ { f = 1; next } f && /<\/part>/ { f = 0 }
++    f { gsub(/[ \t\r]/, ""); printf "%s", $0 }' "$MRA" | xxd -r -p > cmos
++[ "$(stat -c %s cmos)" -eq 256 ] ||
++    { echo "error: CMOS part of $MRA: not 256 bytes" >&2; exit 1; }
++
++# Download image.
++img="$UNZIP/image.bin"
++: > "$img"
++for p in $PARTS; do
++    if [ "${p%:*}" = zero ]; then
++        head -c "${p#*:}" /dev/zero >> "$img"
++    elif [ "$p" = cmos ]; then
++        cat cmos >> "$img"
++    else
++        for _ in $(seq "${p#*:}"); do
++            cat "${p%:*}" >> "$img"
++        done
++    fi
++done
++
++# rom <name> <start> <length> [nibble]: image bytes as $readmemh file <name>.mem,
++# with "nibble" the low 4 bits only.
++rom() {
++    [ "$(stat -c %s "$img")" -ge $(($2 + $3)) ] ||
++        { echo "error: $1: image too short" >&2; exit 1; }
++    dd if="$img" bs=1 skip=$(($2)) count=$(($3)) status=none |
++        od -An -v -tx1 -w1 | tr -d ' ' > "$ROM_DIR/$1.mem"
++    if [ "${4:-}" = nibble ]; then
++        sed -i 's/^.//' "$ROM_DIR/$1.mem"
++    fi
++}
++
++rom defender_prog 0x0000 0x8000
++rom defender_dec2 0x7000 0x0200
++rom defender_dec3 0x7200 0x0200
++rom defender_cmos 0x7400 0x0100 nibble
++rom defender_snd  0x8000 0x1000
++
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files for $SET in $ROM_DIR:"
++ls -1 "$ROM_DIR"

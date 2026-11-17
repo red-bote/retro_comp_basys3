@@ -1,0 +1,138 @@
+# Defender Basys 3 port: porting specification
+
+Status: base port (3a, 3b) built and tested by the user (CX78+, CX40, keyboard).
+Fork on branch `Port-to-Basys-3`.
+Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md`).
+
+## 1. Upstream
+
+| Item       | Value                                                                    |
+|------------|--------------------------------------------------------------------------|
+| Repository | <https://github.com/MiSTer-devel/Arcade-Defender_MiSTer>                 |
+| Commit     | `041e62c7676682452005679470f7d46bd750ab16` (2026-07-15)                  |
+| SRC_DIR    | `rtl`                                                                    |
+| Board      | MiSTer (DE10-Nano, Cyclone V), Quartus project                           |
+| Board top  | none for the Basys 3: `Arcade-Defender.sv` is the MiSTer `emu` top       |
+| Romset     | `defender.zip` (MAME, all MRA CRCs match), local in `~/roms`             |
+
+## 2. Survey (2026-11-16, clone in `MiSTer-devel/`)
+
+- Core by Dar (darfpga, 2017), VHDL. Header: educational use, no redistribution of
+  synthesized files with roms. CPUs by John Kent: `cpu09l_128a.vhd` (6809, main),
+  `cpu68.vhd` (6800, sound, GPL). `pia6821.vhd`, `gen_ram.vhd`, `dpram.vhd` (syntiac,
+  inferable, no initial contents), `CEGen.vhd`.
+- Sets: one core, MRA `mod` byte (`rom index="1"`): Defender 0, Colony 7 1, Mayday 2,
+  Jin 3. This port: Defender. Other sets later, per user.
+- Clocking: the core runs on `clock_6` (6 MHz) on both edges: `rising_edge(clock_6)`,
+  `rising_edge(clock_6n)` with `clock_6n <= not clock_6`, and falling-edge processes
+  in `cpu09`, `cpu68` and `CEGen`. CPU and sound CPU rates are enables of `clock_6`:
+  `cpu_ce` 2 per 6 pixels (6809), `ce_089` = 6 MHz x 89/600 (6808, 0.89 MHz). The ROM
+  download port `dn_clk` is `clk_sys` 24 MHz. The MiSTer video output runs on 48 MHz.
+- Video: 384 pixels x 260 lines at 6 MHz, 15.625 kHz, 60.1 Hz, horizontal game. 3/3/2
+  colour from a 16-entry palette RAM. Syncs active low.
+- Sound: 8-bit unsigned `audio_out` (Williams sound board, 6808 and PIA DAC).
+- ROM loading: at run time through `ioctl` index 0 (`dn_addr`, `dn_wr`, `dn_data`)
+  into writable `dpram` instances:
+
+  | Range     | ROM                                  | Size   | Instance                 |
+  |-----------|--------------------------------------|--------|--------------------------|
+  | 0000-6FFF | main program, 7 pages of 4 KB        | 28 KB  | `cpu_prog_rom` (32 KB)   |
+  | 7000-71FF | `decoder.2` (CPU to video address)   | 512 B  | `cpu_video_addr_decoder` |
+  | 7200-73FF | `decoder.3` (video scan address)     | 512 B  | `video_scan_addr_decoder`|
+  | 7400-74FF | CMOS RAM defaults (MRA hex part)     | 256 x 4| `cmos_ram`               |
+  | 8000-8FFF | `defend.snd` (2 KB, twice)           | 4 KB   | `snd_rom`                |
+
+  The MRA concatenates the parts in this layout. The CMOS defaults (bookkeeping, high
+  scores, game adjustments) are literal hex in the MRA, not in the romset.
+- RAMs: video/work RAM 3 x 16 KB (`gen_ram`), palette 16 B, CMOS 256 x 4, sound 128 B.
+- Block RAM estimate (RAMB36): program ROM 8, video RAM 12, decoders, CMOS and sound
+  ROM about 3, scan doubler 1: about 24 of 50.
+- Inputs: `input0` (coin, high score reset, advance, auto up), `input1` and `input2`,
+  active high, ORed with the DIP bytes `sw[0..2]` (Defender MRA: no DIPs). Defender
+  `input1`, bits 7 to 0 (MAME `IN1`): down, reverse, start 1, start 2, hyperspace,
+  smart bomb, thrust, fire. `input2` bit 0: up.
+- Control modes of the MiSTer top (`status[7:6]`):
+  - Mode 1: reverse = left or right, thrust = button B.
+  - Mode 2: direction-relative. `defender_state` (core output, CPU write of FD to
+    A0BB, the ship facing) selects: joystick toward the facing direction = thrust,
+    away = reverse.
+  - Cabinet: thrust and reverse on buttons.
+- Not ported: `nvram.v` (hiscore, MRA `nvram` 256 B), `pause.v`, the other sets.
+
+## 3. Plan (user, 2026-11-16)
+
+### 3a. Base port
+
+- Fork: branch `Port-to-Basys-3` (user). Metadata here, layout as the other
+  MiSTer-devel ports: `B3_DIR=basys3`, project `basys3/defender_basys3.xpr`,
+  `basys3/tools/`, `basys3/roms/`, `machine.conf`, archive in `dloads/`.
+- Clock (user, 2026-11-16: two MMCM outputs): one MMCM, VCO 600 MHz (M 6, D 1),
+  outputs 6.000 MHz (O 100) for the core and 24.000 MHz (O 25) for the scan doubler,
+  exact 1:4, phase aligned. Exception to the one-clock rule: the core uses both edges
+  of `clock_6` and stays unchanged (refactor to 24 MHz enables rejected: falling-edge
+  logic in both CPUs, the PIAs and the video). The 24 MHz domain samples the core
+  video with a 6 MHz enable. Related clocks, timed by Vivado, no `set_clock_groups`.
+- ROMs at build time (`defender_rom_init.patch`): `defender` generic `ROM_INIT`,
+  `init_file` on the ROM and CMOS `dpram` instances (`rom_file` function in the
+  architecture, as Scramble's `scramble_pack.rom_file`). `dpram.vhd` declares
+  `init_file` (unused). The derived Vivado copy `dpram_vivado.vhd` (`DERIVED`) maps an
+  instance with `init_file` to `ram_mem.v` (`NEW_SRCS`): true dual-port RAM with write
+  ports and `$readmemh` contents. The CMOS RAM needs both (defaults and CPU writes), so
+  one module serves ROMs (writes tied low) and the CMOS RAM. Scramble's `rom_mem.v`
+  (read only) does not fit. CMOS changes are lost at power-off
+  (`docs/hiscore-flash.md`).
+- `basys3/tools/make_defender_roms.sh`: parts by name in the MRA order with repeats,
+  the CMOS hex part read from the MRA file (`xxd -r -p`), cut into the ranges of
+  section 2: `defender_prog` (32 KB as the download), `_dec2`, `_dec3`, `_cmos` (low
+  nibble), `_snd`. `.done` with the set name. Makefile `SET` kept for later sets.
+- Wrapper `defender_basys3.vhd`: PS/2 keyboard, buttons (coin, start), scan doubler
+  (31.25 kHz VGA, sw13 15 kHz), scanlines (sw14), delta-sigma DAC (8-bit) to the
+  PmodAMP2 on JA, sw15 audio off. Pmod layout as the MiSTer-devel ports: joystick on
+  JXADC, amp on JA.
+- Vivado errors: instances by entity name without `entity` (VRFC 10-2945). The three
+  `work.dpram` lines get the keyword in `defender_rom_init.patch` (same lines),
+  `work.CEGen` in `williams_entity_keyword.patch`. Synthesis-only errors (as the
+  Scramble T80) show at the first build.
+- Audio (user, 2026-11-17): level as the core gives it, a bit loud, left as is. No
+  `AUDIO_SHIFT` gain option as Scramble (user).
+- Wrapper inputs: registered on `clock_6` as the MiSTer top (`in0` to `in2`), from the
+  24 MHz synchronizers and keyboard (related clocks). `input0`: coin only (high score
+  reset, advance, auto up not mapped). Core syncs active low, to the scan doubler as
+  they are. 3/3/2 colour repeated to 6 bits.
+
+### 3b. CX78+ controls (user, 2026-11-16)
+
+| Joystick / button   | Function                                                |
+|---------------------|---------------------------------------------------------|
+| right, left         | toward the ship facing: thrust, away from it: reverse   |
+| up, down            | up, down (not while button B is held)                   |
+| up + button B       | hyperspace                                              |
+| down + button B     | smart bomb                                              |
+| button A            | fire                                                    |
+
+- Thrust and reverse direction-relative (user, 2026-11-16), as MiSTer Mode 2, from
+  the core output `defender_state` (ship facing). Requested as right = thrust, left =
+  reverse, changed by the user to the relative mapping.
+- Button B with up or down: hyperspace or smart bomb, vertical movement suppressed
+  while B is held (user). Button B alone: no function.
+- Joystick direction and button combinations: approved by the user for this machine
+  (`.agent/rules/30-hdl-conventions.md`).
+- Button A: left button (DB9 9), button B: right button (DB9 5), as Scramble.
+- sw12 joystick mode as Scramble (user): down (default) CX40, fire = fire. Up CX78+,
+  pin 7 driven high, two buttons.
+- Keyboard: arrows, Left Ctrl fire, X as button B (hyperspace / smart bomb with up /
+  down), keys as the joystick.
+
+## 4. Open items
+
+- User: commit the fork (`Port-to-Basys-3`) and this metadata.
+- Other sets (Colony 7, Mayday, Jin): later, per user.
+
+## 5. Status
+
+| Date       | Step                         | Result                       |
+|------------|------------------------------|------------------------------|
+| 2026-11-16 | survey of the clone, plan    | spec draft                   |
+| 2026-11-16 | plan (user)                  | clock, controls, sw12 chosen |
+| 2026-11-16 | base port (3a, 3b)           | elab, check passed           |
+| 2026-11-17 | build, hardware (user)       | controls, sw12, sound work   |

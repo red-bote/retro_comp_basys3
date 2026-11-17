@@ -1,6 +1,6 @@
 # Atari CX78+ two-button input (spec)
 
-Status: draft (user, 2026-11-16). Adapter change (220 Ω) by the user, no HDL yet.
+Status: in use (user, 2026-11-16). First port: Scramble, CX40 and CX78+ tested.
 
 ## 1. Scope
 
@@ -72,5 +72,8 @@ FPGA pins per header layout:
 - `MiSTer-devel/Arcade-Scramble_MiSTer` (MikeJ, Sorgelig): Scramble, Super Cobra
   (shoot, bomb), and about 20 sets on the same hardware (Frogger, Amidar, ...).
   First port (2026-11-16): `forks/MiSTer-devel/Arcade-Scramble_MiSTer/PORTING_SPEC.md`.
+- `MiSTer-devel/Arcade-Defender_MiSTer` (Dar): Defender, button A fire, button B with
+  up or down for hyperspace or smart bomb. Second port (2026-11-16):
+  `forks/MiSTer-devel/Arcade-Defender_MiSTer/PORTING_SPEC.md`.
 - `MiSTer-devel/Arcade-TimePilot84_MiSTer`, `MiSTer-devel/Arcade-SEGASYS1_MiSTer`
   (larger).

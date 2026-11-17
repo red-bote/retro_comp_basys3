@@ -1,0 +1,114 @@
+# Creates basys3/README.md: hardware, build, IO, joystick mode, clock, core changes,
+# third-party additions and license of the Basys 3 port.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..0233f3e
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,106 @@
++# Defender - Digilent Basys 3
++
++Defender (1980 Williams), FPGA core by Dar, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Defender_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari CX78+ gamepad (7800 two-button mode) or CX40 joystick on Pmod JXADC,
++  Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, unzip, xxd, openFPGALoader.
++- Romset `defender.zip`.
++
++```
++make roms           # unzip ~/roms/defender.zip, write ROM files
++make bitstream      # Vivado batch build, basys3/defender_basys3_defender.bit
++make load           # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean          # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++- `SET=defender` (default) selects the game, the only set so far.
++- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                                  |
++|-----------------|-----------------------------------------------------------|
++| Right / Left    | toward the ship facing: thrust, away from it: reverse     |
++| Up / Down       | move up / down                                            |
++| X + Up          | hyperspace                                                |
++| X + Down        | smart bomb                                                |
++| Left Ctrl       | fire                                                      |
++| 1 / 2           | start 1 player / 2 players                                |
++| 5               | coin                                                      |
++| btnU, btnD      | coin                                                      |
++| btnL / btnR     | start 1 player / 2 players                                |
++| btnC            | reset                                                     |
++| JXADC 1/2/3/4   | gamepad right/left/down/up (active low), as the arrows    |
++| JXADC 7         | sw12 down: CX40 fire, button A                            |
++| JXADC 9         | sw12 up: CX78+ left button, button A: fire                |
++| JXADC 8         | sw12 up: CX78+ right button, button B: as X               |
++| sw12 down       | CX40 joystick                                             |
++| sw12 up         | CX78+ gamepad, two buttons                                |
++| sw13 down       | 31 kHz VGA                                                |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)              |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz                |
++| sw15 up         | audio off (PmodAMP2 shutdown)                             |
++
++Thrust and reverse follow the ship: the core reports the ship facing, as the MiSTer
++control Mode 2. Pushing the opposite way reverses the ship, then thrusts. While
++button B (or X) is held, up and down give hyperspace and smart bomb, the ship does not
++move vertically.
++
++Joystick mode (sw12):
++
++- Down (default), CX40: JXADC pin 7 is an input with pull-up. The fire button is
++  button A. A CX78+ in its 2600 mode works the same way.
++- Up, CX78+: JXADC pin 7 is driven high, the supply of the CX78+ buttons in 7800 mode.
++  Pins 8 and 9 read the buttons (active high, pull-downs). A CX40 fire button does not
++  register in this mode.
++
++led1 and led0 show buttons A and B from the joystick. Adapter:
++`retro_comp_basys3/docs/cx78-two-button.md`.
++
++Game settings, bookkeeping and high scores are in the CMOS RAM. It starts with the
++defaults of the MiSTer MRA at each power-up, changes are not saved.
++
++## Clock
++
++The core runs on a 6 MHz clock (both edges, pixel 6 MHz, main CPU and sound CPU as
++clock enables). The scan doubler, keyboard, inputs and audio DAC run on 24 MHz. Both
++come from one MMCM (VCO 600 MHz) in an exact 1:4 ratio.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs and the CMOS defaults into
++  the core at start-up. The Basys 3 has no such download, so they are built into the
++  bitstream from the files that `make roms` writes. A new generic `ROM_INIT` selects
++  this: true on the Basys 3, default false on MiSTer (`defender.vhd`, `dpram.vhd`).
++- Vivado synthesis errors, accepted by Quartus: the `entity` keyword added to the
++  instances by entity name (`defender.vhd`, `williams_sound_board.vhd`).
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, unmodified, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, ROM and CMOS contents from the ROM files
++  through `ram_mem.v`.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) Dar, John Kent and others, terms as stated in their
++  headers. Other code keeps the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

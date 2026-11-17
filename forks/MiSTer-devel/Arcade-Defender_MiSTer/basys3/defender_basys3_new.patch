@@ -1,0 +1,375 @@
+--- /dev/null
++++ b/basys3/defender_basys3.srcs/sources_1/new/defender_basys3.vhd
+@@ -0,0 +1,372 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Defender
++-- Core: defender by Dar (https://github.com/MiSTer-devel/Arcade-Defender_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/16/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): (c) Dar and others, terms as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4 = right/left/down/up.
++--    sw12 down: CX40 joystick, fire on pin 7 = button A.
++--    sw12 up: Atari CX78+ gamepad (7800 two-button mode), pin 7 driven high, pin 9 =
++--    left button (A), pin 8 = right button (B)
++--    (retro_comp_basys3/docs/cx78-two-button.md).
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       gamepad              button
++--   thrust        Right/Left     toward ship facing
++--   reverse       Right/Left     away from facing
++--   up, down      Up, Down       up, down (B released)
++--   hyperspace    Up + X         up + B
++--   smart bomb    Down + X       down + B
++--   fire          Left Ctrl      A
++--   coin          5                                   btnU, btnD
++--   start1/2      1, 2                                btnL, btnR
++--   reset                                             btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines
++--   sw13      15 kHz RGB
++--   sw12      joystick mode, down = CX40, up = CX78+ two buttons
++--  Clock: 1 MMCM, 6 MHz (core, both edges) and 24 MHz (scandoubler), exact 1:4
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++---------------------------------------------------------------------------------
++entity defender_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : inout std_logic_vector(6 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end defender_basys3;
++------------------------------------------------------------------------------
++architecture struct of defender_basys3 is
++
++    signal clock_24        : std_logic;
++    signal clock_6         : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal input0          : std_logic_vector(7 downto 0);
++    signal input1          : std_logic_vector(7 downto 0);
++    signal input2          : std_logic_vector(7 downto 0);
++    signal def_state       : std_logic;
++    signal m_up            : std_logic;
++    signal m_down          : std_logic;
++    signal m_left          : std_logic;
++    signal m_right         : std_logic;
++    signal m_fire_a        : std_logic;
++    signal m_fire_b        : std_logic;
++    signal m_coin          : std_logic;
++    signal m_start1        : std_logic;
++    signal m_start2        : std_logic;
++    signal m_thrust        : std_logic;
++    signal m_reverse       : std_logic;
++    signal m_move_up       : std_logic;
++    signal m_move_down     : std_logic;
++    signal m_hyperspace    : std_logic;
++    signal m_smart_bomb    : std_logic;
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal sd_r            : std_logic_vector(5 downto 0);
++    signal sd_g            : std_logic_vector(5 downto 0);
++    signal sd_b            : std_logic_vector(5 downto 0);
++    signal sd_hs_n         : std_logic;
++    signal sd_vs_n         : std_logic;
++    signal video_r_x2      : std_logic_vector(5 downto 0);
++    signal video_g_x2      : std_logic_vector(5 downto 0);
++    signal video_b_x2      : std_logic_vector(5 downto 0);
++    signal hsync_x2        : std_logic;
++    signal vsync_x2        : std_logic;
++    signal scanlines       : std_logic_vector(1 downto 0);
++    --
++    signal audio           : std_logic_vector(7 downto 0);
++    signal audio_pwm       : std_logic;
++    --
++    signal kbd_intr        : std_logic;
++    signal kbd_scancode    : std_logic_vector(7 downto 0);
++    signal kbd_joy         : std_logic_vector(9 downto 0);
++    signal kbd_fn_pulse    : std_logic_vector(7 downto 0);
++    signal kbd_fn_toggle   : std_logic_vector(7 downto 0);
++    signal ps2_clk_meta    : std_logic;
++    signal ps2_clk_s       : std_logic;
++    signal ps2_dat_meta    : std_logic;
++    signal ps2_dat_s       : std_logic;
++    signal btn_meta        : std_logic_vector(3 downto 0);
++    signal btn_s           : std_logic_vector(3 downto 0);
++    signal stick_meta      : std_logic_vector(3 downto 0);
++    signal stick_s         : std_logic_vector(3 downto 0);
++    signal pad_meta        : std_logic_vector(2 downto 0);
++    signal pad_s           : std_logic_vector(2 downto 0);
++    signal pad_a           : std_logic;
++    signal pad_b           : std_logic;
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of btn_meta, btn_s, stick_meta, stick_s : signal is "TRUE";
++    attribute ASYNC_REG of pad_meta, pad_s : signal is "TRUE";
++    attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s : signal is "TRUE";
++    attribute ASYNC_REG of ps2_dat_meta, ps2_dat_s : signal is "TRUE";
++
++---------------------------------------------------------------------------
++begin
++
++    -- Reset: btnC, held until the MMCM locks.
++    reset <= btnC or not pll_lock;
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM, VCO 600 MHz. 24 MHz (scandoubler, keyboard, inputs, DAC) and
++    -- 6 MHz (core clock_6, the MiSTer clk_6), exact 1:4, phase aligned.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_24,
++        clk_out2 => clock_6,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- Inputs (active high). Defender mapping of the MiSTer top, control Mode 2:
++    -- thrust and reverse from right and left relative to the ship facing
++    -- (def_state = '1': facing left). Button B with up or down: hyperspace or smart
++    -- bomb, no vertical movement while B is held.
++    m_thrust     <= m_left when def_state = '1' else m_right;
++    m_reverse    <= m_right when def_state = '1' else m_left;
++    m_move_up    <= m_up and not m_fire_b;
++    m_move_down  <= m_down and not m_fire_b;
++    m_hyperspace <= m_up and m_fire_b;
++    m_smart_bomb <= m_down and m_fire_b;
++
++    -- Registered in the core clock domain, as the MiSTer top (in0 to in2).
++    process(clock_6)
++    begin
++        if rising_edge(clock_6) then
++            input0 <= "000" & m_coin & "0000";
++            input1 <= m_move_down & m_reverse & m_start1 & m_start2 & m_hyperspace &
++                      m_smart_bomb & m_thrust & m_fire_a;
++            input2 <= "0000000" & m_move_up;
++        end if;
++    end process;
++
++    defender : entity work.defender
++    generic map (
++        ROM_INIT => true
++    )
++    port map (
++        clock_6        => clock_6,
++        reset          => reset,
++        pause          => '0',
++        extvbl         => '0',
++        defender_state => def_state,
++        dn_clk         => clock_6,
++        dn_addr        => (others => '0'),
++        dn_data        => (others => '0'),
++        dn_wr          => '0',
++        dn_din         => open,
++        dn_nvram       => '0',
++        dn_nvram_wr    => '0',
++        video_r        => video_r,
++        video_g        => video_g,
++        video_b        => video_b,
++        video_csync    => open,
++        video_hblank   => video_hblank,
++        video_vblank   => video_vblank,
++        video_hs       => video_hs,
++        video_vs       => video_vs,
++        audio_out      => audio,
++        mayday         => '0',
++        input0         => input0,
++        input1         => input1,
++        input2         => input2,
++        flip           => '0'
++    );
++
++------------------------------------------------------------------------------
++    -- Scan doubler at 24 MHz. It samples its input at 24 / 4 = 6 MHz, the pixel rate.
++    -- Core syncs active low. 3/3/2 colour expanded to 6 bits. Black during blanking.
++
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            if video_hblank = '1' or video_vblank = '1' then
++                sd_r <= (others => '0');
++                sd_g <= (others => '0');
++                sd_b <= (others => '0');
++            else
++                sd_r <= video_r & video_r;
++                sd_g <= video_g & video_g;
++                sd_b <= video_b & video_b & video_b;
++            end if;
++            sd_hs_n <= video_hs;
++            sd_vs_n <= video_vs;
++        end if;
++    end process;
++
++    -- Scanlines with sw14 up: alternate lines at 50 % brightness (31 kHz output only).
++    scanlines <= "10" when sw(14) = '1' else "00";
++
++    dblscan : entity work.scandoubler
++    port map (
++        clk_sys   => clock_24,
++        scanlines => scanlines,
++        r_in      => sd_r,
++        g_in      => sd_g,
++        b_in      => sd_b,
++        hs_in     => sd_hs_n,
++        vs_in     => sd_vs_n,
++        r_out     => video_r_x2,
++        g_out     => video_g_x2,
++        b_out     => video_b_x2,
++        hs_out    => hsync_x2,
++        vs_out    => vsync_x2
++    );
++
++-------------------------------------------------------------------------
++    -- VGA outputs.
++
++    -- Video mode. sw13 down: 31 kHz VGA (scandoubler). Up: 15 kHz TV with composite
++    -- sync on HS.
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            if sw(13) = '0' then
++                vga_r <= video_r_x2(5 downto 2);
++                vga_g <= video_g_x2(5 downto 2);
++                vga_b <= video_b_x2(5 downto 2);
++                hsync <= hsync_x2;
++                vsync <= vsync_x2;
++            else
++                vga_r <= sd_r(5 downto 2);
++                vga_g <= sd_g(5 downto 2);
++                vga_b <= sd_b(5 downto 2);
++                hsync <= sd_hs_n and sd_vs_n; -- composite sync, active low
++                vsync <= '1';
++            end if;
++        end if;
++    end process;
++
++------------------------------------------------------------------------------
++    -- Keyboard.
++
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            ps2_clk_meta <= ps2_clk;
++            ps2_clk_s    <= ps2_clk_meta;
++            ps2_dat_meta <= ps2_dat;
++            ps2_dat_s    <= ps2_dat_meta;
++        end if;
++    end process;
++
++    keyboard : entity work.io_ps2_keyboard
++    port map (
++        clk       => clock_24,
++        kbd_clk   => ps2_clk_s,
++        kbd_dat   => ps2_dat_s,
++        interrupt => kbd_intr,
++        scancode  => kbd_scancode
++    );
++
++    joystick : entity work.kbd_joystick
++    port map (
++        clk           => clock_24,
++        kbdint        => kbd_intr,
++        kbdscancode   => kbd_scancode,
++        joy_BBBBFRLDU => kbd_joy,
++        fn_pulse      => kbd_fn_pulse,
++        fn_toggle     => kbd_fn_toggle
++    );
++
++------------------------------------------------------------------------------
++    -- JXADC gamepad. Pins 1/2/3/4 (JXADC 0-3) = R/L/D/U, active low, pull-ups. Pin 7
++    -- (JXADC 4): sw12 down (CX40) fire input, active low, pull-up. sw12 up (CX78+)
++    -- driven high, the button supply (7800 mode). Pins 8 and 9 (JXADC 5, 6) = right
++    -- and left button, active high, pull-downs, read with sw12 up.
++    JXADC(3 downto 0) <= (others => 'Z');
++    JXADC(4)          <= '1' when sw(12) = '1' else 'Z';
++    JXADC(6 downto 5) <= (others => 'Z');
++
++    -- Buttons and gamepad: 2-FF synchronizers, ORed with the keyboard.
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            btn_meta   <= btnU & btnD & btnL & btnR;
++            btn_s      <= btn_meta;
++            stick_meta <= JXADC(3 downto 0);
++            stick_s    <= stick_meta;
++            pad_meta   <= JXADC(6 downto 4);
++            pad_s      <= pad_meta;
++        end if;
++    end process;
++
++    m_up     <= kbd_joy(0) or not stick_s(3);
++    m_down   <= kbd_joy(1) or not stick_s(2);
++    m_left   <= kbd_joy(2) or not stick_s(1);
++    m_right  <= kbd_joy(3) or not stick_s(0);
++    -- Pad buttons: sw12 up CX78+ left (pin 9) = A, right (pin 8) = B. sw12 down CX40
++    -- fire (pin 7) = A.
++    pad_a    <= pad_s(2) when sw(12) = '1' else not pad_s(0);
++    pad_b    <= pad_s(1) when sw(12) = '1' else '0';
++
++    m_fire_a <= kbd_joy(4) or pad_a; -- Left Ctrl
++    m_fire_b <= kbd_joy(8) or pad_b; -- X
++    m_start1 <= kbd_joy(5) or btn_s(1); -- btnL
++    m_start2 <= kbd_joy(6) or btn_s(0); -- btnR
++    m_coin   <= kbd_joy(7) or btn_s(3) or btn_s(2); -- btnU, btnD
++
++    -- Pad button A on led1, B on led0, for the adapter check.
++    led <= "00000000000000" & pad_a & pad_b;
++
++------------------------------------------------------------------------------
++    -- Audio: 8-bit unsigned, 1-bit delta-sigma DAC to the PmodAMP2.
++
++    u_dac : entity work.dac
++    generic map (
++        msbi_g => 7
++    )
++    port map (
++        clk_i   => clock_24,
++        res_n_i => '1',
++        dac_i   => audio,
++        dac_o   => audio_pwm
++    );
++
++    JA(0) <= audio_pwm;
++    JA(1) <= '1';        -- PmodAMP2 GAIN (JA2), active low: fixed low gain
++    JA(2) <= '0';
++    JA(3) <= not sw(15); -- PmodAMP2 SHUTD (JA4), active low: sw15 up = audio off
++
++------------------------------------------------------------------------
++end struct;

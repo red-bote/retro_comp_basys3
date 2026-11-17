@@ -1,0 +1,55 @@
+--- /dev/null
++++ b/basys3/defender_basys3.srcs/sources_1/new/ram_mem.v
+@@ -0,0 +1,52 @@
++//-------------------------------------------------------------------------------
++// Dual-port RAM with initial contents from a $readmemh file, for Basys 3 builds
++//-------------------------------------------------------------------------------
++//
++// 11/16/2026: initial Basys 3 release by Red~Bote
++//
++//-------------------------------------------------------------------------------
++// License: MIT (see LICENSE)
++//-------------------------------------------------------------------------------
++//
++// Vivado reads MEM_FILE at synthesis and maps the RAM to block RAM. Ports as
++// rtl/dpram.vhd: write per port, write-first read data. A ROM is an instance with
++// both write enables low.
++//
++//-------------------------------------------------------------------------------
++
++module ram_mem #(
++    parameter AW = 10,
++    parameter DW = 8,
++    parameter MEM_FILE = "none"
++) (
++    input               clk_a,
++    input               we_a,
++    input      [AW-1:0] addr_a,
++    input      [DW-1:0] d_a,
++    output reg [DW-1:0] q_a,
++    input               clk_b,
++    input               we_b,
++    input      [AW-1:0] addr_b,
++    input      [DW-1:0] d_b,
++    output reg [DW-1:0] q_b
++);
++
++reg [DW-1:0] mem [0:(1 << AW) - 1];
++
++initial $readmemh(MEM_FILE, mem);
++
++always @(posedge clk_a)
++    if (we_a) begin
++        mem[addr_a] <= d_a;
++        q_a <= d_a;
++    end else
++        q_a <= mem[addr_a];
++
++always @(posedge clk_b)
++    if (we_b) begin
++        mem[addr_b] <= d_b;
++        q_b <= d_b;
++    end else
++        q_b <= mem[addr_b];
++
++endmodule

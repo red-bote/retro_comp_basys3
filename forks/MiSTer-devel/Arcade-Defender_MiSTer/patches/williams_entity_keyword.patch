@@ -1,0 +1,12 @@
+# Vivado: the CEGen instance by entity name without the entity keyword (VRFC 10-2945).
+--- a/rtl/williams_sound_board.vhd
++++ b/rtl/williams_sound_board.vhd
+@@ -80,7 +80,7 @@
+ 
+ begin
+ 
+-clk089 : work.CEGen
++clk089 : entity work.CEGen
+ port map
+ (
+ 	CLK     => clock,
