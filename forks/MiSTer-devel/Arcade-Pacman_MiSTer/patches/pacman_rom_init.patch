@@ -1,0 +1,198 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on PACMAN, rom_descrambler, PACMAN_VIDEO and PACMAN_AUDIO, and the ROM
+# contents names (rom_file) as dpram generic init_file. dpram.vhd declares init_file
+# (unused, read by the Basys 3 copy dpram_vivado.vhd). The six ROM instances also get the
+# entity keyword here (pacman_entity_keyword.patch covers the other instances).
+--- a/rtl/pacman.vhd
++++ b/rtl/pacman.vhd
+@@ -53,6 +53,11 @@
+ library UNISIM;
+ 
+ entity PACMAN is
++generic (
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++);
+ port
+ (
+ 	O_VIDEO_R  : out std_logic_vector(2 downto 0);
+@@ -806,6 +811,7 @@
+ end process;
+ 
+ u_program_rom: entity work.rom_descrambler
++generic map (ROM_INIT => ROM_INIT)
+ port map(
+ 	CLK      => clk,
+ 	MRTNT    => mod_mrtnt,
+@@ -827,6 +833,7 @@
+ -- video subsystem
+ --
+ u_video : entity work.PACMAN_VIDEO
++generic map (ROM_INIT => ROM_INIT)
+ port map (
+ 	I_HCNT    => hcnt,
+ 	I_VCNT    => vcnt,
+@@ -872,6 +879,7 @@
+ -- audio subsystem
+ --
+ u_audio : entity work.PACMAN_AUDIO
++generic map (ROM_INIT => ROM_INIT)
+ port map (
+ 	I_HCNT        => hcnt,
+ 	--
+--- a/rtl/pacman_rom_descrambler.vhd
++++ b/rtl/pacman_rom_descrambler.vhd
+@@ -228,6 +228,11 @@
+ 	use ieee.numeric_std.all;
+ 
+ entity rom_descrambler is
++	generic (
++		-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++		-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++		ROM_INIT : boolean := false
++	);
+ 	port (
+ 		CLK      : in  std_logic;
+ 		
+@@ -251,6 +256,14 @@
+ end rom_descrambler;
+ 
+ architecture rtl of rom_descrambler is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
++
+ 	signal overlay_on   : std_logic := '0';
+ 	signal rom_patched  : std_logic_vector(15 downto 0);
+ 	signal rom_addr     : std_logic_vector(15 downto 0);
+@@ -281,7 +294,7 @@
+ 	rom0_cs <= '1' when dn_addr(15 downto 14) = "00" else '0';
+ 	rom1_cs <= '1' when dn_addr(15 downto 14) = "01" else '0';
+ 
+-	u_program_rom0 : work.dpram generic map (14,8)
++	u_program_rom0 : entity work.dpram generic map (14,8, rom_file("pacman_prog0"))
+ 	port map
+ 	(
+ 		clock_a   => clk,
+@@ -294,7 +307,7 @@
+ 		q_b       => rom_lo
+    );
+ 
+-	u_program_rom1 : work.dpram generic map (14,8)
++	u_program_rom1 : entity work.dpram generic map (14,8, rom_file("pacman_prog1"))
+ 	port map
+ 	(
+ 		clock_a   => clk,
+--- a/rtl/pacman_video.vhd
++++ b/rtl/pacman_video.vhd
+@@ -50,6 +50,11 @@
+ library UNISIM;
+ 
+ entity PACMAN_VIDEO is
++generic (
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++);
+ port (
+ 	I_HCNT            : in    std_logic_vector(8 downto 0);
+ 	I_VCNT            : in    std_logic_vector(8 downto 0);
+@@ -89,6 +94,14 @@
+ end;
+ 
+ architecture RTL of PACMAN_VIDEO is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
++
+ 
+ 	signal sprite_xy_ram_temp : std_logic_vector(7 downto 0);
+ 	signal dr                 : std_logic_vector(7 downto 0);
+@@ -297,7 +310,7 @@
+ 	char_rom_5ef_dout <= char_rom_5ef_buf(7) & char_rom_5ef_buf(4) & char_rom_5ef_buf(5) & char_rom_5ef_buf(6) & char_rom_5ef_buf(3 downto 0) when MRTNT = '1' else char_rom_5ef_buf;
+ 
+ 	-- char roms
+-	char_rom_5ef : work.dpram generic map (14,8)
++	char_rom_5ef : entity work.dpram generic map (14,8, rom_file("pacman_gfx"))
+ 	port map
+ 	(
+ 		clock_a   => clk,
+@@ -368,7 +381,7 @@
+ 	jr_clut_cs <= '1' when mod_jr='1' and dn_addr(15 downto 8) = x"E2" else '0';
+ 	clut_a7    <= jr_colortabbank when mod_jr='1' else '0';
+ 
+-	col_rom_4a : work.dpram generic map (8,8)
++	col_rom_4a : entity work.dpram generic map (8,8, rom_file("pacman_clut"))
+ 	port map
+ 	(
+ 		clock_a   => CLK,
+@@ -468,7 +481,7 @@
+ 	rom7_cs <= '1' when dn_addr(9 downto 4) = "110000" else '0';
+ 
+ 	-- Pac-Man base palette (widened to 32 so Jr's 5-bit final_col fits; Pac-Man loads 16, never addresses >15).
+-	col_rom_7f : work.dpram generic map (5,8)
++	col_rom_7f : entity work.dpram generic map (5,8, rom_file("pacman_pal"))
+ 	port map
+ 	(
+ 		clock_a   => CLK,
+--- a/rtl/pacman_audio.vhd
++++ b/rtl/pacman_audio.vhd
+@@ -50,6 +50,11 @@
+ library UNISIM;
+ 
+ entity PACMAN_AUDIO is
++  generic (
++    -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++    -- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++    ROM_INIT : boolean := false
++  );
+   port (
+     I_HCNT            : in    std_logic_vector(8 downto 0);
+     --
+@@ -72,6 +77,14 @@
+ end;
+ 
+ architecture RTL of PACMAN_AUDIO is
++  -- Contents name of a ROM instance, passed as dpram generic init_file.
++  -- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++  -- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++  function rom_file(name : string) return string is
++  begin
++    if ROM_INIT then return name; else return ""; end if;
++  end function;
++
+ 
+   signal addr          : std_logic_vector(3 downto 0);
+   signal data          : std_logic_vector(3 downto 0);
+@@ -201,7 +214,7 @@
+   -- Without this the WSG took Jr SPRITE gfx (dn C000-DFFF) as "waveforms" => tinny / dead voices.
+   jr_wave_cs <= '1' when mod_jr = '1' and dn_addr(15 downto 8) = x"E3" else '0';
+ 
+-  audio_rom_1m : work.dpram generic map (8,8)
++  audio_rom_1m : entity work.dpram generic map (8,8, rom_file("pacman_wave"))
+   port map
+ 	(
+ 		clock_a   => CLK,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in pacman.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(

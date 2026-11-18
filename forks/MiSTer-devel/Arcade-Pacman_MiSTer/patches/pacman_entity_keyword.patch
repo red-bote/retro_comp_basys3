@@ -1,0 +1,141 @@
+# Vivado synthesis error, accepted by Quartus: entity instances without the entity
+# keyword ("u : work.x", VRFC 10-2945). The keyword added. The six ROM dpram
+# instances get it in pacman_rom_init.patch (same lines).
+--- a/rtl/pacman.vhd
++++ b/rtl/pacman.vhd
+@@ -412,7 +412,7 @@
+ 	end if;
+ end process;
+ 
+-u_cpu : work.T80sed
++u_cpu : entity work.T80sed
+ port map (
+ 	RESET_n => watchdog_reset_l and (not reset),
+ 	CLK_n   => clk,
+@@ -471,7 +471,7 @@
+ --
+ -- vram addr custom ic
+ --
+-u_vram_addr : work.PACMAN_VRAM_ADDR
++u_vram_addr : entity work.PACMAN_VRAM_ADDR
+ port map (
+ 	AB      => vram_addr_ab,
+ 	H256_L  => hcnt(8),
+@@ -704,7 +704,7 @@
+ end process;
+ jr_dn_data <= dn_data xor jr_xor_comb;   -- decrypted program byte (mask 0x00 outside the encrypted zones)
+ 
+-u_jr_prog_rom : work.dpram generic map (16,8)
++u_jr_prog_rom : entity work.dpram generic map (16,8)
+ port map
+ (
+ 	clock_a   => clk,
+@@ -749,7 +749,7 @@
+ jr_charbank     <= jr_latch2(4);
+ jr_spritebank   <= jr_latch2(5);
+ 
+-u_rams : work.dpram generic map (12,8)
++u_rams : entity work.dpram generic map (12,8)
+ port map
+ (
+ 	clock_a   => clk,
+@@ -771,7 +771,7 @@
+ ram2_we <= '1' when cpu_wr_l = '0' and cpu_mreq_l = '0' and cpu_rfsh_l = '1' else '0';
+ ram2_cs <= '1' when cpu_addr(15 downto 12) = X"9" and mod_alib = '1' else '0';
+ 
+-u_ram2 : work.dpram generic map (10,8)
++u_ram2 : entity work.dpram generic map (10,8)
+ port map
+ (
+ 	clock_a   => clk,
+@@ -805,7 +805,7 @@
+ 	end if;
+ end process;
+ 
+-u_program_rom: work.rom_descrambler
++u_program_rom: entity work.rom_descrambler
+ port map(
+ 	CLK      => clk,
+ 	MRTNT    => mod_mrtnt,
+@@ -826,7 +826,7 @@
+ --
+ -- video subsystem
+ --
+-u_video : work.PACMAN_VIDEO
++u_video : entity work.PACMAN_VIDEO
+ port map (
+ 	I_HCNT    => hcnt,
+ 	I_VCNT    => vcnt,
+@@ -871,7 +871,7 @@
+ --
+ -- audio subsystem
+ --
+-u_audio : work.PACMAN_AUDIO
++u_audio : entity work.PACMAN_AUDIO
+ port map (
+ 	I_HCNT        => hcnt,
+ 	--
+@@ -937,7 +937,7 @@
+ 	aout_o     => wav1s
+ );
+ 
+-sn2 : work.sn76489_top
++sn2 : entity work.sn76489_top
+ generic map (
+ 	clock_div_16_g => 1
+ )
+--- a/rtl/pacman_video.vhd
++++ b/rtl/pacman_video.vhd
+@@ -173,7 +173,7 @@
+ 	-- we can simplify this
+ 	dr <= xy when I_HBLANK = '1' else "11111111"; -- pull ups on board
+ 
+-	sprite_xy_ram : work.dpram generic map (4,8)
++	sprite_xy_ram : entity work.dpram generic map (4,8)
+ 	port map
+ 	(
+ 		clock_a   => CLK,
+@@ -398,7 +398,7 @@
+ 		end if;
+ 	end process;
+ 
+-	u_sprite_ram : work.dpram generic map (8,6)
++	u_sprite_ram : entity work.dpram generic map (8,6)
+ 	port map
+ 	(
+ 		clock_a   => CLK,
+@@ -485,12 +485,12 @@
+ 	jr_pal_lo_cs <= '1' when mod_jr='1' and dn_addr(15 downto 8) = x"E0" else '0';
+ 	jr_pal_hi_cs <= '1' when mod_jr='1' and dn_addr(15 downto 8) = x"E1" else '0';
+ 
+-	jr_pal_lo : work.dpram generic map (8,8)
++	jr_pal_lo : entity work.dpram generic map (8,8)
+ 	port map (
+ 		clock_a => CLK, wren_a => dn_wr and jr_pal_lo_cs, address_a => dn_addr(7 downto 0), data_a => dn_data,
+ 		clock_b => CLK, address_b => "000" & final_col, q_b => jr_pal_lo_q );
+ 
+-	jr_pal_hi : work.dpram generic map (8,8)
++	jr_pal_hi : entity work.dpram generic map (8,8)
+ 	port map (
+ 		clock_a => CLK, wren_a => dn_wr and jr_pal_hi_cs, address_a => dn_addr(7 downto 0), data_a => dn_data,
+ 		clock_b => CLK, address_b => "000" & final_col, q_b => jr_pal_hi_q );
+--- a/rtl/pacman_audio.vhd
++++ b/rtl/pacman_audio.vhd
+@@ -103,7 +103,7 @@
+     end if;
+   end process;
+ 
+-	vol_ram : work.dpram generic map (4,4)
++	vol_ram : entity work.dpram generic map (4,4)
+ 	port map
+ 	(
+ 		clock_a   => CLK,
+@@ -117,7 +117,7 @@
+ 		q_b       => vol_ram_dout
+ 	);
+   
+-	frq_ram : work.dpram generic map (4,4)
++	frq_ram : entity work.dpram generic map (4,4)
+ 	port map
+ 	(
+ 		clock_a   => CLK,
