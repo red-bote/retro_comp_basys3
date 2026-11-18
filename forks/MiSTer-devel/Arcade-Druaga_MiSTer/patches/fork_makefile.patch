@@ -1,0 +1,90 @@
+# Creates the Makefile of the Basys 3 build: make roms, bitstream (one per set,
+# basys3/druaga_basys3_<SET>.bit, with its timing summary
+# basys3/druaga_basys3_<SET>_timing.rpt), load, clean, help. See basys3/README.md.
+diff --git a/Makefile b/Makefile
+new file mode 100644
+index 0000000..879caec
+--- /dev/null
++++ b/Makefile
+@@ -0,0 +1,81 @@
++# Basys 3 build, see basys3/README.md.
++
++PRJ_DIR   := basys3
++PRJ       := druaga_basys3
++SET       ?= mappy
++VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
++WORK      := /tmp/$(PRJ)_bitstream
++PROMS     := basys3/roms/.done
++RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SET).bit
++RUN_TIM   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ)_timing_summary_routed.rpt
++# Timing summary of the set's route (each build overwrites the run directory).
++TIM       := $(PRJ_DIR)/$(PRJ)_$(SET)_timing.rpt
++# Set of the current ROM files (make_druaga_roms.sh writes it into .done).
++ROMS_SET  := $(shell cat $(PROMS) 2>/dev/null)
++# Bitstream inputs: project, build script, project sources, core sources, ROM files.
++DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
++             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/mc6809 -type f) \
++             $(wildcard rtl/*.vhd rtl/*.v rtl/*.sv) \
++             $(wildcard basys3/roms/*.vhd basys3/roms/*.mem)
++
++define BUILD
++	mkdir -p $(WORK)
++	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
++	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
++	rm -rf $(WORK)
++	cp $(RUN_BIT) $(BIT)
++	cp $(RUN_TIM) $(TIM)
++	@echo "Bitstream: $(BIT)"
++	@echo "Timing summary: $(TIM)"
++endef
++
++.PHONY: help roms bitstream load clean
++
++help:
++	@echo "Usage: make <target> [VAR=value ...]"
++	@echo
++	@echo "Targets:"
++	@echo "  roms             Write the ROM files of SET to basys3/roms/."
++	@echo "  bitstream        Build the bitstream of SET with Vivado."
++	@echo "                   Output: $(PRJ_DIR)/$(PRJ)_<SET>.bit and its timing summary"
++	@echo "                   $(PRJ_DIR)/$(PRJ)_<SET>_timing.rpt. Runs roms if needed."
++	@echo "  load             Program the FPGA over JTAG with the bitstream of SET"
++	@echo "                   (lost at power-off). Builds it first if it is missing."
++	@echo "  clean            Remove the ROM files, bitstreams, timing summaries and"
++	@echo "                   Vivado outputs."
++	@echo
++	@echo "Variables:"
++	@echo "  SET=<game>       mappy (default), digdug2, motos, pacnpal,"
++	@echo "                   grobda, superpac, todruaga."
++	@echo "  ROMDIR=<dir>     Directory with the romsets (default ~/roms)."
++	@echo "  ROMZIP=<zips>    Romset files, comma-separated, in place of ROMDIR."
++	@echo "  VIVADO=<path>    Vivado binary (default $(VIVADO))."
++
++ifneq ($(ROMS_SET),$(SET))
++# ROM files of another set, or none: make roms runs for SET first.
++.PHONY: $(PROMS)
++endif
++
++roms $(PROMS):
++	SET=$(SET) basys3/tools/make_druaga_roms.sh
++
++bitstream: $(PROMS)
++	$(BUILD)
++
++ifeq ($(ROMS_SET),$(SET))
++$(BIT): $(DEPS)
++	$(BUILD)
++else
++# The ROM files are of another set: an existing bitstream of SET is loaded as it is.
++$(BIT):
++	$(MAKE) bitstream SET=$(SET)
++endif
++
++load: $(BIT)
++	openFPGALoader -b basys3 $(BIT)
++
++clean:
++	rm -rf basys3/roms
++	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)
++	rm -f $(PRJ_DIR)/$(PRJ)_*.bit $(PRJ_DIR)/$(PRJ)_*_timing.rpt

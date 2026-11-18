@@ -1,0 +1,143 @@
+# ROMs built into the bitstream on the Basys 3: parameter ROM_INIT (default 0, MiSTer
+# unchanged) on fpga_druaga, MEMS, DRUAGA_VIDEO and DRUAGA_SPRITE, a $readmemh file
+# per DLROM instance (new DLROM parameter INIT, "" for none, rams.v). DLROM AW and DW get
+# default values (Vivado synthesis rejects parameters without one, Synth 8-2510).
+--- a/rtl/fpga_druaga.v
++++ b/rtl/fpga_druaga.v
+@@ -37,6 +37,7 @@
+ );
+ 
+ parameter [2:0] SUPERPAC=3'd5;
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
+ 
+ // Clock Generator
+ wire CLK24M,CLKCPUx2;
+@@ -74,7 +75,7 @@
+ wire [15:0]     vram_d;
+ wire [6:0]      spra_a;
+ wire [23:0]     spra_d;
+-MEMS #(.SUPERPAC(SUPERPAC)) mems
++MEMS #(.SUPERPAC(SUPERPAC),.ROM_INIT(ROM_INIT)) mems
+ (
+     CLKCPUx2,
+     MCPU_ADRS, MCPU_VMA, MCPU_WE, MCPU_DO, MCPU_DI, MCPU_CS_IO, IO_O,
+@@ -125,7 +126,7 @@
+ 
+ // Video Core
+ wire [7:0] oPOUT;
+-DRUAGA_VIDEO video
++DRUAGA_VIDEO #(.ROM_INIT(ROM_INIT)) video
+ (
+     .VCLKx8(VCLK_x8),.VCLKx4(VCLK_x4),.VCLK(VCLK_x1),
+ 
+@@ -186,7 +187,7 @@
+ wire       WAVE_CLK;
+ wire [7:0] WAVE_AD;
+ wire [3:0] WAVE_DT;
+-DLROM #(8,4) wsgwv(WAVE_CLK,WAVE_AD,WAVE_DT, ROMCL,ROMAD[7:0],ROMDT,ROMEN & (ROMAD[16:8]=={1'b1,8'h35}));
++DLROM #(8,4,ROM_INIT ? "druaga_wave.mem" : "") wsgwv(WAVE_CLK,WAVE_AD,WAVE_DT, ROMCL,ROMAD[7:0],ROMDT,ROMEN & (ROMAD[16:8]=={1'b1,8'h35}));
+ 
+ // Grobda has 4 bit DAC at address $0002
+ //wire [7:0] TempSound;
+@@ -285,11 +286,12 @@
+ );
+ 
+ parameter [2:0] SUPERPAC=3'd5;
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
+ parameter [2:0] GROBDA=3'd6;
+ 
+ wire [7:0] mrom_d, srom_d;
+-DLROM #(15,8) mcpui( CPUCLKx2, MCPU_ADRS[14:0], mrom_d, ROMCL,ROMAD[14:0],ROMDT,ROMEN & (ROMAD[16:15]==2'b0_0));
+-DLROM #(13,8) scpui( CPUCLKx2, SCPU_ADRS[12:0], srom_d, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[16:13]==4'b1_000));
++DLROM #(15,8,ROM_INIT ? "druaga_mcpu.mem" : "") mcpui( CPUCLKx2, MCPU_ADRS[14:0], mrom_d, ROMCL,ROMAD[14:0],ROMDT,ROMEN & (ROMAD[16:15]==2'b0_0));
++DLROM #(13,8,ROM_INIT ? "druaga_scpu.mem" : "") scpui( CPUCLKx2, SCPU_ADRS[12:0], srom_d, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[16:13]==4'b1_000));
+ 
+ reg  mram_cs0, mram_cs1,
+      mram_cs2, mram_cs3,
+--- a/rtl/druaga_video.v
++++ b/rtl/druaga_video.v
+@@ -38,6 +38,7 @@
+ );
+ 
+ parameter [2:0] SUPERPAC=3'd5;
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
+ parameter [2:0] GROBDA=3'd6;
+ 
+ wire [8:0] HPOS = PH-16;
+@@ -120,7 +121,7 @@
+ //  Sprite scanline generator
+ //----------------------------------------
+ wire	[4:0] SPCOL;
+-DRUAGA_SPRITE #(.SUPERPAC(SUPERPAC)) spr
++DRUAGA_SPRITE #(.SUPERPAC(SUPERPAC),.ROM_INIT(ROM_INIT)) spr
+ (
+ 	VCLKx8, VCLKx4, VCLK,
+ 	HPOS+1, VPOS, oHB,
+@@ -145,19 +146,19 @@
+ //----------------------------------------
+ //  ROMs
+ //----------------------------------------
+-DLROM #(12,8) bgchr(
++DLROM #(12,8,ROM_INIT ? "druaga_bgchr.mem" : "") bgchr(
+ 			VCLKx8, CHRA, BGCH_D,
+ 			// ROM download
+ 			ROMCL,ROMAD[11:0],ROMDT[7:0],ROMEN & (ROMAD[16:12]=={1'b1,4'h2})
+ 		);
+ 
+-DLROM #(8,4)  clut0(
++DLROM #(8,4,ROM_INIT ? "druaga_clut0.mem" : "")  clut0(
+ 			VCLKx8, CLT0_A, CLT0_D,
+ 			// ROM download
+ 			ROMCL,ROMAD[ 7:0],ROMDT[3:0],ROMEN & (ROMAD[16: 8]=={1'b1,8'h34})
+ 		);
+ 
+-DLROM #(5,8)  palet(
++DLROM #(5,8,ROM_INIT ? "druaga_palet.mem" : "")  palet(
+ 			VCLK, PALT_A, PALT_D,
+ 			// ROM download
+ 			ROMCL,ROMAD[ 4:0],ROMDT[7:0],ROMEN & (ROMAD[16: 5]=={1'b1,8'h36,3'b000})
+--- a/rtl/druaga_sprite.v
++++ b/rtl/druaga_sprite.v
+@@ -32,16 +32,17 @@
+ );
+ 
+ parameter [2:0] SUPERPAC=3'd5;
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
+ parameter [2:0] GROBDA=3'd6;
+ 
+ reg  [9:0]	CLT1_A;
+ wire [3:0]	CLT1_D;
+-DLROM #(10,4) clut1( VCLKx8, CLT1_A, CLT1_D, ROMCL,ROMAD[9:0],ROMDT[3:0],ROMEN & (ROMAD[16:10]=={1'b1,4'h3,2'b00}));
++DLROM #(10,4,ROM_INIT ? "druaga_clut1.mem" : "") clut1( VCLKx8, CLT1_A, CLT1_D, ROMCL,ROMAD[9:0],ROMDT[3:0],ROMEN & (ROMAD[16:10]=={1'b1,4'h3,2'b00}));
+ 
+ wire [13:0]	SPCH_A;
+ wire [15:0]	SPCH_D;
+-DLROM #(14,8) spch0( VCLKx8, SPCH_A, SPCH_D[15:8], ROMCL,ROMAD[13:0],ROMDT,ROMEN & (ROMAD[16:14]==3'b010));
+-DLROM #(14,8) spch1( VCLKx8, SPCH_A, SPCH_D[ 7:0], ROMCL,ROMAD[13:0],ROMDT,ROMEN & (ROMAD[16:14]==3'b011));
++DLROM #(14,8,ROM_INIT ? "druaga_spch0.mem" : "") spch0( VCLKx8, SPCH_A, SPCH_D[15:8], ROMCL,ROMAD[13:0],ROMDT,ROMEN & (ROMAD[16:14]==3'b010));
++DLROM #(14,8,ROM_INIT ? "druaga_spch1.mem" : "") spch1( VCLKx8, SPCH_A, SPCH_D[ 7:0], ROMCL,ROMAD[13:0],ROMDT,ROMEN & (ROMAD[16:14]==3'b011));
+ 
+ 
+ reg			lbufr = 1'b0;					// 0/1
+--- a/rtl/rams.v
++++ b/rtl/rams.v
+@@ -81,7 +81,9 @@
+ endmodule
+ 
+ 
+-module DLROM #(parameter AW,parameter DW)
++// INIT: $readmemh file with the ROM contents (Basys 3 build), "" for none. AW and DW
++// get default values: Vivado synthesis rejects parameters without one (Synth 8-2510).
++module DLROM #(parameter AW=8,parameter DW=8,parameter INIT="")
+ (
+ 	input							CL0,
+ 	input [(AW-1):0]			AD0,
+@@ -95,6 +97,8 @@
+ 
+ reg [DW:0] core[0:((2**AW)-1)];
+ 
++initial if (INIT != "") $readmemh(INIT, core);
++
+ always @(posedge CL0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+ 
