@@ -11,7 +11,7 @@ lassign $argv dcp xdc report
 
 open_checkpoint $dcp
 read_xdc $xdc
-check_timing -file $report
+check_timing -verbose -file $report
 report_timing_summary -max_paths 10 -file $report -append
 puts "xdc_check: report in $report"
 close_design

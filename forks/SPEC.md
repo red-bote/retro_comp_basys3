@@ -193,6 +193,11 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 - `tools/dev/xdc_check.tcl` (2026-11-16, DK Jr clock constraints): opens a routed
   checkpoint, reads extra constraints (e.g. new generated clocks) and writes
   `check_timing` and the timing summary. Checks constraints before a build.
+  `check_timing -verbose` (2026-11-17, Druaga): lists the pins and clocks behind
+  each count.
+- `tools/dev/timing_paths.tcl` (2026-11-17, Druaga): setup and hold paths between two
+  clocks of a routed checkpoint, one per endpoint, e.g. to find paths launched and
+  captured at the same edge.
 - `tools/dev/synth.tcl`: synthesis only (`synth_1`) of a project copy in `/tmp`, for
   build-time comparisons of variants (e.g. a parameter changed in the copy). Run copies
   one after another so they do not compete for CPU. Options (2026-11-16, Zaxxon
@@ -326,9 +331,9 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   `BUILD_THREADS` to override. No memory cap.
 - High score saving in the configuration flash, timer auto-save (user, 2026-11-16,
   todo, next up): `docs/hiscore-flash.md`. Not for the Zaxxon flash sample build.
-- CX78+ two-button input (user, 2026-11-16, draft): `docs/cx78-two-button.md`.
-  First port: `MiSTer-devel/Arcade-Scramble_MiSTer` (base port 2026-11-16, check and
-  elab passed, build and test by the user).
+- CX78+ two-button input (user, 2026-11-16, done): `docs/cx78-two-button.md`.
+  First port: `MiSTer-devel/Arcade-Scramble_MiSTer`, built and tested by the user.
+  Joystick mode on sw12: CX40 (default) or CX78+ two buttons.
 - Arkanoid port and CX30 paddle input (user, 2026-11-16): survey and plan in
   `MiSTer-devel/Arcade-Arkanoid_MISTer/PORTING_SPEC.md` and `docs/cx30-paddle.md`.
 - Paths with spaces in creation patches (2026-11-16, MiSTer alternative MRAs such as
