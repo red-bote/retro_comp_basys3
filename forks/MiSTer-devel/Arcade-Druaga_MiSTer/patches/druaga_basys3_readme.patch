@@ -2,10 +2,10 @@
 # sets, IO, clock, core changes, additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..92e7234
+index 0000000..f7d62d0
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,121 @@
 +# The Tower of Druaga core - Digilent Basys 3
 +
 +Mappy (1983 Namco), Dig Dug II (1985 Namco), Motos (1985 Namco), Pac & Pal (1983
@@ -100,6 +100,14 @@ index 0000000..92e7234
 +  files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1 on the
 +  Basys 3, default 0 on MiSTer (`fpga_druaga.v`, `druaga_video.v`,
 +  `druaga_sprite.v`), with a contents file per ROM (`rams.v`, `DLROM`).
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/druaga_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `druaga_basys3.vhd` holds
++the clocks, the core, the sync generator and the input and DIP switch mapping.
 +
 +## Additions
 +

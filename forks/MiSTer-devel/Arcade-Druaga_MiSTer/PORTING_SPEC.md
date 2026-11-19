@@ -217,6 +217,20 @@ User test of all seven sets: `grobda` and `superpac` work. `mappy` sound wrong,
 - Rebuild of all seven sets with the new clocks (user, 2026-11-17): all work, sound
   included.
 
+## 3c. Shared Basys 3 shell (2026-11-19, `forks/shell/SPEC.md` step 3)
+
+- `machine.conf` `B3_SHELL=1`, the `.xpr` lists
+  `imports/basys3_shell/basys3_shell_pkg.vhd` and `basys3_shell.vhd`.
+- `druaga_basys3.vhd` (385 to 275 lines): clocks, inputs, DIP switches, core and
+  `HVGEN` as before, shell instance on `clock_24` (24.5625 MHz, 4 x the pixel rate,
+  as the scan doubler before). Generics: `AUDIO_BITS => 8`, `AUDIO_SIGNED` and
+  `SYNC_HIGH` false (`HVGEN` syncs active low), `LED_EXT` false.
+- Colours: `expand6` of the 4-bit `HVGEN` colours (`abcd` to `abcdab`, as before).
+  `hblank`, `vblank` tied to 0: `HVGEN` blanks `oRGB`, the wrapper did not blank.
+- XDC: references only `core/...` cells, unchanged.
+- `basys3/README.md`: section "Board side".
+- Checks: `make elab`, `make check` passed. Build and hardware test by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -232,3 +246,8 @@ User test of all seven sets: `grobda` and `superpac` work. `mappy` sound wrong,
 | 2026-11-17 | superpac test screen         | same-edge multicycle, check  |
 | 2026-11-17 | bisect, superpac             | cause: MRA patches, fixed    |
 | 2026-11-17 | superpac rebuild, hardware   | attract mode reached         |
+| 2026-11-18 | six sets rebuilt, hardware   | all pass (user)              |
+| 2026-11-18 | per-set timing reports       | met, no_clock: BGVSCR only   |
+| 2026-11-19 | shared shell (3c)            | elab, check, build by user   |
+| 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
+| 2026-11-19 | shared third-party (step 4)  | check passed, no HDL change  |
