@@ -116,7 +116,8 @@ switches, flip and scanlines good on hardware (user, 2026-11-10).
   low (`{1'b0, sd_out[16:13], 1'b0}` for 1/2: bits 4..1 of the 6-bit colour). The top
   bit is lost: level 3 of 7 gives 6 of 15 on a scanline, level 4 gives 1 of 15.
 - Fix: `{1'b0, c[5:1]}` (1/2), `{2'b00, c[5:2]}` (1/4) and their sum (3/4), recorded as
-  the third-party patch `basys3/mist_scandoubler_new.patch` (Congo Bongo only).
+  the third-party patch `basys3/mist_scandoubler_new.patch` (Congo Bongo only). Since
+  2026-11-19 shared by all shell ports: `forks/third_party/mist/scandoubler_new.patch`.
 - Same code in the Kangaroo, Zaxxon and Naughty Boy imports and in the pinballwiz
   sources (Mappy, Dig Dug, Moon Patrol, DK, DK Jr, Pac-Man family). Kangaroo, Zaxxon
   and Naughty Boy show no visible artefacts: backlog in their specs (user, 2026-11-10).
@@ -177,6 +178,19 @@ Tip Top (`tiptop`, Sega 1983), on the Congo Bongo core (MRA `rbf` CongoBongo). M
 - Checks: `make roms` for both sets (every part found by CRC), `make check`. Build
   and hardware test by the user.
 
+## 3f. Shared Basys 3 shell (2026-11-19, `forks/shell/SPEC.md` step 3)
+
+- `machine.conf` `B3_SHELL=1`, the `.xpr` lists
+  `imports/basys3_shell/basys3_shell_pkg.vhd` and `basys3_shell.vhd`.
+- `congo_bongo_basys3.vhd` (346 to 224 lines): clock, inputs (diagonal joystick on
+  sw10, service on sw12), DIP switches and the core as before, the shell instance
+  (`AUDIO_BITS => 16`, unsigned, syncs active low as from the core, colours by
+  `expand6`, same bit replication as before). Removed: video path, keyboard,
+  synchronizers, button and stick mapping, DAC, JA, LEDs (now in the shell, same
+  logic).
+- `basys3/README.md`: section "Board side".
+- Checks: `make elab`, `make check` passed. Build and hardware test by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -191,3 +205,7 @@ Tip Top (`tiptop`, Sega 1983), on the Congo Bongo core (MRA `rbf` CongoBongo). M
 | 2026-11-13 | basys3/ at repo root (3c)    | check, elab, build by user   |
 | 2026-11-15 | Pmod swap (3d)               | check, elab, build by user   |
 | 2026-11-16 | alternative set (3e)         | roms, check, build by user   |
+| 2026-11-18 | tiptop hardware              | pass (user)                  |
+| 2026-11-19 | shared shell (3f)            | elab, check, build by user   |
+| 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
+| 2026-11-19 | shared third-party (step 4)  | check passed, no HDL change  |
