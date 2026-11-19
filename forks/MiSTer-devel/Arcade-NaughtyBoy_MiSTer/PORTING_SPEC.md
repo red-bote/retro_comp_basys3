@@ -128,7 +128,8 @@ Sound on hardware at about the level of the other machines (user, 2026-11-10).
 
 - The MiST `scandoubler_new.v` import selects the scanline levels one bit too low
   (bits 4..1 of each 6-bit colour for 1/2), so the top colour bit is lost on scanlines.
-  Fixed in the Congo Bongo port (its section 3b, `basys3/mist_scandoubler_new.patch`).
+  Fixed in the Congo Bongo port (its section 3b). Applied here since 2026-11-19
+  (`forks/third_party/mist/scandoubler_new.patch`, shell step 4).
 - Hardware (user, 2026-11-10): no visible scanline artefacts in this port (sw14 up).
   To look at the next time this port is changed: apply the same patch.
 
@@ -165,6 +166,20 @@ User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` sectio
 - README: hardware line and IO table.
 - Checks: `make check`, `make elab`. Build and hardware test by the user.
 
+## 3f. Shared Basys 3 shell (2026-11-19, forks/shell/SPEC.md step 3)
+
+- Stopped first (two board clocks). The shell got a `clk_vid` input (user, option A):
+  scan doubler and VGA output on `clk_vid`, the rest on `clk_sys`.
+- Shell: `clk_sys => clock_12`, `clk_vid => clock_24`, `AUDIO_BITS => 12`,
+  `AUDIO_SIGNED`, `SYNC_HIGH`, `LED_EXT` false (syncs active low from the core).
+  Colours by `expand6` (2-bit `ab` to `ababab`, as before). Same clock per register as
+  the old wrapper.
+- Kept in the top: clocks, input and DIP mapping, the sw10 audio gain (12 MHz, before
+  the shell's DAC).
+- `naughty_boy_basys3.vhd` 333 to 217 lines. `machine.conf` `B3_SHELL=1`, `.xpr`
+  entries, README section "Board side" (patch regenerated).
+- Checks: `make elab`, `make check` passed. Build and hardware test by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -179,3 +194,8 @@ User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` sectio
 | 2026-11-10 | hardware test (popflamen)    | good (user)                  |
 | 2026-11-13 | basys3/ at repo root (3d)    | check, elab, build by user   |
 | 2026-11-15 | Pmod swap (3e)               | check, elab, build by user   |
+| 2026-11-19 | shared shell (3f)            | elab, check, build by user   |
+| 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
+| 2026-11-19 | shared third-party (step 4)  | scanline fix, check passed   |
+| 2026-11-19 | step 4 build, hardware       | pass (user), WNS 33.110, WHS |
+|            | scanlines sw14               | 0.108                        |
