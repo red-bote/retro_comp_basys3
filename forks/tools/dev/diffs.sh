@@ -58,6 +58,26 @@ done
 
 # Third-party imports: a patch only when the import differs from the original.
 third_party_imports | while read -r orig imp p; do
+    # Shell copies (patch /dev/null): no patch, the master in forks/shell/ is edited.
+    if [ "$p" = /dev/null ]; then
+        if ! cmp -s "$orig" "$imp"; then
+            echo "error: ${imp#$ROOT/} differs from $orig (edit the master)" >&2
+            exit 1
+        fi
+        continue
+    fi
+    # Shared third-party copies (forks/third_party/): no patch here, the master and its
+    # patch in forks/third_party/<party>/ are edited.
+    case "$orig" in "$FORKS"/third_party/*)
+        exp="$work/shared_$(basename "$orig")"
+        cp "$orig" "$exp"
+        [ -f "$p" ] && patch -s --no-backup-if-mismatch "$exp" < "$p"
+        if ! cmp -s "$exp" "$imp"; then
+            echo "error: ${imp#$ROOT/} differs from $orig + patch (edit the master)" >&2
+            exit 1
+        fi
+        continue ;;
+    esac
     if cmp -s "$orig" "$imp"; then
         rm -f "$p"
     else

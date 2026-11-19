@@ -66,11 +66,13 @@ in those repositories).
 | `Makefile`                      | dev targets, `FORK=<path to the fork>`          |
 | `tools/dev/`                    | shared dev tools, parameterized (section 4)     |
 | `third_party/digilent/`         | `Basys-3-Master.xdc`, patch base of project XDC |
+| `third_party/<party>/`          | shared third-party HDL of the shell ports       |
+| `shell/`                        | shared Basys 3 shell (MiSTer-devel), its spec   |
 | `<user>/<repo>/machine.conf`    | per-machine values (all keys), dev tools        |
 | `<user>/<repo>/PORTING_SPEC.md` | machine-specific design intent and status       |
 | `<user>/<repo>/patches/`        | core patches (`a/<SRC_DIR>/...`, `-p1`)         |
 | `<user>/<repo>/basys3/`         | wrapper, XDC, `.xpr` patches (`make diffs`)     |
-| `<user>/<repo>/third_party/`    | per-fork third-party HDL imports (if any)       |
+| `<user>/<repo>/third_party/`    | per-fork third-party HDL imports (not shell)    |
 | `<user>/<repo>/dloads/`         | upstream archive cache (gitignored)             |
 
 `<user>/<repo>` is the GitHub owner and repository of the upstream: the fork's
@@ -264,6 +266,16 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
     `make diffs`, like a wrapper without a board top. Refactoring (2026-11-13): such
     files were creation patches in `patches/` beside the project, now all port HDL is
     in `sources_1/new/`.
+  - `B3_SHELL=1`: the port top uses the shared shell (`shell/SPEC.md`). `make project`
+    copies `shell/*.vhd` to `sources_1/imports/basys3_shell/`, without a patch.
+    `make check` compares the copies with the master, `make diffs` stops when a copy
+    differs (the master is edited, then copied). It also imports the shared
+    third-party HDL of `third_party/<party>/` (digilent excluded) to
+    `sources_1/imports/<party>/`, patched with `third_party/<party>/<stem>.patch` when
+    present. `make diffs` stops when an import differs from master and patch. A file of
+    the same party and name in `<user>/<repo>/third_party/` takes precedence.
+    Refactoring (2026-11-19, `shell/SPEC.md` step 4): the shell ports carried ten
+    per-fork copies.
 - Step 4 creates the empty project, the board top copy as wrapper, the master XDC and
   the clk_wiz sources in the fork.
 - Step 5: the `.xpr` imports the upstream sources in place; each core change is written
@@ -331,6 +343,15 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   `BUILD_THREADS` to override. No memory cap.
 - High score saving in the configuration flash, timer auto-save (user, 2026-11-16,
   todo, next up): `docs/hiscore-flash.md`. Not for the Zaxxon flash sample build.
+- Save state by configuration readback, experiment (user, 2026-11-19, after the high
+  scores): one small core first (e.g. Pac-Man), no core changes. Save: stop the core
+  clocks (`BUFGCE` in the wrapper), capture the flip-flops (`CAPTUREE2`), read back
+  flip-flops and block/distributed RAM over JTAG, map the bits with
+  `write_bitstream -logic_location_file`. Restore: write the values into the
+  bitstream as power-up values (flip-flop and block RAM init bits, frame CRC), load
+  it. Tethered only (JTAG, PC). Open: tool for the bitstream edit (none ready-made,
+  Vivado reads back only), consistent stop of logic clocks and counters. Alternative
+  not chosen: MiSTer console-style save-state bus (every module patched per core).
 - CX78+ two-button input (user, 2026-11-16, done): `docs/cx78-two-button.md`.
   First port: `MiSTer-devel/Arcade-Scramble_MiSTer`, built and tested by the user.
   Joystick mode on sw12: CX40 (default) or CX78+ two buttons.

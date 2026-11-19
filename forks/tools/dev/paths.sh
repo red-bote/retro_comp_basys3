@@ -89,4 +89,39 @@ third_party_imports() {
         f="$(basename "$src")"
         echo "$src $B3/$PRJ.srcs/sources_1/imports/$party/$f $META/basys3/${party}_${f%.*}.patch"
     done
+    shell_imports
+}
+
+# Shared Basys 3 shell (machine.conf B3_SHELL=1, forks/shell/SPEC.md): every HDL file in
+# $FORKS/shell/ is copied to sources_1/imports/basys3_shell/, byte-identical (no patch:
+# make diffs stops when a copy differs). Same line format as third_party_imports.
+shell_imports() {
+    local src f
+    [ "${B3_SHELL:-0}" = 1 ] || return 0
+    for src in "$FORKS"/shell/*.vhd; do
+        [ -f "$src" ] || continue
+        f="$(basename "$src")"
+        echo "$src $B3/$PRJ.srcs/sources_1/imports/basys3_shell/$f /dev/null"
+    done
+    shared_imports
+}
+
+# Shared third-party sources of the shell ports (machine.conf B3_SHELL=1,
+# forks/shell/SPEC.md section 5): every HDL file in $FORKS/third_party/<party>/
+# (digilent excluded) is copied to sources_1/imports/<party>/ and patched there with
+# $FORKS/third_party/<party>/<stem>.patch when that patch exists. The import is the
+# master plus its patch (make diffs stops when a copy differs). A file of the same party
+# and name in $META/third_party/ is imported from there instead.
+shared_imports() {
+    local src party f
+    [ "${B3_SHELL:-0}" = 1 ] || return 0
+    for src in "$FORKS"/third_party/*/*; do
+        [ -f "$src" ] || continue
+        case "$src" in *.v|*.sv|*.vhd|*.vhdl) ;; *) continue ;; esac
+        party="$(basename "$(dirname "$src")")"
+        [ "$party" = digilent ] && continue
+        f="$(basename "$src")"
+        [ -f "$META/third_party/$party/$f" ] && continue
+        echo "$src $B3/$PRJ.srcs/sources_1/imports/$party/$f ${src%.*}.patch"
+    done
 }
