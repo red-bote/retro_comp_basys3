@@ -163,7 +163,8 @@ set, all three romsets available.
 
 - The MiST `scandoubler_new.v` import selects the scanline levels one bit too low
   (bits 4..1 of each 6-bit colour for 1/2), so the top colour bit is lost on scanlines.
-  Fixed in the Congo Bongo port (its section 3b, `basys3/mist_scandoubler_new.patch`).
+  Fixed in the Congo Bongo port (its section 3b). Applied here since 2026-11-19
+  (`forks/third_party/mist/scandoubler_new.patch`, shell step 4).
 - Hardware (user, 2026-11-10): no visible scanline artefacts in this port (sw14 up).
   To look at the next time this port is changed: apply the same patch.
 
@@ -465,6 +466,21 @@ copies in `~/tmp`):
   Checks: `make check`, `make elab` (both variants). Build and hardware test by the
   user.
 
+## 3m. Shared Basys 3 shell (2026-11-19, forks/shell/SPEC.md step 3)
+
+- `machine.conf` `B3_SHELL=1`, the `.xpr` lists
+  `imports/basys3_shell/basys3_shell_pkg.vhd` and `basys3_shell.vhd`.
+- `zaxxon_basys3.vhd` (432 to 316 lines): shell instance with `AUDIO_BITS => 16`,
+  `AUDIO_SIGNED => true` (the wrapper's MSB inversion), `SYNC_HIGH => false` (core
+  syncs active low), `LED_EXT => true` (led15: flash samples ready), colours by
+  `expand6` (same bit replication).
+- Kept in the top: the reset condition on the samples (`locked => pll_lock and
+  wave_ready`, same reset as before), the sw10 test switch (synchronizer, debounce),
+  sw12 service, sw11 flip, the sample readers and the QSPI pins.
+- `basys3/README.md`: section "Board side".
+- Checks: `make elab` (block RAM samples and `FLASH_SAMPLES=true`), `make check`
+  passed. Build and hardware test by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -492,3 +508,10 @@ copies in `~/tmp`):
 | 2026-11-13 | make erase-samples           | dry run, flash test by user  |
 | 2026-11-15 | Pmod swap (3k)               | check, elab, build by user   |
 | 2026-11-16 | sample ROM on XPM (3l)       | synth 4:49, check, elab      |
+| 2026-11-18 | zaxxon, szaxxon, futspy bram | built, setup and hold met    |
+| 2026-11-19 | 3 sets hardware              | all pass (user)              |
+| 2026-11-19 | shared shell (3m)            | elab, check, build by user   |
+| 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
+| 2026-11-19 | shared third-party (step 4)  | scanline fix, check passed   |
+| 2026-11-19 | step 4 build, hardware       | pass (user), WNS 11.254, WHS |
+|            | scanlines sw14               | 0.075                        |
