@@ -81,7 +81,7 @@ Answers (user, 2026-11-10):
 - `machine.conf`: `BOARD_TOP` empty, `CLK_MHZ=24.576`,
   `DERIVED=dpram.vhd:dpram_vivado.vhd`.
   Third-party imports as Congo Bongo, with the scan doubler scanline fix
-  (`basys3/mist_scandoubler_new.patch`).
+  (`forks/third_party/mist/scandoubler_new.patch`, shared since 2026-11-19).
 - ROMs: `make roms` (`rtl/tools/make_dkongjr_roms.sh`, `make_dkongjr_roms.py`) builds
   the MRA image (163,840 bytes: ROM parts by CRC-32, samples inline) and writes
   `rtl/roms/dkongjr_roms_pkg.vhd` (`dkongjr_rom` 64 KB, `dkongjr_wav` 49,152 16-bit
@@ -262,6 +262,52 @@ gain from `XPM = 1` is open: XPM rounds a depth up to a power of two (block RAM)
   not in the XDC patch: copy in `~/tmp/dkjr_generated_clocks_draft.xdc` (28 clocks,
   untracked), reproducible from the list above.
 
+## 3j. Clock enables: comparison with the pinballwizz port (2026-11-19)
+
+Build time is not a reason for C: synthesis (ROMs) takes about 11.5 of the minutes,
+implementation about 1. Clock enables keep implementation short, constraints (A)
+lengthen it (pinballwizz port: 40 s, 447 s with generated clocks, 42 s after C).
+
+The pinballwizz port (`forks/pinballwizz/TangNano20K-DonkeyKongJr/PORTING_SPEC.md`
+section 2.8) made C with `dkongjr_colour_clock_enables`, `dkongjr_obj_clock_enables`,
+`dkongjr_sync_clocks` and `t48_xtal_enable`. Both cores derive from the same gaz68
+code. Comparison in a scratch copy (pinballwizz fork regenerated from its metadata,
+its core patches applied in name order to the MiSTer files, `patch -l`):
+
+| MiSTer file           | Upstream diff to pinballwizz | Clock patch hunks      |
+|-----------------------|------------------------------|------------------------|
+| T80as, t48 files      | none                         | all apply              |
+| `dkongjr_adec.v`      | none                         | all apply              |
+| `dkongjr_dma.v`       | 2 lines                      | all apply              |
+| `i8035ip.v`           | 41 lines                     | 1 of 5 fail            |
+| `dkongjr_col_pal.v`   | 39 lines                     | 1 of 3 fail            |
+| `dkongjr_obj.v`       | 23 lines                     | 2 of 7 fail            |
+| `dkongjr_sound.v`     | 18 lines                     | 1 of 4 fail            |
+| `dkongjr_hv_count.v`  | 70 lines                     | 2 of 3 fail            |
+| `dkongjr_bram.v`      | 185 lines                    | 2 of 4 fail            |
+| `dkongjr_vram.v`      | 144 lines                    | 9 of 12 fail           |
+| `dkongjr_top.v`       | 479 lines (pbw `_main.v`)    | most fail              |
+
+- CPU cores and address decode: the pinballwizz changes apply as they are.
+- Video and sound modules: the same changes, ported by hand (the MiSTer files differ
+  in RAM instances and sound).
+- `dkongjr_top.v`: rewrite of the clock nets after the pinballwizz `dkongjr_main.v`.
+- The MiSTer build must stay unchanged: the conversion behind a parameter
+  (pinballwizz `CLK_CE`, `T48_CE`, default off).
+
+## 3k. Shared Basys 3 shell (2026-11-19, `forks/shell/SPEC.md` step 3)
+
+- `machine.conf` `B3_SHELL=1`, the `.xpr` lists
+  `imports/basys3_shell/basys3_shell_pkg.vhd` and `basys3_shell.vhd`.
+- `dkongjr_basys3.vhd` (385 to 265 lines): clock, inputs, DIP switches, the core and
+  the 8-pixel horizontal blanking delay (MiSTer top) as before, the shell instance
+  (`AUDIO_BITS => 16`, `AUDIO_SIGNED => true`, syncs active low as from the core,
+  colours by `expand6`, same bit replication as before). Removed: video path,
+  keyboard, synchronizers, button and stick mapping, signed to offset conversion, DAC,
+  JA, LEDs (now in the shell, same logic).
+- `basys3/README.md`: section "Board side".
+- Checks: `make elab`, `make check` passed. Build and hardware test by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -278,3 +324,8 @@ gain from `XPM = 1` is open: XPM rounds a depth up to a power of two (block RAM)
 | 2026-11-16 | alternative set (3g)         | roms, check, build by user   |
 | 2026-11-16 | rom_mem.v XPM option (3h)    | check, elab                  |
 | 2026-11-16 | READMEs, clocks on hold (3i) | check                        |
+| 2026-11-18 | dkongjrj hardware            | pass (user)                  |
+| 2026-11-19 | clock enable comparison (3j) | CPU, adec apply, rest manual |
+| 2026-11-19 | shared shell (3k)            | elab, check, build by user   |
+| 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
+| 2026-11-19 | shared third-party (step 4)  | check passed, no HDL change  |
