@@ -1,0 +1,219 @@
+# ROM contents at build time for targets without the MiSTer download: dkong_top
+# parameter ROM_INIT (default 0: MiSTer download unchanged), passed to dkong_obj,
+# dkong_vram, dkong_col_pal and radarscp_stars. With 1, their ROM dprams get generic
+# init_file, the name of their contents in the package dkong_roms_pkg of the Basys 3
+# build. dpram.vhd declares init_file (unused, the Basys 3 project uses its own copy).
+--- a/rtl/dkong_top.v
++++ b/rtl/dkong_top.v
+@@ -40,6 +40,11 @@
+ //================================================================================
+ 
+ module dkong_top
++#(
++	// 1 (Basys 3): ROM contents from the build (generated package dkong_roms_pkg).
++	// 0 (MiSTer): loaded at start-up through DL_ADDR / DL_WR.
++	parameter ROM_INIT = 0
++)
+ (
+ 	//    FPGA_USE
+ 	input  I_CLK_24576M,
+@@ -460,7 +465,7 @@
+ 
+ //========    OBJ (VIDEO)    =====================================================
+ 
+-dkong_obj obj
++dkong_obj #(.ROM_INIT(ROM_INIT)) obj
+ (
+ 	// input
+ 	.CLK_24M(W_CLK_24576M),
+@@ -491,7 +496,7 @@
+ 	.flip_screen(flip_screen)
+ );
+ 
+-dkong_vram vram
++dkong_vram #(.ROM_INIT(ROM_INIT)) vram
+ (
+ 	// input
+ 	.CLK_24M(W_CLK_24576M),
+@@ -527,7 +532,7 @@
+ wire W_NOISE;
+ wire W_DISPLAY_O;
+ 
+-radarscp_stars rstars
++radarscp_stars #(.ROM_INIT(ROM_INIT)) rstars
+ (
+ 	.CLK_24M(W_CLK_24576M),
+ 	.CLK_EN(W_CLK_12288M),
+@@ -561,7 +566,7 @@
+ assign O_VGA_G = W_GREEN_TOTAL[4] ? 4'hF : W_GREEN_TOTAL[3:0];
+ assign O_VGA_B = W_BLUE_TOTAL[4] ? 4'hF : W_BLUE_TOTAL[3:0];
+ 
+-dkong_col_pal cpal
++dkong_col_pal #(.ROM_INIT(ROM_INIT)) cpal
+ (
+ 	// input
+ 	.CLK_24M(W_CLK_24576M),
+--- a/rtl/dkong_obj.v
++++ b/rtl/dkong_obj.v
+@@ -27,7 +27,11 @@
+ //    1 VF     2 VF      4 VF      8 VF      16 VF     32 VF     64 VF    128 VF 
+ //-----------------------------------------------------------------------------------------
+ 
+-module dkong_obj(
++module dkong_obj
++#(
++	parameter ROM_INIT = 0 // 1: contents from the build (dpram init_file)
++)
++(
+ 	input  				CLK_24M,
+ 	input  				CLK_12M,
+ 	input         CLK_12M_EN,
+@@ -334,7 +338,7 @@
+ 	.data(W_OBJ_DO_7C)
+ 	);
+ */
+-dpram #(12,8) obj1 (
++dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_obj1" : "none")) obj1 (
+ 	.clock_a(CLK_24M),
+ 	.address_a(W_ROM_OBJ_AB),
+ 	.q_a(W_OBJ_DO_7C),
+@@ -351,7 +355,7 @@
+ 	.data(W_OBJ_DO_7D)
+ 	);
+ */
+-dpram #(12,8) obj2 (
++dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_obj2" : "none")) obj2 (
+ 	.clock_a(CLK_24M),
+ 	.address_a(W_ROM_OBJ_AB),
+ 	.q_a(W_OBJ_DO_7D),
+@@ -368,7 +372,7 @@
+ 	.data(W_OBJ_DO_7E)
+ 	);
+ */
+-dpram #(12,8) obj3 (
++dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_obj3" : "none")) obj3 (
+ 	.clock_a(CLK_24M),
+ 	.address_a(W_ROM_OBJ_AB),
+ 	.q_a(W_OBJ_DO_7E),
+@@ -385,7 +389,7 @@
+ 	.data(W_OBJ_DO_7F)
+ 	);
+ */
+-dpram #(12,8) obj4 (
++dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_obj4" : "none")) obj4 (
+ 	.clock_a(CLK_24M),
+ 	.address_a(W_ROM_OBJ_AB),
+ 	.q_a(W_OBJ_DO_7F),
+--- a/rtl/dkong_vram.v
++++ b/rtl/dkong_vram.v
+@@ -27,7 +27,11 @@
+ //    1 VF     2 VF      4 VF      8 VF      16 VF     32 VF     64 VF    128 VF 
+ //-----------------------------------------------------------------------------------------
+ 
+-module dkong_vram(
++module dkong_vram
++#(
++	parameter ROM_INIT = 0 // 1: contents from the build (dpram init_file)
++)
++(
+ 	input  CLK_24M,
+ 	input  CLK_EN,
+ 	input  [9:0]I_AB,
+@@ -98,7 +102,7 @@
+ 	.data(W_2N_DO)
+ 	);
+ */
+-dpram #(8,4) col3 (
++dpram #(.addr_width_g(8), .data_width_g(4), .init_file(ROM_INIT ? "dkong_col3" : "none")) col3 (
+ 	.clock_a(CLK_24M),
+ 	.address_a({W_vram_AB[9:7],W_vram_AB[4:0]}),
+ 	.q_a(W_2N_DO),
+@@ -194,7 +198,7 @@
+ 	.data(W_3P_DO)
+ 	);
+ */
+-dpram #(12,8) vid1 (
++dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_vid1" : "none")) vid1 (
+ 	.clock_a(CLK_24M),
+ 	.address_a({I_4H_Q0,WO_DB[7:0],I_VF_CNT[2:0]}),
+ 	.q_a(W_3P_DO),
+@@ -211,7 +215,7 @@
+ 	.data(W_3N_DO)
+ 	);
+ */
+-dpram #(12,8) vid2 (
++dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_vid2" : "none")) vid2 (
+ 	.clock_a(CLK_24M),
+ 	.address_a({I_4H_Q0,WO_DB[7:0],I_VF_CNT[2:0]}),
+ 	.q_a(W_3N_DO),
+--- a/rtl/dkong_col_pal.v
++++ b/rtl/dkong_col_pal.v
+@@ -14,7 +14,11 @@
+ // 2005- 2- 9 	The description of the ROM was changed.
+ //              Data on the ROM are initialized at the time of the start.            
+ //================================================================================
+-module dkong_col_pal(
++module dkong_col_pal
++#(
++	parameter ROM_INIT = 0 // 1: contents from the build (dpram init_file)
++)
++(
+ 	input  CLK_24M,
+ 	input  CLK_6M_EN,
+ 	input  I_DK3B,
+@@ -58,7 +62,7 @@
+ 	.data(W_2F_DO)
+ );
+ */
+-dpram #(9,8) col1 (
++dpram #(.addr_width_g(9), .data_width_g(8), .init_file(ROM_INIT ? "dkong_col1" : "none")) col1 (
+ 	.clock_a(CLK_24M),
+ 	.address_a(W_1EF_Q[9:2]),
+ 	.q_a(W_2F_DO),
+@@ -75,7 +79,7 @@
+ 	.data(W_2E_DO)
+ );
+ */
+-dpram #(9,8) col2 (
++dpram #(.addr_width_g(9), .data_width_g(8), .init_file(ROM_INIT ? "dkong_col2" : "none")) col2 (
+ 	.clock_a(CLK_24M),
+ 	.address_a(W_1EF_Q[9:2]),
+ 	.q_a(W_2E_DO),
+--- a/rtl/radarscp_stars.v
++++ b/rtl/radarscp_stars.v
+@@ -17,7 +17,11 @@
+ //   1/2 H     1 H     2 H      4H       8H       16 H     32H      64 H     128 H   256 H
+ //-----------------------------------------------------------------------------------------
+ 
+-module radarscp_stars(
++module radarscp_stars
++#(
++	parameter ROM_INIT = 0 // 1: contents from the build (dpram init_file)
++)
++(
+ 	input        CLK_24M,
+ 	input        CLK_EN,
+ 	input        RESETn,
+@@ -96,7 +100,7 @@
+ end
+ `endif
+ 
+-dpram #(11,8) U_3E (
++dpram #(.addr_width_g(11), .data_width_g(8), .init_file(ROM_INIT ? "dkong_grid" : "none")) U_3E (
+ 	.clock_a(CLK_24M),
+ 	.address_a(STARS_A),
+ 	.q_a(STARS_DO),
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (ROM_INIT in dkong_top.v), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := "none"
+ 	); 
+ 	PORT
+ 	(

@@ -1,0 +1,69 @@
+# Creates basys3/tools/make_dkong_roms.sh. It maps SET to the set's MRA and zips, checks
+# the zips in ROMDIR or ROMZIP and writes the ROM files basys3/roms/dkong_<rom>.mem and
+# dkong_roms_pkg.vhd for the Basys 3 project, with make_dkong_roms.py.
+diff --git a/basys3/tools/make_dkong_roms.sh b/basys3/tools/make_dkong_roms.sh
+new file mode 100755
+index 0000000..4e6e507
+--- /dev/null
++++ b/basys3/tools/make_dkong_roms.sh
+@@ -0,0 +1,60 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build into ../roms/:
++#   1. SET selects the game and its MRA in releases/ (see the table below). Check
++#      ROMZIP (comma-separated) or the set's zips in ${ROMDIR:-~/roms}.
++#   2. Write the ROM files (make_dkong_roms.py): the MiSTer download image of the MRA
++#      (ROM parts by CRC-32, samples inline in the MRA) split into the core's ROMs as
++#      dkong_<rom>.mem, and their depth and width, the MRA mod byte (machine) and the
++#      default DIP switches as dkong_roms_pkg.vhd, read by the Basys 3 project.
++#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++REL="$HERE/../../releases"
++ALT="$REL/_alternatives"
++DK="$ALT/_Donkey Kong"
++SET="${SET:-dkong}"
++
++case "$SET" in
++    dkong)     MRA="$REL/Donkey Kong (US, Set 1).mra" zips=dkong ;;
++    dkongo)    MRA="$DK/Donkey Kong (US set 2).mra" zips=dkongo,dkong ;;
++    dkongj)    MRA="$DK/Donkey Kong (Japan set 1).mra" zips=dkongj,dkong ;;
++    dkongjo)   MRA="$DK/Donkey Kong (Japan set 2).mra" zips=dkongjo,dkong ;;
++    dkongjo1)  MRA="$DK/Donkey Kong (Japan set 3).mra" zips=dkongjo1,dkong ;;
++    dkonghrd)  MRA="$DK/Donkey Kong (hard kit).mra" zips=dkonghrd,dkong ;;
++    dkong3b)   MRA="$DK/Donkey Kong 3 [bl].mra" zips=dkong3b,dkong3 ;;
++    radarscp)  MRA="$REL/Radar Scope (rev. D).mra" zips=radarscp ;;
++    radarscpc) MRA="$ALT/_Radar Scope/Radar Scope (rev. C).mra" zips=radarscpc,radarscp ;;
++    pestplce)  MRA="$ALT/_Mario Bros/Pest Place.mra" zips=pestplce,mario ;;
++    *)
++        echo "error: unknown SET=$SET (dkong, dkongo, dkongj, dkongjo, dkongjo1," \
++            "dkonghrd, dkong3b, radarscp, radarscpc, pestplce)" >&2
++        exit 1
++        ;;
++esac
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    IFS=, read -r -a names <<< "$zips"
++    romzips=()
++    for n in "${names[@]}"; do
++        romzips+=("${ROMDIR:-$HOME/roms}/$n.zip")
++    done
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_dkong_roms.py" "$ROM_DIR" "$MRA" "${romzips[@]}"
++
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files ($SET) in $ROM_DIR:"
++ls -1 "$ROM_DIR"

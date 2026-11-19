@@ -1,0 +1,22 @@
+# Adds a Basys 3 section to README.txt: the branch, a pointer to basys3/README.md and
+# the core files the Basys 3 version changes.
+--- a/README.txt
++++ b/README.txt
+@@ -4,6 +4,17 @@
+ -- 18 April 2018
+ -- 
+ ---------------------------------------------------------------------------------
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   It changes core files shared with the MiSTer project (rtl/dkong_top.v,
++--   rtl/dkong_obj.v, rtl/dkong_vram.v, rtl/dkong_col_pal.v, rtl/radarscp_stars.v,
++--   rtl/i8035ip.v, rtl/T80/T80.vhd, rtl/mister-discrete/dk_walk.sv, rtl/dpram.vhd):
++--   ROMs built into the bitstream, selected by a new parameter ROM_INIT (the default
++--   0 keeps the MiSTer download at start-up), the ROM enables connected to 1, the
++--   colour PROM address widths made explicit, two connections to missing ports
++--   removed, a T80 mask padded to its vector width and a mixer input array type
++--   matched to its port.
++---------------------------------------------------------------------------------
+ -- 
+ -- dkong Copyright (c) 2003 - 2004 Katsumi Degawa
+ -- T80   Copyright (c) 2001-2002 Daniel Wallner (jesus@opencores.org) All rights reserved

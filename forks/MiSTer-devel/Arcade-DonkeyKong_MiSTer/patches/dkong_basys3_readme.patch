@@ -1,0 +1,161 @@
+# Creates basys3/README.md: the Basys 3 version of Donkey Kong, Radar Scope, Donkey
+# Kong 3 (bootleg) and Pest Place (hardware, build, sets, IO, DIP switches, clock,
+# sound, core changes, board side, third-party additions, license).
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..e784547
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,152 @@
++# Donkey Kong - Digilent Basys 3
++
++Donkey Kong (1981 Nintendo), Radar Scope (1980 Nintendo), Donkey Kong 3 (bootleg on
++Donkey Kong hardware) and Pest Place (bootleg), FPGA core by Katsumi Degawa, based on
++the MiSTer core (<https://github.com/MiSTer-devel/Arcade-DonkeyKong_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romsets of the set (table below). The files are found by CRC-32, so the MAME
++  names and the MRA names both work.
++
++```
++make roms        # read ~/roms/dkong.zip, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/dkong_basys3_dkong.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++Other sets:
++
++```
++make bitstream SET=radarscp   # ROM files of the set first, then the bitstream
++make load SET=radarscp
++```
++
++- `SET` selects the game. One bitstream holds one game, named after the set, so the
++  bitstreams of several sets can exist side by side.
++
++  | SET               | Game                      | Romsets                         |
++  |-------------------|---------------------------|---------------------------------|
++  | `dkong` (default) | Donkey Kong (US set 1)    | `dkong.zip`                     |
++  | `dkongo`          | Donkey Kong (US set 2)    | `dkongo.zip`, `dkong.zip`       |
++  | `dkongj`          | Donkey Kong (Japan set 1) | `dkongj.zip`, `dkong.zip`       |
++  | `dkongjo`         | Donkey Kong (Japan set 2) | `dkongjo.zip`, `dkong.zip`      |
++  | `dkongjo1`        | Donkey Kong (Japan set 3) | `dkongjo1.zip`, `dkong.zip`     |
++  | `dkonghrd`        | Donkey Kong (hard kit)    | `dkonghrd.zip`, `dkong.zip`     |
++  | `dkong3b`         | Donkey Kong 3 (bootleg)   | `dkong3b.zip`, `dkong3.zip`     |
++  | `radarscp`        | Radar Scope (rev. D)      | `radarscp.zip`                  |
++  | `radarscpc`       | Radar Scope (rev. C)      | `radarscpc.zip`, `radarscp.zip` |
++  | `pestplce`        | Pest Place                | `pestplce.zip`, `mario.zip`     |
++
++  The ROMs are taken from the set's MRA in `releases/` (the alternative sets from
++  `releases/_alternatives/`, from MiSTer-devel/MRA-Alternatives_MiSTer).
++- Older MAME romsets name the Radar Scope rev. C program ROMs `radarscp.zip`. Such a
++  zip builds `SET=radarscpc ROMZIP=~/roms/radarscp.zip`.
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                                     |
++|-----------------|--------------------------------------------------------------|
++| Arrow keys      | move                                                         |
++| Left Ctrl       | jump, fire                                                   |
++| 1 / 2           | start 1 player / 2 players                                   |
++| 5               | coin                                                         |
++| btnU, btnD      | coin                                                         |
++| btnL / btnR     | start 1 player / 2 players                                   |
++| btnC            | reset                                                        |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)                |
++| sw0-sw7         | DIP switches (down = default, see below)                     |
++| sw10 up         | emulated sound effects in place of the samples (Donkey Kong) |
++| sw11 up         | flip screen                                                  |
++| sw13 down       | 31 kHz VGA                                                   |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)                 |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz                   |
++| sw15 up         | audio off (PmodAMP2 shutdown)                                |
++
++Player 2 uses the player 1 controls.
++
++DIP switches: switch up inverts the default bit. Default and layout of the set's MRA,
++Donkey Kong (default 80):
++
++| Switch  | Setting   | Default          |
++|---------|-----------|------------------|
++| sw0-sw1 | lives     | 3                |
++| sw2-sw3 | bonus     | 7,000            |
++| sw4-sw6 | coinage   | 1 coin 1 credit  |
++| sw7     | cabinet   | upright          |
++
++## Clock
++
++The core runs on one 24.576 MHz clock, the MiSTer clock, and derives further clocks
++in logic as the original board: pixel counter bits, the object circuit and the sound
++CPU. The scan doubler runs on 24.576 MHz too.
++
++## Sound
++
++An i8035 sound CPU and the discrete sounds of the original board. For Donkey Kong the
++discrete sounds (walk, jump, foot) play as samples (sw10 down) or come from a model of
++the circuit (sw10 up), as the MiSTer option "Sound Effects". The samples are part of
++the MRA (inline data) and play from block RAM.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs and samples into the core
++  at start-up. The Basys 3 has no such download, so they are built into the bitstream
++  from the files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1
++  on the Basys 3, default 0 on MiSTer (`dkong_top.v`, `dkong_obj.v`, `dkong_vram.v`,
++  `dkong_col_pal.v`, `radarscp_stars.v`, `dpram.vhd`).
++- ROM enables: the ROM instances leave their enable inputs open. Quartus applies the
++  VHDL default '1', Vivado ties them to 0, so the ROMs would never output data. They
++  are now connected to 1.
++- Colour PROM addresses: an 8-bit address on a 9-bit RAM port, the upper bit now an
++  explicit 0 as Quartus extends (`dkong_col_pal.v`).
++- Vivado elaboration errors, accepted by Quartus: two open connections to ports that
++  do not exist, removed (`dkong_top.v`, `i8035ip.v`).
++- Vivado synthesis errors, accepted by Quartus: a 9-bit vector masked with a 4-bit
++  constant in the Z80 (T80), the mask padded to 9 bits (`T80/T80.vhd`), and a signed
++  array on the unsigned array input of the walk sound mixer, now unsigned as the mixer
++  reads it (`mister-discrete/dk_walk.sv`).
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/dkong_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `dkong_basys3.vhd` holds
++the clock, the core, the program, sound and sample ROMs (in the MiSTer top), the
++machine selection from the MRA, the input and DIP switch mapping and the horizontal
++blanking delay.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado (the
++  original uses the Quartus `altsyncram`), ROM contents from the files of `make roms`.
++- `releases/_alternatives/`: MRAs of the alternative sets, copied unchanged from
++  MiSTer-devel/MRA-Alternatives_MiSTer.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) Katsumi Degawa and others, terms as stated in their
++  headers. Other code keeps the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

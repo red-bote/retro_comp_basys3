@@ -1,0 +1,24 @@
+# Connections to ports that do not exist, accepted by Quartus (open), rejected by
+# Vivado (VRFC 10-3180, 10-8333): dkong_top connects .I_DB() on dkong_obj, whose I_DB
+# input is commented out. i8035ip connects .p2_low_imp_o() on t48_core, which has
+# p2l_low_imp_o and p2h_low_imp_o. Both connections are removed (outputs left open).
+--- a/rtl/dkong_top.v
++++ b/rtl/dkong_top.v
+@@ -473,7 +473,6 @@
+ 	.CLK_12M_EN(W_CLK_12288M_EN),
+ 	.I_PESTPLCE(I_PESTPLCE),
+ 	.I_AB(),
+-	.I_DB(/*W_2N_DO*/),
+ 	.I_OBJ_D(W_OBJ_DI),
+ 	.I_OBJ_WRn(1'b1),
+ 	.I_OBJ_RDn(1'b1),
+--- a/rtl/i8035ip.v
++++ b/rtl/i8035ip.v
+@@ -106,7 +106,6 @@
+ .t1_i(I_T1),
+ .p2_i(I_P2),
+ .p2_o(O_P2),
+-.p2_low_imp_o(),
+ .p1_i(I_P1),
+ .p1_o(O_P1),
+ .p1_low_imp_o(),

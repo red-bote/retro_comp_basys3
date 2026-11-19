@@ -1,0 +1,15 @@
+# Unpacked array port type mismatch, accepted by Quartus, rejected by Vivado (Synth
+# 8-659): dk_walk passes the signed array mixer_input to the unsigned array port
+# inputs of resistive_two_way_mixer. mixer_input declared unsigned, the type the
+# mixer reads in both tools (only assigned and passed on in dk_walk).
+--- a/rtl/mister-discrete/dk_walk.sv
++++ b/rtl/mister-discrete/dk_walk.sv
+@@ -18,7 +18,7 @@
+ );
+     wire signed[15:0] square_osc_out;
+     wire signed[15:0] v_control;
+-    wire signed[15:0] mixer_input[1:0];
++    wire [15:0] mixer_input[1:0];
+ 
+     wire signed[15:0] walk_en_5volts;
+     wire signed[15:0] walk_en_5volts_filtered;

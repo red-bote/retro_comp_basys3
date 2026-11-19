@@ -1,0 +1,154 @@
+# Creates basys3/tools/make_dkong_roms.py: the MRA download image (ROM parts by CRC-32,
+# inline samples) split into the core's ROMs by a model of its download write decode,
+# the ROM files, the mod byte and the default DIP switches.
+diff --git a/basys3/tools/make_dkong_roms.py b/basys3/tools/make_dkong_roms.py
+new file mode 100644
+index 0000000..f1b534d
+--- /dev/null
++++ b/basys3/tools/make_dkong_roms.py
+@@ -0,0 +1,145 @@
++"""Write the ROM files of the Donkey Kong Basys 3 build from the MRA and romset.
++
++Usage: make_dkong_roms.py <out dir> <mra> <zip> [<zip> ...]
++
++The MRA index 0 is the MiSTer download image: ROM parts (found in the zips by CRC-32,
++the MRA names differ from the MAME names), repeats and inline hex (samples, fill).
++Each image byte goes to the RAMs whose download write enable the core decodes for its
++address (Arcade-DonkeyKong.sv, dkong_vram.v, dkong_obj.v, dkong_col_pal.v,
++radarscp_stars.v), the last write wins, unwritten bytes are 0. Output, $readmemh files
++(one hex word per line) read by the Basys 3 project: dkong_<rom>.mem per ROM, and the
++VHDL package dkong_roms_pkg with their depth and width, the MRA mod byte (index 1,
++machine selection) and the default DIP switches.
++"""
++import re
++import sys
++import zipfile
++
++# Name, address bits, data bits of each ROM.
++ROMS = [
++    ("cpu", 15, 8), ("snd", 12, 8), ("wav", 16, 8),
++    ("vid1", 12, 8), ("vid2", 12, 8),
++    ("obj1", 12, 8), ("obj2", 12, 8), ("obj3", 12, 8), ("obj4", 12, 8),
++    ("col1", 9, 8), ("col2", 9, 8), ("col3", 8, 4), ("grid", 11, 8),
++]
++
++# Samples: dkong_wav_sound.sv reads 0x0000-0x4FCF only (walk, jump and foot sample
++# addresses and lengths). The ROM is held at 0x5000 bytes, reads beyond give 0.
++WAV_DEPTH = 0x5000
++
++
++def decode(a):
++    """(rom, address) pairs the core writes for download address a (ioctl index 0)."""
++    w = []
++    # Arcade-DonkeyKong.sv: cpu_rom, snd_rom, wav_rom on ioctl_addr.
++    if a < 0x8000:
++        w.append(("cpu", a & 0x7FFF))
++    if 0xE000 <= a < 0xF000:
++        w.append(("snd", a & 0xFFF))
++    if a >= 0xFF00:
++        w.append(("wav", a & 0xFFFF))
++    # DL_WR = ioctl_addr[23:16] == 0, DL_ADDR = ioctl_addr[15:0].
++    if a >> 16 == 0:
++        hi = a >> 12
++        if 0x8 <= hi <= 0xD:
++            name = ["vid1", "vid2", "obj1", "obj2", "obj3", "obj4"][hi - 8]
++            w.append((name, a & 0xFFF))
++        # col1, col2: 9-bit port, DL_ADDR[7:0] (address bit 8 is 0).
++        if a >> 9 == 0x79:
++            w.append(("col1", a & 0xFF))
++        if a >> 9 == 0x78:
++            w.append(("col2", a & 0xFF))
++        if a >> 8 == 0xF4:
++            w.append(("col3", a & 0xFF))
++        if a >> 11 == 0x1F:
++            w.append(("grid", a & 0x7FF))
++    return w
++
++
++def parts(text, index):
++    m = re.search(r'<rom index="%d"[^>]*?(/>|>(.*?)</rom>)' % index, text, re.S)
++    return m.group(2) or "" if m else ""
++
++
++def image(text, zips):
++    files = {}
++    for z in zips:
++        with zipfile.ZipFile(z) as zf:
++            for info in zf.infolist():
++                files.setdefault("%08x" % info.CRC, zf.read(info))
++    img = bytearray()
++    for m in re.finditer(r"<part([^>]*?)(/>|>(.*?)</part>)", parts(text, 0), re.S):
++        attrs, inner = m.group(1), m.group(3) or ""
++        crc = re.search(r'crc="([0-9a-fA-F]{8})"', attrs)
++        rep = re.search(r'repeat="([^"]+)"', attrs)
++        if crc:
++            c = crc.group(1).lower()
++            if c not in files:
++                name = re.search(r'name="([^"]+)"', attrs)
++                sys.exit("error: no file with CRC %s (%s)"
++                         % (c, name.group(1) if name else "?"))
++            data = files[c]
++        else:
++            data = bytes.fromhex("".join(inner.split()))
++        img += data * (int(rep.group(1), 0) if rep else 1)
++    return bytes(img)
++
++
++def write_mem(path, words, bits):
++    with open(path, "w") as f:
++        f.write("".join("%0*x\n" % ((bits + 3) // 4, w) for w in words))
++
++
++def main():
++    out_dir, mra, zips = sys.argv[1], sys.argv[2], sys.argv[3:]
++    text = open(mra).read()
++    img = image(text, zips)
++    mod = bytes.fromhex("".join(re.sub(r"<[^>]*>", "", parts(text, 1)).split()))
++    mod = mod[0] if mod else 0
++    sw = re.search(r'<switches[^>]*default="([0-9A-Fa-f]{2})', text)
++    dip = int(sw.group(1), 16) if sw else 0
++
++    mem = {name: [0] * (1 << aw) for name, aw, _ in ROMS}
++    for a, v in enumerate(img):
++        for name, addr in decode(a):
++            mem[name][addr] = v
++    mem["wav"] = mem["wav"][:WAV_DEPTH]
++    mem["col3"] = [v & 0xF for v in mem["col3"]]
++
++    depth = []
++    for name, _, dw in ROMS:
++        write_mem("%s/dkong_%s.mem" % (out_dir, name), mem[name], dw)
++        depth.append('        if name = "dkong_%s" then return %d; end if;'
++                     % (name, len(mem[name])))
++    lines = [
++        "-- Generated by basys3/tools/make_dkong_roms.py: depth and width of the ROM",
++        "-- files dkong_<rom>.mem, MRA mod byte and default DIP switches (no rom data).",
++        "library ieee;",
++        "use ieee.std_logic_1164.all;",
++        "",
++        "package dkong_roms_pkg is",
++        "    constant DKONG_MOD : std_logic_vector(7 downto 0) := x\"%02X\";" % mod,
++        "    constant DKONG_DIP : std_logic_vector(7 downto 0) := x\"%02X\";" % dip,
++        "    function rom_depth(name : string) return natural;",
++        "    function rom_width(name : string) return natural;",
++        "end package;",
++        "",
++        "package body dkong_roms_pkg is",
++        "    function rom_depth(name : string) return natural is",
++        "    begin",
++    ] + depth + [
++        "        return 0;",
++        "    end function;",
++        "    function rom_width(name : string) return natural is",
++        "    begin",
++        '        if name = "dkong_col3" then return 4; end if;',
++        "        return 8;",
++        "    end function;",
++        "end package body;",
++    ]
++    with open(out_dir + "/dkong_roms_pkg.vhd", "w") as f:
++        f.write("\n".join(lines) + "\n")
++    print("image %d bytes, mod %02X, DIP %02X" % (len(img), mod, dip))
++
++
++main()

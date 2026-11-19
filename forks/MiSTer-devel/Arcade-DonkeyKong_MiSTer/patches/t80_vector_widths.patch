@@ -1,0 +1,14 @@
+# Logical operator on vectors of different lengths, accepted by Quartus, rejected by
+# Vivado (Synth 8-509): T80 ioq mask padded to 9 bits on the left (as Scramble and
+# Zaxxon).
+--- a/rtl/T80/T80.vhd
++++ b/rtl/T80/T80.vhd
+@@ -674,7 +674,7 @@
+ 						F(Flag_N) <= DI_Reg(7);
+ 						F(Flag_C) <= ioq(8);
+ 						F(Flag_H) <= ioq(8);
+-						ioq := (ioq and x"7") xor ('0'&BusA);
++						ioq := (ioq and "000000111") xor ('0'&BusA);
+ 						F(Flag_P) <= not (ioq(0) xor ioq(1) xor ioq(2) xor ioq(3) xor ioq(4) xor ioq(5) xor ioq(6) xor ioq(7));
+ 					end if;
+ 

@@ -1,0 +1,108 @@
+# ROM dpram port connections that Quartus and Vivado bind differently:
+# - Unconnected clock enable on the ROM read ports (tiles, sprites, colour PROMs, Radar
+#   Scope grid): Quartus applies the VHDL default 1, Vivado ties an unconnected VHDL
+#   input of a Verilog instance to 0, so a ROM never outputs data. enable_a set to 1.
+# - The 8-bit colour PROM addresses on the 9-bit ports of col1 and col2 (Vivado VRFC
+#   10-8389): the upper address bit is now an explicit 0, as Quartus extends.
+--- a/rtl/dkong_obj.v
++++ b/rtl/dkong_obj.v
+@@ -340,6 +340,7 @@
+ */
+ dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_obj1" : "none")) obj1 (
+ 	.clock_a(CLK_24M),
++	.enable_a(1'b1),
+ 	.address_a(W_ROM_OBJ_AB),
+ 	.q_a(W_OBJ_DO_7C),
+ 
+@@ -357,6 +358,7 @@
+ */
+ dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_obj2" : "none")) obj2 (
+ 	.clock_a(CLK_24M),
++	.enable_a(1'b1),
+ 	.address_a(W_ROM_OBJ_AB),
+ 	.q_a(W_OBJ_DO_7D),
+ 
+@@ -374,6 +376,7 @@
+ */
+ dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_obj3" : "none")) obj3 (
+ 	.clock_a(CLK_24M),
++	.enable_a(1'b1),
+ 	.address_a(W_ROM_OBJ_AB),
+ 	.q_a(W_OBJ_DO_7E),
+ 
+@@ -391,6 +394,7 @@
+ */
+ dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_obj4" : "none")) obj4 (
+ 	.clock_a(CLK_24M),
++	.enable_a(1'b1),
+ 	.address_a(W_ROM_OBJ_AB),
+ 	.q_a(W_OBJ_DO_7F),
+ 
+--- a/rtl/dkong_vram.v
++++ b/rtl/dkong_vram.v
+@@ -104,6 +104,7 @@
+ */
+ dpram #(.addr_width_g(8), .data_width_g(4), .init_file(ROM_INIT ? "dkong_col3" : "none")) col3 (
+ 	.clock_a(CLK_24M),
++	.enable_a(1'b1),
+ 	.address_a({W_vram_AB[9:7],W_vram_AB[4:0]}),
+ 	.q_a(W_2N_DO),
+ 
+@@ -200,6 +201,7 @@
+ */
+ dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_vid1" : "none")) vid1 (
+ 	.clock_a(CLK_24M),
++	.enable_a(1'b1),
+ 	.address_a({I_4H_Q0,WO_DB[7:0],I_VF_CNT[2:0]}),
+ 	.q_a(W_3P_DO),
+ 
+@@ -217,6 +219,7 @@
+ */
+ dpram #(.addr_width_g(12), .data_width_g(8), .init_file(ROM_INIT ? "dkong_vid2" : "none")) vid2 (
+ 	.clock_a(CLK_24M),
++	.enable_a(1'b1),
+ 	.address_a({I_4H_Q0,WO_DB[7:0],I_VF_CNT[2:0]}),
+ 	.q_a(W_3N_DO),
+ 
+--- a/rtl/dkong_col_pal.v
++++ b/rtl/dkong_col_pal.v
+@@ -64,11 +64,12 @@
+ */
+ dpram #(.addr_width_g(9), .data_width_g(8), .init_file(ROM_INIT ? "dkong_col1" : "none")) col1 (
+ 	.clock_a(CLK_24M),
+-	.address_a(W_1EF_Q[9:2]),
++	.enable_a(1'b1),
++	.address_a({1'b0, W_1EF_Q[9:2]}),
+ 	.q_a(W_2F_DO),
+ 
+ 	.clock_b(CLK_24M),
+-	.address_b(DL_ADDR[7:0]),
++	.address_b({1'b0, DL_ADDR[7:0]}),
+ 	.wren_b(DL_WR && DL_ADDR[15:9] == {4'hF, 3'b001}),
+ 	.data_b(DL_DATA)
+ 	);
+@@ -81,11 +82,12 @@
+ */
+ dpram #(.addr_width_g(9), .data_width_g(8), .init_file(ROM_INIT ? "dkong_col2" : "none")) col2 (
+ 	.clock_a(CLK_24M),
+-	.address_a(W_1EF_Q[9:2]),
++	.enable_a(1'b1),
++	.address_a({1'b0, W_1EF_Q[9:2]}),
+ 	.q_a(W_2E_DO),
+ 
+ 	.clock_b(CLK_24M),
+-	.address_b(DL_ADDR[7:0]),
++	.address_b({1'b0, DL_ADDR[7:0]}),
+ 	.wren_b(DL_WR && DL_ADDR[15:9] == {4'hF, 3'b000}),
+ 	.data_b(DL_DATA)
+ 	);
+--- a/rtl/radarscp_stars.v
++++ b/rtl/radarscp_stars.v
+@@ -102,6 +102,7 @@
+ 
+ dpram #(.addr_width_g(11), .data_width_g(8), .init_file(ROM_INIT ? "dkong_grid" : "none")) U_3E (
+ 	.clock_a(CLK_24M),
++	.enable_a(1'b1),
+ 	.address_a(STARS_A),
+ 	.q_a(STARS_DO),
+ 

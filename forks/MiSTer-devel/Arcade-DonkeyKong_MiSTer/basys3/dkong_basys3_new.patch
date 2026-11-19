@@ -1,0 +1,358 @@
+--- /dev/null
++++ b/basys3/dkong_basys3.srcs/sources_1/new/dkong_basys3.vhd
+@@ -0,0 +1,355 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Donkey Kong, Radar Scope, Donkey Kong 3 (bootleg) and
++-- Pest Place
++-- Core: dkong_top by Katsumi Degawa, MiSTer port by Sorgelig and others
++--   (https://github.com/MiSTer-devel/Arcade-DonkeyKong_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/19/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): (c) Katsumi Degawa and others, terms as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   jump, fire    Left Ctrl      fire
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines
++--   sw13      15 kHz RGB
++--   sw11      flip screen
++--   sw10      sound effects: down sampled, up emulated (Donkey Kong)
++--   sw0-sw7   DIP switches, down = default, up inverts the default bit
++--  Game: chosen at build time (make roms SET=...)
++--  Clock: 1 MMCM, 24.576 MHz (core and scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++use work.dkong_roms_pkg.all;
++---------------------------------------------------------------------------------
++entity dkong_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end dkong_basys3;
++------------------------------------------------------------------------------
++architecture struct of dkong_basys3 is
++
++    signal clock_24        : std_logic; -- 24.576 MHz
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal reset_n         : std_logic;
++    signal dsw             : std_logic_vector(7 downto 0);
++    signal mod_dkjr        : std_logic;
++    signal mod_dk3         : std_logic;
++    signal mod_radarscope  : std_logic;
++    signal mod_pestplace   : std_logic;
++    signal i_dkjr          : std_logic;
++    signal o_pix           : std_logic;
++    signal o_pix_r         : std_logic := '0';
++    signal hblank0         : std_logic;
++    signal hbl             : std_logic_vector(8 downto 0) := (others => '0');
++    --
++    signal main_rom_a      : std_logic_vector(15 downto 0);
++    signal main_rom_do     : std_logic_vector(7 downto 0);
++    signal sub_rom_a       : std_logic_vector(11 downto 0);
++    signal sub_rom_do      : std_logic_vector(7 downto 0);
++    signal wav_rom_a       : std_logic_vector(18 downto 0);
++    signal wav_rom_do      : std_logic_vector(7 downto 0);
++    --
++    signal video_r         : std_logic_vector(3 downto 0);
++    signal video_g         : std_logic_vector(3 downto 0);
++    signal video_b         : std_logic_vector(3 downto 0);
++    signal video_hs_n      : std_logic;
++    signal video_vs_n      : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(15 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++    -- The core is Verilog: component declaration for the instance.
++    component dkong_top is
++        generic (
++            ROM_INIT : integer := 0
++        );
++        port (
++            I_CLK_24576M  : in  std_logic;
++            I_RESETn      : in  std_logic;
++            O_PIX         : out std_logic;
++            I_U1, I_D1, I_L1, I_R1, I_J1 : in std_logic;
++            I_U2, I_D2, I_L2, I_R2, I_J2 : in std_logic;
++            I_S1, I_S2, I_C1 : in std_logic;
++            I_DIP_SW      : in  std_logic_vector(7 downto 0);
++            I_DKJR        : in  std_logic;
++            I_DK3B        : in  std_logic;
++            I_RADARSCP    : in  std_logic;
++            I_PESTPLCE    : in  std_logic;
++            flip_screen   : in  std_logic;
++            use_emulated_sfx : in std_logic;
++            H_OFFSET      : in  std_logic_vector(8 downto 0);
++            V_OFFSET      : in  std_logic_vector(8 downto 0);
++            O_VGA_R       : out std_logic_vector(3 downto 0);
++            O_VGA_G       : out std_logic_vector(3 downto 0);
++            O_VGA_B       : out std_logic_vector(3 downto 0);
++            O_H_BLANK     : out std_logic;
++            O_V_BLANK     : out std_logic;
++            O_VGA_H_SYNCn : out std_logic;
++            O_VGA_V_SYNCn : out std_logic;
++            O_SOUND_DAT   : out std_logic_vector(15 downto 0);
++            DL_ADDR       : in  std_logic_vector(15 downto 0);
++            DL_WR         : in  std_logic;
++            DL_DATA       : in  std_logic_vector(7 downto 0);
++            MAIN_CPU_A    : out std_logic_vector(15 downto 0);
++            MAIN_CPU_DO   : in  std_logic_vector(7 downto 0);
++            SND_ROM_A     : out std_logic_vector(11 downto 0);
++            SND_ROM_DO    : in  std_logic_vector(7 downto 0);
++            WAV_ROM_A     : out std_logic_vector(18 downto 0);
++            WAV_ROM_DO    : in  std_logic_vector(7 downto 0);
++            paused        : in  std_logic;
++            hs_address    : in  std_logic_vector(15 downto 0);
++            hs_data_out   : out std_logic_vector(7 downto 0);
++            hs_data_in    : in  std_logic_vector(7 downto 0);
++            hs_write      : in  std_logic;
++            hs_access     : in  std_logic
++        );
++    end component;
++    --
++
++---------------------------------------------------------------------------
++begin
++
++    -- Reset from the shell (btnC, held until the MMCM locks). The core reset is active
++    -- low.
++    reset_n <= not reset;
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM 24.576 MHz (core master clock I_CLK_24576M, scandoubler).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- Machine from the MRA mod byte of the set (generated package), in place of the
++    -- MiSTer download of ioctl index 1.
++    mod_dkjr       <= to_sl(DKONG_MOD = x"01");
++    mod_dk3        <= to_sl(DKONG_MOD = x"02");
++    mod_radarscope <= to_sl(DKONG_MOD = x"03");
++    mod_pestplace  <= to_sl(DKONG_MOD = x"04");
++    i_dkjr         <= mod_dkjr or mod_pestplace or mod_dk3;
++
++    -- DIP switches: switch up inverts the default bit (MRA switches default).
++    dsw <= DKONG_DIP xor sw(7 downto 0);
++
++    -- Program, sound CPU and sample ROMs (in the MiSTer top), contents from the build.
++    cpu_rom : entity work.dpram
++    generic map (
++        addr_width_g => 15,
++        data_width_g => 8,
++        init_file => "dkong_cpu"
++    )
++    port map (
++        clock_a   => clock_24,
++        address_a => main_rom_a(14 downto 0),
++        data_a    => (others => '0'),
++        q_a       => main_rom_do,
++        clock_b   => clock_24,
++        address_b => (others => '0'),
++        q_b       => open
++    );
++
++    snd_rom : entity work.dpram
++    generic map (
++        addr_width_g => 12,
++        data_width_g => 8,
++        init_file => "dkong_snd"
++    )
++    port map (
++        clock_a   => clock_24,
++        address_a => sub_rom_a,
++        data_a    => (others => '0'),
++        q_a       => sub_rom_do,
++        clock_b   => clock_24,
++        address_b => (others => '0'),
++        q_b       => open
++    );
++
++    wav_rom : entity work.dpram
++    generic map (
++        addr_width_g => 16,
++        data_width_g => 8,
++        init_file => "dkong_wav"
++    )
++    port map (
++        clock_a   => clock_24,
++        address_a => wav_rom_a(15 downto 0),
++        data_a    => (others => '0'),
++        q_a       => wav_rom_do,
++        clock_b   => clock_24,
++        address_b => (others => '0'),
++        q_b       => open
++    );
++
++---------------------------------------------------------------------------
++    -- Inputs, active low into the core. Player 2 shares the player 1 controls (Pest
++    -- Place: the MiSTer top uses a second joystick).
++    dkong : dkong_top
++    generic map (
++        ROM_INIT => 1
++    )
++    port map (
++        I_CLK_24576M  => clock_24,
++        I_RESETn      => reset_n,
++        O_PIX         => o_pix,
++        I_U1          => not joy_BBBBFRLDU(0),
++        I_D1          => not joy_BBBBFRLDU(1),
++        I_L1          => not joy_BBBBFRLDU(2),
++        I_R1          => not joy_BBBBFRLDU(3),
++        I_J1          => not joy_BBBBFRLDU(4),
++        I_U2          => not joy_BBBBFRLDU(0),
++        I_D2          => not joy_BBBBFRLDU(1),
++        I_L2          => not joy_BBBBFRLDU(2),
++        I_R2          => not joy_BBBBFRLDU(3),
++        I_J2          => not joy_BBBBFRLDU(4),
++        I_S1          => not joy_BBBBFRLDU(5),
++        I_S2          => not joy_BBBBFRLDU(6),
++        I_C1          => not joy_BBBBFRLDU(7),
++        I_DIP_SW      => dsw,
++        I_DKJR        => i_dkjr,
++        I_DK3B        => mod_dk3,
++        I_RADARSCP    => mod_radarscope,
++        I_PESTPLCE    => mod_pestplace,
++        flip_screen   => sw(11),
++        use_emulated_sfx => sw(10),
++        H_OFFSET      => (others => '0'),
++        V_OFFSET      => (others => '0'),
++        O_VGA_R       => video_r,
++        O_VGA_G       => video_g,
++        O_VGA_B       => video_b,
++        O_H_BLANK     => hblank0,
++        O_V_BLANK     => video_vblank,
++        O_VGA_H_SYNCn => video_hs_n,
++        O_VGA_V_SYNCn => video_vs_n,
++        O_SOUND_DAT   => audio,
++        DL_ADDR       => (others => '0'),
++        DL_WR         => '0',
++        DL_DATA       => (others => '0'),
++        MAIN_CPU_A    => main_rom_a,
++        MAIN_CPU_DO   => main_rom_do,
++        SND_ROM_A     => sub_rom_a,
++        SND_ROM_DO    => sub_rom_do,
++        WAV_ROM_A     => wav_rom_a,
++        WAV_ROM_DO    => wav_rom_do,
++        paused        => '0',
++        hs_address    => (others => '0'),
++        hs_data_out   => open,
++        hs_data_in    => (others => '0'),
++        hs_write      => '0',
++        hs_access     => '0'
++    );
++
++    -- Horizontal blanking delayed by 8 pixels, as the MiSTer top (hbl[8], shifted on
++    -- the rising edge of the pixel clock O_PIX).
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            o_pix_r <= o_pix;
++            if o_pix_r = '0' and o_pix = '1' then
++                hbl <= hbl(7 downto 0) & hblank0;
++            end if;
++        end if;
++    end process;
++    video_hblank <= hbl(8);
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_sys / 4 = 6.144 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, signed 16-bit audio. The core's syncs are active
++    -- low.
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 16,
++        AUDIO_SIGNED => true
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_24,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs_n,
++        vs => video_vs_n,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;
