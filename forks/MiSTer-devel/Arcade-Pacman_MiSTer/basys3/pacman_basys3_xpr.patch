@@ -1,6 +1,6 @@
 --- a/basys3/pacman_basys3.xpr
 +++ b/basys3/pacman_basys3.xpr
-@@ -74,13 +74,256 @@
+@@ -74,13 +74,270 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
        <Filter Type="Srcs"/>
@@ -144,6 +144,20 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
++      <File Path="$PSRCDIR/sources_1/imports/basys3_shell/basys3_shell_pkg.vhd">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PSRCDIR/sources_1/imports/basys3_shell/basys3_shell.vhd">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
 +      <File Path="$PPRDIR/roms/pacman_prog0.mem">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
@@ -258,7 +272,7 @@
        <Config>
          <Option Name="ConstrsType" Val="XDC"/>
        </Config>
-@@ -88,7 +331,7 @@
+@@ -88,7 +345,7 @@
      <FileSet Name="sim_1" Type="SimulationSrcs" RelSrcDir="$PSRCDIR/sim_1" RelGenDir="$PGENDIR/sim_1">
        <Config>
          <Option Name="DesignMode" Val="RTL"/>

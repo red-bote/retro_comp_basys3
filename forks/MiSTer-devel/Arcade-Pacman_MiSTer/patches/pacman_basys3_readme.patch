@@ -2,10 +2,10 @@
 # DIP switches, clock, core changes, third-party additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..132e5d9
+index 0000000..7b34206
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,122 @@
 +# Pac-Man - Digilent Basys 3
 +
 +Pac-Man (1980 Namco), Ms. Pac-Man (1981 Midway) and Pac-Man Plus (1982 Namco), FPGA
@@ -103,6 +103,14 @@ index 0000000..132e5d9
 +- Vivado synthesis error, accepted by Quartus: entity instances without the `entity`
 +  keyword, now added (`pacman.vhd`, `pacman_rom_descrambler.vhd`, `pacman_video.vhd`,
 +  `pacman_audio.vhd`).
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/pacman_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `pacman_basys3.vhd` holds
++the clock, the core and the input and DIP switch mapping.
 +
 +## Third-party additions
 +

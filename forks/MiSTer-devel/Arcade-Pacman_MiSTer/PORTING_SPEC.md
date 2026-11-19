@@ -143,6 +143,19 @@ Answers (user, 2026-11-16):
 - Default set `puckman` (user, after the hardware test): Makefile `SET`, help,
   `make_pacman_roms.sh`, `basys3/README.md`. Closes the open item of section 3a.
 
+## 3c. Shared Basys 3 shell (2026-11-19, `forks/shell/SPEC.md` step 2)
+
+- First port on the shell (reference). `machine.conf` `B3_SHELL=1`, the `.xpr` lists
+  `imports/basys3_shell/basys3_shell_pkg.vhd` and `basys3_shell.vhd`.
+- `pacman_basys3.vhd` (421 to 299 lines): clock, clock enables, inputs and DIP switches
+  as before, the core, the shell instance (`AUDIO_BITS => 10`, `SYNC_HIGH => true`,
+  colours by `expand6`, same bit replication as before). Removed: video path, keyboard,
+  synchronizers, button and stick mapping, DAC, JA, LEDs (now in the shell, same
+  logic). `to_sl` from `basys3_shell_pkg`.
+- `basys3/README.md`: section "Board side".
+- Checks: `make elab`, `make check` passed. Build and hardware test (shell spec
+  section 7) by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -154,3 +167,8 @@ Answers (user, 2026-11-16):
 | 2026-11-18 | ROM decode model (3b)        | check passed, rebuild: user  |
 | 2026-11-18 | puckman rebuild, hardware    | sound, colours fixed (user)  |
 | 2026-11-18 | default set puckman (3b)     | check passed                 |
+| 2026-11-18 | pacplus hardware             | pass (user)                  |
+| 2026-11-19 | shared shell (3c)            | elab, check, build by user   |
+| 2026-11-19 | shell build, hardware        | pass (user)                  |
+| 2026-11-19 | clk_vid rebuild, hardware    | pass (user), setup/hold met  |
+| 2026-11-19 | shared third-party (step 4)  | check passed, no HDL change  |
