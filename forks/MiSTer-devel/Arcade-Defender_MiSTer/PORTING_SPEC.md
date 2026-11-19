@@ -123,6 +123,23 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 - Keyboard: arrows, Left Ctrl fire, X as button B (hyperspace / smart bomb with up /
   down), keys as the joystick.
 
+### 3c. Shared Basys 3 shell (2026-11-19, `forks/shell/SPEC.md` step 3)
+
+- `machine.conf` `B3_SHELL=1`, the `.xpr` lists `imports/basys3_shell/`
+  `basys3_shell_pkg.vhd` and `basys3_shell.vhd`.
+- Shell generics: `AUDIO_BITS => 8`, `SYNC_HIGH => false` (default, core syncs active
+  low), `LED_EXT => true`. Shell `clk_sys` = `clock_24` (core on `clock_6`, as
+  before). Colours by `expand6` (3/3/2, same bit replication as before).
+- `defender_basys3.vhd` 372 to 278 lines. Kept in the top: JXADC drive (pin 7 with
+  sw12 up, others `Z`), pad synchronizer `JXADC(6 downto 4)`, `pad_a`/`pad_b` (sw12
+  mode), fire A = shell fire 1 or `pad_a`, fire B = shell fire 2 or `pad_b`, control
+  Mode 2 mapping, input registers on `clock_6`, LEDs through `led_in`.
+- Same behaviour: the shell's fire 1 adds `not JXADC(4)` (synchronized), equal to the
+  CX40 term of `pad_a` with sw12 down. With sw12 up, pin 7 is driven high and reads 1,
+  no contribution.
+- `basys3/README.md`: section "Board side".
+- Checks: `make elab`, `make check` passed (baseline check passed before the edit).
+
 ## 4. Open items
 
 - User: commit the fork (`Port-to-Basys-3`) and this metadata.
@@ -136,3 +153,8 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 | 2026-11-16 | plan (user)                  | clock, controls, sw12 chosen |
 | 2026-11-16 | base port (3a, 3b)           | elab, check passed           |
 | 2026-11-17 | build, hardware (user)       | controls, sw12, sound work   |
+| 2026-11-19 | shared shell (3c)            | elab, check, build by user   |
+| 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
+| 2026-11-19 | shared third-party (step 4)  | scanline fix, check passed   |
+| 2026-11-19 | step 4 build, hardware       | pass (user), WNS 36.497, WHS |
+|            | scanlines sw14               | 0.105                        |

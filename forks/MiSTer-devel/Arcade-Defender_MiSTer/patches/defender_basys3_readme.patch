@@ -2,10 +2,10 @@
 # third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..0233f3e
+index 0000000..4537e6c
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,114 @@
 +# Defender - Digilent Basys 3
 +
 +Defender (1980 Williams), FPGA core by Dar, based on the MiSTer core
@@ -97,6 +97,14 @@ index 0000000..0233f3e
 +  this: true on the Basys 3, default false on MiSTer (`defender.vhd`, `dpram.vhd`).
 +- Vivado synthesis errors, accepted by Quartus: the `entity` keyword added to the
 +  instances by entity name (`defender.vhd`, `williams_sound_board.vhd`).
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick directions, buttons,
++reset, audio DAC, LEDs) is the shared Basys 3 shell in
++`basys3/defender_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `defender_basys3.vhd`
++holds the clock, the core, the input mapping and the gamepad buttons.
 +
 +## Third-party additions
 +
