@@ -67,7 +67,8 @@ hardware), scan doubler clock fix (3d). Hardware test passed (user).
 - Tooling: `BOARD_TOP` empty, wrapper patch `basys3/kangaroo_basys3_new.patch` against
   `/dev/null` (`paths.sh` `board_top_base`, `diffs.sh`, `project.sh`). Regression `make
   check` Pac-Man and Mappy passed.
-- Third-party imports (`third_party/`, copied unmodified from the Mappy fork):
+- Third-party imports (shared `forks/third_party/` since 2026-11-19, before per fork,
+  copied unmodified from the Mappy fork):
   `syntiac/io_ps2_keyboard.vhd`, `pinballwizz/kbd_joystick.vhd`, `mist/scandoubler_new.v`
   (GPL-3.0 or later), `arnim/dac.vhd`.
 - Derived `dpram_dc_vivado.sv` (`DERIVED`): inferable dual-port RAM with `init_file`.
@@ -171,7 +172,8 @@ hardware), scan doubler clock fix (3d). Hardware test passed (user).
 
 - The MiST `scandoubler_new.v` import selects the scanline levels one bit too low
   (bits 4..1 of each 6-bit colour for 1/2), so the top colour bit is lost on scanlines.
-  Fixed in the Congo Bongo port (its section 3b, `basys3/mist_scandoubler_new.patch`).
+  Fixed in the Congo Bongo port (its section 3b). Applied here since 2026-11-19
+  (`forks/third_party/mist/scandoubler_new.patch`, shell step 4).
 - Hardware (user, 2026-11-10): no visible scanline artefacts in this port (sw14 up).
   To look at the next time this port is changed: apply the same patch.
 
@@ -250,6 +252,28 @@ User: name the bitstream after the set, as Zaxxon names it after `SAMPLES`.
 - `make clean` removes the per-set bitstreams. `.gitignore`: `/basys3/*.bit`.
 - Makefile `help` rewritten in the Zaxxon layout. README build section.
 
+## 3m. Shared Basys 3 shell (2026-11-19, forks/shell/SPEC.md step 3)
+
+- First attempt stopped: the wrapper uses two clocks. The core, the scan doubler input
+  registers, the keyboard, the synchronizers and the DAC run at 10 MHz (`clock_10`),
+  the scan doubler and the VGA output registers at 40 MHz (`clock_40`, 4 x the 10 MHz
+  pixel rate). The shell then ran everything on one `clk_sys`.
+- Decision (user, 2026-11-19, option A): the shell got a second clock input `clk_vid`
+  for the scan doubler and the VGA output registers. Kangaroo maps `clk_sys =>
+  clock_10`, `clk_vid => clock_40`: the same clock domains as before.
+- `kangaroo_basys3.vhd` (372 to 256 lines): clock, reset (`reset_n <= not reset`, the
+  shell's reset), inputs (sw12 service), DIP switches, `kangaroo_dispatcher`, shell
+  instance (`AUDIO_BITS => 16`, `AUDIO_SIGNED => true`, `SYNC_HIGH => true`, LEDs off).
+  Colours: the top 6 bits of the core's 8 (`video_x(7 downto 2)`, as before, no
+  `expand6`). Removed: video path, keyboard, synchronizers, button and stick mapping,
+  signed to offset binary conversion (the shell's `AUDIO_SIGNED` is the same MSB
+  inversion), DAC, JA, LEDs.
+- `machine.conf` `B3_SHELL=1`, `.xpr` entries `imports/basys3_shell/`,
+  `basys3/README.md` section "Board side" (creation patch regenerated, header names
+  it). The XDC refers to no wrapper cell.
+- Checks: `make elab`, `make check` passed. Build and hardware test (shell spec
+  section 7) by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -270,3 +294,10 @@ User: name the bitstream after the set, as Zaxxon names it after `SAMPLES`.
 | 2026-11-15 | Pmod swap (3j)               | check, elab, build by user   |
 | 2026-11-16 | alternative sets (3k)        | roms (5 sets), check         |
 | 2026-11-16 | bitstream per set (3l)       | make -n, check               |
+| 2026-11-18 | kangarooa/l/b hardware       | all pass (user)              |
+| 2026-11-19 | shared shell (3m)            | stopped: two clocks          |
+| 2026-11-19 | shared shell, clk_vid (3m)   | elab, check, build by user   |
+| 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
+| 2026-11-19 | shared third-party (step 4)  | scanline fix, check passed   |
+| 2026-11-19 | step 4 build, hardware       | pass (user), WNS 19.755, WHS |
+|            | scanlines sw14               | 0.051                        |

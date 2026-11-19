@@ -1,11 +1,11 @@
-# Creates basys3/README.md: hardware, build, IO, DIP switches, clock, core changes,
-# third-party additions and license of the Basys 3 port.
+# Creates basys3/README.md: hardware, build, IO, DIP switches, clock, core changes, board
+# side, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..7ecfd7a
+index 0000000..021fb84
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,135 @@
 +# Kangaroo - Digilent Basys 3
 +
 +Kangaroo (1982 Sun Electronics) and Funky Fish (1981 Sun Electronics), FPGA core by
@@ -117,6 +117,15 @@ index 0000000..7ecfd7a
 +- No picture, no sound: the wait input `WAIT_n` of both Z80s was left unconnected.
 +  Quartus reads it as 1 (no wait), Vivado ties it to 0, so both CPUs waited forever.
 +  It is now connected to 1 (`kangaroo_dispatcher.sv`).
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/kangaroo_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. It runs at 10 MHz, its
++scan doubler and VGA outputs at 40 MHz. `kangaroo_basys3.vhd` holds the clock, the
++core and the input and DIP switch mapping.
 +
 +## Third-party additions
 +
