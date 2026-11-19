@@ -8,7 +8,7 @@
      <Option Name="IPDefaultOutputPath" Val="$PGENDIR/sources_1"/>
      <Option Name="IPCachePermission" Val="read"/>
      <Option Name="IPCachePermission" Val="write"/>
-@@ -74,21 +75,217 @@
+@@ -74,21 +75,229 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
        <Filter Type="Srcs"/>
@@ -195,6 +195,18 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
++      <File Path="$PSRCDIR/sources_1/imports/basys3_shell/basys3_shell_pkg.vhd">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PSRCDIR/sources_1/imports/basys3_shell/basys3_shell.vhd">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
 +      <File Path="$PSRCDIR/sources_1/new/scramble_basys3.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
@@ -228,7 +240,7 @@
          <Option Name="TransportPathDelay" Val="0"/>
          <Option Name="TransportIntDelay" Val="0"/>
          <Option Name="SelectedSimModel" Val="rtl"/>
-@@ -131,22 +328,19 @@
+@@ -131,22 +340,19 @@
      </Simulator>
    </Simulators>
    <Runs Version="1" Minor="15">
@@ -256,7 +268,7 @@
          <Step Id="init_design"/>
          <Step Id="opt_design"/>
          <Step Id="power_opt_design"/>
-@@ -157,6 +351,7 @@
+@@ -157,6 +363,7 @@
          <Step Id="post_route_phys_opt_design"/>
          <Step Id="write_bitstream"/>
        </Strategy>

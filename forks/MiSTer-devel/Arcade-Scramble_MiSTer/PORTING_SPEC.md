@@ -147,6 +147,23 @@ CX78+ (`retro_comp_basys3/docs/cx78-two-button.md`).
   tested). JXADC(4) is read through the pad synchronizer. led1 / led0 show shoot / bomb
   from the pad in both modes.
 
+### 3c. Shared Basys 3 shell (2026-11-19, `forks/shell/SPEC.md` step 3)
+
+- `machine.conf` `B3_SHELL=1`, the `.xpr` lists `imports/basys3_shell/`
+  `basys3_shell_pkg.vhd` and `basys3_shell.vhd`.
+- Shell generics: `AUDIO_BITS => 10`, `SYNC_HIGH => true`, `LED_EXT => true`. Colours:
+  `video_r(7 downto 2)` (and g, b) as before, not `expand6`.
+- `scramble_basys3.vhd` 413 to 321 lines. Kept in the top: JXADC drive (pin 7 with
+  sw12 up, others `Z`), pad synchronizer `JXADC(6 downto 4)`, `pad_shoot`/`pad_bomb`
+  (sw12 mode), shoot = shell fire 1 or `pad_shoot`, bomb = shell fire 2 or
+  `pad_bomb`, LEDs through `led_in`, `AUDIO_SHIFT` gain before the shell's DAC, DIP
+  bytes on sw0-sw11.
+- Same behaviour: the shell's fire 1 adds `not JXADC(4)` (synchronized), equal to the
+  CX40 term of `pad_shoot` with sw12 down. With sw12 up, pin 7 is driven high and
+  reads 1, no contribution.
+- `basys3/README.md`: section "Board side".
+- Checks: `make elab`, `make check` passed (baseline check passed before the edit).
+
 ## 4. Open items
 
 - User: branch `Port-to-Basys-3`, build and hardware test of both sets.
@@ -166,3 +183,8 @@ CX78+ (`retro_comp_basys3/docs/cx78-two-button.md`).
 | 2026-11-16 | audio gain x2 (volume low)   | elab, check passed           |
 | 2026-11-17 | AUDIO_SHIFT build option     | x1, x2, x4 built, timing met |
 | 2026-11-17 | gain x2 default (user)       | elab, check passed           |
+| 2026-11-19 | shared shell (3c)            | elab, check, build by user   |
+| 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
+| 2026-11-19 | shared third-party (step 4)  | scanline fix, check passed   |
+| 2026-11-19 | step 4 build, hardware       | pass (user), WNS 22.340, WHS |
+|            | scanlines sw14               | 0.035                        |

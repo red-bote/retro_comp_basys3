@@ -2,10 +2,10 @@
 # gain, core changes, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..8f00567
+index 0000000..a8b4d3f
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,132 @@
 +# Scramble - Digilent Basys 3
 +
 +Scramble (1981 Konami) and Super Cobra (1981 Konami), FPGA core by MikeJ, based on the
@@ -112,6 +112,15 @@ index 0000000..8f00567
 +- Vivado synthesis errors, accepted by Quartus: the `entity` keyword added to the
 +  instances by entity name (`scramble*.vhd`, `T80/T80.vhd`, `T80/T80s.vhd`), and the
 +  stars generator instantiated as a component (`scramble_video.vhd`).
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick directions, buttons,
++reset, audio DAC, LEDs) is the shared Basys 3 shell in
++`basys3/scramble_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `scramble_basys3.vhd`
++holds the clock, the core, the input and DIP switch mapping, the gamepad buttons and
++the audio gain.
 +
 +## Third-party additions
 +

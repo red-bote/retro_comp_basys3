@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/scramble_basys3.srcs/sources_1/new/scramble_basys3.vhd
-@@ -0,0 +1,413 @@
+@@ -0,0 +1,322 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Scramble and Super Cobra
 +-- Core: scramble by MikeJ (https://github.com/MiSTer-devel/Arcade-Scramble_MiSTer)
@@ -42,6 +42,7 @@
 +--   sw8-sw11  DIP byte 2 bits 0-3, down = default, up inverts the default bit
 +--             (MRA defaults: Scramble FC F1, Super Cobra FD F3)
 +--  Clock: 1 MMCM, 24.576 MHz (core and scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
 +-- Other details: see basys3/README.md
 +---------------------------------------------------------------------------------
@@ -49,6 +50,7 @@
 +use ieee.std_logic_1164.all;
 +use ieee.numeric_std.all;
 +use work.scramble_roms_pkg.all;
++use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity scramble_basys3 is
 +generic(
@@ -134,50 +136,26 @@
 +    signal video_vs        : std_logic;
 +    signal video_hblank    : std_logic;
 +    signal video_vblank    : std_logic;
-+    signal sd_r            : std_logic_vector(5 downto 0);
-+    signal sd_g            : std_logic_vector(5 downto 0);
-+    signal sd_b            : std_logic_vector(5 downto 0);
-+    signal sd_hs_n         : std_logic;
-+    signal sd_vs_n         : std_logic;
-+    signal video_r_x2      : std_logic_vector(5 downto 0);
-+    signal video_g_x2      : std_logic_vector(5 downto 0);
-+    signal video_b_x2      : std_logic_vector(5 downto 0);
-+    signal hsync_x2        : std_logic;
-+    signal vsync_x2        : std_logic;
-+    signal scanlines       : std_logic_vector(1 downto 0);
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
 +    --
 +    signal audio           : std_logic_vector(9 downto 0);
 +    signal audio_amp       : std_logic_vector(9 downto 0);
-+    signal audio_pwm       : std_logic;
 +    --
-+    signal kbd_intr        : std_logic;
-+    signal kbd_scancode    : std_logic_vector(7 downto 0);
-+    signal kbd_joy         : std_logic_vector(9 downto 0);
-+    signal kbd_fn_pulse    : std_logic_vector(7 downto 0);
-+    signal kbd_fn_toggle   : std_logic_vector(7 downto 0);
-+    signal ps2_clk_meta    : std_logic;
-+    signal ps2_clk_s       : std_logic;
-+    signal ps2_dat_meta    : std_logic;
-+    signal ps2_dat_s       : std_logic;
-+    signal btn_meta        : std_logic_vector(3 downto 0);
-+    signal btn_s           : std_logic_vector(3 downto 0);
-+    signal stick_meta      : std_logic_vector(3 downto 0);
-+    signal stick_s         : std_logic_vector(3 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
 +    signal pad_meta        : std_logic_vector(2 downto 0);
 +    signal pad_s           : std_logic_vector(2 downto 0);
 +    signal pad_shoot       : std_logic;
 +    signal pad_bomb        : std_logic;
++    signal led_in          : std_logic_vector(15 downto 0);
 +    attribute ASYNC_REG    : string;
-+    attribute ASYNC_REG of btn_meta, btn_s, stick_meta, stick_s : signal is "TRUE";
 +    attribute ASYNC_REG of pad_meta, pad_s : signal is "TRUE";
-+    attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s : signal is "TRUE";
-+    attribute ASYNC_REG of ps2_dat_meta, ps2_dat_s : signal is "TRUE";
 +
 +---------------------------------------------------------------------------
 +begin
-+
-+    -- Reset: btnC, held until the MMCM locks.
-+    reset <= btnC or not pll_lock;
 +
 +---------------------------------------------------------------------------
 +    -- Clock: MMCM 24.576 MHz (core clock clk_sys, scandoubler).
@@ -255,162 +233,93 @@
 +    );
 +
 +------------------------------------------------------------------------------
-+    -- Scan doubler at 24.576 MHz. It samples its input at clk_sys / 4 = 6.144 MHz, the
-+    -- pixel rate. Core syncs active high, inverted here. Black during blanking.
-+
-+    process(clock_24)
-+    begin
-+        if rising_edge(clock_24) then
-+            if video_hblank = '1' or video_vblank = '1' then
-+                sd_r <= (others => '0');
-+                sd_g <= (others => '0');
-+                sd_b <= (others => '0');
-+            else
-+                sd_r <= video_r(7 downto 2);
-+                sd_g <= video_g(7 downto 2);
-+                sd_b <= video_b(7 downto 2);
-+            end if;
-+            sd_hs_n <= not video_hs;
-+            sd_vs_n <= not video_vs;
-+        end if;
-+    end process;
-+
-+    -- Scanlines with sw14 up: alternate lines at 50 % brightness (31 kHz output only).
-+    scanlines <= "10" when sw(14) = '1' else "00";
-+
-+    dblscan : entity work.scandoubler
-+    port map (
-+        clk_sys   => clock_24,
-+        scanlines => scanlines,
-+        r_in      => sd_r,
-+        g_in      => sd_g,
-+        b_in      => sd_b,
-+        hs_in     => sd_hs_n,
-+        vs_in     => sd_vs_n,
-+        r_out     => video_r_x2,
-+        g_out     => video_g_x2,
-+        b_out     => video_b_x2,
-+        hs_out    => hsync_x2,
-+        vs_out    => vsync_x2
-+    );
-+
-+-------------------------------------------------------------------------
-+    -- VGA outputs.
-+
-+    -- Video mode. sw13 down: 31 kHz VGA (scandoubler). Up: 15 kHz TV with composite
-+    -- sync on HS.
-+    process(clock_24)
-+    begin
-+        if rising_edge(clock_24) then
-+            if sw(13) = '0' then
-+                vga_r <= video_r_x2(5 downto 2);
-+                vga_g <= video_g_x2(5 downto 2);
-+                vga_b <= video_b_x2(5 downto 2);
-+                hsync <= hsync_x2;
-+                vsync <= vsync_x2;
-+            else
-+                vga_r <= sd_r(5 downto 2);
-+                vga_g <= sd_g(5 downto 2);
-+                vga_b <= sd_b(5 downto 2);
-+                hsync <= sd_hs_n and sd_vs_n; -- composite sync, active low
-+                vsync <= '1';
-+            end if;
-+        end if;
-+    end process;
-+
-+------------------------------------------------------------------------------
-+    -- Keyboard.
-+
-+    process(clock_24)
-+    begin
-+        if rising_edge(clock_24) then
-+            ps2_clk_meta <= ps2_clk;
-+            ps2_clk_s    <= ps2_clk_meta;
-+            ps2_dat_meta <= ps2_dat;
-+            ps2_dat_s    <= ps2_dat_meta;
-+        end if;
-+    end process;
-+
-+    keyboard : entity work.io_ps2_keyboard
-+    port map (
-+        clk       => clock_24,
-+        kbd_clk   => ps2_clk_s,
-+        kbd_dat   => ps2_dat_s,
-+        interrupt => kbd_intr,
-+        scancode  => kbd_scancode
-+    );
-+
-+    joystick : entity work.kbd_joystick
-+    port map (
-+        clk           => clock_24,
-+        kbdint        => kbd_intr,
-+        kbdscancode   => kbd_scancode,
-+        joy_BBBBFRLDU => kbd_joy,
-+        fn_pulse      => kbd_fn_pulse,
-+        fn_toggle     => kbd_fn_toggle
-+    );
-+
-+------------------------------------------------------------------------------
-+    -- JXADC gamepad. Pins 1/2/3/4 (JXADC 0-3) = R/L/D/U, active low, pull-ups. Pin 7
-+    -- (JXADC 4): sw12 down (CX40) fire input, active low, pull-up. sw12 up (CX78+)
-+    -- driven high, the button supply (7800 mode). Pins 8 and 9 (JXADC 5, 6) = right
-+    -- and left button, active high, pull-downs, read with sw12 up.
++    -- JXADC gamepad. Pins 1/2/3/4 (JXADC 0-3) = R/L/D/U, active low, pull-ups (read
++    -- by the shell). Pin 7 (JXADC 4): sw12 down (CX40) fire input, active low, pull-up.
++    -- sw12 up (CX78+) driven high, the button supply (7800 mode). Pins 8 and 9
++    -- (JXADC 5, 6) = right and left button, active high, pull-downs, read with sw12 up.
 +    JXADC(3 downto 0) <= (others => 'Z');
 +    JXADC(4)          <= '1' when sw(12) = '1' else 'Z';
 +    JXADC(6 downto 5) <= (others => 'Z');
 +
-+    -- Buttons and gamepad: 2-FF synchronizers, ORed with the keyboard.
 +    process(clock_24)
 +    begin
 +        if rising_edge(clock_24) then
-+            btn_meta   <= btnU & btnD & btnL & btnR;
-+            btn_s      <= btn_meta;
-+            stick_meta <= JXADC(3 downto 0);
-+            stick_s    <= stick_meta;
-+            pad_meta   <= JXADC(6 downto 4);
-+            pad_s      <= pad_meta;
++            pad_meta <= JXADC(6 downto 4);
++            pad_s    <= pad_meta;
 +        end if;
 +    end process;
 +
-+    m_up     <= kbd_joy(0) or not stick_s(3);
-+    m_down   <= kbd_joy(1) or not stick_s(2);
-+    m_left   <= kbd_joy(2) or not stick_s(1);
-+    m_right  <= kbd_joy(3) or not stick_s(0);
 +    -- Pad buttons: sw12 up CX78+ left (pin 9) and right (pin 8), sw12 down CX40 fire
-+    -- (pin 7) on both.
++    -- (pin 7) on both. The shell's fire 1 holds the CX40 fire (pin 7 reads high with
++    -- sw12 up).
 +    pad_shoot <= pad_s(2) when sw(12) = '1' else not pad_s(0);
 +    pad_bomb  <= pad_s(1) when sw(12) = '1' else not pad_s(0);
 +
-+    m_shoot  <= kbd_joy(4) or pad_shoot; -- Left Ctrl
-+    m_bomb   <= kbd_joy(8) or pad_bomb; -- X
-+    m_start1 <= kbd_joy(5) or btn_s(1); -- btnL
-+    m_start2 <= kbd_joy(6) or btn_s(0); -- btnR
-+    m_coin   <= kbd_joy(7) or btn_s(3) or btn_s(2); -- btnU, btnD
++    m_up     <= joy_BBBBFRLDU(0);
++    m_down   <= joy_BBBBFRLDU(1);
++    m_left   <= joy_BBBBFRLDU(2);
++    m_right  <= joy_BBBBFRLDU(3);
++    m_shoot  <= joy_BBBBFRLDU(4) or pad_shoot; -- Left Ctrl
++    m_bomb   <= joy_BBBBFRLDU(8) or pad_bomb; -- X
++    m_start1 <= joy_BBBBFRLDU(5); -- btnL
++    m_start2 <= joy_BBBBFRLDU(6); -- btnR
++    m_coin   <= joy_BBBBFRLDU(7); -- btnU, btnD
 +
 +    -- Pad shoot on led1, pad bomb on led0, for the adapter check.
-+    led <= "00000000000000" & pad_shoot & pad_bomb;
++    led_in <= "00000000000000" & pad_shoot & pad_bomb;
 +
-+------------------------------------------------------------------------------
-+    -- Audio: 10-bit unsigned, gain 2**AUDIO_SHIFT with saturation, 1-bit delta-sigma
-+    -- DAC to the PmodAMP2.
++    -- Audio: 10-bit unsigned, gain 2**AUDIO_SHIFT with saturation.
 +    audio_amp <= (others => '1') when unsigned(audio) >= 2**(10 - AUDIO_SHIFT) else
 +                 std_logic_vector(shift_left(unsigned(audio), AUDIO_SHIFT));
 +
-+    u_dac : entity work.dac
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_sys / 4 = 6.144 MHz, the pixel rate), keyboard,
++    -- stick directions and buttons, reset, audio DAC. Core syncs active high. Colours:
++    -- the upper 6 bits of the core's 8.
++    video_r6 <= video_r(7 downto 2);
++    video_g6 <= video_g(7 downto 2);
++    video_b6 <= video_b(7 downto 2);
++
++    shell : entity work.basys3_shell
 +    generic map (
-+        msbi_g => 9
++        AUDIO_BITS => 10,
++        SYNC_HIGH => true,
++        LED_EXT => true
 +    )
 +    port map (
-+        clk_i   => clock_24,
-+        res_n_i => '1',
-+        dac_i   => audio_amp,
-+        dac_o   => audio_pwm
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC(4 downto 0),
++        led => led,
++        clk_sys => clock_24,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio_amp,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        led_in => led_in
 +    );
-+
-+    JA(0) <= audio_pwm;
-+    JA(1) <= '1';        -- PmodAMP2 GAIN (JA2), active low: fixed low gain
-+    JA(2) <= '0';
-+    JA(3) <= not sw(15); -- PmodAMP2 SHUTD (JA4), active low: sw15 up = audio off
 +
 +------------------------------------------------------------------------
 +end struct;
