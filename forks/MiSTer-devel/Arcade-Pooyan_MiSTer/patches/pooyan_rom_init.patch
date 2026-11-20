@@ -1,0 +1,138 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on pooyan and pooyan_sound_board, and the ROM contents names (rom_file)
+# as dpram generic init_file, with the entity keyword (Vivado: VRFC 10-2945) on the six
+# ROM instances. dpram.vhd declares init_file (unused, read by the Basys 3 copy
+# dpram_vivado.vhd).
+--- a/rtl/pooyan.vhd
++++ b/rtl/pooyan.vhd
+@@ -77,6 +77,11 @@
+ use ieee.numeric_std.all;
+ 
+ entity pooyan is
++generic(
++ -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++ -- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++ ROM_INIT : boolean := false
++);
+ port(
+  clock_12     : in std_logic;
+  clock_14     : in std_logic;
+@@ -131,6 +136,13 @@
+ end pooyan;
+ 
+ architecture struct of pooyan is
++ -- Contents name of a ROM instance, passed as dpram generic init_file.
++ -- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++ -- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++ function rom_file(name : string) return string is
++ begin
++  if ROM_INIT then return name; else return ""; end if;
++ end function;
+ 
+  signal reset_n: std_logic;
+  signal clock_12n : std_logic;
+@@ -709,7 +721,7 @@
+ romsp2_cs <= '1' when dn_addr(15 downto 12) = X"B" else '0';
+ 
+ -- cpu1 program ROM
+-rom_cpu1 : work.dpram generic map (15,8)
++rom_cpu1 : entity work.dpram generic map (15,8,rom_file("pooyan_prog"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -784,7 +796,7 @@
+ );
+ 
+ -- char graphics ROM G10
+-char_graphics_1 : work.dpram generic map (12,8)
++char_graphics_1 : entity work.dpram generic map (12,8,rom_file("pooyan_ch1"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -798,7 +810,7 @@
+ );
+ 
+ -- char graphics ROM G9
+-char_graphics_2 : work.dpram generic map (12,8)
++char_graphics_2 : entity work.dpram generic map (12,8,rom_file("pooyan_ch2"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -819,7 +831,7 @@
+ );
+ 
+ -- sprite graphics ROM A9
+-sp_graphics_1 : work.dpram generic map (12,8)
++sp_graphics_1 : entity work.dpram generic map (12,8,rom_file("pooyan_sp1"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -833,7 +845,7 @@
+ );
+ 
+ -- sprite graphics ROM A8
+-sp_graphics_2 : work.dpram generic map (12,8)
++sp_graphics_2 : entity work.dpram generic map (12,8,rom_file("pooyan_sp2"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -863,6 +875,9 @@
+ 
+ -- sound board
+ pooyan_sound_board : entity work.pooyan_sound_board
++generic map(
++ ROM_INIT => ROM_INIT
++)
+ port map(
+  clock_12     => clock_12,
+  clock_14     => clock_14,
+--- a/rtl/pooyan_sound_board.vhd
++++ b/rtl/pooyan_sound_board.vhd
+@@ -28,6 +28,10 @@
+ use ieee.numeric_std.all;
+ 
+ entity pooyan_sound_board is
++generic(
++ -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++ ROM_INIT : boolean := false
++);
+ port(
+  clock_12     : in std_logic;
+  clock_14     : in std_logic;
+@@ -46,6 +50,11 @@
+ end pooyan_sound_board;
+ 
+ architecture struct of pooyan_sound_board is
++ -- Contents name of a ROM instance, passed as dpram generic init_file ("" on MiSTer).
++ function rom_file(name : string) return string is
++ begin
++  if ROM_INIT then return name; else return ""; end if;
++ end function;
+ 
+  signal reset_n: std_logic;
+  signal clock_14n : std_logic;
+@@ -340,7 +349,7 @@
+ roms_cs <= '1' when dn_addr(15 downto 13) = "110" else '0';
+ 
+ -- cpu1 program ROM
+-rom_cpu1 : work.dpram generic map (13,8)
++rom_cpu1 : entity work.dpram generic map (13,8,rom_file("pooyan_snd"))
+ port map
+ (
+ 	clock_a   => clock_12,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,8 +7,11 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
+-	); 
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in pooyan.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
++	);
+ 	PORT
+ 	(
+ 		address_a	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);
