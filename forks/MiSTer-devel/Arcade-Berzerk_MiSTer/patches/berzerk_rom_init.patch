@@ -1,0 +1,113 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on berzerk and berzerk_speech, and the ROM contents names (rom_file) as
+# dpram generic init_file, with the entity keyword (Vivado: VRFC 10-2945) on the three
+# ROM instances. dpram.vhd declares init_file (unused, read by the Basys 3 copy
+# dpram_vivado.vhd).
+--- a/rtl/berzerk.vhd
++++ b/rtl/berzerk.vhd
+@@ -70,6 +70,11 @@
+ use ieee.numeric_std.all;
+ 
+ entity berzerk is
++generic(
++  -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++  -- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++  ROM_INIT     : boolean := false
++);
+ port(
+   clock_10     : in std_logic;
+   clk_sys		: in std_logic;
+@@ -128,6 +133,14 @@
+ 
+ architecture struct of berzerk is
+ 
++-- Contents name of a ROM instance, passed as dpram generic init_file.
++-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++function rom_file(name : string) return string is
++begin
++  if ROM_INIT then return name; else return ""; end if;
++end function;
++
+ -- clocks 
+ signal clock_10n : std_logic;
+ signal reset_n   : std_logic;
+@@ -605,7 +618,7 @@
+ --	data  => prog1_do
+ --);
+ 
+-program1 : work.dpram generic map (11,8)
++program1 : entity work.dpram generic map (11,8,rom_file("berzerk_prog1"))
+ port map
+ (
+ 	clock_a   => clk_sys,
+@@ -630,7 +643,7 @@
+ 
+ 
+ 
+-program2 : work.dpram generic map (14,8)
++program2 : entity work.dpram generic map (14,8,rom_file("berzerk_prog2"))
+ port map
+ (
+ 	clock_a   => clk_sys,
+@@ -698,6 +711,9 @@
+ 
+ -- speech synthesis (s14001a)
+ berzerk_speech : entity work.berzerk_speech
++generic map(
++	ROM_INIT => ROM_INIT
++)
+ port map(
+ 	sw     => sw,
+ 	clock  => cpu_clock,
+--- a/rtl/berzerk_speech.vhd
++++ b/rtl/berzerk_speech.vhd
+@@ -45,6 +45,10 @@
+ use ieee.numeric_std.all;
+ 
+ entity berzerk_speech is
++generic(
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	ROM_INIT : boolean := false
++);
+ port	(
+ 
+ sw : in  std_logic_vector(9 downto 0);
+@@ -70,6 +74,12 @@
+ 
+ architecture struct of berzerk_speech is
+ 
++-- Contents name of a ROM instance, passed as dpram generic init_file ("" on MiSTer).
++function rom_file(name : string) return string is
++begin
++	if ROM_INIT then return name; else return ""; end if;
++end function;
++
+ signal hdiv1       : std_logic_vector(3 downto 0);
+ signal hdiv2       : std_logic_vector(3 downto 0);
+ 
+@@ -444,7 +454,7 @@
+ --	clk   => clock,
+ --	data  => rom_do
+ --);
+-speech_rom : work.dpram generic map (12,8)
++speech_rom : entity work.dpram generic map (12,8,rom_file("berzerk_spch"))
+ port map
+ (
+ 	clock_a   => clock_sys,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,8 +7,11 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
+-	); 
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in berzerk.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
++	);
+ 	PORT
+ 	(
+ 		address_a	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);

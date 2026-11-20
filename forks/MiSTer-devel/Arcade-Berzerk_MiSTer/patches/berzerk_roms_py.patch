@@ -1,0 +1,153 @@
+# Creates basys3/tools/make_berzerk_roms.py: the MRA download image, routed through a
+# model of the core's download decode into one $readmemh file per ROM, and the package
+# berzerk_roms_pkg (ROM lengths). Accepts the RC31 revision of the 5c ROM.
+diff --git a/basys3/tools/make_berzerk_roms.py b/basys3/tools/make_berzerk_roms.py
+new file mode 100644
+index 0000000..def9598
+--- /dev/null
++++ b/basys3/tools/make_berzerk_roms.py
+@@ -0,0 +1,144 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does (fill parts and inline bytes
++# included). Each image byte goes to the ROM the core's download decode routes it to
++# (dn_addr, rtl/berzerk.vhd), the last write to a ROM address wins:
++#
++#   berzerk_prog2  dn_addr(14) = 0             program ROMs 1d, 3d, 5d, 6d, 5c (CPU 1000)
++#   berzerk_prog1  dn_addr(14:11) = 1000       program ROM 1c (CPU 0000)
++#   berzerk_spch   dn_addr(14:12) = 101        speech ROMs
++#
++# Each ROM must be written at every address the decode routes to it.
++#
++# ROM revisions: the MRA names the 5c ROM of revision RC31A (CRC e0fab8f5). Older
++# romsets hold the 5c ROM of revision RC31 (CRC c8c665e5) instead: accepted in its
++# place, with a notice.
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line), and the VHDL
++# package berzerk_roms_pkg.vhd: rom_depth (ROM length by name, 0: no ROM).
++#
++# Usage: make_berzerk_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++ROMS = [
++    ("berzerk_prog1", 0x0800),
++    ("berzerk_prog2", 0x4000),
++    ("berzerk_spch", 0x1000),
++]
++DN_RANGE = 0x10000
++# MRA CRC: other accepted CRCs (other revision of the same ROM).
++ALIASES = {0xe0fab8f5: [0xc8c665e5]}
++
++
++def decode(a):
++    # ROM name and address of download address a, None when no ROM takes it.
++    if (a >> 14) & 1 == 0:
++        return "berzerk_prog2", a & 0x3FFF
++    if (a >> 11) & 0xF == 0x8:
++        return "berzerk_prog1", a & 0x7FF
++    if (a >> 12) & 0x7 == 0x5:
++        return "berzerk_spch", a & 0xFFF
++    return None
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++noticed = set()
++
++
++def part_data(part):
++    if not part.get("crc"):
++        # Inline hex bytes, with or without spaces between them.
++        data = bytes.fromhex("".join(str(part.text).split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(crc)
++    if data is not None:
++        return data
++    for alt in ALIASES.get(crc, []):
++        data = find_crc(alt)
++        if data is not None:
++            if crc not in noticed:
++                print("notice: %s (CRC %08x) not found, CRC %08x used (other revision)"
++                      % (part.get("name"), crc, alt))
++                noticed.add(crc)
++            return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++if root.find("patch") is not None or root.find("rom/patch") is not None:
++    sys.exit("error: %s has <patch> entries, not supported" % mra)
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if not image:
++    sys.exit("error: no index 0 in %s" % mra)
++if len(image) > DN_RANGE:
++    sys.exit("error: image is %d bytes, expected at most 0x%X" % (len(image), DN_RANGE))
++
++reach = {name: set() for name, _ in ROMS}
++for a in range(DN_RANGE):
++    t = decode(a)
++    if t:
++        reach[t[0]].add(t[1])
++
++data = {name: bytearray(length) for name, length in ROMS}
++written = {name: set() for name, _ in ROMS}
++for a, b in enumerate(image):
++    t = decode(a)
++    if t:
++        data[t[0]][t[1]] = b
++        written[t[0]].add(t[1])
++for name, length in ROMS:
++    if written[name] != reach[name]:
++        sys.exit("error: %s: %d of %d bytes in the image"
++                 % (name, len(written[name]), len(reach[name])))
++
++for name, length in ROMS:
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join("%02x\n" % b for b in data[name]))
++
++lines = [
++    "-- Generated by basys3/tools/make_berzerk_roms.py: ROM lengths (no rom data).",
++    "package berzerk_roms_pkg is",
++    "    function rom_depth(name : string) return natural;",
++    "end package;",
++    "",
++    "package body berzerk_roms_pkg is",
++    "    function rom_depth(name : string) return natural is",
++    "    begin",
++]
++for name, length in ROMS:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, length))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "end package body;",
++]
++with open(os.path.join(rom_dir, "berzerk_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files: %s" % ", ".join(name for name, _ in ROMS))
