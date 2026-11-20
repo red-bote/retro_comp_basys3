@@ -1,0 +1,75 @@
+# Creates basys3/tools/make_robotron_roms.sh: ROM files of the Basys 3 build of the game
+# SET from its romset (make roms), via make_robotron_roms.py.
+diff --git a/basys3/tools/make_robotron_roms.sh b/basys3/tools/make_robotron_roms.sh
+new file mode 100755
+index 0000000..8ddcbbd
+--- /dev/null
++++ b/basys3/tools/make_robotron_roms.sh
+@@ -0,0 +1,67 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
++#   1. SET selects the game and its MRA in releases/:
++#        joust (default)   Joust.mra
++#        bubbles           Bubbles.mra
++#        stargate          Stargate.mra
++#        alienar           Alien Arena (Stargate upgrade).mra
++#        sinistar          Sinistar.mra
++#        playball          Playball (Prototype).mra
++#      Not supported: robotron, splat (second stick for fire), blaster (its ROMs do
++#      not fit the block RAM).
++#   2. make_robotron_roms.py finds each ROM of the MRA by CRC in ROMZIP
++#      (comma-separated) or in the zips the MRA names, in ${ROMDIR:-~/roms}, and writes
++#      one $readmemh file per memory (williams_*.mem) and the package
++#      robotron_roms_pkg.vhd (game number, ROM lengths). The core reads them with
++#      generic ROM_INIT = true.
++#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++REL="$HERE/../../releases"
++SET="${SET:-joust}"
++
++case "$SET" in
++    joust)    mra="$REL/Joust.mra" ;;
++    bubbles)  mra="$REL/Bubbles.mra" ;;
++    stargate) mra="$REL/Stargate.mra" ;;
++    alienar)  mra="$REL/Alien Arena (Stargate upgrade).mra" ;;
++    sinistar) mra="$REL/Sinistar.mra" ;;
++    playball) mra="$REL/Playball (Prototype).mra" ;;
++    robotron|splat|blaster)
++        echo "error: SET=$SET is not supported (see basys3/README.md)" >&2
++        exit 1
++        ;;
++    *)
++        echo "error: unknown SET=$SET" \
++             "(joust, bubbles, stargate, alienar, sinistar, playball)" >&2
++        exit 1
++        ;;
++esac
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    # Zips named in the MRA (zip="a.zip|b.zip", on the rom and on single parts).
++    romzips=()
++    while IFS= read -r n; do
++        romzips+=("${ROMDIR:-$HOME/roms}/$n")
++    done < <(grep -o 'zip="[^"]*"' "$mra" | sed 's/zip="//; s/"$//' | tr '|' '\n' |
++             awk '!seen[$0]++')
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_robotron_roms.py" "$mra" "$ROM_DIR" "${romzips[@]}"
++
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files ($SET) in $ROM_DIR:"
++ls -1 "$ROM_DIR"

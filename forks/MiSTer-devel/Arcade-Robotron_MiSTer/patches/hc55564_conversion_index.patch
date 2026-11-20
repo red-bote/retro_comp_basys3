@@ -1,0 +1,39 @@
+# Vivado error VRFC 10-435 (cannot index the result of a type conversion), accepted by
+# Quartus: the two scaled integrator values go through a new variable v_out_xor, then
+# its bits 9 to 4 are taken. Same result.
+--- a/rtl/hc55564.vhd
++++ b/rtl/hc55564.vhd
+@@ -88,6 +88,7 @@
+   variable v_out_int     : signed(9 downto 0);
+   variable v_out_upper   : signed(15 downto 0);
+   variable v_out_lower   : unsigned(5 downto 0);
++  variable v_out_xor     : unsigned(9 downto 0);
+ begin
+   if rising_edge(clk) then
+     old_cen <= cen;
+@@ -139,9 +140,10 @@
+       -- Scale 10-bit integrator to 16-bit output
+       -- (intfilter << 6) | (((intfilter & 0x3FF) ^ 0x200) >> 4)
+       v_out_upper := resize(v_intfilter, 16) sll 6;
+-      v_out_lower := unsigned(std_logic_vector(
++      v_out_xor   := unsigned(std_logic_vector(
+                         resize(v_intfilter xor to_signed(16#200#, 10), 10)
+-                      ))(9 downto 4);
++                      ));
++      v_out_lower := v_out_xor(9 downto 4);
+       next_sample <= v_out_upper or resize(signed('0' & v_out_lower), 16);
+ 
+     -- Detect falling edge of cen (inactive clock transition)
+@@ -179,9 +181,10 @@
+ 
+       -- Scale 10-bit integrator to 16-bit output
+       v_out_upper := resize(v_intfilter, 16) sll 6;
+-      v_out_lower := unsigned(std_logic_vector(
++      v_out_xor   := unsigned(std_logic_vector(
+                         resize(v_intfilter xor to_signed(16#200#, 10), 10)
+-                      ))(9 downto 4);
++                      ));
++      v_out_lower := v_out_xor(9 downto 4);
+       next_sample <= v_out_upper or resize(signed('0' & v_out_lower), 16);
+ 
+     end if;

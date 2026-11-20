@@ -1,0 +1,136 @@
+# Robotron (MiSTer, Williams 2nd generation) Basys 3 port: porting specification
+
+Status: base port (section 3a), `make elab` and `make check` passed. Build and hardware
+test by the user. Assumptions of section 3 to be confirmed by the user (user,
+2026-11-19: proceed on reasonable assumptions, revisit later. 2026-11-20: Robotron
+skipped, the other games with Joust the default).
+
+## 1. Upstream
+
+| Item       | Value                                                                  |
+|------------|------------------------------------------------------------------------|
+| Repository | <https://github.com/MiSTer-devel/Arcade-Robotron_MiSTer>               |
+| Commit     | `a83916f9c054ff7c1e9dc9746cc2a1b2bebe69cf` (2026-10-07)                |
+| SRC_DIR    | `rtl`                                                                  |
+| Board      | MiSTer (DE10-Nano, Cyclone V), Quartus project                         |
+| Board top  | none for the Basys 3: `Arcade-Robotron.sv` is the MiSTer `emu`         |
+| Romsets    | 9 MRAs (section 2)                                                     |
+
+## 2. Survey (2026-11-19, user clone)
+
+- Core: Williams 2nd generation board (blitter), VHDL and Verilog. Top
+  `rtl/williams_soc.vhd`, main CPU `mc6809is.v`, sound board
+  `williams_sound_board.vhd` (`cpu68.vhd`, 6802), CVSD speech `hc55564.vhd`, ROMs
+  `williams_rom.vhd`, RAM `williams_ram.vhd` (video RAM 2 x 64K x 4 `gen_ram`, CMOS
+  1 KB `dpram`), blitter `sc1.vhd`. `williams_rom` and `williams_ram` are instantiated
+  in the MiSTer top, not in the soc. `dpram.vhd` equals the Defender upstream file.
+- Clocking: MiSTer PLL, `clk_sys` 12 MHz, `clk_vid` 48 MHz (MiSTer video path only).
+  The CPU and video use clock enables. No logic-made clocks. Pixel rate 6 MHz
+  (`ce_pix` = every second `clk_sys`).
+- Video: 3/3/2 colour, syncs active low. The MiSTer top makes HBlank and VBlank from
+  pixel and line counters (pixel counter from the end of HS, HBlank at pixel 336 to 40,
+  VBlank at line 254 to 14).
+- Games: one core, game selected at run time by the MRA mod byte (`mod`, index 1):
+  0 Robotron, 1 Joust, 2 Splat!, 3 Bubbles, 4 Stargate, 5 Alien Arena, 6 Sinistar,
+  7 Playball, 8/9 Blaster. Per-game input mapping in `Arcade-Robotron.sv`.
+- ROM loading: at run time (`dl_addr` 25-bit). Download decode:
+
+| Image           | Contents                    | Instance                    |
+|-----------------|-----------------------------|-----------------------------|
+| 0x00000-0x0BFFF | program, 12 x 4 KB          | `low_rom` (17), `fixed_rom` |
+| 0x0C000-0x0CFFF | sound program               | `snd_rom`, `snd_rom_r` (12) |
+| 0x0D000-0x0D3FF | CMOS defaults (MRA inline)  | CMOS `dpram` (10)           |
+| 0x0D400-0x0D7FF | `decoder.4`, `decoder.6`    | video address decoders (9)  |
+| 0x0E000-0x11FFF | speech (Sinistar, Playball) | `spch_rom` (14)             |
+| 0x12000-0x127FF | blitter remap (Blaster)     | `sc1` remap (11, 4-bit)     |
+| 0x20000-0x4FFFF | banked program (Blaster)    | `low_rom`, `high_rom` (16)  |
+
+- Block RAM as upstream: `low_rom` 128 KB, `high_rom` 64 KB, `fixed_rom` 32 KB, video
+  RAM 64 KB, speech 16 KB, two sound ROMs: about 310 KB, above the 225 KB of the
+  xc7a35t. `fixed_rom`, `high_rom`, the remap and `snd_rom_r` serve Blaster only. A
+  non-Blaster game reads `low_rom` at 0x0000-0xBFFF only (fixed address map).
+- Inputs: Robotron and Splat! use two 4-way sticks per player (move, fire direction).
+  Joust (2-way, flap), Bubbles (8-way), Alien Arena (8-way, 2 buttons), Sinistar
+  (49-way analog, fire, bomb), Playball (left/right, start buttons as game buttons),
+  Stargate (6 buttons, MiSTer mode with the ship facing `sg_state` as Defender).
+- DIP switches: none in the MRAs (default 00). Auto up and advance on `SW` bits 0, 1.
+- Audio: 8-bit sound board DAC, 16-bit CVSD speech. The MiSTer top filters both (boxcar,
+  high-pass, speech 2nd-order low-pass) in `Arcade-Robotron.sv` and `williams_audio.vhd`.
+- `hc55564.vhd` indexes the result of a type conversion (Vivado VRFC 10-435, also with
+  `--2008`, Quartus accepts it).
+- Local romsets (`~/roms`): all nine MRAs present (joust, robotron, bubbles, splat,
+  stargate, alienar/alienaru, sinistar, playball, blaster). The survey of 2026-11-19
+  reported splat and stargate missing: wrong, corrected 2026-11-20.
+
+## 3. Plan and assumptions
+
+Assumptions (user to confirm):
+
+- A. One game per bitstream (`SET`), as Pac-Man. Games: joust (default), bubbles,
+  stargate, alienar, sinistar, playball.
+- B. Not supported: Robotron and Splat! (second stick for the fire direction, user
+  2026-11-20: skip), Blaster (its ROMs, about 288 KB with the video RAM, do not fit).
+- C. Block RAM: memories sized per game at build time (`rom_depth`, `rom_ram` from the
+  generated package) in the Vivado `dpram` copy: `low_rom` held at 48 KB, memories a
+  game does not read left out (length 0). No derived `williams_rom` (the plan of
+  2026-11-19): the per-game sizing in `dpram_vivado.vhd` covers it without one.
+- D. CMOS defaults from the MRA inline part (0x0D000), as initial contents of the CMOS
+  RAM, as the Defender port. No save.
+- E. Clocks as Burger Time: MMCM 12 MHz core clock, 24 MHz scan doubler clock (4 x the
+  6 MHz pixel rate).
+- F. Inputs: the shell stick and buttons A (Left Ctrl) and B (X), CX78+ pad on JXADC
+  with sw12 as the Defender port. Player 2 of Joust and Alien Arena not connected.
+  Stargate: thrust and reverse from the ship facing, B with up/down hyperspace/smart
+  bomb, B alone inviso. Sinistar: digital stick on the 49-way inputs (MiSTer `dmx`,
+  `dmy`). Auto up F1, advance F2.
+- G. Audio: sound board DAC, plus the upper 8 bits of the speech for the games with
+  speech (Sinistar, Playball), unfiltered. The MiSTer filters left out.
+- H. Vertical games (Sinistar, Playball) shown sideways (no rotation).
+
+## 3a. Base port
+
+- `machine.conf`: `BOARD_TOP` empty, `B3_DIR=basys3`, `CLK_MHZ=12`, `CLK2_MHZ=24`
+  (MMCM settings of Burger Time), `DERIVED=dpram.vhd:dpram_vivado.vhd`,
+  `NEW_SRCS="rom_mem.v ram_mem.v"`, `B3_SHELL=1`.
+- Core patch `williams_rom_init`: generic `ROM_INIT` (default false) on
+  `williams_soc`, `williams_cpu`, `sc1`, `williams_rom`, `williams_ram`, `rom_file`
+  names `williams_prog/fixed/high/snd/snd_r/spch/cmos/dec4/dec6/remap` on the dpram
+  instances, `init_file` declared in `dpram.vhd` (unused).
+- Core patch `hc55564_conversion_index`: intermediate variable for the indexed type
+  conversion (same result).
+- `dpram_vivado.vhd`: `init_file` with `rom_ram`: `ram_mem.v` (CMOS). With
+  `rom_depth` > 0: `rom_mem.v`, XPM above 4 KB (port a read, fast synthesis), inferred
+  otherwise. With `rom_depth` = 0: no memory, outputs 0.
+- `make roms` (`basys3/tools/make_robotron_roms.sh`, `.py`): MRA of `SET`, download
+  image routed through a model of the core's download decode, coverage checked for the
+  range each memory holds. Package `robotron_roms_pkg`: `WILLIAMS_GAME`, `HAS_SPEECH`,
+  `rom_depth`, `rom_ram`. Zips from every `zip=` of the MRA (Playball takes the
+  decoders from robotron.zip).
+- Wrapper `robotron_basys3.vhd`: MMCM (12, 24 MHz), soc, `williams_rom`,
+  `williams_ram` (inverted clock as the MiSTer top), input mapping per game (case on
+  `WILLIAMS_GAME`), blanking counters as the MiSTer top, CX78+ pad, shell
+  (`AUDIO_BITS => 9`, `clk_vid` 24 MHz, syncs active low, `LED_EXT`).
+- XDC: the Defender port XDC (JXADC 7 pins). `.xpr` derived from the Burger Time
+  project (shell imports, core sources, the ten ROM files and the package).
+  `mc6809is.v` has file type SystemVerilog in the `.xpr` (`SFType="SVerilog"`): it
+  declares registers in unnamed `begin` blocks (Synth 8-1873 as Verilog). No core
+  patch. `make elab` compiles all Verilog with `-sv` and did not show it.
+- Fork files as the Pengo port (`Makefile` with `SET` as Pac-Man, `.gitignore`,
+  `LICENSE`, `build.tcl`, `basys3/README.md`, `README.md` section).
+- Checks: `make roms` for the six games (Joust files equal the zip parts: program,
+  sound, decoders), `make elab` (Joust, no warnings), `make check` passed.
+
+Block RAM estimate (36 Kb blocks): video RAM 16, program 16 (XPM, next power of two),
+sound ROM 1, CMOS, decoders and sound RAM about 2, speech 4 (Sinistar, Playball):
+about 35 to 39 of 50. Joust build: 36 tiles. Critical warning Opt 31-430 on
+`shell/stick_meta_reg[4]` (JXADC(4) driven for the CX78+ pad), as Defender.
+
+## 4. Status
+
+| Date       | Step                         | Result                       |
+|------------|------------------------------|------------------------------|
+| 2026-11-19 | survey, plan (sections 2-3)  | assumptions A-F open         |
+| 2026-11-20 | base port (3a)               | elab, check, build by user   |
+| 2026-11-20 | build (user)                 | Synth 8-1873 in mc6809is.v   |
+| 2026-11-20 | mc6809is.v as SystemVerilog  | check, build by user         |
+| 2026-11-20 | build joust, stargate (user) | pass, WNS 27.904, WHS 0.049  |

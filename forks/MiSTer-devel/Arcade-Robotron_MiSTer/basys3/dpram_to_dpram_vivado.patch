@@ -1,0 +1,171 @@
+--- a/rtl/dpram.vhd
++++ b/basys3/robotron_basys3.srcs/sources_1/new/dpram_vivado.vhd
+@@ -19,10 +19,28 @@
+ -- generic ram.
+ --
+ -- -----------------------------------------------------------------------
++--
++-- Copy of rtl/dpram.vhd for the Basys 3 build. The MiSTer build uses the original.
++--
++-- The MiSTer build loads the ROMs and the CMOS defaults through the download, which
++-- the Basys 3 does not have, and holds every ROM of every game (about 310 KB, above
++-- the 225 KB of block RAM of the xc7a35t).
++--
++-- Change: new generic init_file, the name of a file that make roms writes for the
++-- selected game (<name>.mem, package robotron_roms_pkg):
++--   - rom_ram(name): RAM with initial contents (CMOS), ram_mem.v.
++--   - rom_depth(name) > 0: ROM of that length (rom_mem.v), reads beyond it give 0.
++--     A ROM of more than 4 KB uses the Xilinx macro (rom_mem.v XPM, fast synthesis),
++--     read on port a only (port b is the download side in every such instance).
++--   - rom_depth(name) = 0: the game has no such ROM, no memory, the outputs are 0.
++-- No init_file: RAM, as the original.
++--
++-- -----------------------------------------------------------------------
+ 
+ library IEEE;
+ use IEEE.STD_LOGIC_1164.ALL;
+ use IEEE.numeric_std.ALL;
++use work.robotron_roms_pkg.all;
+ 
+ -- -----------------------------------------------------------------------
+ 
+@@ -30,7 +48,7 @@
+ 	generic (
+ 		dWidth : integer := 8;
+ 		aWidth : integer := 10;
+-		init_file : string := "" -- Basys 3 copy only (ROM_INIT), unused here
++		init_file : string := ""
+ 	);
+ 	port (
+ 		clk_a : in std_logic;
+@@ -50,15 +68,118 @@
+ -- -----------------------------------------------------------------------
+ 
+ architecture rtl of dpram is
++	function xpm_for(depth : natural) return integer is
++	begin
++		if depth > 4096 then
++			return 1;
++		end if;
++		return 0;
++	end function;
++
++	constant is_ram_init : boolean := init_file /= "" and rom_ram(init_file);
++	constant depth_rom : natural := rom_depth(init_file);
++	constant is_rom : boolean := init_file /= "" and not is_ram_init and depth_rom > 0;
++	constant is_absent : boolean := init_file /= "" and not is_ram_init and depth_rom = 0;
++	constant use_xpm : integer := xpm_for(depth_rom);
++
+ 	subtype addressRange is integer range 0 to ((2**aWidth)-1);
+ 	type ramDef is array(addressRange) of std_logic_vector((dWidth-1) downto 0);
+ 	signal ram: ramDef;
+ 	ATTRIBUTE ramstyle : string;
+ 	ATTRIBUTE ramstyle OF ram : SIGNAL IS "no_rw_check";
+-	signal addr_a_reg: std_logic_vector((aWidth-1) downto 0);
+-	signal addr_b_reg: std_logic_vector((aWidth-1) downto 0);
++
++	component rom_mem is
++		generic (
++			AW       : integer;
++			DW       : integer;
++			DEPTH    : integer;
++			MEM_FILE : string;
++			XPM      : integer;
++			PORT_B   : integer
++		);
++		port (
++			clk_a  : in  std_logic;
++			en_a   : in  std_logic;
++			addr_a : in  std_logic_vector(AW-1 downto 0);
++			q_a    : out std_logic_vector(DW-1 downto 0);
++			clk_b  : in  std_logic;
++			en_b   : in  std_logic;
++			addr_b : in  std_logic_vector(AW-1 downto 0);
++			q_b    : out std_logic_vector(DW-1 downto 0)
++		);
++	end component;
++
++	component ram_mem is
++		generic (
++			AW       : integer;
++			DW       : integer;
++			MEM_FILE : string
++		);
++		port (
++			clk_a  : in  std_logic;
++			we_a   : in  std_logic;
++			addr_a : in  std_logic_vector(AW-1 downto 0);
++			d_a    : in  std_logic_vector(DW-1 downto 0);
++			q_a    : out std_logic_vector(DW-1 downto 0);
++			clk_b  : in  std_logic;
++			we_b   : in  std_logic;
++			addr_b : in  std_logic_vector(AW-1 downto 0);
++			d_b    : in  std_logic_vector(DW-1 downto 0);
++			q_b    : out std_logic_vector(DW-1 downto 0)
++		);
++	end component;
+ begin
+ 
++gen_ram_init : if is_ram_init generate
++	mem : ram_mem
++		generic map (
++			AW       => aWidth,
++			DW       => dWidth,
++			MEM_FILE => init_file & ".mem"
++		)
++		port map (
++			clk_a  => clk_a,
++			we_a   => we_a,
++			addr_a => addr_a,
++			d_a    => d_a,
++			q_a    => q_a,
++			clk_b  => clk_b,
++			we_b   => we_b,
++			addr_b => addr_b,
++			d_b    => d_b,
++			q_b    => q_b
++		);
++end generate;
++
++gen_rom : if is_rom generate
++	rom : rom_mem
++		generic map (
++			AW       => aWidth,
++			DW       => dWidth,
++			DEPTH    => depth_rom,
++			MEM_FILE => init_file & ".mem",
++			XPM      => use_xpm,
++			PORT_B   => 1 - use_xpm
++		)
++		port map (
++			clk_a  => clk_a,
++			en_a   => '1',
++			addr_a => addr_a,
++			q_a    => q_a,
++			clk_b  => clk_b,
++			en_b   => '1',
++			addr_b => addr_b,
++			q_b    => q_b
++		);
++end generate;
++
++gen_absent : if is_absent generate
++	q_a <= (others => '0');
++	q_b <= (others => '0');
++end generate;
++
++gen_ram : if init_file = "" generate
++
+ -- -----------------------------------------------------------------------
+ 	process(clk_a)
+ 	begin
+@@ -83,6 +204,7 @@
+ 			end if;
+ 		end if;
+ 	end process;
+-	
+-end architecture;
+ 
++end generate;
++
++end architecture;

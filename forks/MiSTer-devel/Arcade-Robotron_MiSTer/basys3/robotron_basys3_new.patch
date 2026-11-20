@@ -1,0 +1,453 @@
+--- /dev/null
++++ b/basys3/robotron_basys3.srcs/sources_1/new/robotron_basys3.vhd
+@@ -0,0 +1,450 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for the Williams 2nd generation games (Robotron core)
++-- Core: williams_soc by Slingshot and others, MiSTer port
++--   (https://github.com/MiSTer-devel/Arcade-Robotron_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/20/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): (c) Slingshot and others, terms as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  One game per bitstream (make SET=<game>): joust, bubbles, stargate, alienar,
++--  sinistar, playball. The game number (MiSTer mod byte) comes from the ROM package.
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire,
++--   2-button CX78 pad with sw12 up (as the Defender port)
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   button A      Left Ctrl      fire
++--   button B      X              CX78 button 2
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   auto up       F1
++--   advance       F2
++--   reset                                       btnC
++--  Game buttons: see basys3/README.md.
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines
++--   sw13      15 kHz RGB
++--   sw12      CX78 pad on JXADC
++--  Clock: 1 MMCM, 12 MHz (core), 24 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.robotron_roms_pkg.all;
++use work.basys3_shell_pkg.all;
++---------------------------------------------------------------------------------
++entity robotron_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : inout std_logic_vector(6 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end robotron_basys3;
++------------------------------------------------------------------------------
++architecture struct of robotron_basys3 is
++
++    -- Game numbers (MiSTer mod byte).
++    constant MOD_JOUST     : std_logic_vector(7 downto 0) := x"01";
++    constant MOD_BUBBLES   : std_logic_vector(7 downto 0) := x"03";
++    constant MOD_STARGATE  : std_logic_vector(7 downto 0) := x"04";
++    constant MOD_ALIENAR   : std_logic_vector(7 downto 0) := x"05";
++    constant MOD_SINISTAR  : std_logic_vector(7 downto 0) := x"06";
++    constant MOD_PLAYBALL  : std_logic_vector(7 downto 0) := x"07";
++
++    signal clock_12        : std_logic;
++    signal clock_12n       : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal m_up            : std_logic;
++    signal m_down          : std_logic;
++    signal m_left          : std_logic;
++    signal m_right         : std_logic;
++    signal m_fire_a        : std_logic;
++    signal m_fire_b        : std_logic;
++    signal m_coin          : std_logic;
++    signal m_start1        : std_logic;
++    signal m_start2        : std_logic;
++    signal m_move_up       : std_logic;
++    signal m_move_down     : std_logic;
++    signal m_hyperspace    : std_logic;
++    signal m_smart_bomb    : std_logic;
++    signal m_inviso        : std_logic;
++    signal m_thrust        : std_logic;
++    signal m_reverse       : std_logic;
++    signal dmx             : std_logic_vector(3 downto 0);
++    signal dmy             : std_logic_vector(3 downto 0);
++    signal btn3            : std_logic_vector(2 downto 0);
++    signal btn4            : std_logic_vector(3 downto 0);
++    signal sin_fire_n      : std_logic;
++    signal sin_bomb_n      : std_logic;
++    signal ram_enl         : std_logic;
++    signal ram_enh         : std_logic;
++    signal ram_we          : std_logic;
++    signal audio9          : std_logic_vector(8 downto 0);
++    signal ja8             : std_logic_vector(7 downto 0);
++    signal jb8             : std_logic_vector(7 downto 0);
++    signal sw8             : std_logic_vector(7 downto 0);
++    signal sinistar        : std_logic;
++    signal sg_state        : std_logic;
++    --
++    signal mem_addr        : std_logic_vector(15 downto 0);
++    signal mem_di          : std_logic_vector(7 downto 0);
++    signal mem_do          : std_logic_vector(7 downto 0);
++    signal mem_we          : std_logic;
++    signal ramcs           : std_logic;
++    signal ramlb           : std_logic;
++    signal ramub           : std_logic;
++    signal rom_bank        : std_logic_vector(3 downto 0);
++    signal rom_do          : std_logic_vector(7 downto 0);
++    signal ram_do          : std_logic_vector(7 downto 0);
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic := '0';
++    signal video_vblank    : std_logic := '0';
++    signal old_hs          : std_logic := '0';
++    signal old_vs          : std_logic := '0';
++    signal pcnt            : unsigned(10 downto 0) := (others => '0');
++    signal lcnt            : unsigned(10 downto 0) := (others => '0');
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(7 downto 0);
++    signal speech          : std_logic_vector(15 downto 0);
++    signal audio_mix       : unsigned(8 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal pad_meta        : std_logic_vector(2 downto 0);
++    signal pad_s           : std_logic_vector(2 downto 0);
++    signal pad_a           : std_logic;
++    signal pad_b           : std_logic;
++    signal led_in          : std_logic_vector(15 downto 0);
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of pad_meta, pad_s : signal is "TRUE";
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM 12 MHz (core clock, the MiSTer clk_sys) and 24 MHz (scan doubler,
++    -- 4 x the 6 MHz pixel rate).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_12,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++    clock_12n <= not clock_12;
++
++---------------------------------------------------------------------------
++    -- Inputs, active high. Player 2 of the simultaneous 2-player games (Joust, Alien
++    -- Arena) is not connected.
++    m_up     <= joy_BBBBFRLDU(0);
++    m_down   <= joy_BBBBFRLDU(1);
++    m_left   <= joy_BBBBFRLDU(2);
++    m_right  <= joy_BBBBFRLDU(3);
++    m_fire_a <= joy_BBBBFRLDU(4) or pad_a; -- Left Ctrl
++    m_fire_b <= joy_BBBBFRLDU(8) or pad_b; -- X
++    m_start1 <= joy_BBBBFRLDU(5); -- btnL
++    m_start2 <= joy_BBBBFRLDU(6); -- btnR
++    m_coin   <= joy_BBBBFRLDU(7); -- btnU, btnD
++
++    -- Stargate: 6 buttons on the stick and 2 buttons, as the Defender port. Up/down
++    -- with button B: hyperspace/smart bomb. Button B alone: inviso. Left/right: thrust
++    -- in the facing direction, reverse in the other (sg_state: ship faces left).
++    m_move_up    <= m_up and not m_fire_b;
++    m_move_down  <= m_down and not m_fire_b;
++    m_hyperspace <= m_up and m_fire_b;
++    m_smart_bomb <= m_down and m_fire_b;
++    m_inviso     <= m_fire_b and not m_up and not m_down;
++    m_thrust     <= m_left when sg_state = '1' else m_right;
++    m_reverse    <= m_right when sg_state = '1' else m_left;
++
++    -- Sinistar: digital stick on the 49-way stick inputs (0, 7 centre, 8).
++    dmx <= x"0" when m_left = '1' else x"8" when m_right = '1' else x"7";
++    dmy <= x"0" when m_down = '1' else x"8" when m_up = '1' else x"7";
++
++    -- Game input mapping as the MiSTer top (Arcade-Robotron.sv), active low on JA/JB.
++    process(m_start1, m_start2, m_coin, m_fire_a, m_fire_b, m_up, m_down, m_left,
++            m_right, m_inviso, m_move_up, m_move_down, m_reverse, m_hyperspace,
++            m_smart_bomb, m_thrust, dmx, dmy)
++    begin
++        btn3 <= m_start1 & m_start2 & m_coin;
++        ja8  <= (others => '1');
++        jb8  <= (others => '1');
++        sinistar <= '0';
++        case WILLIAMS_GAME is
++            when MOD_JOUST =>
++                btn3 <= m_start2 & m_start1 & m_coin;
++                ja8  <= not ("00000" & m_fire_a & m_right & m_left);
++            when MOD_BUBBLES =>
++                btn3 <= m_start2 & m_start1 & m_coin;
++                ja8  <= not ("0000" & m_right & m_left & m_down & m_up);
++                jb8  <= not ("0000" & m_right & m_left & m_down & m_up);
++            when MOD_STARGATE =>
++                btn3 <= m_start2 & m_start1 & m_coin;
++                ja8  <= not (m_inviso & m_move_up & m_move_down & m_reverse &
++                             m_hyperspace & m_smart_bomb & m_thrust & m_fire_a);
++                jb8  <= not (m_inviso & m_move_up & m_move_down & m_reverse &
++                             m_hyperspace & m_smart_bomb & m_thrust & m_fire_a);
++            when MOD_ALIENAR =>
++                ja8  <= not ("00" & m_fire_b & m_fire_a & m_right & m_left & m_down &
++                             m_up);
++            when MOD_SINISTAR =>
++                sinistar <= '1';
++                ja8  <= not (dmx & dmy);
++                jb8  <= not (dmx & dmy);
++            when MOD_PLAYBALL =>
++                btn3 <= "00" & m_coin;
++                ja8  <= not ("0000" & m_start2 & m_right & m_left & m_start1);
++                jb8  <= not ("0000" & m_start2 & m_right & m_left & m_start1);
++            when others =>
++                null;
++        end case;
++    end process;
++
++    -- DIP switches: all MRA defaults are 0. Auto up (F1) and advance (F2).
++    sw8 <= "000000" & fn_pulse(1) & fn_pulse(0);
++
++---------------------------------------------------------------------------
++    soc : entity work.williams_soc
++    generic map (
++        ROM_INIT => true
++    )
++    port map (
++        clock       => clock_12,
++        vgaRed      => video_r,
++        vgaGreen    => video_g,
++        vgaBlue     => video_b,
++        Hsync       => video_hs,
++        Vsync       => video_vs,
++        audio_out   => audio,
++        audio_out_r => open,
++        speech_out  => speech,
++        blitter_sc2 => '0',
++        sinistar    => sinistar,
++        game        => WILLIAMS_GAME,
++        ROM_BANK    => rom_bank,
++        JOY_X       => x"7",
++        JOY_Y       => x"7",
++        DIGITAL_X   => x"7",
++        DIGITAL_Y   => x"7",
++        BLASTER_BTN => "0000",
++        sg_state    => sg_state,
++        BTN         => btn4,
++        SIN_FIRE    => sin_fire_n,
++        SIN_BOMB    => sin_bomb_n,
++        SW          => sw8,
++        JA          => ja8,
++        JB          => jb8,
++        MemAdr      => mem_addr,
++        MemDin      => mem_di,
++        MemDout     => mem_do,
++        MemWR       => mem_we,
++        RamCS       => ramcs,
++        RamLB       => ramlb,
++        RamUB       => ramub,
++        pause       => '0',
++        dl_clock    => clock_12,
++        dl_addr     => (others => '0'),
++        dl_data     => (others => '0'),
++        dl_wr       => '0',
++        dl_upload   => '0'
++    );
++
++    btn4       <= btn3 & reset;
++    sin_fire_n <= not m_fire_a;
++    sin_bomb_n <= not m_fire_b;
++
++    mem_do  <= ram_do when ramcs = '0' else rom_do;
++    ram_enl <= not ramlb;
++    ram_enh <= not ramub;
++    ram_we  <= not ramcs and not mem_we;
++
++    cpu_prog_rom : entity work.williams_rom
++    generic map (
++        ROM_INIT => true
++    )
++    port map (
++        clock    => clock_12,
++        game     => WILLIAMS_GAME,
++        address  => mem_addr,
++        bank     => rom_bank,
++        data     => rom_do,
++        dl_clock => clock_12,
++        dl_addr  => (others => '0'),
++        dl_data  => (others => '0'),
++        dl_wr    => '0'
++    );
++
++    -- Video RAM and CMOS RAM (CMOS defaults of the MRA, no save).
++    ram : entity work.williams_ram
++    generic map (
++        ROM_INIT => true
++    )
++    port map (
++        CLK      => clock_12n,
++        ENL      => ram_enl,
++        ENH      => ram_enh,
++        WE       => ram_we,
++        ADDR     => mem_addr,
++        DI       => mem_di,
++        DO       => ram_do,
++        game     => WILLIAMS_GAME,
++        dn_clock => clock_12,
++        dn_addr  => (others => '0'),
++        dn_data  => (others => '0'),
++        dn_wr    => '0',
++        dn_din   => open,
++        dn_nvram => '0'
++    );
++
++---------------------------------------------------------------------------
++    -- Blanking as the MiSTer top: pixel counter (2 clocks per pixel) from the end of
++    -- the sync pulse, line counter from the end of the vertical sync.
++    process(clock_12)
++    begin
++        if rising_edge(clock_12) then
++            if pcnt /= 2047 then
++                pcnt <= pcnt + 1;
++            end if;
++            old_hs <= video_hs;
++            if old_hs = '0' and video_hs = '1' then
++                pcnt <= (others => '0');
++                if lcnt /= 2047 then
++                    lcnt <= lcnt + 1;
++                end if;
++                old_vs <= video_vs;
++                if old_vs = '0' and video_vs = '1' then
++                    lcnt <= (others => '0');
++                end if;
++            end if;
++            if pcnt(10 downto 1) = 336 then
++                video_hblank <= '1';
++            end if;
++            if pcnt(10 downto 1) = 40 then
++                video_hblank <= '0';
++            end if;
++            if lcnt = 254 then
++                video_vblank <= '1';
++            end if;
++            if lcnt = 14 then
++                video_vblank <= '0';
++            end if;
++        end if;
++    end process;
++
++---------------------------------------------------------------------------
++    -- CX78 pad on JXADC as the Defender port: sw12 up powers pin 4 (JXADC(4)), the
++    -- buttons are read on JXADC(6 downto 5). sw12 down: Atari stick fire on JXADC(4).
++    JXADC(3 downto 0) <= (others => 'Z');
++    JXADC(4)          <= '1' when sw(12) = '1' else 'Z';
++    JXADC(6 downto 5) <= (others => 'Z');
++
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            pad_meta <= JXADC(6 downto 4);
++            pad_s    <= pad_meta;
++        end if;
++    end process;
++
++    pad_a    <= pad_s(2) when sw(12) = '1' else not pad_s(0);
++    pad_b    <= pad_s(1) when sw(12) = '1' else '0';
++
++    led_in <= "00000000000000" & pad_a & pad_b;
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler and VGA output at 24 MHz (clk_vid, sampling at
++    -- clk_vid / 4 = 6 MHz, the pixel rate), keyboard, joystick and buttons, reset,
++    -- audio at 12 MHz. Core syncs active low. Audio: the 8-bit sound board DAC, with the
++    -- speech added in the games with speech (Sinistar, Playball), unfiltered, upper 8
++    -- bits.
++    audio_mix <= unsigned('0' & audio) + unsigned('0' & speech(15 downto 8))
++                 when HAS_SPEECH else unsigned(audio & '0');
++    audio9    <= std_logic_vector(audio_mix);
++
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 9,
++        LED_EXT => true
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC(4 downto 0),
++        led => led,
++        clk_sys => clock_12,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio9,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        led_in => led_in
++    );
++
++------------------------------------------------------------------------
++end struct;

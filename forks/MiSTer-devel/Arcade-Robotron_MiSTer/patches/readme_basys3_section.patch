@@ -1,0 +1,26 @@
+# Upstream README.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the games, the shared core changes).
+--- a/README.md
++++ b/README.md
+@@ -41,6 +41,21 @@
+ 
+ Blaster support is experimental. The conversion kit uses mono sound; the dedicated sets use stereo. Both support analog or digital joystick controls. Fresh CMOS displays "HIGH SCORE TABLE RESET / FACTORY SETTINGS RESTORED"; press Advance to continue. Simulation instructions are in [tests/README.md](tests/README.md).
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see
++[basys3/README.md](basys3/README.md). Games: Joust, Bubbles, Stargate, Alien Arena,
++Sinistar and Playball, one per bitstream.
++
++The Basys 3 version changes core files shared with the MiSTer project
++(rtl/williams_soc.vhd, rtl/williams_cpu.vhd, rtl/sc1.vhd, rtl/williams_rom.vhd,
++rtl/williams_ram.vhd, rtl/dpram.vhd, rtl/hc55564.vhd):
++
++- ROMs and CMOS RAM defaults built into the bitstream, selected by a new generic
++  ROM_INIT. The default false keeps the MiSTer ROM download at start-up.
++- Vivado synthesis error fixed: an index on the result of a type conversion
++  (rtl/hc55564.vhd).
++
+ ## Copyright and Licenses
+ 
+ ```

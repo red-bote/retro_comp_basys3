@@ -1,0 +1,163 @@
+# Creates basys3/README.md: build, games, IO, clock and core changes of the Basys 3
+# version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..483b075
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,155 @@
++# Williams games (Robotron core) - Digilent Basys 3
++
++Joust, Bubbles, Stargate, Alien Arena, Sinistar and Playball (Williams Electronics,
++1981-1983), FPGA core by Slingshot, oldgit (davewoo999), Sorgelig and others, based on
++the MiSTer core (<https://github.com/MiSTer-devel/Arcade-Robotron_MiSTer>). One game
++per bitstream.
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari CX40 joystick or CX78+ two-button gamepad on Pmod JXADC, Digilent
++  PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the game, as named in its MRA in `releases/`. The files are found by
++  CRC-32, so the MAME names and the MRA names both work.
++
++```
++make roms        # read the romset of SET, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/robotron_basys3_<SET>.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++| SET             | MRA in `releases/`                   | Romsets            |
++|-----------------|--------------------------------------|--------------------|
++| joust (default) | `Joust.mra`                          | joust              |
++| bubbles         | `Bubbles.mra`                        | bubbles            |
++| stargate        | `Stargate.mra`                       | stargate           |
++| alienar         | `Alien Arena (Stargate upgrade).mra` | alienar, alienaru  |
++| sinistar        | `Sinistar.mra`                       | sinistar           |
++| playball        | `Playball (Prototype).mra`           | playball, robotron |
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++
++Not supported: Robotron 2084 and Splat! (a second joystick for the fire direction),
++Blaster (its ROMs do not fit the block RAM of the xc7a35t).
++
++## IO
++
++| Input           | Function                                                  |
++|-----------------|-----------------------------------------------------------|
++| Arrow keys      | joystick                                                  |
++| Left Ctrl       | button A                                                  |
++| X               | button B                                                  |
++| 1 / 2           | start 1 player / 2 players                                |
++| 5               | coin                                                      |
++| F1              | auto up (service)                                         |
++| F2              | advance (service)                                         |
++| btnU, btnD      | coin                                                      |
++| btnL / btnR     | start 1 player / 2 players                                |
++| btnC            | reset                                                     |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low), as the arrows   |
++| JXADC 7         | sw12 down: CX40 fire, button A                            |
++| JXADC 9         | sw12 up: CX78+ left button, button A                      |
++| JXADC 8         | sw12 up: CX78+ right button, button B                     |
++| sw12 down       | CX40 joystick                                             |
++| sw12 up         | CX78+ gamepad, two buttons                                |
++| sw13 down       | 31 kHz VGA                                                |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)              |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz                |
++| sw15 up         | audio off (PmodAMP2 shutdown)                             |
++
++Game controls:
++
++| Game        | Joystick                    | Button A | Button B                       |
++|-------------|-----------------------------|----------|--------------------------------|
++| Joust       | left / right                | flap     |                                |
++| Bubbles     | 8 directions                |          |                                |
++| Stargate    | see below                   | fire     | see below                      |
++| Alien Arena | 8 directions                | fire     | second button                  |
++| Sinistar    | 8 directions (digital)      | fire     | sinibomb                       |
++| Playball    | left / right                |          |                                |
++
++- Stargate, as the Defender port: left/right toward the ship facing thrust, away from
++  it reverse (the core reports the facing). Button B with up: hyperspace, with down:
++  smart bomb, alone: inviso. The ship does not move vertically while button B is held.
++- Playball: start 1 and start 2 are game buttons as well (MiSTer mapping).
++- Joust and Alien Arena are 2-player simultaneous games: player 2 has no controls.
++
++Joystick mode (sw12):
++
++- Down (default), CX40: JXADC pin 7 is an input with pull-up. The fire button is
++  button A. A CX78+ in its 2600 mode works the same way.
++- Up, CX78+: JXADC pin 7 is driven high, the supply of the CX78+ buttons in 7800 mode.
++  Pins 8 and 9 read the buttons (active high, pull-downs). A CX40 fire button does not
++  register in this mode.
++
++led1 and led0 show buttons A and B from the joystick. Adapter:
++`retro_comp_basys3/docs/cx78-two-button.md`.
++
++Game settings, bookkeeping and high scores are in the CMOS RAM. It starts with the
++defaults of the MiSTer MRA at each power-up, changes are not saved. The MRAs set no
++DIP switches.
++
++## Clock
++
++The core runs on one 12 MHz clock, the MiSTer clock and the board's master clock, with
++clock enables (CPU 1 MHz, pixel 6 MHz). The scan doubler runs on a 24 MHz clock of the
++same MMCM.
++
++## Video and audio
++
++- Picture as the original monitor: Sinistar and Playball are vertical games and show
++  sideways.
++- Audio: the 8-bit sound board DAC. Sinistar and Playball add the speech (CVSD) output,
++  unfiltered. The MiSTer filters (boxcar, high-pass, speech low-pass) are not used.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs and the CMOS defaults into
++  the core at start-up, and the core holds the ROMs of every game. The Basys 3 has no
++  such download, so the ROMs of one game are built into the bitstream from the files
++  that `make roms` writes. A new generic `ROM_INIT` selects this: true on the Basys 3,
++  default false on MiSTer (`williams_soc.vhd`, `williams_cpu.vhd`, `sc1.vhd`,
++  `williams_rom.vhd`, `williams_ram.vhd`, `dpram.vhd`).
++- Vivado synthesis error, accepted by Quartus: an index on the result of a type
++  conversion (`hc55564.vhd`).
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick directions, buttons,
++reset, audio DAC, LEDs) is the shared Basys 3 shell in
++`basys3/robotron_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `robotron_basys3.vhd`
++holds the clocks, the core, the memories, the blanking, the input mapping of each game
++and the gamepad buttons.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, ROM and CMOS contents from the files of
++  `make roms`, sized per game (`rom_mem.v`, `ram_mem.v`). Memories a game does not use
++  are left out.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) Slingshot, oldgit, Greg Miller, Dar, John Kent and others,
++  terms as stated in their headers. Other code keeps the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

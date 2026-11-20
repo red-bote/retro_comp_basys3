@@ -1,0 +1,199 @@
+# Creates basys3/tools/make_robotron_roms.py: the MRA download image, routed through a
+# model of the core's download decode into one $readmemh file per memory, sized per
+# game, and the package robotron_roms_pkg (game number, speech, ROM lengths).
+diff --git a/basys3/tools/make_robotron_roms.py b/basys3/tools/make_robotron_roms.py
+new file mode 100644
+index 0000000..38145cf
+--- /dev/null
++++ b/basys3/tools/make_robotron_roms.py
+@@ -0,0 +1,190 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build of one game from its MRA and zips.
++#
++# The MRA index 0 is the MiSTer download image, index 1 the game number (mod byte).
++# Each ROM part is found by CRC in the zips, in the given order, as the MiSTer MRA
++# loader does (fill parts and inline bytes included). Each image byte goes to the
++# memory the core's download decode routes it to (dl_addr, rtl/williams_rom.vhd,
++# williams_soc.vhd, williams_cpu.vhd, williams_ram.vhd, sc1.vhd), the last write to
++# an address wins:
++#
++#   williams_prog    0x00000-0x0BFFF, 0x20000-0x3FFFF   low_rom (17 bits)
++#   williams_fixed   0x04000-0x0BFFF                     fixed_rom (Blaster)
++#   williams_high    0x40000-0x4FFFF                     high_rom (Blaster)
++#   williams_snd     0x0C000-0x0CFFF                     sound ROM
++#   williams_snd_r   0x0C000-0x0CFFF                     sound ROM, Blaster stereo
++#   williams_cmos    0x0D000-0x0D3FF                     CMOS RAM defaults
++#   williams_dec4    0x0D400-0x0D5FF                     CPU to video address decoder
++#   williams_dec6    0x0D600-0x0D7FF                     video scan address decoder
++#   williams_spch    0x0E000-0x11FFF                     speech ROM (Sinistar, Playball)
++#   williams_remap   0x12000-0x127FF                     blitter remap (Blaster), 4 bits
++#
++# Per game, a memory holds the range the core reads (rom_depth): williams_prog
++# 0x0000-0xBFFF (the core reads it through the fixed address map), the speech ROM when
++# the image has speech, the Blaster memories never (Blaster is not supported: its ROMs
++# do not fit the block RAM). A memory the game does not read has length 0 (empty file,
++# no memory in the build). Each memory must be written at every address it holds.
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex word per line), and the VHDL
++# package robotron_roms_pkg.vhd: WILLIAMS_GAME (mod byte), HAS_SPEECH, rom_depth (ROM
++# length by name), rom_ram (RAM with initial contents: the CMOS).
++#
++# Usage: make_robotron_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++# Name, address range length (2^aWidth), data width.
++ROMS = [
++    ("williams_prog", 0x20000, 8),
++    ("williams_fixed", 0x8000, 8),
++    ("williams_high", 0x10000, 8),
++    ("williams_snd", 0x1000, 8),
++    ("williams_snd_r", 0x1000, 8),
++    ("williams_cmos", 0x400, 8),
++    ("williams_dec4", 0x200, 8),
++    ("williams_dec6", 0x200, 8),
++    ("williams_spch", 0x4000, 8),
++    ("williams_remap", 0x800, 4),
++]
++RAMS = ["williams_cmos"]
++SUPPORTED = {1: "Joust", 3: "Bubbles", 4: "Stargate", 5: "Alien Arena",
++             6: "Sinistar", 7: "Playball"}
++DN_RANGE = 0x50000
++
++
++def decode(a):
++    # Memories and addresses of download address a.
++    t = []
++    if a < 0xC000 or 0x20000 <= a < 0x40000:
++        t.append(("williams_prog", a & 0x1FFFF))
++    if 0x4000 <= a < 0xC000:
++        t.append(("williams_fixed", (a - 0x4000) & 0x7FFF))
++    if 0x40000 <= a < 0x50000:
++        t.append(("williams_high", a & 0xFFFF))
++    if a >> 12 == 12:
++        t.append(("williams_snd", a & 0xFFF))
++        t.append(("williams_snd_r", a & 0xFFF))
++    if 14 <= a >> 12 <= 17:
++        t.append(("williams_spch", (((a >> 12) - 2) & 3) << 12 | (a & 0xFFF)))
++    if a >> 10 == 52:
++        t.append(("williams_cmos", a & 0x3FF))
++    if a >> 9 == 0x6A:
++        t.append(("williams_dec4", a & 0x1FF))
++    if a >> 9 == 0x6B:
++        t.append(("williams_dec6", a & 0x1FF))
++    if a >> 11 == 0x24:
++        t.append(("williams_remap", a & 0x7FF))
++    return t
++
++
++def part_data(part):
++    if not part.get("crc"):
++        # Inline hex bytes, with or without spaces between them.
++        data = bytes.fromhex("".join(str(part.text).split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++if root.find("patch") is not None or root.find("rom/patch") is not None:
++    sys.exit("error: %s has <patch> entries, not supported" % mra)
++image = b""
++game = None
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++    if rom.get("index") == "1":
++        mod = rom.find("part")
++        if mod is not None:
++            game = int(str(mod.text).strip(), 16)
++if not image or game is None:
++    sys.exit("error: no index 0 or index 1 in %s" % mra)
++if game not in SUPPORTED:
++    sys.exit("error: game %d of %s is not supported" % (game, mra))
++if len(image) > DN_RANGE:
++    sys.exit("error: image is %d bytes, expected at most 0x%X" % (len(image), DN_RANGE))
++
++data = {name: bytearray(length) for name, length, _ in ROMS}
++written = {name: set() for name, _, _ in ROMS}
++for a, b in enumerate(image):
++    for name, i in decode(a):
++        data[name][i] = b
++        written[name].add(i)
++
++has_speech = len(image) > 0xE000 and any(image[0xE000:0x12000])
++depth = {name: 0 for name, _, _ in ROMS}
++depth["williams_prog"] = 0xC000
++depth["williams_snd"] = 0x1000
++depth["williams_cmos"] = 0x400
++depth["williams_dec4"] = 0x200
++depth["williams_dec6"] = 0x200
++if has_speech:
++    depth["williams_spch"] = 0x4000
++
++for name, _, _ in ROMS:
++    missing = set(range(depth[name])) - written[name]
++    if missing:
++        sys.exit("error: %s: %d of %d bytes not in the image"
++                 % (name, len(missing), depth[name]))
++
++for name, _, width in ROMS:
++    fmt = "%02x\n" if width == 8 else "%x\n"
++    mask = (1 << width) - 1
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join(fmt % (b & mask) for b in data[name][:depth[name]]))
++
++lines = [
++    "-- Generated by basys3/tools/make_robotron_roms.py: game number, ROM lengths (no",
++    "-- rom data).",
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package robotron_roms_pkg is",
++    "    constant WILLIAMS_GAME : std_logic_vector(7 downto 0) := x\"%02X\";" % game,
++    "    constant HAS_SPEECH : boolean := %s;" % ("true" if has_speech else "false"),
++    "    function rom_depth(name : string) return natural;",
++    "    function rom_ram(name : string) return boolean;",
++    "end package;",
++    "",
++    "package body robotron_roms_pkg is",
++    "    function rom_depth(name : string) return natural is",
++    "    begin",
++]
++for name, _, _ in ROMS:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, depth[name]))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "",
++    "    function rom_ram(name : string) return boolean is",
++    "    begin",
++]
++for name in RAMS:
++    lines.append('        if name = "%s" then return true; end if;' % name)
++lines += [
++    "        return false;",
++    "    end function;",
++    "end package body;",
++]
++with open(os.path.join(rom_dir, "robotron_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("%s (game %d): %s" % (SUPPORTED[game], game, ", ".join(
++    "%s %d" % (name, depth[name]) for name, _, _ in ROMS if depth[name])))
