@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/pacman_basys3.srcs/sources_1/new/pacman_basys3.vhd
-@@ -0,0 +1,300 @@
+@@ -0,0 +1,456 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Pac-Man, Ms. Pac-Man and Pac-Man Plus
 +-- Core: pacman by MikeJ and Sorgelig
@@ -8,6 +8,7 @@
 +---------------------------------------------------------------------------------
 +--
 +-- 11/16/2026: initial Basys 3 release by Red~Bote
++-- 11/20/2026: high scores saved to the QSPI configuration flash
 +--
 +---------------------------------------------------------------------------------
 +-- License:
@@ -36,6 +37,9 @@
 +--   sw13      15 kHz RGB
 +--   sw11      flip screen
 +--   sw0-sw7   DIP switches, down = default, up inverts the default bit (MRA default)
++--  High scores: saved to the QSPI configuration flash (hiscore.v, hiscore_flash), slot 0
++--   at 0x3E0000, checked every 20 s, restored at start-up
++--  LEDs: led15 high score flash write, led14 high scores restored at start-up
 +--  Clock: 1 MMCM, 24.324 MHz (core and scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -65,7 +69,9 @@
 +    ps2_dat     : inout std_logic;
 +    JA          : out std_logic_vector(3 downto 0);
 +    JXADC       : in  std_logic_vector(4 downto 0);
-+    led         : out std_logic_vector(15 downto 0)
++    led         : out std_logic_vector(15 downto 0);
++    QspiDB      : inout std_logic_vector(3 downto 0);
++    QspiCSn     : out std_logic
 +);
 +end pacman_basys3;
 +------------------------------------------------------------------------------
@@ -131,7 +137,54 @@
 +    signal fn_pulse        : std_logic_vector(7 downto 0);
 +    signal fn_toggle       : std_logic_vector(7 downto 0);
 +    --
++    -- High scores.
++    signal core_reset      : std_logic;
++    signal hs_reset        : std_logic;
++    signal hs_pause        : std_logic;
++    signal hs_address      : std_logic_vector(11 downto 0);
++    signal hs_data_in      : std_logic_vector(7 downto 0);
 +    signal hs_data_out     : std_logic_vector(7 downto 0);
++    signal hs_write_enable : std_logic;
++    signal hs_access_read  : std_logic;
++    signal hs_access_write : std_logic;
++    signal hs_restored     : std_logic;
++    signal hs_saving       : std_logic;
++    signal led_in          : std_logic_vector(15 downto 0);
++
++    -- hiscore.v (rtl/hiscore.v), the MiSTer high score module.
++    component hiscore
++    generic(
++        HS_ADDRESSWIDTH  : integer := 10;
++        HS_SCOREWIDTH    : integer := 8;
++        HS_CONFIGINDEX   : integer := 3;
++        HS_DUMPINDEX     : integer := 4;
++        CFG_ADDRESSWIDTH : integer := 4;
++        CFG_LENGTHWIDTH  : integer := 1
++    );
++    port(
++        clk              : in  std_logic;
++        paused           : in  std_logic;
++        reset            : in  std_logic;
++        autosave         : in  std_logic;
++        ioctl_upload     : in  std_logic;
++        ioctl_upload_req : out std_logic;
++        ioctl_download   : in  std_logic;
++        ioctl_wr         : in  std_logic;
++        ioctl_addr       : in  std_logic_vector(24 downto 0);
++        ioctl_index      : in  std_logic_vector(7 downto 0);
++        OSD_STATUS       : in  std_logic;
++        data_from_hps    : in  std_logic_vector(7 downto 0);
++        data_from_ram    : in  std_logic_vector(7 downto 0);
++        ram_address      : out std_logic_vector(HS_ADDRESSWIDTH - 1 downto 0);
++        data_to_hps      : out std_logic_vector(7 downto 0);
++        data_to_ram      : out std_logic_vector(7 downto 0);
++        ram_write        : out std_logic;
++        ram_intent_read  : out std_logic;
++        ram_intent_write : out std_logic;
++        pause_cpu        : out std_logic;
++        configured       : out std_logic
++    );
++    end component;
 +
 +---------------------------------------------------------------------------
 +begin
@@ -238,19 +291,120 @@
 +        dn_addr         => (others => '0'),
 +        dn_data         => (others => '0'),
 +        dn_wr           => '0',
-+        pause           => '0',
-+        hs_address      => (others => '0'),
-+        hs_data_in      => (others => '0'),
++        pause           => hs_pause,
++        hs_address      => hs_address,
++        hs_data_in      => hs_data_in,
 +        hs_data_out     => hs_data_out,
-+        hs_write_enable => '0',
-+        hs_access_read  => '0',
-+        hs_access_write => '0',
-+        RESET           => reset,
++        hs_write_enable => hs_write_enable,
++        hs_access_read  => hs_access_read,
++        hs_access_write => hs_access_write,
++        RESET           => core_reset,
 +        CLK             => clock_24,
 +        ENA_6           => ce_6m,
 +        ENA_4           => ce_4m,
 +        ENA_1M79        => ce_1m79
 +    );
++
++------------------------------------------------------------------------------
++    -- High scores, as the MiSTer top with hiscore_flash in place of the HPS: the
++    -- config and the save data come from the flash at start-up (core held in reset),
++    -- the save data goes to the flash on a change.
++    core_reset <= reset or hs_reset;
++    led_in <= hs_saving & hs_restored & "00000000000000";
++
++    gen_hs : if PACMAN_HS_LEN > 0 generate
++        signal cfg_addr       : std_logic_vector(8 downto 0);
++        signal cfg_data       : std_logic_vector(7 downto 0);
++        signal ioctl_download : std_logic;
++        signal ioctl_upload   : std_logic;
++        signal ioctl_wr       : std_logic;
++        signal ioctl_addr     : std_logic_vector(24 downto 0);
++        signal ioctl_index    : std_logic_vector(7 downto 0);
++        signal ioctl_dout     : std_logic_vector(7 downto 0);
++        signal ioctl_din      : std_logic_vector(7 downto 0);
++        signal upload_req     : std_logic;
++        signal osd_status     : std_logic;
++    begin
++        cfg_data <= PACMAN_HS_CFG(to_integer(unsigned(cfg_addr)))
++                    when to_integer(unsigned(cfg_addr)) < PACMAN_HS_CFG_LEN else x"00";
++
++        hs_flash : entity work.hiscore_flash
++        generic map (
++            CLK_HZ        => 24_324_000,
++            CHECK_SECONDS => 20,
++            SLOT_BASE     => x"3E0000",
++            GAME_ID       => x"504143" & std_logic_vector(to_unsigned(PACMAN_MOD, 8)),
++            CFG_LEN       => PACMAN_HS_CFG_LEN,
++            SAVE_LEN      => PACMAN_HS_LEN
++        )
++        port map (
++            clk              => clock_24,
++            core_reset       => hs_reset,
++            cfg_addr         => cfg_addr,
++            cfg_data         => cfg_data,
++            ioctl_download   => ioctl_download,
++            ioctl_upload     => ioctl_upload,
++            ioctl_wr         => ioctl_wr,
++            ioctl_addr       => ioctl_addr,
++            ioctl_index      => ioctl_index,
++            ioctl_dout       => ioctl_dout,
++            ioctl_din        => ioctl_din,
++            ioctl_upload_req => upload_req,
++            osd_status       => osd_status,
++            restored         => hs_restored,
++            saving           => hs_saving,
++            QspiDB           => QspiDB,
++            QspiCSn          => QspiCSn,
++            sck_o            => open
++        );
++
++        -- MiSTer parameters of the Pac-Man top. paused: the CPU is paused by hiscore.v
++        -- only (no pause key).
++        hi : hiscore
++        generic map (
++            HS_ADDRESSWIDTH  => 12,
++            CFG_ADDRESSWIDTH => 3,
++            CFG_LENGTHWIDTH  => 2
++        )
++        port map (
++            clk              => clock_24,
++            paused           => hs_pause,
++            reset            => core_reset,
++            autosave         => '1',
++            ioctl_upload     => ioctl_upload,
++            ioctl_upload_req => upload_req,
++            ioctl_download   => ioctl_download,
++            ioctl_wr         => ioctl_wr,
++            ioctl_addr       => ioctl_addr,
++            ioctl_index      => ioctl_index,
++            OSD_STATUS       => osd_status,
++            data_from_hps    => ioctl_dout,
++            data_from_ram    => hs_data_out,
++            ram_address      => hs_address,
++            data_to_hps      => ioctl_din,
++            data_to_ram      => hs_data_in,
++            ram_write        => hs_write_enable,
++            ram_intent_read  => hs_access_read,
++            ram_intent_write => hs_access_write,
++            pause_cpu        => hs_pause,
++            configured       => open
++        );
++    end generate;
++
++    gen_no_hs : if PACMAN_HS_LEN = 0 generate
++        -- No high score config in the MRA: flash not used.
++        hs_reset        <= '0';
++        hs_pause        <= '0';
++        hs_address      <= (others => '0');
++        hs_data_in      <= (others => '0');
++        hs_write_enable <= '0';
++        hs_access_read  <= '0';
++        hs_access_write <= '0';
++        hs_restored     <= '0';
++        hs_saving       <= '0';
++        QspiCSn         <= '1';
++        QspiDB          <= (others => 'Z');
++    end generate;
 +
 +------------------------------------------------------------------------------
 +    -- Board side: scan doubler (clk_sys / 4 = 6.08 MHz, the pixel rate), keyboard,
@@ -263,7 +417,8 @@
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 10,
-+        SYNC_HIGH => true
++        SYNC_HIGH => true,
++        LED_EXT => true
 +    )
 +    port map (
 +        btnC => btnC,
@@ -296,7 +451,8 @@
 +        audio => audio,
 +        joy => joy_BBBBFRLDU,
 +        fn_pulse => fn_pulse,
-+        fn_toggle => fn_toggle
++        fn_toggle => fn_toggle,
++        led_in => led_in
 +    );
 +
 +------------------------------------------------------------------------

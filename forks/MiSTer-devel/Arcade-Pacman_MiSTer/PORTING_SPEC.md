@@ -156,6 +156,25 @@ Answers (user, 2026-11-16):
 - Checks: `make elab`, `make check` passed. Build and hardware test (shell spec
   section 7) by the user.
 
+## 3d. High scores in the flash (2026-11-20, `docs/hiscore-flash.md`)
+
+First port of the high score saving (user, 2026-11-20). Changes:
+
+- Wrapper: `hiscore.v` (rtl, MiSTer parameters of the Pac-Man top) and
+  `hiscore_flash` (new source, `NEW_SRCS`), core `pause` and `hs_*` ports
+  connected, core reset held during the start-up read. QSPI ports, shell
+  `LED_EXT`: led15 flash write, led14 restored. GAME_ID "PAC" and the mod byte,
+  slot 0 (0x3E0000).
+- `make_pacman_roms.py`: MRA index 3 config bytes and `nvram` size into
+  `pacman_roms_pkg` (`PACMAN_HS_CFG`, `PACMAN_HS_CFG_LEN`, `PACMAN_HS_LEN`).
+  Without a config: `PACMAN_HS_LEN` 0, flash unused. All three sets: 40 and 11
+  bytes.
+- XDC: QSPI pins enabled. Makefile: `erase-hiscores` (slot 0 only, 0x2000 bytes).
+- README: high scores section, LEDs, `erase-hiscores`.
+- Simulation (dev only): `sim/` (test bench, flash model, `run_sim.sh <fork>`).
+- No core change. `hiscore.v` uses `ram_addr` before its declaration: xsim needs
+  `--relax`, elaboration passed. Vivado synthesis accepts it (user build).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -172,3 +191,5 @@ Answers (user, 2026-11-16):
 | 2026-11-19 | shell build, hardware        | pass (user)                  |
 | 2026-11-19 | clk_vid rebuild, hardware    | pass (user), setup/hold met  |
 | 2026-11-19 | shared third-party (step 4)  | check passed, no HDL change  |
+| 2026-11-20 | high scores (3d)             | elab, check passed           |
+| 2026-11-20 | high scores build, hardware  | pass (user)                  |

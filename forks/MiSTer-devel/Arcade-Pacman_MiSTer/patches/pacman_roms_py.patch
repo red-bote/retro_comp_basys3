@@ -1,13 +1,13 @@
 # Creates basys3/tools/make_pacman_roms.py: the MiSTer download image of a set from its
 # MRA (parts by CRC), each byte routed through the core's download decode (last write
 # wins), as $readmemh files, and the package pacman_roms_pkg (ROM lengths, mod byte,
-# DIP defaults).
+# DIP defaults, high score config and save length).
 diff --git a/basys3/tools/make_pacman_roms.py b/basys3/tools/make_pacman_roms.py
 new file mode 100755
-index 0000000..99573d9
+index 0000000..3a82d22
 --- /dev/null
 +++ b/basys3/tools/make_pacman_roms.py
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,173 @@
 +#!/usr/bin/env python3
 +# Write the ROM files of the Basys 3 build from a set's MRA and its zips.
 +#
@@ -30,7 +30,8 @@ index 0000000..99573d9
 +#
 +# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line), and the VHDL
 +# package pacman_roms_pkg.vhd: rom_depth (ROM length by name, 0: no ROM), the MRA mod
-+# byte (index 1) and the DIP switch defaults (switches default, banks 0-3).
++# byte (index 1), the DIP switch defaults (switches default, banks 0-3) and the high
++# score config of hiscore.v (index 3) with the save length (nvram index 4).
 +#
 +# Usage: make_pacman_roms.py <mra> <rom dir> <set> <zip> [<zip> ...]
 +# The ROM files contain ROM data: do not commit or distribute.
@@ -92,12 +93,22 @@ index 0000000..99573d9
 +root = ET.parse(mra).getroot()
 +image = b""
 +mod = 0
++hs_cfg = b""
 +for rom in root.findall("rom"):
 +    if rom.get("index") == "0":
 +        image = b"".join(part_data(p) for p in rom.findall("part"))
 +    elif rom.get("index") == "1":
 +        parts = b"".join(part_data(p) for p in rom.findall("part"))
 +        mod = parts[0] if parts else 0
++    elif rom.get("index") == "3":
++        # High score config of hiscore.v (inline bytes).
++        hs_cfg = b"".join(part_data(p) for p in rom.findall("part"))
++# High score save length (nvram index 4), 0: no high score saving.
++nvram = root.find("nvram")
++hs_len = int(str(nvram.get("size")), 0) if nvram is not None and hs_cfg else 0
++if hs_len > 256 or len(hs_cfg) > 512:
++    sys.exit("error: high score config %d bytes, save %d bytes, expected at most 512, 256"
++             % (len(hs_cfg), hs_len))
 +if not image:
 +    sys.exit("error: no index 0 in %s" % mra)
 +if len(image) > 0x10000:
@@ -138,6 +149,20 @@ index 0000000..99573d9
 +for i in range(4):
 +    lines.append("    constant PACMAN_SW%d : std_logic_vector(7 downto 0) := x\"%02X\";"
 +                 % (i, dsw[i]))
++lines += [
++    "    -- High score config (MRA index 3, at least one byte) and save length (0: none).",
++    "    type hs_cfg_t is array(natural range <>) of std_logic_vector(7 downto 0);",
++    "    constant PACMAN_HS_LEN : natural := %d;" % hs_len,
++    "    constant PACMAN_HS_CFG_LEN : natural := %d;" % len(hs_cfg),
++]
++cfg = ["x\"%02X\"" % b for b in (hs_cfg or b"\x00")]
++lines.append("    constant PACMAN_HS_CFG : hs_cfg_t(0 to %d) := (" % (len(cfg) - 1))
++if len(cfg) == 1:
++    # A one-element aggregate needs a named association.
++    cfg[0] = "0 => " + cfg[0]
++for i in range(0, len(cfg), 8):
++    lines.append("        " + ", ".join(cfg[i:i + 8])
++                 + ("," if i + 8 < len(cfg) else ");"))
 +lines += [
 +    "    function rom_depth(name : string) return natural;",
 +    "end package;",

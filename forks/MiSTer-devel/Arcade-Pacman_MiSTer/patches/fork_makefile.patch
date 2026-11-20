@@ -1,11 +1,12 @@
 # Creates the Makefile of the Basys 3 build: make roms, bitstream (one per set,
-# basys3/pacman_basys3_<SET>.bit), load, clean, help. See basys3/README.md.
+# basys3/pacman_basys3_<SET>.bit), load, erase-hiscores, clean, help. See
+# basys3/README.md.
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..f601c59
+index 0000000..f25b259
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,84 @@
 +# Basys 3 build, see basys3/README.md.
 +
 +PRJ_DIR   := basys3
@@ -13,6 +14,10 @@ index 0000000..f601c59
 +SET       ?= puckman
 +VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
 +WORK      := /tmp/$(PRJ)_bitstream
++# High score slot of Pac-Man in the configuration flash (two 4 KB sectors).
++HS_OFS    := 0x3E0000
++HS_LEN    := 0x2000
++ERASE_BIN := /tmp/$(PRJ)_erase.bin
 +PROMS     := basys3/roms/.done
 +RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
 +BIT       := $(PRJ_DIR)/$(PRJ)_$(SET).bit
@@ -33,7 +38,7 @@ index 0000000..f601c59
 +	@echo "Bitstream: $(BIT)"
 +endef
 +
-+.PHONY: help roms bitstream load clean
++.PHONY: help roms bitstream load erase-hiscores clean
 +
 +help:
 +	@echo "Usage: make <target> [VAR=value ...]"
@@ -44,6 +49,7 @@ index 0000000..f601c59
 +	@echo "                   Output: $(PRJ_DIR)/$(PRJ)_<SET>.bit. Runs roms if needed."
 +	@echo "  load             Program the FPGA over JTAG with the bitstream of SET"
 +	@echo "                   (lost at power-off). Builds it first if it is missing."
++	@echo "  erase-hiscores   Erase the saved high scores in the configuration flash."
 +	@echo "  clean            Remove the ROM files, bitstreams and Vivado outputs."
 +	@echo
 +	@echo "Variables:"
@@ -74,6 +80,12 @@ index 0000000..f601c59
 +
 +load: $(BIT)
 +	openFPGALoader -b basys3 $(BIT)
++
++# openFPGALoader has no range erase: write erased bytes (0xFF) over the slot.
++erase-hiscores:
++	head -c $$(($(HS_LEN))) /dev/zero | tr '\000' '\377' > $(ERASE_BIN)
++	openFPGALoader -b basys3 -f -o $(HS_OFS) $(ERASE_BIN)
++	rm -f $(ERASE_BIN)
 +
 +clean:
 +	rm -rf basys3/roms

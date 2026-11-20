@@ -1,11 +1,11 @@
 # Creates basys3/README.md: the Basys 3 version of Pac-Man (hardware, build, sets, IO,
-# DIP switches, clock, core changes, third-party additions, license).
+# DIP switches, high scores, clock, core changes, third-party additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..7b34206
+index 0000000..f298fe2
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,144 @@
 +# Pac-Man - Digilent Basys 3
 +
 +Pac-Man (1980 Namco), Ms. Pac-Man (1981 Midway) and Pac-Man Plus (1982 Namco), FPGA
@@ -32,6 +32,7 @@ index 0000000..7b34206
 +make bitstream   # Vivado batch build, basys3/pacman_basys3_puckman.bit
 +make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
 +make clean       # remove roms, ROM files, bitstreams and Vivado outputs
++make erase-hiscores   # erase the saved high scores in the flash (JTAG mode)
 +```
 +
 +Another set, e.g. Pac-Man Plus:
@@ -72,6 +73,8 @@ index 0000000..7b34206
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
 +| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++| led14           | high scores restored from the flash at start-up     |
++| led15           | high score write to the flash                       |
 +
 +Player 2 uses the player 1 controls. The cabinet is upright.
 +
@@ -85,6 +88,23 @@ index 0000000..7b34206
 +| sw4-sw5 | bonus life                 | 10,000          |
 +| sw6     | difficulty                 | normal          |
 +| sw7     | ghost names (Pac-Man only) | normal          |
++
++## High scores
++
++The high scores are saved to the QSPI configuration flash of the Basys 3 and restored
++after a power cycle or a reload, with the MiSTer high score module (`rtl/hiscore.v`)
++and the score table of the set's MRA:
++
++- Start-up: the core is held in reset while the saved scores are read from the flash
++  (about 15 ms). The game then shows them in place of its defaults.
++- Every 20 s the score table in game RAM is compared with the last saved one (CPU
++  paused for a few microseconds). On a change it is written to the flash.
++- Flash area: 0x3E0000-0x3E1FFF, two 4 KB sectors written in turn, so a power loss
++  during a write keeps the previous scores. A bitstream written to the flash
++  (`openFPGALoader -f`) lies below 0x3E0000 and is not touched.
++- Each set saves its own scores. Scores of another set (another bitstream) are
++  ignored and replaced at the first save.
++- `make erase-hiscores` erases the saved scores.
 +
 +## Clock
 +
@@ -110,7 +130,9 @@ index 0000000..7b34206
 +DAC, LEDs) is the shared Basys 3 shell in
 +`basys3/pacman_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
 +`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `pacman_basys3.vhd` holds
-+the clock, the core and the input and DIP switch mapping.
++the clock, the core, the input and DIP switch mapping and the high score saving
++(`hiscore.v` from `rtl/` and `hiscore_flash.vhd`, the flash side of the MiSTer
++framework).
 +
 +## Third-party additions
 +

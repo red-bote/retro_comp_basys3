@@ -3,10 +3,10 @@
 # basys3/roms/.
 diff --git a/basys3/tools/make_pacman_roms.sh b/basys3/tools/make_pacman_roms.sh
 new file mode 100755
-index 0000000..ba839b8
+index 0000000..58747c8
 --- /dev/null
 +++ b/basys3/tools/make_pacman_roms.sh
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,56 @@
 +#!/bin/bash
 +# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
 +#   1. SET selects the game and its MRA in releases/:
@@ -17,7 +17,8 @@ index 0000000..ba839b8
 +#      (comma-separated) or in the MRA's zips in ${ROMDIR:-~/roms}, and writes one
 +#      $readmemh file per ROM (pacman_prog0/1, pacman_gfx, pacman_wave, pacman_clut,
 +#      pacman_pal .mem) and the package pacman_roms_pkg.vhd (ROM lengths, mod byte,
-+#      DIP defaults). The core reads them with generic ROM_INIT = true.
++#      DIP defaults, high score config). The core reads them with generic ROM_INIT =
++#      true.
 +#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
 +#      a bitstream build.
 +set -euo pipefail

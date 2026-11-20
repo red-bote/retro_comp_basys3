@@ -342,7 +342,9 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   step (the `launch_runs` processes ignore a parameter set in `build.tcl`). Default 2,
   `BUILD_THREADS` to override. No memory cap.
 - High score saving in the configuration flash, timer auto-save (user, 2026-11-16,
-  todo, next up): `docs/hiscore-flash.md`. Not for the Zaxxon flash sample build.
+  Pac-Man works on hardware, user 2026-11-20, further ports next):
+  `docs/hiscore-flash.md`.
+  Not for the Zaxxon flash sample build.
 - Save state by configuration readback, experiment (user, 2026-11-19, after the high
   scores): one small core first (e.g. Pac-Man), no core changes. Save: stop the core
   clocks (`BUFGCE` in the wrapper), capture the flip-flops (`CAPTUREE2`), read back
