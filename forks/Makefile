@@ -5,7 +5,7 @@
 
 T := tools/dev
 
-.PHONY: help fetch normalize patch project port diffs check corepatch gowin quartus metrics elab
+.PHONY: help fetch normalize patch project port diffs check corepatch gowin quartus metrics elab build-all
 
 help:
 	@echo "Dev targets (FORK=<path to fork> required):"
@@ -22,6 +22,10 @@ help:
 	@echo "  metrics    append the last Vivado build figures to <META>/metrics.csv (NOTE=<text>)"
 	@echo "  elab       compile and elaborate the Basys 3 project in /tmp (xvlog/xvhdl/xelab)"
 	@echo "             GENERICS=\"<NAME=value> ...\": top-level generics (build variants)"
+	@echo "All forks of one owner (no FORK):"
+	@echo "  build-all  DEST=<dir> [OWNER=MiSTer-devel] [SETS=\"<repo>=<set> ...\"] [FORCE=1]:"
+	@echo "             clone and port missing trees <DEST>/<repo>, then make roms bitstream"
+	@echo "             in each whose bitstream is missing or out of date (FORCE=1: all)"
 	@echo "Order: fetch, project (first time), edit in FORK, diffs, check (forks/SPEC.md 5.1)."
 	@echo "project refuses to replace an existing .xpr while basys3 patches are missing (FORCE=1)."
 
@@ -30,12 +34,15 @@ $(VARS): export FORK := $(FORK)
 $(VARS): export META := $(META)
 corepatch: export FILE := $(FILE)
 corepatch: export TOPIC := $(TOPIC)
-project port: export FORCE := $(FORCE)
+project port build-all: export FORCE := $(FORCE)
 gowin: export GW_SH := $(GW_SH)
 quartus: export REF := $(REF)
 quartus: export QUARTUS_SH := $(QUARTUS_SH)
 metrics: export NOTE := $(NOTE)
 elab: export GENERICS := $(GENERICS)
+build-all: export DEST := $(DEST)
+build-all: export OWNER := $(OWNER)
+build-all: export SETS := $(SETS)
 
 fetch:
 	$(T)/fetch.sh
@@ -75,3 +82,6 @@ metrics:
 
 elab:
 	$(T)/elab.sh
+
+build-all:
+	$(T)/build_all.sh

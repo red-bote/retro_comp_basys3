@@ -143,6 +143,26 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 | `quartus`   | build the original Quartus project of `FORK` in `/tmp` (MiSTer)   |
 | `metrics`   | append the last Vivado build's figures to `$META/metrics.csv`     |
 | `elab`      | compile and elaborate the Basys 3 project in `/tmp`, no synthesis |
+| `build-all` | `DEST=<dir>`, no `FORK`: port missing forks, build all (below)    |
+
+- `build-all` (2026-11-20, user): `tools/dev/build_all.sh`. For each
+  `forks/<OWNER>/<repo>/machine.conf` (`OWNER` default `MiSTer-devel`), fork tree
+  `<DEST>/<repo>`. A missing tree is cloned from `github.com/<OWNER>/<repo>`, checked
+  out on branch `Port-to-Basys-3` at the `ZIP_URL` commit and ported (`port`, log
+  `<DEST>/<repo>.port.log`). An existing tree is used as is: no reset, no re-port
+  (after changed patches, reset the tree and run `port`, or remove it). A tree without
+  a fork `Makefile` is skipped. A fork whose bitstream is up to date is skipped
+  (`UP2D`; 2026-11-20, user): `$(BIT)` read from the fork `Makefile` (`--eval`), checked
+  with `make -q $(BIT)` against its `$(BIT)` rule (inputs: project, sources, ROM files
+  of `SET`; ROM files of another set: an existing bitstream counts as up to date). A
+  changed romset zip in `ROMDIR` is not an input. `FORCE=1` builds all. Otherwise
+  `make roms bitstream` runs in each tree in sequence, log `<DEST>/<repo>.build.log`
+  (overwrites the ROM files, the Vivado run and the `$(BIT)` copy of `SET`); `SETS="<repo>=<set> ..."` passes `SET` to
+  a fork (e.g. `Arcade-Pacman_MiSTer=mspacman`). `ROMDIR`, `ROMZIP`, `VIVADO` pass
+  through the environment. Prints a summary (OK/FAIL/SKIP/UP2D, minutes per fork), exit 1
+  on any failure. No `metrics` rows (tracked file; run `metrics` per fork). The
+  pinballwizz forks (different clone source and branch) are not covered.
+  Refactoring: one target instead of a per-session shell loop.
 
 - `gowin` copies the fork's non-ignored files and all PROM VHDL under `<SRC_DIR>/proms/`,
   subdirectories included (DK: `proms/snd/`, 2026-11-03).
