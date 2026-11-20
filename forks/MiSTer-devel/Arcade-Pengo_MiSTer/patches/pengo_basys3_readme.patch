@@ -1,0 +1,113 @@
+# Creates basys3/README.md: build, IO, DIP switches, clock and core changes of the
+# Basys 3 version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..661d69d
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,105 @@
++# Pengo - Digilent Basys 3
++
++Pengo (1982 Sega), FPGA core by MikeJ and Sorgelig, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Pengo_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset `pengo.zip` (Set 1, Rev C, the MRA in `releases/`). The files are found
++  by CRC-32, so the MAME names and the MRA names both work.
++
++```
++make roms        # read ~/roms/pengo.zip, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/pengo_basys3.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move                                                |
++| Left Ctrl       | push                                                |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
++| sw0-sw7         | DIP switches (down = default, see below)            |
++| sw11 up         | flip screen                                         |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls.
++
++DIP switches (the settings of the MiSTer core's menu, switch down = its default):
++
++| Switch  | Setting             | Down     | Up                          |
++|---------|---------------------|----------|-----------------------------|
++| sw0     | bonus life          | 30,000   | 50,000                      |
++| sw1     | demo sounds         | on       | off                         |
++| sw2     | cabinet             | upright  | cocktail                    |
++| sw3-sw4 | lives               | 2        | sw3 adds 1, sw4 adds 2      |
++| sw5     | rack test           | off      | on                          |
++| sw6-sw7 | difficulty          | easy     | sw6 adds 1, sw7 adds 2      |
++
++Coinage: 1 coin 1 credit.
++
++## Clock
++
++The core runs on one 24.576 MHz clock with clock enables: pixel 6.144 MHz, CPU
++3.072 MHz, as the 18.432 MHz board. The scan doubler runs on the same clock.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new generic `ROM_INIT` selects this: true on the
++  Basys 3, default false on MiSTer (`pengo.vhd`, `pengo_video.vhd`,
++  `pacman_audio.vhd`, `dpram.vhd`).
++- Vivado synthesis error, accepted by Quartus: entity instances without the `entity`
++  keyword, now added (`pengo.vhd`, `pengo_video.vhd`, `pacman_audio.vhd`).
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/pengo_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `pengo_basys3.vhd` holds
++the clock, the core and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado (the
++  original uses the Quartus `altsyncram`), ROM contents from the files of `make roms`.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) MikeJ, Sorgelig and others, terms as stated in their
++  headers. Other code keeps the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

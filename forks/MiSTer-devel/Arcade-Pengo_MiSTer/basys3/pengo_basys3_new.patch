@@ -1,0 +1,231 @@
+--- /dev/null
++++ b/basys3/pengo_basys3.srcs/sources_1/new/pengo_basys3.vhd
+@@ -0,0 +1,228 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Pengo
++-- Core: pengo by MikeJ and Sorgelig
++--   (https://github.com/MiSTer-devel/Arcade-Pengo_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/19/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): (c) MikeJ, Sorgelig and others, terms as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   push          Left Ctrl      fire
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines
++--   sw13      15 kHz RGB
++--   sw11      flip screen
++--   sw0       bonus at 50000 (down: 30000)
++--   sw1       demo sounds off
++--   sw2       cocktail cabinet
++--   sw3-sw4   lives: 2 + value (sw3 = 1, sw4 = 2)
++--   sw5       rack test
++--   sw6-sw7   difficulty: easy + value (sw6 = 1, sw7 = 2)
++--  Clock: 1 MMCM, 24.576 MHz (core and scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++---------------------------------------------------------------------------------
++entity pengo_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end pengo_basys3;
++------------------------------------------------------------------------------
++architecture struct of pengo_basys3 is
++
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    signal div_6m          : unsigned(1 downto 0) := (others => '0');
++    signal ce_6m           : std_logic := '0';
++    --
++    signal m_up, m_down, m_left, m_right    : std_logic;
++    signal m_fire, m_start, m_start_2       : std_logic;
++    signal m_coin          : std_logic;
++    signal in0             : std_logic_vector(7 downto 0);
++    signal in1             : std_logic_vector(7 downto 0);
++    signal dipsw1          : std_logic_vector(7 downto 0);
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(7 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    --
++    signal hs_data_out     : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM 24.576 MHz (core master clock, scandoubler).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_24,
++        locked   => pll_lock
++    );
++
++    -- Clock enable as the MiSTer top: 6.144 MHz (/4), the pixel rate.
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            div_6m <= div_6m + 1;
++            ce_6m  <= to_sl(div_6m = 0);
++        end if;
++    end process;
++
++---------------------------------------------------------------------------
++    -- Inputs, active low, as the MiSTer top. Player 2 uses the player 1 controls, its
++    -- push button is fire (the MiSTer top: start 1).
++    m_up      <= joy_BBBBFRLDU(0);
++    m_down    <= joy_BBBBFRLDU(1);
++    m_left    <= joy_BBBBFRLDU(2);
++    m_right   <= joy_BBBBFRLDU(3);
++    m_fire    <= joy_BBBBFRLDU(4);
++    m_start   <= joy_BBBBFRLDU(5);
++    m_start_2 <= joy_BBBBFRLDU(6);
++    m_coin    <= joy_BBBBFRLDU(7);
++
++    in0 <= not (m_fire & '0' & m_coin & '0' & m_right & m_left & m_down & m_up);
++    in1 <= not (m_fire & m_start_2 & m_start & '0' & m_right & m_left & m_down & m_up);
++
++    -- DIP switch 1 as the MiSTer top (m_dip) with the OSD options on sw0-sw7, switch
++    -- down = OSD default. Bits: 7-6 difficulty, 5 rack test, 4-3 lives, 2 cabinet,
++    -- 1 demo sounds, 0 bonus.
++    dipsw1 <= not sw(7) & not sw(6) & not sw(5) & not sw(4) & not sw(3) &
++              sw(2) & sw(1) & sw(0);
++
++    pengo : entity work.PENGO
++    generic map (
++        ROM_INIT => true
++    )
++    port map (
++        O_VIDEO_R   => video_r,
++        O_VIDEO_G   => video_g,
++        O_VIDEO_B   => video_b,
++        O_HSYNC     => video_hs,
++        O_VSYNC     => video_vs,
++        O_HBLANK    => video_hblank,
++        O_VBLANK    => video_vblank,
++        flip_screen => sw(11),
++        h_offset    => (others => '0'),
++        v_offset    => (others => '0'),
++        O_AUDIO     => audio,
++        in0         => in0,
++        in1         => in1,
++        dipsw1      => dipsw1,
++        dipsw2      => "11001100",
++        dn_addr     => (others => '0'),
++        dn_data     => (others => '0'),
++        dn_wr       => '0',
++        RESET       => reset,
++        CLK         => clock_24,
++        ENA_6       => ce_6m,
++        pause       => '0',
++        hs_address  => (others => '0'),
++        hs_data_out => hs_data_out,
++        hs_data_in  => (others => '0'),
++        hs_write    => '0',
++        hs_access   => '0'
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_sys / 4 = 6.144 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, 8-bit unsigned audio. The core's syncs are active
++    -- high.
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 8,
++        SYNC_HIGH => true
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_24,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;

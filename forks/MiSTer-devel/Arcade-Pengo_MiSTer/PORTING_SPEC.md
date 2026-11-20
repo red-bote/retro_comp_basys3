@@ -1,0 +1,99 @@
+# Pengo (MiSTer) Basys 3 port: porting specification
+
+Status: base port (section 3a), build and hardware test passed (user, 2026-11-20).
+Assumptions A-F of section 3 to be confirmed by the user (user,
+2026-11-19: proceed on reasonable assumptions, revisit later).
+
+## 1. Upstream
+
+| Item       | Value                                                                  |
+|------------|------------------------------------------------------------------------|
+| Repository | <https://github.com/MiSTer-devel/Arcade-Pengo_MiSTer>                  |
+| Commit     | `c38566d6ce3dc15908f80cc2b0b803109c8d6c5c` (2025-12-09)                |
+| SRC_DIR    | `rtl`                                                                  |
+| Board      | MiSTer (DE10-Nano, Cyclone V), Quartus project                         |
+| Board top  | none for the Basys 3: `Arcade-Pengo.sv` is the MiSTer `emu`            |
+| Romsets    | one MRA, `Pengo (Set 1, Rev C).mra`, set `pengo`                       |
+
+## 2. Survey (2026-11-19, user clone)
+
+- Core: the MikeJ Pac-Man model adapted to the Sega Pengo board, VHDL. Top
+  `rtl/pengo.vhd` (entity `PENGO`), T80 CPU (`T80sed`), Sega program decryption at run
+  time (`sega_decode.vhd`), Namco WSG sound (`pacman_audio.vhd`, as the Pac-Man core
+  without the Jr. Pac-Man path), video `pengo_video.vhd`.
+- Shared with the Pac-Man port: `rtl/cpu/T80*` (identical), `dpram.vhd` (identical to
+  the Pac-Man upstream file), the WSG.
+- Clocking: one clock `clk_sys` 24 MHz (MiSTer PLL) with the clock enable `ce_6m` (/4).
+  The board: 18.432 MHz, pixel clock /3 = 6.144 MHz, CPU /6 = 3.072 MHz.
+- ROM loading: at run time (`dn_addr` 16-bit, `dn_wr`) into `dpram` instances. MRA
+  download image (50,720 bytes) and the core's decode:
+
+| Image         | Parts               | Instance             | Decode (dn_addr)         |
+|---------------|---------------------|----------------------|--------------------------|
+| 0x0000-0x7FFF | 8 x 4 KB program    | `u_program_rom` 15,8 | (15) = 0                 |
+| 0x8000-0xBFFF | 2 x 8 KB graphics   | `char_rom_5ef` 14,8  | (15:14) = 10             |
+| 0xC000-0xC3FF | `pr1634.88` lookup  | `col_rom_4a` 9,8     | (15:14) = 11, (11:9) = 0 |
+| 0xC400-0xC4FF | `pr1635.51` wave    | `audio_rom_1m` 8,8   | (15:14) = 11, (10:8) = 4 |
+| 0xC500-0xC5FF | `pr1636.70` wave 2  | none (unused)        |                          |
+| 0xC600-0xC61F | `pr1633.78` palette | `col_rom_7f` 5,8     | (15:14) = 11, (10:9) = 3 |
+
+- The lookup PROM is 1 KB, the core keeps its first 512 bytes (C000-C1FF).
+- DIP switches: the MiSTer top builds `dipsw1` from OSD options (`m_dip`), `dipsw2`
+  fixed `11001100` (coinage). The MRA has no `switches` entry.
+- Inputs: `in0`, `in1` active low. Upstream wires player 2 fire to the start 1 button
+  (`m_fire_2 = joy[5]`).
+- Video: 3/3/2 colour, syncs active high, picture sideways (vertical game).
+- Audio: 8-bit unsigned (`O_AUDIO`).
+- Hiscore and pause: MiSTer features, tied off as the Pac-Man port.
+- Local romset: `~/roms/pengo.zip` matches the MRA (CRCs).
+
+## 3. Plan and assumptions
+
+Approach as the Pac-Man port (sections 3a-3c of its spec), on the shared shell.
+
+Assumptions (user to confirm, section 5):
+
+- A. Fresh and independent port, no code from other Pengo ports.
+- B. One set, `pengo` (the MRA of this repo), no `SET` variable.
+- C. Clock 24.576 MHz (pixel 6.144 MHz, CPU 3.072 MHz as the board), not the MiSTer
+  24 MHz.
+- D. DIP switches on sw0-sw7 as the MiSTer OSD options, switch down = MiSTer default:
+  sw0 bonus 50000, sw1 demo sounds off, sw2 cocktail, sw3-sw4 lives (2 + value),
+  sw5 rack test, sw6-sw7 difficulty. `dipsw2` fixed as the MiSTer top.
+- E. Player 2 fire on the player 1 fire button (upright cabinet, alternating players),
+  not on start 1 as upstream.
+- F. Flip on sw11 (`flip_screen`), as the Pac-Man port.
+
+## 3a. Base port
+
+- `machine.conf`: `BOARD_TOP` empty, `B3_DIR=basys3`, `CLK_MHZ=24.576`,
+  `DERIVED=dpram.vhd:dpram_vivado.vhd` (as Pac-Man, same upstream file),
+  `NEW_SRCS="rom_mem.v"`, `B3_SHELL=1`.
+- Core patch `pengo_rom_init`: generic `ROM_INIT` (default false, MiSTer unchanged) on
+  `PENGO`, `PENGO_VIDEO`, `PACMAN_AUDIO`, `rom_file` names on the five ROM instances
+  (`pengo_prog`, `pengo_gfx`, `pengo_clut`, `pengo_wave`, `pengo_pal`), `init_file`
+  declared in `dpram.vhd` (unused).
+- Core patch `pengo_entity_keyword`: the `entity` keyword on the five other `work.dpram`
+  instances (VRFC 10-2945). The name sorts before `pengo_rom_init`, the patches do not
+  overlap.
+- `make roms` (`basys3/tools/make_pengo_roms.sh`, `make_pengo_roms.py`): download image
+  from the MRA (parts by CRC), routed through a model of the core's download decode
+  (last write wins, full-coverage check), as Pac-Man section 3b.
+- Wrapper `pengo_basys3.vhd`: MMCM, `ce_6m` (/4), inputs, DIP switches, core, shell
+  (`AUDIO_BITS => 8`, `SYNC_HIGH => true`). Hiscore, pause and the h/v offsets tied
+  off.
+- Fork files as the Pac-Man port: `Makefile` (one set, `basys3/pengo_basys3.bit`),
+  `.gitignore`, `LICENSE`, `basys3/build.tcl` (copies), `basys3/README.md`,
+  `README.txt` section. `.xpr` derived from the Pac-Man project (sn76489, ym2149,
+  descrambler and vram_addr removed, `sega_decode.vhd` added).
+- Checks: `make roms` (five ROM files equal the zip parts: program, graphics, first
+  512 bytes of the lookup PROM, wave, palette), `make elab` (no warnings),
+  `make check` passed.
+
+## 4. Status
+
+| Date       | Step                         | Result                       |
+|------------|------------------------------|------------------------------|
+| 2026-11-19 | survey, plan (sections 2-3)  | assumptions A-F open         |
+| 2026-11-19 | base port (3a)               | elab, check, build by user   |
+| 2026-11-20 | build, hardware test (user)  | pass, WNS 24.930, WHS 0.076  |

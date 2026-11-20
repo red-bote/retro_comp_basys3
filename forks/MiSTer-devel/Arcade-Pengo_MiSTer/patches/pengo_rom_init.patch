@@ -1,0 +1,164 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on PENGO, PENGO_VIDEO and PACMAN_AUDIO, and the ROM contents names
+# (rom_file) as dpram generic init_file. dpram.vhd declares init_file (unused, read by
+# the Basys 3 copy dpram_vivado.vhd). The five ROM instances also get the entity keyword
+# here (pengo_entity_keyword.patch covers the other instances).
+--- a/rtl/pengo.vhd
++++ b/rtl/pengo.vhd
+@@ -53,7 +53,10 @@
+ 
+ entity PENGO is
+ 	generic(
+-		eight_sprites : boolean := false
++		eight_sprites : boolean := false;
++		-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++		-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++		ROM_INIT : boolean := false
+ 	);
+ 	port (
+ 		O_VIDEO_R  : out std_logic_vector(2 downto 0);
+@@ -94,6 +97,13 @@
+ end;
+ 
+ architecture RTL of PENGO is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
+ 
+ 
+ 	-- timing
+@@ -365,7 +375,7 @@
+ 					dipsw2       when iodec_dipsw2_l = '0'                    else
+ 					ram_data;
+ 
+-u_program_rom : work.dpram generic map (15,8)
++u_program_rom : entity work.dpram generic map (15,8, rom_file("pengo_prog"))
+ port map
+ (
+ 	clock_a   => clk,
+@@ -448,6 +458,7 @@
+ );
+ 
+ u_video : entity work.PENGO_VIDEO
++generic map (ROM_INIT => ROM_INIT)
+ port map
+ (
+ 	I_HCNT    => hcnt,
+@@ -485,6 +496,7 @@
+ -- audio subsystem
+ --
+ u_audio : entity work.PACMAN_AUDIO
++generic map (ROM_INIT => ROM_INIT)
+ port map (
+ 	I_HCNT        => hcnt,
+ 	--
+--- a/rtl/pengo_video.vhd
++++ b/rtl/pengo_video.vhd
+@@ -49,7 +49,10 @@
+ 
+ entity PENGO_VIDEO is
+ 	generic(
+-		alt_transp : boolean := false
++		alt_transp : boolean := false;
++		-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++		-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++		ROM_INIT : boolean := false
+ 	);
+ 	port (
+ 		I_HCNT    : in  std_logic_vector(8 downto 0);
+@@ -80,6 +83,13 @@
+ end;
+ 
+ architecture RTL of PENGO_VIDEO is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
+ 
+ 	signal dr                 : std_logic_vector(7 downto 0);
+ 	signal xy                 : std_logic_vector(7 downto 0);
+@@ -180,7 +190,7 @@
+ ca(0) <= char_sum_reg(0) xor xflip;
+ 
+ -- char roms
+-char_rom_5ef : work.dpram generic map (14,8)
++char_rom_5ef : entity work.dpram generic map (14,8, rom_file("pengo_gfx"))
+ port map
+ (
+ 	clock_a   => clk,
+@@ -240,7 +250,7 @@
+ 
+ rom4a_cs <= '1' when dn_addr(11 downto 9) = "000" else '0';
+ 
+-col_rom_4a : work.dpram generic map (9,8)
++col_rom_4a : entity work.dpram generic map (9,8, rom_file("pengo_clut"))
+ port map
+ 	(
+ 		clock_a   => CLK,
+@@ -302,7 +312,7 @@
+ 
+ 	rom7_cs <= '1' when dn_addr(10 downto 9) = "11" else '0';
+ 
+-	col_rom_7f : work.dpram generic map (5,8)
++	col_rom_7f : entity work.dpram generic map (5,8, rom_file("pengo_pal"))
+ 	port map
+ 	(
+ 		clock_a   => CLK,
+--- a/rtl/pacman_audio.vhd
++++ b/rtl/pacman_audio.vhd
+@@ -50,6 +50,11 @@
+ library UNISIM;
+ 
+ entity PACMAN_AUDIO is
++  generic (
++    -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++    -- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++    ROM_INIT : boolean := false
++  );
+   port (
+     I_HCNT            : in    std_logic_vector(8 downto 0);
+     --
+@@ -71,6 +76,13 @@
+ end;
+ 
+ architecture RTL of PACMAN_AUDIO is
++  -- Contents name of a ROM instance, passed as dpram generic init_file.
++  -- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++  -- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++  function rom_file(name : string) return string is
++  begin
++    if ROM_INIT then return name; else return ""; end if;
++  end function;
+ 
+   signal addr          : std_logic_vector(3 downto 0);
+   signal data          : std_logic_vector(3 downto 0);
+@@ -196,7 +208,7 @@
+   prom_cs <= '1' when dn_addr(15 downto 14) = "11" else '0';
+   rom1m_cs <= '1' when dn_addr(10 downto 8) = "100" else '0';
+ 
+-  audio_rom_1m : work.dpram generic map (8,8)
++  audio_rom_1m : entity work.dpram generic map (8,8, rom_file("pengo_wave"))
+   port map
+ 	(
+ 		clock_a   => CLK,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in pengo.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(

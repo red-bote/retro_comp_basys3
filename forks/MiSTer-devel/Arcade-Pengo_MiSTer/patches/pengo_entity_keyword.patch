@@ -1,0 +1,54 @@
+# The entity keyword on direct entity instances (Vivado: VRFC 10-2945, Quartus accepts
+# them without). The five ROM instances get it in pengo_rom_init.patch (same lines,
+# patches must not overlap).
+--- a/rtl/pengo.vhd
++++ b/rtl/pengo.vhd
+@@ -413,7 +413,7 @@
+ hs_data_out <= u_rams_q_b;
+ vram_data <= u_rams_q_b;
+ 
+-u_rams : work.dpram generic map (12,8)
++u_rams : entity work.dpram generic map (12,8)
+ port map
+ (
+ 	clock_a   => clk,
+@@ -443,7 +443,7 @@
+              x"FF" & hcnt(6 downto 4) & hcnt(2) when hblank = '1' else
+              '0' & hcnt(2) & hp(3) & hp(3) & hp(3) & hp(3) & hp(0) & vp;
+ 
+-sprite_xy_ram : work.dpram generic map (4,8)
++sprite_xy_ram : entity work.dpram generic map (4,8)
+ port map
+ (
+ 	clock_a   => CLK,
+--- a/rtl/pengo_video.vhd
++++ b/rtl/pengo_video.vhd
+@@ -268,7 +268,7 @@
+ 
+ 
+ 
+-u_sprite_ram : work.dpram generic map (8,6)
++u_sprite_ram : entity work.dpram generic map (8,6)
+ port map
+ (
+ 	clock_a   => CLK,
+--- a/rtl/pacman_audio.vhd
++++ b/rtl/pacman_audio.vhd
+@@ -113,7 +113,7 @@
+     end if;
+   end process;
+ 
+-	vol_ram : work.dpram generic map (4,4)
++	vol_ram : entity work.dpram generic map (4,4)
+ 	port map
+ 	(
+ 		clock_a   => CLK,
+@@ -127,7 +127,7 @@
+ 		q_b       => vol_ram_dout
+ 	);
+   
+-	frq_ram : work.dpram generic map (4,4)
++	frq_ram : entity work.dpram generic map (4,4)
+ 	port map
+ 	(
+ 		clock_a   => CLK,
