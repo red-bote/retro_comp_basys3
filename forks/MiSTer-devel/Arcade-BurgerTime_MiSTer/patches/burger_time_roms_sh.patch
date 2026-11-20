@@ -1,0 +1,48 @@
+# Creates basys3/tools/make_burger_time_roms.sh: ROM files of the Basys 3 build from
+# the romset (make roms), via make_burger_time_roms.py.
+diff --git a/basys3/tools/make_burger_time_roms.sh b/basys3/tools/make_burger_time_roms.sh
+new file mode 100755
+index 0000000..da1f264
+--- /dev/null
++++ b/basys3/tools/make_burger_time_roms.sh
+@@ -0,0 +1,40 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from the romset into ../roms/:
++#   1. MRA: releases/Burger Time (Set 1).mra.
++#   2. make_burger_time_roms.py finds each ROM of the MRA by CRC in ROMZIP
++#      (comma-separated) or in the MRA's zips in ${ROMDIR:-~/roms}, and writes one
++#      $readmemh file per ROM (btime_prog, btime_fg1-3, btime_bg1-3, btime_bgmap,
++#      btime_snd .mem) and the package burger_time_roms_pkg.vhd (ROM lengths, DIP
++#      defaults). The core reads them with generic ROM_INIT = true.
++#   3. Write ../roms/.done, a marker file the Makefile checks before a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++mra="$HERE/../../releases/Burger Time (Set 1).mra"
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    # Zips named in the MRA index 0 (zip="a.zip|b.zip").
++    zips="$(grep -o '<rom index="0"[^>]*zip="[^"]*"' "$mra" | sed 's/.*zip="//; s/"$//')"
++    IFS='|' read -r -a names <<< "$zips"
++    romzips=()
++    for n in "${names[@]}"; do
++        romzips+=("${ROMDIR:-$HOME/roms}/$n")
++    done
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_burger_time_roms.py" "$mra" "$ROM_DIR" "${romzips[@]}"
++
++touch "$ROM_DIR/.done"
++echo "ROM files in $ROM_DIR:"
++ls -1 "$ROM_DIR"

@@ -1,0 +1,66 @@
+# Creates the Makefile of the Basys 3 build: make roms, bitstream
+# (basys3/burger_time_basys3.bit), load, clean, help. See basys3/README.md.
+diff --git a/Makefile b/Makefile
+new file mode 100644
+index 0000000..b430329
+--- /dev/null
++++ b/Makefile
+@@ -0,0 +1,58 @@
++# Basys 3 build, see basys3/README.md.
++
++PRJ_DIR   := basys3
++PRJ       := burger_time_basys3
++VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
++WORK      := /tmp/$(PRJ)_bitstream
++PROMS     := basys3/roms/.done
++RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
++BIT       := $(PRJ_DIR)/$(PRJ).bit
++# Bitstream inputs: project, build script, project sources, core sources, ROM files.
++DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
++             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/cpu -type f) \
++             $(wildcard rtl/*.vhd rtl/*.v) \
++             $(wildcard basys3/roms/*.vhd basys3/roms/*.mem)
++
++define BUILD
++	mkdir -p $(WORK)
++	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
++	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
++	rm -rf $(WORK)
++	cp $(RUN_BIT) $(BIT)
++	@echo "Bitstream: $(BIT)"
++endef
++
++.PHONY: help roms bitstream load clean
++
++help:
++	@echo "Usage: make <target> [VAR=value ...]"
++	@echo
++	@echo "Targets:"
++	@echo "  roms             Write the ROM files from the romset to basys3/roms/."
++	@echo "  bitstream        Build the bitstream with Vivado."
++	@echo "                   Output: $(BIT). Runs roms if needed."
++	@echo "  load             Program the FPGA over JTAG (lost at power-off)."
++	@echo "                   Builds first if the bitstream is missing or out of date."
++	@echo "  clean            Remove the ROM files, bitstreams and Vivado outputs."
++	@echo
++	@echo "Variables:"
++	@echo "  ROMDIR=<dir>     Directory with btime.zip (default ~/roms)."
++	@echo "  ROMZIP=<zips>    Romset files, comma-separated, in place of ROMDIR."
++	@echo "  VIVADO=<path>    Vivado binary (default $(VIVADO))."
++
++roms $(PROMS):
++	basys3/tools/make_burger_time_roms.sh
++
++bitstream: $(PROMS)
++	$(BUILD)
++
++$(BIT): $(DEPS)
++	$(BUILD)
++
++load: $(BIT)
++	openFPGALoader -b basys3 $(BIT)
++
++clean:
++	rm -rf basys3/roms
++	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)
++	rm -f $(PRJ_DIR)/$(PRJ).bit

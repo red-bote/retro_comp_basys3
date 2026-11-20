@@ -1,0 +1,166 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on burger_time and burger_time_sound, and the ROM contents names
+# (rom_file) as dpram generic init_file, with the entity keyword (Vivado: VRFC
+# 10-2945) on the nine ROM instances. dpram.vhd declares init_file (unused, read by the
+# Basys 3 copy dpram_vivado.vhd).
+--- a/rtl/burger_time.vhd
++++ b/rtl/burger_time.vhd
+@@ -30,6 +30,12 @@
+ use ieee.numeric_std.all;
+ 
+ entity burger_time is
++generic
++(
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++);
+ port
+ (
+ 	clock_12     : in std_logic;
+@@ -89,6 +95,13 @@
+ end burger_time;
+ 
+ architecture syn of burger_time is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
+ 
+   -- clocks, reset
+   signal clock_12n      : std_logic;
+@@ -724,7 +737,7 @@
+ );
+ 
+ -- program rom
+-program_rom : work.dpram generic map (15)
++program_rom : entity work.dpram generic map (15, 8, rom_file("btime_prog"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -760,7 +773,7 @@
+ );
+ 
+ -- foreground and sprite graphix rom bit #1
+-fg_sp_graphx_1 : work.dpram generic map (13)
++fg_sp_graphx_1 : entity work.dpram generic map (13, 8, rom_file("btime_fg1"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -774,7 +787,7 @@
+ );
+ 
+ -- foreground and sprite graphix rom bit #2
+-fg_sp_graphx_2 : work.dpram generic map (13)
++fg_sp_graphx_2 : entity work.dpram generic map (13, 8, rom_file("btime_fg2"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -788,7 +801,7 @@
+ );
+ 
+ -- foreground and sprite graphix rom bit #3
+-fg_sp_graphx_3 : work.dpram generic map (13)
++fg_sp_graphx_3 : entity work.dpram generic map (13, 8, rom_file("btime_fg3"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -824,7 +837,7 @@
+ );
+ 
+ -- background map rom
+-bg_map : work.dpram generic map (11)
++bg_map : entity work.dpram generic map (11, 8, rom_file("btime_bgmap"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -838,7 +851,7 @@
+ );
+ 
+ -- background graphix rom bit #1
+-bg_graphx_1 : work.dpram generic map (11)
++bg_graphx_1 : entity work.dpram generic map (11, 8, rom_file("btime_bg1"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -852,7 +865,7 @@
+ );
+ 
+ -- background graphix rom bit #2
+-bg_graphx_2 : work.dpram generic map (11)
++bg_graphx_2 : entity work.dpram generic map (11, 8, rom_file("btime_bg2"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -866,7 +879,7 @@
+ );
+ 
+ -- background graphix rom bit #3
+-bg_graphx_3 : work.dpram generic map (11)
++bg_graphx_3 : entity work.dpram generic map (11, 8, rom_file("btime_bg3"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -881,6 +894,7 @@
+ 
+ -- burger time sound part
+ burger_tiime_sound: entity work.burger_time_sound
++generic map (ROM_INIT => ROM_INIT)
+ port map(
+ 	clock_12  => clock_12,
+ 	reset     => reset,
+--- a/rtl/burger_time_sound.vhd
++++ b/rtl/burger_time_sound.vhd
+@@ -30,6 +30,12 @@
+ use ieee.numeric_std.all;
+ 
+ entity burger_time_sound is
++generic
++(
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++);
+ port
+ (
+ 	clock_12     : in std_logic;
+@@ -50,6 +56,13 @@
+ end burger_time_sound;
+ 
+ architecture syn of burger_time_sound is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
+ 
+   -- clocks, reset
+   signal clock_12n      : std_logic;
+@@ -359,7 +372,7 @@
+ rom_cs <= '1' when dn_addr(16 downto 12) = "00000" else '0';
+ 
+ -- program rom
+-program_rom : work.dpram generic map (12)
++program_rom : entity work.dpram generic map (12, 8, rom_file("btime_snd"))
+ port map
+ (
+ 	clock_a   => clock_12,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in burger_time.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(

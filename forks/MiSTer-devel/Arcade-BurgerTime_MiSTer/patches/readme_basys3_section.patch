@@ -1,0 +1,18 @@
+# Adds a Basys 3 section to README.txt: the branch, a pointer to basys3/README.md and
+# the core files the Basys 3 version changes.
+--- a/README.txt
++++ b/README.txt
+@@ -8,6 +8,13 @@
+ -- Burger Time by Dar (darfpga@aol.fr) (27/12/2017)
+ -- http://darfpga.blogspot.fr
+ ---------------------------------------------------------------------------------
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   It changes core files shared with the MiSTer project (rtl/burger_time.vhd,
++--   rtl/burger_time_sound.vhd, rtl/dpram.vhd): ROMs built into the bitstream,
++--   selected by a new generic ROM_INIT (the default false keeps the MiSTer
++--   download at start-up), and the entity keyword on the ROM instances (Vivado).
++---------------------------------------------------------------------------------
+ -- gen_ram.vhd & io_ps2_keyboard
+ -------------------------------- 
+ -- Copyright 2005-2008 by Peter Wendrich (pwsoft@syntiac.com)

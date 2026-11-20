@@ -1,0 +1,158 @@
+# Creates basys3/tools/make_burger_time_roms.py: the MRA download image, routed through
+# a model of the core's download decode into one $readmemh file per ROM, and the
+# package burger_time_roms_pkg (ROM lengths, MRA DIP defaults).
+diff --git a/basys3/tools/make_burger_time_roms.py b/basys3/tools/make_burger_time_roms.py
+new file mode 100755
+index 0000000..3d55a29
+--- /dev/null
++++ b/basys3/tools/make_burger_time_roms.py
+@@ -0,0 +1,149 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does (fill parts and inline bytes
++# included). Each image byte goes to the ROM the core's download decode routes it to
++# (dn_addr, rtl/burger_time.vhd, rtl/burger_time_sound.vhd), the last write to a ROM
++# address wins:
++#
++#   btime_snd    dn_addr(16:12) = 00000                    sound program ROM
++#   btime_prog   dn_addr(16:15) = 00, (14:12) /= 000       main program ROM
++#   btime_fg1-3  dn_addr(16:13) = 0100, 0101, 0110         sprite and character ROMs
++#   btime_bg1-3  dn_addr(16:11) = 011100, 011101, 011110   background tile ROMs
++#   btime_bgmap  dn_addr(16:11) = 011111                   background tile map ROM
++#
++# Each ROM must be written at every address the decode routes to it. The main program
++# ROM has no data at 0x0000-0x0FFF (the decode leaves it out), those bytes stay 0.
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line), and the VHDL
++# package burger_time_roms_pkg.vhd: rom_depth (ROM length by name, 0: no ROM) and the
++# MRA DIP switch defaults BTIME_SW0/1 (switches default, banks 1 and 2).
++#
++# Usage: make_burger_time_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++ROMS = [
++    ("btime_prog", 0x8000),
++    ("btime_fg1", 0x2000),
++    ("btime_fg2", 0x2000),
++    ("btime_fg3", 0x2000),
++    ("btime_bgmap", 0x0800),
++    ("btime_bg1", 0x0800),
++    ("btime_bg2", 0x0800),
++    ("btime_bg3", 0x0800),
++    ("btime_snd", 0x1000),
++]
++DN_RANGE = 0x20000
++
++
++def decode(a):
++    # ROM name and address of download address a, None when no ROM takes it.
++    if a >> 12 == 0:
++        return "btime_snd", a & 0xFFF
++    if a >> 15 == 0 and (a >> 12) & 7 != 0:
++        return "btime_prog", a & 0x7FFF
++    fg = {4: "btime_fg1", 5: "btime_fg2", 6: "btime_fg3"}
++    if a >> 13 in fg:
++        return fg[a >> 13], a & 0x1FFF
++    bg = {0x1C: "btime_bg1", 0x1D: "btime_bg2", 0x1E: "btime_bg3", 0x1F: "btime_bgmap"}
++    if a >> 11 in bg:
++        return bg[a >> 11], a & 0x7FF
++    return None
++
++
++def part_data(part):
++    if not part.get("crc"):
++        data = bytes(int(b, 16) for b in str(part.text).split())
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if not image:
++    sys.exit("error: no index 0 in %s" % mra)
++if len(image) > DN_RANGE:
++    sys.exit("error: image is %d bytes, expected at most 0x%X" % (len(image), DN_RANGE))
++
++reach = {name: set() for name, _ in ROMS}
++for a in range(DN_RANGE):
++    t = decode(a)
++    if t:
++        reach[t[0]].add(t[1])
++
++data = {name: bytearray(length) for name, length in ROMS}
++written = {name: set() for name, _ in ROMS}
++for a, b in enumerate(image):
++    t = decode(a)
++    if t:
++        data[t[0]][t[1]] = b
++        written[t[0]].add(t[1])
++for name, length in ROMS:
++    if written[name] != reach[name]:
++        sys.exit("error: %s: %d of %d bytes in the image"
++                 % (name, len(written[name]), len(reach[name])))
++
++for name, length in ROMS:
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join("%02x\n" % b for b in data[name]))
++
++# DIP switch defaults of the MRA (switches default, banks 1 and 2).
++sw = root.find("switches")
++dsw = [0, 0]
++if sw is not None and sw.get("default"):
++    for i, b in enumerate(str(sw.get("default")).split(",")[:2]):
++        dsw[i] = int(b, 16)
++
++lines = [
++    "-- Generated by basys3/tools/make_burger_time_roms.py: ROM lengths and DIP switch",
++    "-- defaults (no rom data).",
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package burger_time_roms_pkg is",
++]
++for i in range(2):
++    lines.append("    constant BTIME_SW%d : std_logic_vector(7 downto 0) := x\"%02X\";"
++                 % (i, dsw[i]))
++lines += [
++    "    function rom_depth(name : string) return natural;",
++    "end package;",
++    "",
++    "package body burger_time_roms_pkg is",
++    "    function rom_depth(name : string) return natural is",
++    "    begin",
++]
++for name, length in ROMS:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, length))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "end package body;",
++]
++with open(os.path.join(rom_dir, "burger_time_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files: %s. MRA DIP defaults %02X %02X"
++      % (", ".join(name for name, _ in ROMS), dsw[0], dsw[1]))
