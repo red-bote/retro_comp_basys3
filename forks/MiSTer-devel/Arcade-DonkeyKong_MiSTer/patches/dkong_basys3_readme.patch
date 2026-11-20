@@ -1,12 +1,12 @@
 # Creates basys3/README.md: the Basys 3 version of Donkey Kong, Radar Scope, Donkey
-# Kong 3 (bootleg) and Pest Place (hardware, build, sets, IO, DIP switches, clock,
-# sound, core changes, board side, third-party additions, license).
+# Kong 3 (bootleg) and Pest Place (hardware, build, sets, IO, DIP switches, high
+# scores, clock, sound, core changes, board side, third-party additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..e784547
+index 0000000..49fd360
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,152 @@
+@@ -0,0 +1,179 @@
 +# Donkey Kong - Digilent Basys 3
 +
 +Donkey Kong (1981 Nintendo), Radar Scope (1980 Nintendo), Donkey Kong 3 (bootleg on
@@ -33,6 +33,7 @@ index 0000000..e784547
 +make bitstream   # Vivado batch build, basys3/dkong_basys3_dkong.bit
 +make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
 +make clean       # remove ROM files, bitstreams and Vivado outputs
++make erase-hiscores   # erase the saved high scores in the flash (JTAG mode)
 +```
 +
 +Other sets:
@@ -84,6 +85,8 @@ index 0000000..e784547
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)                 |
 +| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz                   |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                                |
++| led14           | high scores restored from the flash at start-up              |
++| led15           | high score write to the flash                                |
 +
 +Player 2 uses the player 1 controls.
 +
@@ -97,6 +100,25 @@ index 0000000..e784547
 +| sw4-sw6 | coinage   | 1 coin 1 credit  |
 +| sw7     | cabinet   | upright          |
 +
++## High scores
++
++The high scores are saved to the QSPI configuration flash of the Basys 3 and restored
++after a power cycle or a reload, with the MiSTer high score module (`rtl/hiscore.v`)
++and the score table of the set's MRA. Donkey Kong (all sets) and Radar Scope have
++one. Donkey Kong 3 (bootleg) and Pest Place have none and keep no scores, as on
++MiSTer.
++
++- Start-up: the core is held in reset while the saved scores are read from the flash
++  (about 15 ms). The game then shows them in place of its defaults.
++- Every 20 s the score table in game RAM is compared with the last saved one (CPU
++  paused for some microseconds). On a change it is written to the flash.
++- Flash area: 0x3E2000-0x3E3FFF, two 4 KB sectors written in turn, so a power loss
++  during a write keeps the previous scores. A bitstream written to the flash
++  (`openFPGALoader -f`) lies below 0x3E0000 and is not touched.
++- Each set saves its own scores. Scores of another set (another bitstream) are
++  ignored and replaced at the first save.
++- `make erase-hiscores` erases the saved scores.
++
 +## Clock
 +
 +The core runs on one 24.576 MHz clock, the MiSTer clock, and derives further clocks
@@ -109,6 +131,10 @@ index 0000000..e784547
 +discrete sounds (walk, jump, foot) play as samples (sw10 down) or come from a model of
 +the circuit (sw10 up), as the MiSTer option "Sound Effects". The samples are part of
 +the MRA (inline data) and play from block RAM.
++
++The sample player has one channel: a walk step during a playing walk sample (about
++180 ms) is not played, so fast walking gives fewer steps than the original. The
++emulated sounds (sw10 up) play every step.
 +
 +## Core changes for the Basys 3 port
 +
@@ -138,8 +164,9 @@ index 0000000..e784547
 +`basys3/dkong_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
 +`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `dkong_basys3.vhd` holds
 +the clock, the core, the program, sound and sample ROMs (in the MiSTer top), the
-+machine selection from the MRA, the input and DIP switch mapping and the horizontal
-+blanking delay.
++machine selection from the MRA, the input and DIP switch mapping, the horizontal
++blanking delay and the high score saving (`hiscore.v` from `rtl/` and
++`hiscore_flash.vhd`, the flash side of the MiSTer framework).
 +
 +## Third-party additions
 +

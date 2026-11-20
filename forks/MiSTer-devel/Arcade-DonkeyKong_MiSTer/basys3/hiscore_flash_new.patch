@@ -1,0 +1,689 @@
+# Creates basys3/dkong_basys3.srcs/sources_1/new/hiscore_flash.vhd: the flash side of
+# hiscore.v (MiSTer HPS ioctl in its place): high score slot read, check, save and
+# restore in the QSPI configuration flash (docs/hiscore-flash.md). Same file as in
+# the Pac-Man port.
+--- /dev/null
++++ b/basys3/dkong_basys3.srcs/sources_1/new/hiscore_flash.vhd
+@@ -0,0 +1,682 @@
++---------------------------------------------------------------------------------
++-- High score saving in the Basys 3 QSPI configuration flash
++---------------------------------------------------------------------------------
++--
++-- 11/20/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License: MIT (see LICENSE)
++---------------------------------------------------------------------------------
++--
++-- Replaces the MiSTer HPS side of hiscore.v (the high score module of the cores).
++-- The ioctl outputs connect to the ioctl inputs of hiscore.v.
++--
++-- Start-up, core held in reset (core_reset high):
++--
++--   1. Reads both sectors of the slot from the flash, checks magic, game ID, length
++--      and CRC-32. The valid sector with the higher sequence number wins.
++--   2. Downloads the config (ioctl index 3, cfg_addr / cfg_data from the port).
++--   3. Downloads the saved data (index 4) when a sector is valid.
++--   4. Releases core_reset. hiscore.v restores the data on the falling edge.
++--
++-- Running:
++--
++--   - Pulses osd_status every CHECK_SECONDS. hiscore.v compares the score RAM with
++--     its last saved data and raises ioctl_upload_req on a change.
++--   - On the request, uploads the data (index 4) into a buffer, then writes it to
++--     the other sector of the slot: erase, program, sequence number + 1. The CPU is
++--     not paused during the flash write. A power loss between erase and program
++--     leaves the last sector valid.
++--
++-- Slot: two 4 KB sectors at SLOT_BASE and SLOT_BASE + 0x1000. Writes are limited to
++-- 0x3E0000-0x3FFFFF (high score region), a SLOT_BASE outside it fails elaboration.
++--
++-- Sector record, multi-byte fields big-endian:
++--
++--   magic "HSC1" (4), game ID (4), sequence (4), length (2), data (length),
++--   CRC-32 (4, zlib, over the fields before it).
++--
++-- Flash: SCK = clk / 2, to the CCLK pin through STARTUPE2. Single SPI: READ 0x03,
++-- WRITE ENABLE 0x06, SECTOR ERASE 0x20, PAGE PROGRAM 0x02, READ STATUS 0x05.
++--
++---------------------------------------------------------------------------------
++
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++
++library unisim;
++use unisim.vcomponents.all;
++
++entity hiscore_flash is
++generic(
++    CLK_HZ        : natural := 24_000_000;
++    CHECK_SECONDS : natural := 20;
++    PWR_CYCLES    : natural := 262_144;   -- flash power-up wait, about 11 ms
++    SLOT_BASE     : std_logic_vector(23 downto 0) := x"3E0000";
++    GAME_ID       : std_logic_vector(31 downto 0) := x"00000000";
++    CFG_LEN       : natural := 16;        -- config bytes (ioctl index 3)
++    SAVE_LEN      : natural := 1;         -- save data bytes (ioctl index 4), 1 to 256
++    SIM           : boolean := false      -- no STARTUPE2, SCK on sck_o only
++);
++port(
++    clk              : in    std_logic;
++    core_reset       : out   std_logic;   -- high until the start-up downloads are done
++    cfg_addr         : out   std_logic_vector(8 downto 0);
++    cfg_data         : in    std_logic_vector(7 downto 0);
++    ioctl_download   : out   std_logic;
++    ioctl_upload     : out   std_logic;
++    ioctl_wr         : out   std_logic;
++    ioctl_addr       : out   std_logic_vector(24 downto 0);
++    ioctl_index      : out   std_logic_vector(7 downto 0);
++    ioctl_dout       : out   std_logic_vector(7 downto 0);
++    ioctl_din        : in    std_logic_vector(7 downto 0);
++    ioctl_upload_req : in    std_logic;
++    osd_status       : out   std_logic;
++    restored         : out   std_logic;   -- a valid save was loaded at start-up
++    saving           : out   std_logic;   -- flash write in progress
++    QspiDB           : inout std_logic_vector(3 downto 0);
++    QspiCSn          : out   std_logic;
++    sck_o            : out   std_logic
++);
++end hiscore_flash;
++
++architecture rtl of hiscore_flash is
++
++    constant MAGIC   : std_logic_vector(31 downto 0) := x"48534331";   -- "HSC1"
++    constant REC_LEN : natural := 18 + SAVE_LEN;
++    constant TICKS   : natural := CLK_HZ * CHECK_SECONDS;
++    constant LEN32   : std_logic_vector(31 downto 0) :=
++        std_logic_vector(to_unsigned(SAVE_LEN, 32));
++
++    -- Byte i (0 = most significant) of a 32-bit word.
++    function byte_of(w : std_logic_vector(31 downto 0); i : natural)
++        return std_logic_vector is
++    begin
++        case i is
++        when 0 => return w(31 downto 24);
++        when 1 => return w(23 downto 16);
++        when 2 => return w(15 downto 8);
++        when others => return w(7 downto 0);
++        end case;
++    end function;
++
++    -- CRC-32 (zlib, reflected 0xEDB88320) of one more byte, LSB first.
++    function crc_next(c : std_logic_vector(31 downto 0); d : std_logic_vector(7 downto 0))
++        return std_logic_vector is
++        variable r : std_logic_vector(31 downto 0) := c;
++    begin
++        for i in 0 to 7 loop
++            if (r(0) xor d(i)) = '1' then
++                r := ('0' & r(31 downto 1)) xor x"EDB88320";
++            else
++                r := '0' & r(31 downto 1);
++            end if;
++        end loop;
++        return r;
++    end function;
++
++    -- Slot inside the high score region, sector aligned.
++    function slot_ok return boolean is
++        constant b : natural := to_integer(unsigned(SLOT_BASE));
++    begin
++        return b >= 16#3E0000# and b + 16#1FFF# <= 16#3FFFFF# and b mod 16#1000# = 0;
++    end function;
++
++    type st_t is (
++        S_PWR, S_WAKE,
++        S_RD_CMD, S_RD_DATA, S_RD_END, S_CHOOSE,
++        S_DL, S_DL_END, S_RELEASE,
++        S_IDLE, S_UP, S_UP_END,
++        S_WREN, S_ERASE, S_POLL, S_PROG_CMD, S_PROG_DATA, S_GAP, S_WR_DONE);
++    type next_t is (N_READ, N_ERASE, N_PROG, N_DONE);
++
++    signal st      : st_t := S_PWR;
++    signal st_gap  : st_t := S_IDLE;   -- state after S_GAP
++    signal nxt     : next_t := N_ERASE; -- step after S_WREN / S_POLL
++    signal cnt     : unsigned(18 downto 0) := (others => '0');
++    signal n       : unsigned(9 downto 0) := (others => '0');
++    signal t       : unsigned(2 downto 0) := (others => '0');
++
++    -- SPI byte transfer.
++    signal xfer    : std_logic := '0';
++    signal ph      : std_logic := '0';
++    signal bitc    : unsigned(2 downto 0) := (others => '0');
++    signal txb     : std_logic_vector(7 downto 0) := (others => '0');
++    signal rxb     : std_logic_vector(7 downto 0) := (others => '0');
++    signal sck     : std_logic := '0';
++    signal cs_n    : std_logic := '1';
++    signal dq0     : std_logic := '0';
++    signal tx32    : std_logic_vector(31 downto 0) := (others => '0');
++
++    -- Sector check.
++    signal sec     : std_logic := '0';                 -- sector being read
++    signal fld     : std_logic_vector(23 downto 0) := (others => '0');
++    signal crc     : std_logic_vector(31 downto 0) := (others => '1');
++    signal ok      : std_logic := '1';
++    signal rseq    : std_logic_vector(31 downto 0) := (others => '0');
++    signal valid0  : std_logic := '0';
++    signal valid1  : std_logic := '0';
++    signal seq0    : std_logic_vector(31 downto 0) := (others => '0');
++    signal seq1    : std_logic_vector(31 downto 0) := (others => '0');
++
++    -- Slot state.
++    signal have    : std_logic := '0';   -- valid save found
++    signal win     : std_logic := '0';   -- sector of the valid save
++    signal wsec    : std_logic := '0';   -- sector of the next write
++    signal seq     : unsigned(31 downto 0) := (others => '0');
++    signal page    : unsigned(1 downto 0) := (others => '0');
++    signal k_end   : unsigned(9 downto 0) := (others => '0');
++
++    -- Download / upload.
++    signal dl_cfg  : std_logic := '1';
++    signal dl_len  : unsigned(9 downto 0) := (others => '0');
++    signal rst_r   : std_logic := '1';
++    signal rest_r  : std_logic := '0';
++    signal save_r  : std_logic := '0';
++    signal dl_r    : std_logic := '0';
++    signal up_r    : std_logic := '0';
++    signal wr_r    : std_logic := '0';
++    signal addr_r  : unsigned(24 downto 0) := (others => '0');
++    signal idx_r   : std_logic_vector(7 downto 0) := (others => '0');
++    signal dout_r  : std_logic_vector(7 downto 0) := (others => '0');
++    signal cfga_r  : unsigned(8 downto 0) := (others => '0');
++
++    -- Timer and request.
++    signal tick    : natural range 0 to TICKS := 0;
++    signal osd_cnt : unsigned(4 downto 0) := (others => '0');
++    signal req_r   : std_logic := '0';
++    signal req_p   : std_logic := '0';
++
++    -- Data buffer: sector bit & byte, 512 x 8. Region 0 also holds uploads.
++    type buf_t is array(0 to 511) of std_logic_vector(7 downto 0);
++    signal buf     : buf_t;
++    signal buf_we  : std_logic := '0';
++    signal buf_wa  : unsigned(8 downto 0) := (others => '0');
++    signal buf_wd  : std_logic_vector(7 downto 0) := (others => '0');
++    signal buf_ra  : unsigned(8 downto 0) := (others => '0');
++    signal buf_q   : std_logic_vector(7 downto 0) := (others => '0');
++
++begin
++
++    assert slot_ok
++        report "hiscore_flash: SLOT_BASE outside 0x3E0000-0x3FFFFF or not sector aligned"
++        severity failure;
++    assert SAVE_LEN >= 1 and SAVE_LEN <= 256
++        report "hiscore_flash: SAVE_LEN not 1 to 256" severity failure;
++
++    gen_startup : if not SIM generate
++        -- SCK to the CCLK pin. USRCCLKTS 0: CCLK driven by USRCCLKO after configuration.
++        startup : STARTUPE2
++        generic map (
++            PROG_USR      => "FALSE",
++            SIM_CCLK_FREQ => 0.0
++        )
++        port map (
++            CFGCLK    => open,
++            CFGMCLK   => open,
++            EOS       => open,
++            PREQ      => open,
++            CLK       => '0',
++            GSR       => '0',
++            GTS       => '0',
++            KEYCLEARB => '0',
++            PACK      => '0',
++            USRCCLKO  => sck,
++            USRCCLKTS => '0',
++            USRDONEO  => '1',
++            USRDONETS => '1'
++        );
++    end generate;
++
++    -- Flash pins: single SPI, WP# and HOLD# high.
++    QspiCSn   <= cs_n;
++    QspiDB(0) <= dq0;
++    QspiDB(1) <= 'Z';
++    QspiDB(2) <= '1';
++    QspiDB(3) <= '1';
++    sck_o     <= sck;
++
++    core_reset     <= rst_r;
++    restored       <= rest_r;
++    saving         <= save_r;
++    ioctl_download <= dl_r;
++    ioctl_upload   <= up_r;
++    ioctl_wr       <= wr_r;
++    ioctl_addr     <= std_logic_vector(addr_r);
++    ioctl_index    <= idx_r;
++    ioctl_dout     <= dout_r;
++    cfg_addr       <= std_logic_vector(cfga_r);
++    osd_status     <= '1' when osd_cnt /= 0 else '0';
++
++    -- Data buffer.
++    process(clk)
++    begin
++        if rising_edge(clk) then
++            if buf_we = '1' then
++                buf(to_integer(buf_wa)) <= buf_wd;
++            end if;
++            buf_q <= buf(to_integer(buf_ra));
++        end if;
++    end process;
++
++    process(clk)
++        variable w : std_logic_vector(31 downto 0);
++        variable b : std_logic_vector(7 downto 0);
++        variable k : unsigned(9 downto 0);
++
++        -- Start a byte transfer.
++        procedure send(d : std_logic_vector(7 downto 0)) is
++        begin
++            txb  <= d;
++            bitc <= (others => '0');
++            ph   <= '0';
++            xfer <= '1';
++        end procedure;
++    begin
++        if rising_edge(clk) then
++            buf_we <= '0';
++
++            if xfer = '1' then
++                ------------------------------------------------------------------
++                -- SPI mode 0: data out while SCK low, flash output sampled with the
++                -- rising edge (shifted out by the flash on the falling edge).
++                ------------------------------------------------------------------
++                if ph = '0' then
++                    sck <= '0';
++                    dq0 <= txb(7);
++                    ph  <= '1';
++                else
++                    sck <= '1';
++                    txb <= txb(6 downto 0) & '0';
++                    rxb <= rxb(6 downto 0) & QspiDB(1);
++                    ph  <= '0';
++                    if bitc = 7 then
++                        xfer <= '0';
++                    else
++                        bitc <= bitc + 1;
++                    end if;
++                end if;
++
++            else
++                sck <= '0';
++
++                case st is
++
++                ------------------------------------------------------------------
++                -- Flash power-up.
++                ------------------------------------------------------------------
++                when S_PWR =>
++                    cs_n <= '1';
++                    cnt  <= cnt + 1;
++                    if cnt = PWR_CYCLES - 1 then
++                        st <= S_WAKE;
++                    end if;
++
++                when S_WAKE =>
++                    -- 8 clocks with CS high: STARTUPE2 ignores the first CCLK edges.
++                    -- Then wait for the end of a flash write still running (FPGA
++                    -- reloaded during an erase).
++                    send(x"FF");
++                    sec  <= '0';
++                    tx32 <= x"03" & SLOT_BASE;
++                    n    <= (others => '0');
++                    nxt  <= N_READ;
++                    st   <= S_POLL;
++
++                ------------------------------------------------------------------
++                -- Read and check both sectors.
++                ------------------------------------------------------------------
++                when S_RD_CMD =>
++                    cs_n <= '0';
++                    if n = 4 then
++                        n   <= (others => '0');
++                        fld <= (others => '0');
++                        crc <= (others => '1');
++                        ok  <= '1';
++                        st  <= S_RD_DATA;
++                    else
++                        send(tx32(31 downto 24));
++                        tx32 <= tx32(23 downto 0) & x"00";
++                        n    <= n + 1;
++                    end if;
++
++                when S_RD_DATA =>
++                    if n /= 0 then
++                        -- Byte k of the record received.
++                        k   := n - 1;
++                        w   := fld & rxb;
++                        fld <= w(23 downto 0);
++                        if k < 14 + SAVE_LEN then
++                            crc <= crc_next(crc, rxb);
++                        end if;
++                        if k = 3 and w /= MAGIC then
++                            ok <= '0';
++                        end if;
++                        if k = 7 and w /= GAME_ID then
++                            ok <= '0';
++                        end if;
++                        if k = 11 then
++                            rseq <= w;
++                        end if;
++                        if k = 13 and w(15 downto 0) /= LEN32(15 downto 0) then
++                            ok <= '0';
++                        end if;
++                        if k >= 14 and k < 14 + SAVE_LEN then
++                            buf_we <= '1';
++                            buf_wa <= sec & resize(k - 14, 8);
++                            buf_wd <= rxb;
++                        end if;
++                        if k = REC_LEN - 1 and w /= not crc then
++                            ok <= '0';
++                        end if;
++                    end if;
++                    if n = REC_LEN then
++                        cs_n <= '1';
++                        st   <= S_RD_END;
++                    else
++                        send(x"00");
++                        n <= n + 1;
++                    end if;
++
++                when S_RD_END =>
++                    n <= (others => '0');
++                    if sec = '0' then
++                        valid0 <= ok;
++                        seq0   <= rseq;
++                        sec    <= '1';
++                        tx32   <= x"03" & std_logic_vector(unsigned(SLOT_BASE) + 16#1000#);
++                        st     <= S_RD_CMD;
++                    else
++                        valid1 <= ok;
++                        seq1   <= rseq;
++                        st     <= S_CHOOSE;
++                    end if;
++
++                when S_CHOOSE =>
++                    -- Higher sequence wins. The next write goes to the other sector.
++                    if valid0 = '1' and (valid1 = '0' or unsigned(seq0) >= unsigned(seq1)) then
++                        have <= '1';
++                        win  <= '0';
++                        wsec <= '1';
++                        seq  <= unsigned(seq0);
++                    elsif valid1 = '1' then
++                        have <= '1';
++                        win  <= '1';
++                        wsec <= '0';
++                        seq  <= unsigned(seq1);
++                    else
++                        have <= '0';
++                        wsec <= '0';
++                        seq  <= (others => '0');
++                    end if;
++                    dl_cfg <= '1';
++                    dl_len <= to_unsigned(CFG_LEN, 10);
++                    idx_r  <= x"03";
++                    n      <= (others => '0');
++                    t      <= (others => '0');
++                    st     <= S_DL;
++
++                ------------------------------------------------------------------
++                -- Downloads: config (index 3), then save data (index 4).
++                -- hiscore.v writes the save data at ioctl_addr on each clock of the
++                -- download, so ioctl_dout follows ioctl_addr and wr comes last.
++                ------------------------------------------------------------------
++                when S_DL =>
++                    t <= t + 1;
++                    case to_integer(t) is
++                    when 0 =>
++                        dl_r   <= '1';
++                        addr_r <= resize(n, 25);
++                        cfga_r <= resize(n, 9);
++                        buf_ra <= win & n(7 downto 0);
++                    when 1 =>
++                        null;   -- cfg_data and buf_q of the new address
++                    when 2 =>
++                        if dl_cfg = '1' then
++                            dout_r <= cfg_data;
++                        else
++                            dout_r <= buf_q;
++                        end if;
++                    when 3 =>
++                        wr_r <= '1';
++                    when others =>
++                        wr_r <= '0';
++                        t    <= (others => '0');
++                        if n = dl_len - 1 then
++                            st <= S_DL_END;
++                        else
++                            n <= n + 1;
++                        end if;
++                    end case;
++
++                when S_DL_END =>
++                    -- hiscore.v takes the index of the clock before the falling edge.
++                    dl_r <= '0';
++                    t    <= t + 1;
++                    if t = 4 then
++                        t <= (others => '0');
++                        n <= (others => '0');
++                        if dl_cfg = '1' and have = '1' then
++                            dl_cfg <= '0';
++                            dl_len <= to_unsigned(SAVE_LEN, 10);
++                            idx_r  <= x"04";
++                            st     <= S_DL;
++                        else
++                            idx_r <= x"00";
++                            st    <= S_RELEASE;
++                        end if;
++                    end if;
++
++                when S_RELEASE =>
++                    -- Reset released after hiscore.v marked the downloads done.
++                    t <= t + 1;
++                    if t = 7 then
++                        rst_r  <= '0';
++                        rest_r <= have;
++                        st     <= S_IDLE;
++                    end if;
++
++                ------------------------------------------------------------------
++                -- Save request: upload (index 4) into buffer region 0.
++                ------------------------------------------------------------------
++                when S_IDLE =>
++                    cs_n <= '1';
++                    if req_p = '1' then
++                        idx_r <= x"04";
++                        n     <= (others => '0');
++                        t     <= (others => '0');
++                        st    <= S_UP;
++                    end if;
++
++                when S_UP =>
++                    -- hiscore.v: data_addr from ioctl_addr, then a block RAM read.
++                    t <= t + 1;
++                    if t = 0 then
++                        up_r   <= '1';
++                        addr_r <= resize(n, 25);
++                    elsif t = 4 then
++                        buf_we <= '1';
++                        buf_wa <= '0' & n(7 downto 0);
++                        buf_wd <= ioctl_din;
++                        t      <= (others => '0');
++                        if n = SAVE_LEN - 1 then
++                            st <= S_UP_END;
++                        else
++                            n <= n + 1;
++                        end if;
++                    end if;
++
++                when S_UP_END =>
++                    up_r <= '0';
++                    t    <= t + 1;
++                    if t = 4 then
++                        t      <= (others => '0');
++                        idx_r  <= x"00";
++                        save_r <= '1';
++                        page   <= (others => '0');
++                        nxt    <= N_ERASE;
++                        st     <= S_WREN;
++                    end if;
++
++                ------------------------------------------------------------------
++                -- Flash write to sector wsec: erase, program page by page.
++                ------------------------------------------------------------------
++                when S_WREN =>
++                    if cs_n = '1' then
++                        cs_n <= '0';
++                        send(x"06");
++                    else
++                        cs_n <= '1';
++                        n    <= (others => '0');
++                        if nxt = N_ERASE then
++                            tx32 <= x"20" & std_logic_vector(unsigned(SLOT_BASE) +
++                                unsigned'(x"00" & "000" & wsec & x"000"));
++                            st_gap <= S_ERASE;
++                        else
++                            tx32 <= x"02" & std_logic_vector(unsigned(SLOT_BASE) +
++                                unsigned'(x"00" & "000" & wsec & "00" & page & x"00"));
++                            st_gap <= S_PROG_CMD;
++                        end if;
++                        st <= S_GAP;
++                    end if;
++
++                when S_ERASE =>
++                    cs_n <= '0';
++                    if n = 4 then
++                        cs_n   <= '1';
++                        n      <= (others => '0');
++                        nxt    <= N_PROG;
++                        st_gap <= S_POLL;
++                        st     <= S_GAP;
++                    else
++                        send(tx32(31 downto 24));
++                        tx32 <= tx32(23 downto 0) & x"00";
++                        n    <= n + 1;
++                    end if;
++
++                when S_POLL =>
++                    -- READ STATUS until WIP (bit 0) is clear.
++                    cs_n <= '0';
++                    if n = 0 then
++                        send(x"05");
++                        n <= n + 1;
++                    elsif n = 1 then
++                        send(x"00");
++                        n <= n + 1;
++                    else
++                        cs_n   <= '1';
++                        n      <= (others => '0');
++                        st_gap <= S_POLL;
++                        if rxb(0) = '0' then
++                            if nxt = N_READ then
++                                st_gap <= S_RD_CMD;
++                            elsif nxt = N_DONE then
++                                st_gap <= S_WR_DONE;
++                            else
++                                st_gap <= S_WREN;
++                            end if;
++                        end if;
++                        st <= S_GAP;
++                    end if;
++
++                when S_PROG_CMD =>
++                    cs_n <= '0';
++                    k := resize(page & x"00", 10);
++                    buf_ra <= '0' & resize(k - 14, 8);
++                    if page = 0 then
++                        crc <= (others => '1');
++                    end if;
++                    if REC_LEN < to_integer(k) + 256 then
++                        k_end <= to_unsigned(REC_LEN, 10);
++                    else
++                        k_end <= k + 256;
++                    end if;
++                    if n = 4 then
++                        n  <= k;
++                        st <= S_PROG_DATA;
++                    else
++                        send(tx32(31 downto 24));
++                        tx32 <= tx32(23 downto 0) & x"00";
++                        n    <= n + 1;
++                    end if;
++
++                when S_PROG_DATA =>
++                    -- Record byte n. buf_q holds data byte n - 14 (addressed one
++                    -- transfer ahead).
++                    k := n;
++                    if k < 4 then
++                        b := byte_of(MAGIC, to_integer(k));
++                    elsif k < 8 then
++                        b := byte_of(GAME_ID, to_integer(k) - 4);
++                    elsif k < 12 then
++                        b := byte_of(std_logic_vector(seq + 1), to_integer(k) - 8);
++                    elsif k < 14 then
++                        b := byte_of(LEN32, to_integer(k) - 10);
++                    elsif k < 14 + SAVE_LEN then
++                        b := buf_q;
++                    else
++                        b := byte_of(not crc, to_integer(k) - 14 - SAVE_LEN);
++                    end if;
++                    if n = k_end then
++                        cs_n <= '1';
++                        n    <= (others => '0');
++                        page <= page + 1;
++                        if k_end = REC_LEN then
++                            nxt <= N_DONE;
++                        end if;
++                        st_gap <= S_POLL;
++                        st     <= S_GAP;
++                    else
++                        send(b);
++                        if k < 14 + SAVE_LEN then
++                            crc <= crc_next(crc, b);
++                        end if;
++                        buf_ra <= '0' & resize(k + 1 - 14, 8);
++                        n      <= n + 1;
++                    end if;
++
++                when S_GAP =>
++                    -- CS high time between commands.
++                    cs_n <= '1';
++                    t    <= t + 1;
++                    if t = 3 then
++                        t  <= (others => '0');
++                        st <= st_gap;
++                    end if;
++
++                when S_WR_DONE =>
++                    seq    <= seq + 1;
++                    win    <= wsec;
++                    wsec   <= not wsec;
++                    save_r <= '0';
++                    st     <= S_IDLE;
++
++                end case;
++            end if;
++
++            ----------------------------------------------------------------------
++            -- Check timer and save request, after start-up.
++            ----------------------------------------------------------------------
++            if osd_cnt /= 0 then
++                osd_cnt <= osd_cnt + 1;
++            end if;
++            if rst_r = '0' then
++                if tick = TICKS - 1 then
++                    tick    <= 0;
++                    osd_cnt <= to_unsigned(1, 5);
++                else
++                    tick <= tick + 1;
++                end if;
++            end if;
++            req_r <= ioctl_upload_req;
++            if st = S_IDLE and xfer = '0' and req_p = '1' then
++                req_p <= '0';
++            end if;
++            if ioctl_upload_req = '1' and req_r = '0' then
++                req_p <= '1';
++            end if;
++        end if;
++    end process;
++
++end rtl;

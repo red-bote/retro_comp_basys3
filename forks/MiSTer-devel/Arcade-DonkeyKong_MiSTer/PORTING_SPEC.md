@@ -201,12 +201,43 @@ Answers (user, 2026-11-19):
   by blocking and non-blocking assignments, "entire logic could be removed"). No
   register of the sample player is reported removed. Hardware test: sampled walk,
   jump and foot sounds (sw10 down).
+- Sampled walk (user, 2026-11-20): two step sounds where the pinballwizz port gives
+  three. Cause: `dkong_wav_sound.sv` has one channel, and a walk trigger during a
+  playing walk (about 182 ms) is ignored. The ROM holds all three walk samples
+  (0x0000, 0x0800, 0x4800). The pinballwizz fix (three-channel player) is excluded by
+  answer C. Decision (user, 2026-11-20): no change, sw10 up (emulated) for the walk.
+  Documented in `basys3/README.md` (Sound).
 - Builds (user, 2026-11-19): bitstreams of `dkong`, `radarscp`, `pestplce`, `dkong3b`.
   Last run (`dkong3b`): WNS 12.005 ns, WHS 0.024 ns, 4,091 LUTs, 1,469 registers, 21
   block RAM tiles, 11 DSPs. Logic-made clocks unconstrained (e.g. 8 register clock
   pins on `dkong/hv/H_CNT_r_reg[0]`, 50 pins without maximum delay).
 - Hardware (user, 2026-11-19): works as advertised.
 - Open: generated-clock constraints (answer D).
+
+## 3b. High scores in the flash (2026-11-20, `docs/hiscore-flash.md`)
+
+Second port of the high score saving (user, 2026-11-20), as Pac-Man:
+
+- Wrapper: `hiscore.v` (rtl, MiSTer parameters of the Donkey Kong top: 16-bit
+  address, 8 config entries) and `hiscore_flash` (new source, `NEW_SRCS`, same
+  file as Pac-Man). Core `paused` and `hs_*` connected (`hs_access` = read or
+  write), core reset held during the start-up read. QSPI ports, shell `LED_EXT`:
+  led15 flash write, led14 restored. Slot 1 (0x3E2000).
+- `make_dkong_roms.py`: MRA index 3 config bytes, `nvram` size and a game ID
+  (CRC-32 of the MRA setname) into `dkong_roms_pkg`.
+
+  | Sets                         | Config | Save      |
+  |------------------------------|--------|-----------|
+  | dkong, dkongo, dkongj,       | 80     | 179       |
+  | dkongjo, dkongjo1, dkonghrd  |        |           |
+  | radarscp, radarscpc          | 80     | 171       |
+  | dkong3b                      | empty  | 0 (none)  |
+  | pestplce                     | none   | 0 (none)  |
+
+  Without a config the flash is unused (`gen_no_hs`), as on MiSTer (no high score
+  menu). Elab passed with dkong and dkong3b.
+- XDC: QSPI pins enabled. Makefile: `erase-hiscores` (slot 1 only).
+- README: high scores section, LEDs, `erase-hiscores`.
 
 ## 4. Status
 
@@ -221,3 +252,5 @@ Answers (user, 2026-11-19):
 | 2026-11-19 | build 2: Synth 8-509 (T80)   | patch, check passed          |
 | 2026-11-19 | synth check: Synth 8-659     | patch, synthesis passed      |
 | 2026-11-19 | builds, hardware (4 sets)    | pass (user), timing met      |
+| 2026-11-20 | high scores (3b)             | elab, check passed           |
+| 2026-11-20 | sampled walk drops steps     | no change, sw10 up (user)    |

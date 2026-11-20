@@ -1,8 +1,9 @@
 # High score saving in the configuration flash (spec)
 
-Status: Pac-Man works on hardware (user, 2026-11-20). Next: further ports, then
-`hiscore_flash` to `forks/shell/`. Pac-Man first, 20 s
-timer, slot table confirmed (user, 2026-11-20).
+Status: Pac-Man works on hardware (user, 2026-11-20). Donkey Kong integrated, elab
+and check passed, build and hardware test by the user. Next: further ports, then
+`hiscore_flash` to `forks/shell/`. Pac-Man first, 20 s timer, slot table confirmed
+(user, 2026-11-20).
 
 ## 1. Scope
 
@@ -44,7 +45,7 @@ Save sizes (MRA `nvram`):
 | Port        | Bytes | Config entries                     |
 |-------------|-------|------------------------------------|
 | Pac-Man     | 11    | 3 (0x4E88 4, 0x43ED 6, 0x43D1 1)   |
-| Donkey Kong | 179   |                                    |
+| Donkey Kong | 179   | 8 (Radar Scope 171 bytes)          |
 | DK Jr       | 168   |                                    |
 | Zaxxon      | 129   |                                    |
 | Future Spy  | 60    |                                    |
@@ -164,4 +165,7 @@ Three power-ups share the flash model:
 - Pac-Man: done (user approved the change of the shared port files, 2026-11-20),
   `forks/MiSTer-devel/Arcade-Pacman_MiSTer/PORTING_SPEC.md` section 3d. Vivado
   synthesis accepts `hiscore.v`. Hardware: pass (user, 2026-11-20).
-- `hiscore_flash` in `forks/shell/`: after the hardware test, with the shell owner.
+- Donkey Kong: done, `forks/MiSTer-devel/Arcade-DonkeyKong_MiSTer/PORTING_SPEC.md`
+  section 3b. Build and hardware test open (user). Two copies of
+  `hiscore_flash.vhd` now (Pac-Man, Donkey Kong), to be one in `forks/shell/`.
+- `hiscore_flash` in `forks/shell/`: with the shell owner.

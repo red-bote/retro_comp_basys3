@@ -1,12 +1,13 @@
 # Creates basys3/tools/make_dkong_roms.py: the MRA download image (ROM parts by CRC-32,
 # inline samples) split into the core's ROMs by a model of its download write decode,
-# the ROM files, the mod byte and the default DIP switches.
+# the ROM files, the mod byte, the default DIP switches and the high score config,
+# save length and game ID.
 diff --git a/basys3/tools/make_dkong_roms.py b/basys3/tools/make_dkong_roms.py
 new file mode 100644
-index 0000000..f1b534d
+index 0000000..52084ad
 --- /dev/null
 +++ b/basys3/tools/make_dkong_roms.py
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,172 @@
 +"""Write the ROM files of the Donkey Kong Basys 3 build from the MRA and romset.
 +
 +Usage: make_dkong_roms.py <out dir> <mra> <zip> [<zip> ...]
@@ -18,11 +19,14 @@ index 0000000..f1b534d
 +radarscp_stars.v), the last write wins, unwritten bytes are 0. Output, $readmemh files
 +(one hex word per line) read by the Basys 3 project: dkong_<rom>.mem per ROM, and the
 +VHDL package dkong_roms_pkg with their depth and width, the MRA mod byte (index 1,
-+machine selection) and the default DIP switches.
++machine selection), the default DIP switches, and the high score config of hiscore.v
++(index 3, inline hex) with the save length (nvram index 4) and a game ID (CRC-32 of
++the MRA setname). Without a config the save length is 0 (no high score saving).
 +"""
 +import re
 +import sys
 +import zipfile
++import zlib
 +
 +# Name, address bits, data bits of each ROM.
 +ROMS = [
@@ -107,6 +111,21 @@ index 0000000..f1b534d
 +    mod = mod[0] if mod else 0
 +    sw = re.search(r'<switches[^>]*default="([0-9A-Fa-f]{2})', text)
 +    dip = int(sw.group(1), 16) if sw else 0
++    hs_cfg = bytes.fromhex("".join(re.sub(r"<[^>]*>", "", parts(text, 3)).split()))
++    nv = re.search(r'<nvram[^>]*size="([0-9]+)"', text)
++    hs_len = int(nv.group(1)) if nv and hs_cfg else 0
++    if hs_len > 256 or len(hs_cfg) > 512:
++        sys.exit("error: high score config %d bytes, save %d bytes, expected at most "
++                 "512, 256" % (len(hs_cfg), hs_len))
++    name = re.search(r"<setname>([^<]*)</setname>", text)
++    hs_id = zlib.crc32((name.group(1) if name else mra).encode())
++    cfg = ["x\"%02X\"" % b for b in (hs_cfg or b"\x00")]
++    if len(cfg) == 1:
++        # A one-element aggregate needs a named association.
++        cfg[0] = "0 => " + cfg[0]
++    cfg_lines = ["        " + ", ".join(cfg[i:i + 8])
++                 + ("," if i + 8 < len(cfg) else ");")
++                 for i in range(0, len(cfg), 8)]
 +
 +    mem = {name: [0] * (1 << aw) for name, aw, _ in ROMS}
 +    for a, v in enumerate(img):
@@ -129,6 +148,14 @@ index 0000000..f1b534d
 +        "package dkong_roms_pkg is",
 +        "    constant DKONG_MOD : std_logic_vector(7 downto 0) := x\"%02X\";" % mod,
 +        "    constant DKONG_DIP : std_logic_vector(7 downto 0) := x\"%02X\";" % dip,
++        "    -- High score config (MRA index 3, at least one byte), save length",
++        "    -- (0: none) and game ID.",
++        "    type hs_cfg_t is array(natural range <>) of std_logic_vector(7 downto 0);",
++        "    constant DKONG_HS_LEN : natural := %d;" % hs_len,
++        "    constant DKONG_HS_CFG_LEN : natural := %d;" % len(hs_cfg),
++        "    constant DKONG_HS_ID : std_logic_vector(31 downto 0) := x\"%08X\";" % hs_id,
++        "    constant DKONG_HS_CFG : hs_cfg_t(0 to %d) := (" % (len(cfg) - 1),
++    ] + cfg_lines + [
 +        "    function rom_depth(name : string) return natural;",
 +        "    function rom_width(name : string) return natural;",
 +        "end package;",
@@ -148,7 +175,8 @@ index 0000000..f1b534d
 +    ]
 +    with open(out_dir + "/dkong_roms_pkg.vhd", "w") as f:
 +        f.write("\n".join(lines) + "\n")
-+    print("image %d bytes, mod %02X, DIP %02X" % (len(img), mod, dip))
++    print("image %d bytes, mod %02X, DIP %02X, high scores %d bytes"
++          % (len(img), mod, dip, hs_len))
 +
 +
 +main()
