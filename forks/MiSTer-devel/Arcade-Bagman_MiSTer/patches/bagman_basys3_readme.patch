@@ -1,0 +1,135 @@
+# Creates basys3/README.md: build, games (SET), IO, DIP switches, clock and core changes
+# of the Basys 3 version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..fa82f23
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,127 @@
++# Bagman - Digilent Basys 3
++
++Bagman (1982 Valadon Automation), FPGA core by Dar (DarFPGA), based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Bagman_MiSTer>). Also Super Bagman (1984
++Valadon Automation), Pickin' (1983 Valadon Automation) and Botanic (1983 Itisa).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the game (the MRAs in `releases/`). The files are found by CRC-32, so
++  the MAME names and the MRA names both work.
++
++| SET                | Game                       | Romset        |
++|--------------------|----------------------------|---------------|
++| `bagman` (default) | Bagman                     | `bagman.zip`  |
++| `sbagman`          | Super Bagman               | `sbagman.zip` |
++| `pickin`           | Pickin'                    | `pickin.zip`  |
++| `botanic`          | Botanic (English, Spanish, | `botanic.zip` |
++|                    | Set 1)                     |               |
++
++Super Bagman: the ROMs of the MRA, or of the newer revision (sb5v5, sb6v4, sb7v4,
++sb13v5 in place of 5.9e, 6.9f, 7.9j, 13.8d) are accepted. Squash is not supported: two
++simultaneous players with separate controls.
++
++```
++make roms        # read the romset of SET from ~/roms, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/bagman_basys3_<SET>.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `SET=<game>` selects the game, e.g. `make bitstream SET=pickin`.
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move                                                |
++| Left Ctrl       | fire                                                |
++| X               | fire 2 (Super Bagman)                               |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
++| sw0-sw7         | DIP switches (down = MRA default, see below)        |
++| sw11 up         | flip screen                                         |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls. The picture is not rotated: the game is vertical,
++turn the monitor.
++
++DIP switches: each switch up inverts that bit of the MRA default (the MiSTer menu
++defaults). Bagman and Super Bagman:
++
++| Switch  | Setting    | Values (MRA)                                         |
++|---------|------------|------------------------------------------------------|
++| sw0-sw1 | lives      | 5, 4, 3, 2 (bits 00, 01, 10, 11), default 3          |
++| sw2     | coinage    | 2 coins 1 credit, 1 coin 1 credit, default 1/1       |
++| sw3-sw4 | difficulty | hardest, hard, medium, easy, default medium          |
++| sw5     | language   | French, English, default English                     |
++| sw6     | bonus      | 40000, 30000, default 30000                          |
++
++For Pickin' and Botanic see the `switches` entries of their MRAs.
++
++Upright cabinet. High scores are not saved.
++
++## Clock
++
++One MMCM: the core runs on 12 MHz, the MiSTer clock. The pixel rate is 6 MHz (clock
++enable). The Z80 clock (3 MHz), the AY-3-8910 clock (1.5 MHz) and the frame clock of
++the random generator come from the video counters, as upstream. The speech clock
++(1 MHz, a MiSTer PLL output) is the 12 MHz clock divided by 12. The scan doubler runs
++on a 24 MHz clock of the same MMCM.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new generic `ROM_INIT` selects this: true on the
++  Basys 3, default false on MiSTer (`bagman.vhd`, `bagman_speech.vhd`, `dpram.vhd`).
++- Vivado synthesis error, accepted by Quartus: ROM and RAM instances without the
++  `entity` keyword, now added.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/bagman_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `bagman_basys3.vhd` holds
++the clocks, the core, the game selection and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado (the
++  original uses the Quartus `altsyncram`), ROM and initial RAM contents from the files
++  of `make roms`.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) Dar and others, terms as stated in their headers. Other
++  code keeps the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

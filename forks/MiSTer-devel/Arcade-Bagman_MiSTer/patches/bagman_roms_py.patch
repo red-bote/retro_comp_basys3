@@ -1,0 +1,212 @@
+# Creates basys3/tools/make_bagman_roms.py: the MRA download image, routed through a
+# model of the core's download decode into one $readmemh file per memory, and the
+# package bagman_roms_pkg (lengths, RAM with contents, game, DIP switch default).
+# Accepts the newer revision of 4 Super Bagman ROMs as a group.
+diff --git a/basys3/tools/make_bagman_roms.py b/basys3/tools/make_bagman_roms.py
+new file mode 100755
+index 0000000..aa4e9fc
+--- /dev/null
++++ b/basys3/tools/make_bagman_roms.py
+@@ -0,0 +1,202 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does (fill parts, inline bytes,
++# part offset and length included). Each image byte goes to the memory the core's
++# download decode routes it to (dn_addr, rtl/bagman.vhd, rtl/bagman_speech.vhd), the
++# last write to an address wins:
++#
++#   bagman_sram   dn_addr(16:14) < 101          CPU space and graphics (RAM)
++#   bagman_spch1  dn_addr(16:12) = 1_0100       speech ROM 1
++#   bagman_spch2  dn_addr(16:12) = 1_0101       speech ROM 2
++#   bagman_pal    dn_addr(16:6) = 1_0110_0000_00 palette PROMs
++#
++# Each memory must be written at every address the decode routes to it.
++#
++# ROM revisions (REVISIONS): a group of MRA ROMs missing from the zips is replaced by
++# the group of another revision of the same ROMs when the zips hold all of them, with a
++# notice.
++#
++# MRA index 1 is the game byte (MiSTer mod: 0 Bagman, 1 Super Bagman, 2 Pickin',
++# 3 Squash, 4 Botanic), the MRA switches default the DIP switch byte.
++#
++# Output in <rom dir>: <name>.mem (one hex byte per line), and the VHDL package
++# bagman_roms_pkg.vhd: rom_depth (length by name, 0: none), rom_ram (RAM with initial
++# contents), game_mod, dip_default.
++#
++# Usage: make_bagman_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++# Name, length, RAM with initial contents.
++ROMS = [
++    ("bagman_sram", 0x14000, True),
++    ("bagman_spch1", 0x1000, False),
++    ("bagman_spch2", 0x1000, False),
++    ("bagman_pal", 0x40, False),
++]
++DN_RANGE = 0x20000
++# ROM revisions, MRA CRC: other CRC. A group is replaced as a whole, never mixed.
++# Super Bagman: the MRA names 5.9e, 6.9f, 7.9j, 13.8d of one revision, newer romsets
++# hold sb5v5, sb6v4, sb7v4, sb13v5 instead (the other 20 ROMs equal).
++REVISIONS = [
++    {0x1b1d6b0a: 0xb61029ea, 0xac49cb82: 0xbb6a6883, 0x9a1c778d: 0xa62b6b77,
++     0x944a4453: 0xe0e920f6},
++]
++
++
++def decode(a):
++    # Memory name and address of download address a, None when no memory takes it.
++    if a >> 14 < 0x5:
++        return "bagman_sram", a
++    if a >> 12 == 0x14:
++        return "bagman_spch1", a & 0xFFF
++    if a >> 12 == 0x15:
++        return "bagman_spch2", a & 0xFFF
++    if a >> 6 == 0x580:
++        return "bagman_pal", a & 0x3F
++    return None
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def revision_map():
++    # MRA CRC to the CRC used: the MRA revision when the zips hold all its ROMs of a
++    # group, else the other revision when they hold all of those (with a notice).
++    used = {}
++    for group in REVISIONS:
++        if all(find_crc(crc) is not None for crc in group):
++            continue
++        if all(find_crc(alt) is not None for alt in group.values()):
++            print("notice: other revision used: %s"
++                  % ", ".join("%08x for %08x" % (alt, crc) for crc, alt in group.items()))
++            used.update(group)
++    return used
++
++
++def part_data(part):
++    if not part.get("crc"):
++        # Inline hex bytes, with or without spaces between them.
++        data = bytes.fromhex("".join(str(part.text).split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(used.get(crc, crc))
++    if data is None:
++        sys.exit("error: %s (CRC %08x) not found in %s"
++                 % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++    offset = int(str(part.get("offset", "0")), 0)
++    length = int(str(part.get("length", str(len(data) - offset))), 0)
++    if offset + length > len(data):
++        sys.exit("error: %s: offset %d and length %d beyond its %d bytes"
++                 % (part.get("name"), offset, length, len(data)))
++    return data[offset:offset + length]
++
++
++def rom_bytes(index):
++    for rom in root.findall("rom"):
++        if rom.get("index") == index:
++            return b"".join(part_data(p) for p in rom.findall("part"))
++    return b""
++
++
++root = ET.parse(mra).getroot()
++if root.find("patch") is not None or root.find("rom/patch") is not None:
++    sys.exit("error: %s has <patch> entries, not supported" % mra)
++used = revision_map()
++image = rom_bytes("0")
++if not image:
++    sys.exit("error: no index 0 in %s" % mra)
++if len(image) > DN_RANGE:
++    sys.exit("error: image is %d bytes, expected at most 0x%X" % (len(image), DN_RANGE))
++game = rom_bytes("1")
++if len(game) != 1:
++    sys.exit("error: index 1 of %s is %d bytes, expected 1" % (mra, len(game)))
++switches = root.find("switches")
++if switches is None or not switches.get("default"):
++    sys.exit("error: no switches default in %s" % mra)
++dip = bytes.fromhex(str(switches.get("default")).replace(",", ""))[0]
++
++reach = {name: set() for name, _, _ in ROMS}
++for a in range(DN_RANGE):
++    t = decode(a)
++    if t:
++        reach[t[0]].add(t[1])
++
++data = {name: bytearray(length) for name, length, _ in ROMS}
++written = {name: set() for name, _, _ in ROMS}
++for a, b in enumerate(image):
++    t = decode(a)
++    if t:
++        data[t[0]][t[1]] = b
++        written[t[0]].add(t[1])
++for name, length, _ in ROMS:
++    if len(reach[name]) != length:
++        sys.exit("error: %s: decode reaches %d bytes, length %d"
++                 % (name, len(reach[name]), length))
++    if written[name] != reach[name]:
++        sys.exit("error: %s: %d of %d bytes in the image"
++                 % (name, len(written[name]), len(reach[name])))
++
++for name, length, _ in ROMS:
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join("%02x\n" % b for b in data[name]))
++
++lines = [
++    "-- Generated by basys3/tools/make_bagman_roms.py: memory lengths, game and DIP",
++    "-- switch default (no rom data).",
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package bagman_roms_pkg is",
++    "    function rom_depth(name : string) return natural;",
++    "    function rom_ram(name : string) return boolean;",
++    "    -- MRA index 1: 0 Bagman, 1 Super Bagman, 2 Pickin', 3 Squash, 4 Botanic.",
++    "    constant game_mod : natural := %d;" % game[0],
++    "    -- MRA switches default.",
++    '    constant dip_default : std_logic_vector(7 downto 0) := x"%02X";' % dip,
++    "end package;",
++    "",
++    "package body bagman_roms_pkg is",
++    "    function rom_depth(name : string) return natural is",
++    "    begin",
++]
++for name, length, _ in ROMS:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, length))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "",
++    "    function rom_ram(name : string) return boolean is",
++    "    begin",
++]
++for name, _, ram in ROMS:
++    if ram:
++        lines.append('        if name = "%s" then return true; end if;' % name)
++lines += [
++    "        return false;",
++    "    end function;",
++    "end package body;",
++]
++with open(os.path.join(rom_dir, "bagman_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files: %s, game %d, DIP default %02X"
++      % (", ".join(name for name, _, _ in ROMS), game[0], dip))

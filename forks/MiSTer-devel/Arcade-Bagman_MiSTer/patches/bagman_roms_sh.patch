@@ -1,0 +1,75 @@
+# Creates basys3/tools/make_bagman_roms.sh: ROM files of the Basys 3 build from the
+# romset of SET (make roms), via make_bagman_roms.py.
+diff --git a/basys3/tools/make_bagman_roms.sh b/basys3/tools/make_bagman_roms.sh
+new file mode 100755
+index 0000000..7cce917
+--- /dev/null
++++ b/basys3/tools/make_bagman_roms.sh
+@@ -0,0 +1,67 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
++#   1. SET selects the game and its MRA in releases/:
++#        bagman (default)  Bagman.mra
++#        sbagman           Super Bagman.mra
++#        pickin            Pickin'.mra
++#        botanic           Botanic (English, Spanish, Set 1).mra
++#      Not supported: squash (two simultaneous players with separate controls).
++#   2. make_bagman_roms.py finds each ROM of the MRA by CRC in ROMZIP
++#      (comma-separated) or in the zips the MRA names that exist in ${ROMDIR:-~/roms},
++#      and writes one $readmemh file per memory (bagman_*.mem) and the package
++#      bagman_roms_pkg.vhd (lengths, game, DIP switch default). The core reads them
++#      with generic ROM_INIT = true.
++#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++REL="$HERE/../../releases"
++SET="${SET:-bagman}"
++
++case "$SET" in
++    bagman)  mra="$REL/Bagman.mra" ;;
++    sbagman) mra="$REL/Super Bagman.mra" ;;
++    pickin)  mra="$REL/Pickin'.mra" ;;
++    botanic) mra="$REL/Botanic (English, Spanish, Set 1).mra" ;;
++    squash)
++        echo "error: SET=$SET is not supported (see basys3/README.md)" >&2
++        exit 1
++        ;;
++    *)
++        echo "error: unknown SET=$SET (bagman, sbagman, pickin, botanic)" >&2
++        exit 1
++        ;;
++esac
++
++romzips=()
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++    for z in "${romzips[@]}"; do
++        if [ ! -f "$z" ]; then
++            echo "error: romset not found: $z" >&2
++            exit 1
++        fi
++    done
++else
++    # Zips named in the MRA (zip="a.zip|b.zip"): the ones that exist.
++    while IFS= read -r n; do
++        z="${ROMDIR:-$HOME/roms}/$n"
++        [ -f "$z" ] && romzips+=("$z")
++    done < <(grep -o 'zip="[^"]*"' "$mra" | sed 's/zip="//; s/"$//' | tr '|' '\n' |
++             awk '!seen[$0]++')
++    if [ ${#romzips[@]} -eq 0 ]; then
++        echo "error: no romset of $(basename "$mra") in ${ROMDIR:-$HOME/roms}" \
++             "(set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++fi
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_bagman_roms.py" "$mra" "$ROM_DIR" "${romzips[@]}"
++
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files ($SET) in $ROM_DIR:"
++ls -1 "$ROM_DIR"

@@ -1,0 +1,122 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on bagman and bagman_speech, and the contents names (rom_file) as dpram
+# generic init_file, with the entity keyword (Vivado: VRFC 10-2945) on the palette,
+# sram and speech ROM instances. dpram.vhd declares init_file (unused, read by the
+# Basys 3 copy dpram_vivado.vhd).
+--- a/rtl/bagman.vhd
++++ b/rtl/bagman.vhd
+@@ -6,6 +6,11 @@
+ use ieee.std_logic_1164.all,ieee.numeric_std.all;
+ 
+ entity bagman is
++generic(
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT     : boolean := false
++);
+ port(
+ 	clock_12mhz  : in std_logic;
+ 	clock_1mhz   : in std_logic;
+@@ -49,6 +54,14 @@
+ 
+ architecture struct of bagman is
+ 
++-- Contents name of a ROM instance, passed as dpram generic init_file.
++-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++function rom_file(name : string) return string is
++begin
++	if ROM_INIT then return name; else return ""; end if;
++end function;
++
+ -- video syncs
+ signal hsync       : std_logic;
+ signal vsync       : std_logic;
+@@ -469,7 +482,7 @@
+ 
+ pal_cs <= '1' when dn_addr(16 downto 6) = '1' & x"60" & "00" else '0';
+ 
+-palette : work.dpram generic map (6,8)
++palette : entity work.dpram generic map (6,8,rom_file("bagman_pal"))
+ port map
+ (
+ 	clock_a   => clock_12mhz,
+@@ -561,6 +574,9 @@
+ );
+ 
+ bagman_speech : entity work.bagman_speech
++generic map(
++	ROM_INIT => ROM_INIT
++)
+ port map(
+ 	clock_12mhz  => clock_12mhz,
+ 	Clk1MHz      => clock_1mhz,
+@@ -588,7 +604,7 @@
+ port_a_addr  <= dn_addr(16 downto 0) when ((dn_wr and rom_cs) = '1') else "0" & hs_address(15 downto 0);
+ port_a_data  <= dn_data when ((dn_wr and rom_cs) = '1') else hs_data_in;
+ 
+-sram : work.dpram generic map (17,8)
++sram : entity work.dpram generic map (17,8,rom_file("bagman_sram"))
+ port map
+ (
+ 	clock_a   => clock_12mhz,
+--- a/rtl/bagman_speech.vhd
++++ b/rtl/bagman_speech.vhd
+@@ -8,6 +8,10 @@
+ use ieee.std_logic_1164.all,ieee.numeric_std.all;
+ 
+ entity bagman_speech is
++generic(
++  -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++  ROM_INIT     : boolean := false
++);
+ port(
+   clock_12mhz  : in std_logic;
+   hclkn        : in std_logic;
+@@ -25,6 +29,12 @@
+ 
+ architecture struct of bagman_speech is
+ 
++-- Contents name of a ROM instance, passed as dpram generic init_file ("" on MiSTer).
++function rom_file(name : string) return string is
++begin
++  if ROM_INIT then return name; else return ""; end if;
++end function;
++
+ signal StartSpeak        : std_logic := '1';
+ signal SelSpeech3Reg     : std_logic;
+ signal SpeechHasPriority : boolean;
+@@ -128,7 +138,7 @@
+ rom1_cs <= '1' when dn_addr(16 downto 12) = '1'&X"4" else '0';
+ rom2_cs <= '1' when dn_addr(16 downto 12) = '1'&X"5" else '0';
+ 
+-SpeechRom1 : work.dpram generic map (12,8)
++SpeechRom1 : entity work.dpram generic map (12,8,rom_file("bagman_spch1"))
+ port map
+ (
+ 	clock_a   => clock_12mhz,
+@@ -141,7 +151,7 @@
+ 	q_b       => SpeechData1
+ );
+ 
+-SpeechRom2 : work.dpram generic map (12,8)
++SpeechRom2 : entity work.dpram generic map (12,8,rom_file("bagman_spch2"))
+ port map
+ (
+ 	clock_a   => clock_12mhz,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,8 +7,11 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
+-	); 
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in bagman.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
++	);
+ 	PORT
+ 	(
+ 		address_a	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);
