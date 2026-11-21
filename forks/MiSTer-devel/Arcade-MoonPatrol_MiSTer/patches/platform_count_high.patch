@@ -1,0 +1,20 @@
+# Vivado (VRFC 10-1264, also with VHDL-2008) rejects the attribute high on an integer
+# variable: count'high replaced by the bound of its range, CLK0_FREQ_MHz * 100.
+--- a/rtl/platform.vhd
++++ b/rtl/platform.vhd
+@@ -397,13 +397,13 @@
+ 			if rst_sys = '1' then
+ 				vblank_int <= '0';
+ 				vblank_r := (others => '0');
+-        count := count'high;
++        count := CLK0_FREQ_MHz * 100; -- count'high (Vivado: VRFC 10-1264)
+ 			elsif rising_edge(clk_sys) then
+         -- rising edge vblank only
+         if vblank_prev = '0' and vblank_um = '1' then
+           count := 0;
+         end if;
+-        if count /= count'high then
++        if count /= CLK0_FREQ_MHz * 100 then
+           vblank_int <= '1';
+           count := count + 1;
+         else

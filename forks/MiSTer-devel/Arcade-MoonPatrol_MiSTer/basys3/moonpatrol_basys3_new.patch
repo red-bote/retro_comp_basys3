@@ -1,0 +1,220 @@
+--- /dev/null
++++ b/basys3/moonpatrol_basys3.srcs/sources_1/new/moonpatrol_basys3.vhd
+@@ -0,0 +1,217 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Moon Patrol
++-- Core: PACE framework (pacedev.net) Irem M52 platform, sound board by Dar (darfpga),
++--   MiSTer port by Sorgelig
++--   (https://github.com/MiSTer-devel/Arcade-MoonPatrol_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/20/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): terms as stated in the file headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   slow, fast    left, right    left, right
++--   jump          X, up          up
++--   fire          Left Ctrl      fire
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines
++--   sw13      15 kHz RGB
++--  Clock: 1 MMCM, 30 MHz (core), 6 MHz (video), 24 MHz (scandoubler), 14.328 MHz
++--   (sound, 3.582 MHz after a divider)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++---------------------------------------------------------------------------------
++entity moonpatrol_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end moonpatrol_basys3;
++------------------------------------------------------------------------------
++architecture struct of moonpatrol_basys3 is
++
++    signal clock_14        : std_logic;
++    signal clock_30        : std_logic;
++    signal clock_6         : std_logic;
++    signal clock_24        : std_logic;
++    signal div_3p58        : unsigned(1 downto 0) := (others => '0');
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal jump            : std_logic;
++    signal joy1            : std_logic_vector(7 downto 0);
++    signal joy2            : std_logic_vector(7 downto 0);
++    --
++    signal video_r         : std_logic_vector(3 downto 0);
++    signal video_g         : std_logic_vector(3 downto 0);
++    signal video_b         : std_logic_vector(3 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal sound           : signed(12 downto 0);
++    signal audio           : std_logic_vector(12 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM 14.328 MHz (sound), 30 MHz (core, the MiSTer clk_sys), 6 MHz (video,
++    -- the MiSTer clk_6 register of 48 MHz / 8), 24 MHz (scan doubler, 4 x the 6 MHz
++    -- pixel rate).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_14,
++        clk_out2 => clock_30,
++        clk_out3 => clock_6,
++        clk_out4 => clock_24,
++        locked   => pll_lock
++    );
++
++    -- Sound clock 3.582 MHz (the MiSTer PLL clk_snd, 3.58 MHz): 14.328 MHz divided by
++    -- 4. The MMCM has no output this slow.
++    process (clock_14)
++    begin
++        if rising_edge(clock_14) then
++            div_3p58 <= div_3p58 + 1;
++        end if;
++    end process;
++
++---------------------------------------------------------------------------
++    -- Inputs active high, as the MiSTer top: {coin, start, jump, fire, up, down, left,
++    -- right}. Player 2 uses the player 1 controls. Jump also on up: a one-button stick
++    -- has no second button.
++    jump <= joy_BBBBFRLDU(8) or joy_BBBBFRLDU(0);
++    joy1 <= joy_BBBBFRLDU(7) & joy_BBBBFRLDU(5) & jump & joy_BBBBFRLDU(4) &
++        joy_BBBBFRLDU(0) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(3);
++    joy2 <= '0' & joy_BBBBFRLDU(6) & jump & joy_BBBBFRLDU(4) &
++        joy_BBBBFRLDU(0) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(3);
++
++    -- ROM contents built in (ROM_INIT), no download, no high score, no pause.
++    moonpatrol : entity work.target_top
++    generic map (
++        ROM_INIT => true
++    )
++    port map (
++        clock_30    => clock_30,
++        clock_v     => clock_6,
++        clock_3p58  => div_3p58(1),
++        reset       => reset,
++        dn_addr     => (others => '0'),
++        dn_data     => (others => '0'),
++        dn_wr       => '0',
++        AUDIO       => sound,
++        JOY         => joy1,
++        JOY2        => joy2,
++        VGA_VBLANK  => video_vblank,
++        VGA_HBLANK  => video_hblank,
++        VGA_VS      => video_vs,
++        VGA_HS      => video_hs,
++        VGA_R       => video_r,
++        VGA_G       => video_g,
++        VGA_B       => video_b,
++        palmode     => '0',
++        hs_offset   => "0000",
++        vs_offset   => "0000",
++        pause       => '0',
++        hs_address  => (others => '0'),
++        hs_data_out => open,
++        hs_data_in  => (others => '0'),
++        hs_write    => '0'
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler and VGA output at 24 MHz (clk_vid, sampling at
++    -- clk_vid / 4 = 6 MHz, the pixel rate), keyboard, joystick and buttons, reset,
++    -- 13-bit signed audio at 30 MHz. Core syncs active high.
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++    audio <= std_logic_vector(sound);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 13,
++        AUDIO_SIGNED => true,
++        SYNC_HIGH => true
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_30,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;

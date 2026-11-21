@@ -1,0 +1,237 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) through target_top, pace, platform and moon_patrol_sound_board, the ROM
+# contents names (rom_file) as dpram generic init_file, and the entity keyword (Vivado:
+# VRFC 10-2945) on the ten dpram instances. With ROM_INIT the sprite ROM port a reads
+# for the video only (no clk_sys / clk_video multiplexer). dpram.vhd declares init_file
+# (unused, read by the Basys 3 copy dpram_vivado.vhd).
+--- a/rtl/target_top.vhd
++++ b/rtl/target_top.vhd
+@@ -12,6 +12,13 @@
+ use work.target_pkg.all;
+ 
+ entity target_top is
++  generic
++    (
++      -- True (Basys 3): ROM contents built into the bitstream (rom_file in platform.vhd
++      -- and moon_patrol_sound_board.vhd). False (MiSTer): ROMs loaded at start-up
++      -- through dn_addr / dn_wr / dn_data.
++      ROM_INIT   : boolean := false
++    );
+   port
+     (
+ 		clock_30   : in std_logic;
+@@ -152,7 +159,11 @@
+ 	 VGA_HBLANK <= video_o.hblank;
+ 	 VGA_VBLANK <= video_o.vblank;
+  
+- pace_inst : entity work.pace                                            
++ pace_inst : entity work.pace
++   generic map
++   (
++     ROM_INIT      => ROM_INIT
++   )
+    port map
+    (
+      -- clocks and resets
+@@ -214,6 +225,9 @@
+     );
+ 
+ 	moon_patrol_sound_board : entity work.moon_patrol_sound_board
++	generic map(
++		ROM_INIT     => ROM_INIT
++	)
+ 	port map(
+ 		clock_3p58   => clock_3p58,
+ 		reset        => reset,
+--- a/rtl/pace.vhd
++++ b/rtl/pace.vhd
+@@ -12,6 +12,11 @@
+ use work.target_pkg.all;
+ 
+ entity PACE is
++  generic
++  (
++    -- True (Basys 3): ROM contents built into the bitstream (see platform.vhd).
++    ROM_INIT        : boolean := false
++  );
+   port
+   (
+   	-- clocks and resets
+@@ -127,7 +132,8 @@
+ platform_inst : entity work.platform
+ generic map
+ (
+-	NUM_INPUT_BYTES => PACE_INPUTS_NUM_BYTES
++	NUM_INPUT_BYTES => PACE_INPUTS_NUM_BYTES,
++	ROM_INIT        => ROM_INIT
+ )
+ port map
+ (
+--- a/rtl/platform.vhd
++++ b/rtl/platform.vhd
+@@ -16,7 +16,10 @@
+ entity platform is
+   generic
+   (
+-    NUM_INPUT_BYTES   : integer
++    NUM_INPUT_BYTES   : integer;
++    -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++    -- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++    ROM_INIT          : boolean := false
+   );
+   port
+   (
+@@ -99,6 +102,14 @@
+ 
+ architecture SYN of platform is
+ 
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
++
+ 	alias clk_sys				  : std_logic is clkrst_i.clk(0);
+ 	alias rst_sys				  : std_logic is clkrst_i.rst(0);
+ 	alias clk_video       : std_logic is clkrst_i.clk(1);
+@@ -428,7 +439,7 @@
+ 	romb2_cs <= '1' when dn_addr(15 downto 12) = "1001" else '0';
+ 	romb3_cs <= '1' when dn_addr(15 downto 12) = "1010" else '0';
+ 
+-	rom_inst : work.dpram generic map (14,8)
++	rom_inst : entity work.dpram generic map (14,8,rom_file("mpatrol_prog"))
+ 	port map
+ 	(
+ 		clock_a   => clk_sys,
+@@ -441,7 +452,7 @@
+ 		q_b       => rom_d_o
+ 	);
+ 
+-	char1_rom_inst : work.dpram generic map (12,8)
++	char1_rom_inst : entity work.dpram generic map (12,8,rom_file("mpatrol_ch1"))
+ 	port map
+ 	(
+ 		clock_a   => clk_sys,
+@@ -454,7 +465,7 @@
+ 		q_b       => tilemap_o(1).tile_d(15 downto 8)
+ 	);
+ 
+-	char2_rom_inst : work.dpram generic map (12,8)
++	char2_rom_inst : entity work.dpram generic map (12,8,rom_file("mpatrol_ch2"))
+ 	port map
+ 	(
+ 		clock_a   => clk_sys,
+@@ -467,10 +478,12 @@
+ 		q_b       => tilemap_o(1).tile_d(7 downto 0)
+ 	);
+ 	
+-	spr_addr <= dn_addr(11 downto 0) when rst_sys = '1' else (sprite_i.a(11 downto 5) & '0' & sprite_i.a(3 downto 0));
+-	spr_clk  <= clk_sys when rst_sys = '1' else clk_video;
++	-- ROM_INIT: no download, port a reads for the video only (no clock multiplexer).
++	spr_addr <= dn_addr(11 downto 0) when rst_sys = '1' and not ROM_INIT else
++		(sprite_i.a(11 downto 5) & '0' & sprite_i.a(3 downto 0));
++	spr_clk  <= clk_sys when rst_sys = '1' and not ROM_INIT else clk_video;
+ 
+-	sprite1_rom_inst : work.dpram generic map (12,8)
++	sprite1_rom_inst : entity work.dpram generic map (12,8,rom_file("mpatrol_sp1"))
+ 	port map
+ 	(
+ 		clock_a	 => spr_clk,
+@@ -486,7 +499,7 @@
+ 		q_b                     => sprite_o.d(23 downto 16)
+ 	);
+ 
+-	sprite2_rom_inst : work.dpram generic map (12,8)
++	sprite2_rom_inst : entity work.dpram generic map (12,8,rom_file("mpatrol_sp2"))
+ 	port map
+ 	(
+ 		clock_a	 => spr_clk,
+@@ -504,7 +517,7 @@
+ 
+    sprite_o.d(sprite_o.d'left downto 32) <= (others => '0');
+ 
+-	bg1_rom_inst : work.dpram generic map (12,8)
++	bg1_rom_inst : entity work.dpram generic map (12,8,rom_file("mpatrol_bg1"))
+ 	port map
+ 	(
+ 		clock_a   => clk_sys,
+@@ -517,7 +530,7 @@
+ 		q_b       => bitmap_o(1).d(7 downto 0)  
+ 	);
+ 
+-	bg2_rom_inst : work.dpram generic map (12,8)
++	bg2_rom_inst : entity work.dpram generic map (12,8,rom_file("mpatrol_bg2"))
+ 	port map
+ 	(
+ 		clock_a   => clk_sys,
+@@ -530,7 +543,7 @@
+ 		q_b       => bitmap_o(2).d(7 downto 0)  
+ 	);
+ 
+-	bg3_rom_inst : work.dpram generic map (12,8)
++	bg3_rom_inst : entity work.dpram generic map (12,8,rom_file("mpatrol_bg3"))
+ 	port map
+ 	(
+ 		clock_a   => clk_sys,
+--- a/rtl/moon_patrol_sound_board.vhd
++++ b/rtl/moon_patrol_sound_board.vhd
+@@ -56,6 +56,10 @@
+ use ieee.numeric_std.all;
+ 
+ entity moon_patrol_sound_board is
++generic(
++ -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++ ROM_INIT     : boolean := false
++);
+ port(
+  clock_3p58   : in std_logic;
+  reset        : in std_logic;
+@@ -74,6 +78,12 @@
+ 
+ architecture struct of moon_patrol_sound_board is
+ 
++ -- Contents name of a ROM instance, passed as dpram generic init_file ("" on MiSTer).
++ function rom_file(name : string) return string is
++ begin
++  if ROM_INIT then return name; else return ""; end if;
++ end function;
++
+  signal sound_reset : std_logic;
+  signal reset_n     : std_logic;
+  signal reset_pipe  : std_logic_vector(7 downto 0) := (others => '1');
+@@ -401,7 +411,7 @@
+ roms_cs <= '1' when dn_addr(15 downto 12) = "1011" else '0';
+ 
+ -- cpu program rom
+-cpu_prog_rom : work.dpram generic map (12,8)
++cpu_prog_rom : entity work.dpram generic map (12,8,rom_file("mpatrol_snd"))
+ port map
+ (
+ 	clock_a   => clock_30,
+@@ -415,7 +425,7 @@
+ );
+ 
+ -- cpu wram 
+-cpu_ram : work.dpram generic map (7,8)
++cpu_ram : entity work.dpram generic map (7,8)
+ port map
+ (
+ 	clock_a   => clock_div(0),  -- 3p58/2,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,8 +7,11 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
+-	); 
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in platform.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
++	);
+ 	PORT
+ 	(
+ 		address_a	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);

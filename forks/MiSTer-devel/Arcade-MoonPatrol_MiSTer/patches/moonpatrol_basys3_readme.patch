@@ -1,0 +1,108 @@
+# Creates basys3/README.md: build, IO, clock and core changes of the Basys 3 version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..ab6604d
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,101 @@
++# Moon Patrol - Digilent Basys 3
++
++Moon Patrol (1982 Irem), FPGA core on the PACE framework (pacedev.net) with the sound
++board by Dar (DarFPGA), based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-MoonPatrol_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset `mpatrol.zip` (the MRA in `releases/`). The files are found by CRC-32, so
++  the MAME names and the MRA names both work.
++
++```
++make roms        # read ~/roms/mpatrol.zip, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/moonpatrol_basys3.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Left / right    | slow down / speed up                                |
++| X, up           | jump                                                |
++| Left Ctrl       | fire                                                |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls. Jump is also on up, for a one-button joystick.
++
++DIP switches as in the MiSTer core: 1 coin 1 credit, bonus at 10000, 30000, 50000,
++3 lives. High scores are not saved.
++
++## Clock
++
++One MMCM: the core runs on 30 MHz, the MiSTer clock, with the Z80 on a 3.072 MHz clock
++enable. The video runs on a 6 MHz clock of the MMCM (on MiSTer a register dividing
++48 MHz by 8). The sound board needs 3.58 MHz: the MMCM gives 14.328 MHz, a register
++divides it by 4 (3.582 MHz), and the sound board divides that again for its CPU and
++the AY-3-8910, as upstream. The scan doubler runs on a 24 MHz clock of the same MMCM.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new generic `ROM_INIT` selects this: true on the
++  Basys 3, default false on MiSTer (`target_top.vhd`, `pace.vhd`, `platform.vhd`,
++  `moon_patrol_sound_board.vhd`, `dpram.vhd`). With `ROM_INIT` the sprite ROMs are
++  read for the video only, without the download clock.
++- Vivado synthesis error, accepted by Quartus: ROM and RAM instances without the
++  `entity` keyword, now added.
++
++The core files are VHDL-2008, as in the Quartus project.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/moonpatrol_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `moonpatrol_basys3.vhd`
++holds the clocks, the core and the input mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado (the
++  original uses the Quartus `altsyncram`), ROM contents from the files of `make roms`.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): terms as stated in their headers. Other code keeps the terms
++  stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.
