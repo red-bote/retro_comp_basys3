@@ -180,6 +180,12 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   file is compiled from a copy with the generic defaults replaced: `xelab
   -generic_top` also applies to VHDL units instantiated from Verilog and fails on them.
   Refactoring: a tool option instead of a per-machine elaboration script.
+- `elab` compiles the Verilog files (`.v`, `.sv`) in one `xvlog` call in `.xpr` order
+  as SystemVerilog, as Vivado synthesis accepts SV constructs in `.v` files (DK, DK Jr,
+  Robotron). `machine.conf` `ELAB_VERILOG="<path> ..."` (paths relative to the fork
+  root): files compiled as Verilog instead (2026-11-20, first use: Centipede
+  `rtl/centipede.v`, the T65 port `do` is an SV keyword). A tried change to Verilog
+  for all `.v` files failed DK, DK Jr and Robotron and was reverted.
 - `check` and `gowin` copy regular files only: a directory in the file list (e.g. a
   nested repository committed as a gitlink) is skipped (2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the

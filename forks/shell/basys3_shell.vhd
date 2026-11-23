@@ -8,7 +8,9 @@
 -- Board side:
 --  VGA, 31 kHz (scandoubler, sw14 up: scanlines). sw13 up: 15 kHz RGB, composite
 --   sync on HS
---  USB keyboard on the USB-HID host connector (MAME default keys, kbd_joystick)
+--  USB keyboard on the USB-HID host connector (MAME default keys, kbd_joystick), or
+--   with PS2_MOUSE a USB mouse there (PS/2 mouse host, packets on mouse; the port top
+--   drives PS2Clk/PS2Data low from ps2_clk_oe/ps2_dat_oe, open drain)
 --  Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
 --  PmodAMP2 with speaker on Pmod JA, pins 1/2/4, sw15 up: audio off
 --  Buttons: btnU, btnD coin, btnL start 1, btnR start 2, btnC reset
@@ -18,7 +20,253 @@
 --   at clk_vid / 4). clk_sys itself, or a faster clock of the same MMCM
 --  r, g, b: 6 bits each (expand6 in basys3_shell_pkg)
 --  joy: BBBBFRLDU, active high, keyboard ORed with stick and buttons
+--  mouse (PS2_MOUSE): MiSTer ps2_mouse format, bit 24 toggles per packet, 23-16 Y,
+--   15-8 X, 7-0 status byte (buttons, signs). SYS_MHZ: clk_sys rate for its timing
 ---------------------------------------------------------------------------------
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+-- PS/2 mouse host (shell option PS2_MOUSE, forks/shell/SPEC.md section 11): after
+-- reset and 100 ms, reset (FF, wait for AA 00), enable streaming (F4, wait for FA),
+-- then 3-byte packets. A missing reply restarts the sequence (mouse plugged in later).
+-- AA 00 while streaming (new device) enables again.
+entity basys3_ps2_mouse is
+generic (
+    SYS_MHZ : natural := 24
+);
+port (
+    clk : in std_logic;
+    reset : in std_logic;
+    ps2_clk : in std_logic; -- synchronized
+    ps2_dat : in std_logic; -- synchronized
+    ps2_clk_oe : out std_logic; -- '1': pull PS2Clk low
+    ps2_dat_oe : out std_logic; -- '1': pull PS2Data low
+    mouse : out std_logic_vector(24 downto 0)
+);
+end basys3_ps2_mouse;
+
+architecture rtl of basys3_ps2_mouse is
+
+    constant T_INHIBIT : natural := 150 * SYS_MHZ; -- clock low before a request
+    constant T_START : natural := 20 * SYS_MHZ; -- data low before clock release
+    constant T_FRAME : natural := 2000 * SYS_MHZ; -- gap that ends a partial frame
+    constant T_ACK : natural := 25000 * SYS_MHZ; -- reply to a command, packet gap
+    constant T_POWERUP : natural := 100000 * SYS_MHZ; -- 100 ms
+    constant T_REPLY : natural := 1000000 * SYS_MHZ; -- 1 s, reset self test
+
+    type state_t is (POWERUP, TX_INHIBIT, TX_START, TX_BITS, WAIT_AA, WAIT_00, WAIT_FA,
+        STREAM);
+    signal state : state_t := POWERUP;
+    signal after_tx : state_t := WAIT_AA;
+    signal timer : natural range 0 to T_REPLY := 0;
+
+    signal clk_hist : std_logic_vector(7 downto 0) := (others => '1');
+    signal clk_f : std_logic := '1';
+    signal fall : std_logic := '0';
+    signal idle : natural range 0 to T_FRAME := 0;
+
+    signal rx_sr : std_logic_vector(10 downto 0) := (others => '0');
+    signal rx_cnt : natural range 0 to 10 := 0;
+    signal rx_byte : std_logic_vector(7 downto 0) := (others => '0');
+    signal rx_valid : std_logic := '0';
+
+    signal tx_byte : std_logic_vector(7 downto 0) := (others => '0');
+    signal tx_cnt : natural range 0 to 10 := 0;
+    signal clk_oe : std_logic := '0';
+    signal dat_oe : std_logic := '0';
+
+    signal pkt_idx : natural range 0 to 2 := 0;
+    signal pkt0 : std_logic_vector(7 downto 0) := (others => '0');
+    signal pkt1 : std_logic_vector(7 downto 0) := (others => '0');
+    signal prev_aa : std_logic := '0';
+    signal toggle : std_logic := '0';
+    signal mouse_r : std_logic_vector(24 downto 0) := (others => '0');
+
+    function odd_parity(v : std_logic_vector) return std_logic is
+        variable p : std_logic := '1';
+    begin
+        for i in v'range loop
+            p := p xor v(i);
+        end loop;
+        return p;
+    end function;
+
+begin
+
+    ps2_clk_oe <= clk_oe;
+    ps2_dat_oe <= dat_oe;
+    mouse <= mouse_r;
+
+    -- Clock line: 8-sample filter, falling edge.
+    process(clk)
+    begin
+        if rising_edge(clk) then
+            clk_hist <= clk_hist(6 downto 0) & ps2_clk;
+            fall <= '0';
+            if clk_hist = x"00" and clk_f = '1' then
+                clk_f <= '0';
+                fall <= '1';
+            elsif clk_hist = x"FF" then
+                clk_f <= '1';
+            end if;
+        end if;
+    end process;
+
+    -- Receiver: 11-bit frames (start, 8 data LSB first, odd parity, stop), data read
+    -- on the falling clock edge. Off while the host sends.
+    process(clk)
+        variable sr : std_logic_vector(10 downto 0);
+    begin
+        if rising_edge(clk) then
+            rx_valid <= '0';
+            if state = TX_INHIBIT or state = TX_START or state = TX_BITS then
+                rx_cnt <= 0;
+                idle <= 0;
+            elsif fall = '1' then
+                idle <= 0;
+                sr := ps2_dat & rx_sr(10 downto 1);
+                rx_sr <= sr;
+                if rx_cnt = 10 then
+                    rx_cnt <= 0;
+                    if sr(0) = '0' and sr(10) = '1' and
+                        odd_parity(sr(8 downto 1)) = sr(9) then
+                        rx_byte <= sr(8 downto 1);
+                        rx_valid <= '1';
+                    end if;
+                else
+                    rx_cnt <= rx_cnt + 1;
+                end if;
+            elsif idle = T_FRAME then
+                rx_cnt <= 0;
+            else
+                idle <= idle + 1;
+            end if;
+        end if;
+    end process;
+
+    process(clk)
+    begin
+        if rising_edge(clk) then
+            if reset = '1' then
+                state <= POWERUP;
+                timer <= 0;
+                clk_oe <= '0';
+                dat_oe <= '0';
+            else
+                if timer /= T_REPLY then
+                    timer <= timer + 1;
+                end if;
+                case state is
+                    when POWERUP =>
+                        clk_oe <= '0';
+                        dat_oe <= '0';
+                        if timer >= T_POWERUP then
+                            tx_byte <= x"FF";
+                            after_tx <= WAIT_AA;
+                            state <= TX_INHIBIT;
+                            timer <= 0;
+                        end if;
+
+                    -- Host to device: clock low, data low (start), clock released,
+                    -- then a bit on each falling device clock edge: 8 data, parity,
+                    -- stop (data released); the 11th edge carries the acknowledge.
+                    when TX_INHIBIT =>
+                        clk_oe <= '1';
+                        if timer >= T_INHIBIT then
+                            dat_oe <= '1';
+                            state <= TX_START;
+                            timer <= 0;
+                        end if;
+                    when TX_START =>
+                        if timer >= T_START then
+                            clk_oe <= '0';
+                            tx_cnt <= 0;
+                            state <= TX_BITS;
+                            timer <= 0;
+                        end if;
+                    when TX_BITS =>
+                        if fall = '1' then
+                            timer <= 0;
+                            if tx_cnt < 8 then
+                                dat_oe <= not tx_byte(tx_cnt);
+                            elsif tx_cnt = 8 then
+                                dat_oe <= not odd_parity(tx_byte);
+                            else
+                                dat_oe <= '0';
+                            end if;
+                            if tx_cnt = 10 then
+                                state <= after_tx;
+                            else
+                                tx_cnt <= tx_cnt + 1;
+                            end if;
+                        elsif timer >= T_ACK then
+                            state <= POWERUP;
+                            timer <= 0;
+                        end if;
+
+                    when WAIT_AA =>
+                        if rx_valid = '1' and rx_byte = x"AA" then
+                            state <= WAIT_00;
+                            timer <= 0;
+                        elsif timer >= T_REPLY - 1 then
+                            state <= POWERUP;
+                            timer <= 0;
+                        end if;
+                    when WAIT_00 =>
+                        if rx_valid = '1' or timer >= T_ACK then
+                            tx_byte <= x"F4";
+                            after_tx <= WAIT_FA;
+                            state <= TX_INHIBIT;
+                            timer <= 0;
+                        end if;
+                    when WAIT_FA =>
+                        if rx_valid = '1' and rx_byte = x"FA" then
+                            pkt_idx <= 0;
+                            prev_aa <= '0';
+                            state <= STREAM;
+                            timer <= 0;
+                        elsif rx_valid = '1' or timer >= T_ACK then
+                            state <= POWERUP;
+                            timer <= 0;
+                        end if;
+
+                    -- Packets: status (bit 3 set), X, Y.
+                    when STREAM =>
+                        if rx_valid = '1' then
+                            timer <= 0;
+                            if rx_byte = x"AA" then
+                                prev_aa <= '1';
+                            else
+                                prev_aa <= '0';
+                            end if;
+                            if prev_aa = '1' and rx_byte = x"00" then
+                                tx_byte <= x"F4";
+                                after_tx <= WAIT_FA;
+                                state <= TX_INHIBIT;
+                            elsif pkt_idx = 0 then
+                                if rx_byte(3) = '1' then
+                                    pkt0 <= rx_byte;
+                                    pkt_idx <= 1;
+                                end if;
+                            elsif pkt_idx = 1 then
+                                pkt1 <= rx_byte;
+                                pkt_idx <= 2;
+                            else
+                                mouse_r <= (not toggle) & rx_byte & pkt1 & pkt0;
+                                toggle <= not toggle;
+                                pkt_idx <= 0;
+                            end if;
+                        elsif timer >= T_ACK then
+                            pkt_idx <= 0;
+                        end if;
+                end case;
+            end if;
+        end if;
+    end process;
+
+end rtl;
+
 library ieee;
 use ieee.std_logic_1164.all;
 
@@ -27,7 +275,9 @@ generic (
     AUDIO_BITS : natural := 16;
     AUDIO_SIGNED : boolean := false;
     SYNC_HIGH : boolean := false;
-    LED_EXT : boolean := false
+    LED_EXT : boolean := false;
+    PS2_MOUSE : boolean := false;
+    SYS_MHZ : natural := 24
 );
 port (
     -- Board.
@@ -63,7 +313,11 @@ port (
     joy : out std_logic_vector(8 downto 0);
     fn_pulse : out std_logic_vector(7 downto 0);
     fn_toggle : out std_logic_vector(7 downto 0);
-    led_in : in std_logic_vector(15 downto 0) := (others => '0')
+    led_in : in std_logic_vector(15 downto 0) := (others => '0');
+    -- PS2_MOUSE only (else '0'; ports without a mouse leave them open).
+    ps2_clk_oe : out std_logic;
+    ps2_dat_oe : out std_logic;
+    mouse : out std_logic_vector(24 downto 0)
 );
 end basys3_shell;
 
@@ -93,6 +347,7 @@ architecture struct of basys3_shell is
     signal ps2_clk_s : std_logic;
     signal ps2_dat_meta : std_logic;
     signal ps2_dat_s : std_logic;
+    signal rst : std_logic;
     signal btn_meta : std_logic_vector(3 downto 0);
     signal btn_s : std_logic_vector(3 downto 0);
     signal stick_meta : std_logic_vector(4 downto 0);
@@ -105,7 +360,8 @@ architecture struct of basys3_shell is
 begin
 
     -- Reset: btnC, held until the MMCM locks.
-    reset <= btnC or not locked;
+    rst <= btnC or not locked;
+    reset <= rst;
 
     ---------------------------------------------------------------------------
     -- Video. Scandoubler input: active low syncs, black during blanking.
@@ -171,7 +427,7 @@ begin
     end process;
 
     ---------------------------------------------------------------------------
-    -- Keyboard.
+    -- Keyboard, or with PS2_MOUSE the mouse host.
     process(clk_sys)
     begin
         if rising_edge(clk_sys) then
@@ -182,24 +438,51 @@ begin
         end if;
     end process;
 
-    keyboard : entity work.io_ps2_keyboard
-    port map (
-        clk => clk_sys,
-        kbd_clk => ps2_clk_s,
-        kbd_dat => ps2_dat_s,
-        interrupt => kbd_intr,
-        scancode => kbd_scancode
-    );
+    kbd_gen : if not PS2_MOUSE generate
+        keyboard : entity work.io_ps2_keyboard
+        port map (
+            clk => clk_sys,
+            kbd_clk => ps2_clk_s,
+            kbd_dat => ps2_dat_s,
+            interrupt => kbd_intr,
+            scancode => kbd_scancode
+        );
 
-    joystick : entity work.kbd_joystick
-    port map (
-        clk => clk_sys,
-        kbdint => kbd_intr,
-        kbdscancode => kbd_scancode,
-        joy_BBBBFRLDU => kbd_joy,
-        fn_pulse => kbd_fn_pulse,
-        fn_toggle => kbd_fn_toggle
-    );
+        joystick : entity work.kbd_joystick
+        port map (
+            clk => clk_sys,
+            kbdint => kbd_intr,
+            kbdscancode => kbd_scancode,
+            joy_BBBBFRLDU => kbd_joy,
+            fn_pulse => kbd_fn_pulse,
+            fn_toggle => kbd_fn_toggle
+        );
+
+        ps2_clk_oe <= '0';
+        ps2_dat_oe <= '0';
+        mouse <= (others => '0');
+    end generate;
+
+    mouse_gen : if PS2_MOUSE generate
+        ps2_mouse : entity work.basys3_ps2_mouse
+        generic map (
+            SYS_MHZ => SYS_MHZ
+        )
+        port map (
+            clk => clk_sys,
+            reset => rst,
+            ps2_clk => ps2_clk_s,
+            ps2_dat => ps2_dat_s,
+            ps2_clk_oe => ps2_clk_oe,
+            ps2_dat_oe => ps2_dat_oe,
+            mouse => mouse
+        );
+
+        kbd_joy <= (others => '0');
+        kbd_fn_pulse <= (others => '0');
+        kbd_fn_toggle <= (others => '0');
+    end generate;
+
     fn_pulse <= kbd_fn_pulse;
     fn_toggle <= kbd_fn_toggle;
 
