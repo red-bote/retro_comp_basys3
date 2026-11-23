@@ -1,0 +1,280 @@
+--- /dev/null
++++ b/basys3/centipede_basys3.srcs/sources_1/new/centipede_basys3.vhd
+@@ -0,0 +1,277 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Centipede
++-- Core: centipede by Brad Parker (lisper), MiSTer port by Alan Steremberg
++--   (https://github.com/MiSTer-devel/Arcade-Centipede_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/20/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): Brad Parker, Alan Steremberg, Jim Gregory and others, terms as
++--    stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB mouse on the USB-HID host connector (trackball)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Game revision: chosen at build time (make roms SET=centiped|centiped3), DIP
++--   defaults read from the generated package centipede_roms_pkg
++--  Controls       mouse          stick          button
++--   move          mouse          stick
++--   fire          left button    fire
++--   coin                                        btnU, btnD
++--   start1/2                                    btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines
++--   sw13      15 kHz RGB
++--   sw11      down: screen flipped, up: not flipped
++--  Clock: 1 MMCM, 12 MHz (core), 24 MHz (scandoubler)
++--  Board side (video, mouse, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.centipede_roms_pkg.all;
++use work.basys3_shell_pkg.all;
++library unisim;
++use unisim.vcomponents.all;
++---------------------------------------------------------------------------------
++entity centipede_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : inout std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end centipede_basys3;
++------------------------------------------------------------------------------
++architecture struct of centipede_basys3 is
++
++    signal clock_12        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal ps2_clk_oe      : std_logic;
++    signal ps2_dat_oe      : std_logic;
++    signal ps2_mouse       : std_logic_vector(24 downto 0);
++    signal ps2_clk_in      : std_logic;
++    signal ps2_dat_in      : std_logic;
++    signal ps2_clk_t       : std_logic;
++    signal ps2_dat_t       : std_logic;
++    signal m_up, m_down, m_left, m_right    : std_logic;
++    signal m_fire, m_start1, m_start2, m_coin : std_logic;
++    signal control_flip    : std_logic;
++    signal scrn_flip       : std_logic;
++    signal vtb_dir1        : std_logic;
++    signal vtb_clk1        : std_logic;
++    signal htb_dir1        : std_logic;
++    signal htb_clk1        : std_logic;
++    signal playerinput     : std_logic_vector(9 downto 0);
++    signal joystick        : std_logic_vector(7 downto 0);
++    signal trakball        : std_logic_vector(7 downto 0);
++    --
++    signal rgb             : std_logic_vector(8 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(7 downto 0);
++    signal hs_data_out     : std_logic_vector(7 downto 0);
++    signal core_led        : std_logic_vector(4 downto 1);
++    signal clk_6mhz        : std_logic;
++    -- Constant inputs of the Verilog modules (typed: no component declaration).
++    constant MOUSE_SPEED   : std_logic_vector(2 downto 0) := "000"; -- 100 %
++    constant ZERO_1        : std_logic := '0';
++    constant ZERO_6        : std_logic_vector(5 downto 0) := (others => '0');
++    constant ZERO_8        : std_logic_vector(7 downto 0) := (others => '0');
++    constant ZERO_16       : std_logic_vector(15 downto 0) := (others => '0');
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM 12 MHz (core master clock, the MiSTer clk_sys) and 24 MHz
++    -- (scandoubler, 4 x the 6 MHz pixel rate).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_12,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- USB mouse: PS/2 lines open drain, pulled low by the shell's mouse host. IOBUF
++    -- instances: with a plain 'Z' assignment Vivado leaves the read path into the
++    -- shell unconnected.
++    ps2_clk_buf : IOBUF
++    port map (
++        O  => ps2_clk_in,
++        IO => ps2_clk,
++        I  => '0',
++        T  => ps2_clk_t
++    );
++    ps2_clk_t <= not ps2_clk_oe;
++    ps2_dat_t <= not ps2_dat_oe;
++    ps2_dat_buf : IOBUF
++    port map (
++        O  => ps2_dat_in,
++        IO => ps2_dat,
++        I  => '0',
++        T  => ps2_dat_t
++    );
++
++    -- Mouse packets to trackball clock and direction signals, speed 100 %.
++    trackball : entity work.trackball
++    port map (
++        clk         => clock_12,
++        flip        => control_flip,
++        mouse_speed => MOUSE_SPEED,
++        ps2_mouse   => ps2_mouse,
++        v_dir       => vtb_dir1,
++        v_clk       => vtb_clk1,
++        h_dir       => htb_dir1,
++        h_clk       => htb_clk1
++    );
++
++    -- Inputs as the MiSTer top, active low to the core. Player 2 uses the player 1
++    -- controls. Fire: mouse left button or stick fire. Self test, slam off. Cabinet
++    -- input as the MiSTer default (status 0).
++    m_up     <= joy_BBBBFRLDU(0);
++    m_down   <= joy_BBBBFRLDU(1);
++    m_left   <= joy_BBBBFRLDU(2);
++    m_right  <= joy_BBBBFRLDU(3);
++    m_fire   <= joy_BBBBFRLDU(4) or ps2_mouse(0);
++    m_start1 <= joy_BBBBFRLDU(5);
++    m_start2 <= joy_BBBBFRLDU(6);
++    m_coin   <= joy_BBBBFRLDU(7);
++
++    playerinput <= not ('0' & '0' & m_coin & '0' & '0' & '0' & m_start2 & m_start1 &
++                        m_fire & m_fire);
++    joystick <= not (m_right & m_left & m_down & m_up & m_right & m_left & m_down & m_up);
++    trakball <= not (htb_dir1 & htb_dir1 & htb_clk1 & htb_clk1 &
++                     vtb_dir1 & vtb_dir1 & vtb_clk1 & vtb_clk1);
++
++    -- Screen flip: sw11 down = flipped (the upright orientation on the sideways
++    -- monitor), up = not flipped.
++    scrn_flip <= not sw(11);
++
++    -- DIP switches: MRA defaults of the set (generated package centipede_roms_pkg).
++    centipede : entity work.centipede
++    generic map (
++        ROM_INIT => 1
++    )
++    port map (
++        clk_12mhz     => clock_12,
++        reset         => reset,
++        pause         => ZERO_1,
++        playerinput_i => playerinput,
++        trakball_i    => trakball,
++        flip_o        => control_flip,
++        scrn_flip_i   => scrn_flip,
++        joystick_i    => joystick,
++        sw1_i         => CENTIPEDE_SW1,
++        sw2_i         => CENTIPEDE_SW2,
++        dn_addr       => ZERO_16,
++        dn_data       => ZERO_8,
++        dn_wr         => ZERO_1,
++        led_o         => core_led,
++        rgb_o         => rgb,
++        sync_o        => open,
++        hsync_o       => video_hs,
++        vsync_o       => video_vs,
++        hblank_o      => video_hblank,
++        vblank_o      => video_vblank,
++        audio_o       => audio,
++        clk_6mhz_o    => clk_6mhz,
++        hs_address    => ZERO_6,
++        hs_data_in    => ZERO_8,
++        hs_data_out   => hs_data_out,
++        hs_write      => ZERO_1
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler at 24 MHz (/ 4 = 6 MHz, the pixel rate), mouse,
++    -- joystick and buttons, reset, 8-bit unsigned audio. RGB bbb_ggg_rrr. The core's
++    -- syncs are active high.
++    video_r6 <= expand6(rgb(2 downto 0));
++    video_g6 <= expand6(rgb(5 downto 3));
++    video_b6 <= expand6(rgb(8 downto 6));
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 8,
++        SYNC_HIGH => true,
++        PS2_MOUSE => true,
++        SYS_MHZ => 12
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk_in,
++        ps2_dat => ps2_dat_in,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_12,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        ps2_clk_oe => ps2_clk_oe,
++        ps2_dat_oe => ps2_dat_oe,
++        mouse => ps2_mouse
++    );
++
++------------------------------------------------------------------------
++end struct;

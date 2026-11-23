@@ -1,0 +1,19 @@
+# Adds a Basys 3 section to README.md: the branch, a pointer to basys3/README.md and
+# the core files the Basys 3 version changes.
+--- a/README.md
++++ b/README.md
+@@ -3,6 +3,14 @@
+ FPGA implementation by lisper of [Centipede](https://github.com/lisper/arcade-centipede "Centipede") arcade game 
+ Port to MiSTer by Alan Steremberg
+ 
++# Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see [basys3/README.md](basys3/README.md).
++It changes core files shared with the MiSTer project (`rtl/centipede.v`,
++`rtl/trackball.v`): ROMs built into the bitstream, selected by a new parameter
++`ROM_INIT` (the default 0 keeps the MiSTer download at start-up), and Verilog 2001
++fixes for Vivado.
++
+ # Controls
+ ## Keyboard
+ ```

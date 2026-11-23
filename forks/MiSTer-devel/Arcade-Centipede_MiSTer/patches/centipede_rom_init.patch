@@ -1,0 +1,53 @@
+# Basys 3: parameter ROM_INIT (default 0, MiSTer unchanged); 1 gives the four ROM
+# dpram instances $readmemh files (centipede_prog/pf0/pf1/vprom.mem, make roms).
+--- a/rtl/centipede.v
++++ b/rtl/centipede.v
+@@ -17,7 +17,11 @@
+ 
+ `timescale 1 ps / 1 ps
+ 
+-module centipede(
++module centipede #(
++		// ROM_INIT = 1: ROM contents from $readmemh files at synthesis (Basys 3,
++		// make roms), no download. 0 (MiSTer): contents from dn_addr/dn_data/dn_wr.
++		parameter ROM_INIT = 0
++	) (
+ 		input         clk_12mhz,
+ 		input         reset,
+ 		input         pause,
+@@ -255,7 +259,7 @@
+ 
+ 	wire [3:0] scrap;
+ 
+-	dpram #(8) vprom
++	dpram #(8, 8, ROM_INIT ? "centipede_vprom.mem" : "") vprom
+ 	 (
+ 				.clock_a(clk_12mhz),
+ 				.enable_a(1'b1),
+@@ -349,7 +353,7 @@
+ 	wire prom_cs = (dn_addr[13:8]==6'b110000);
+ 
+ 	// Program ROM
+-	dpram #(13) rom
++	dpram #(13, 8, ROM_INIT ? "centipede_prog.mem" : "") rom
+ 	(
+ 		.clock_a(clk_12mhz),
+ 		.enable_a(1'b1),
+@@ -719,7 +723,7 @@
+ 	 pic <= pf[7:0];
+ 
+ 
+-	dpram #(11) pf_rom1
++	dpram #(11, 8, ROM_INIT ? "centipede_pf1.mem" : "") pf_rom1
+ 	(
+ 				.clock_a(clk_12mhz),
+ 				.enable_a(1'b1),
+@@ -736,7 +740,7 @@
+ 				.q_b(pf_rom1_out_raw)
+ 	 );
+ 
+-	dpram #(11) pf_rom0
++	dpram #(11, 8, ROM_INIT ? "centipede_pf0.mem" : "") pf_rom0
+ 	(
+ 				.clock_a(clk_12mhz),
+ 				.enable_a(1'b1),

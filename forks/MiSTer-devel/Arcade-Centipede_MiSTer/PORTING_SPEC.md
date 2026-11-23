@@ -1,0 +1,244 @@
+# Centipede Basys 3 port: porting specification
+
+Status: working on hardware (user, 2026-11-23): derived clock phase fix (section 3c),
+mouse, sound, sw11 flip. Backlog in section 3d.
+
+## 1. Upstream
+
+| Item       | Value                                                                    |
+|------------|--------------------------------------------------------------------------|
+| Repository | <https://github.com/MiSTer-devel/Arcade-Centipede_MiSTer>                |
+| Commit     | `709666e7e94b0e312b9fa05bdf5ec0d037c4d1d2` (2025-07-23)                  |
+| ZIP_SHA256 | `a69244bcba45487acc5ab1af220f5e377175b54c3da41081d86c5d9933a730d9`       |
+| SRC_DIR    | `rtl`                                                                    |
+| Board      | MiSTer (DE10-Nano, Cyclone V), Quartus project                           |
+| Board top  | none for the Basys 3: `Arcade-Centipede.sv` is the MiSTer `emu` top      |
+| Romsets    | `centiped.zip` (Rev 4, MRA), optional Rev 3 (`centiped3`, see 2)        |
+
+## 2. Survey (2026-11-20, agent, clone in /tmp)
+
+- Core by lisper (`rtl/centipede.v`, Verilog, from the schematics), MiSTer port by
+  Alan Steremberg. CPU T65 (`rtl/T65/`, VHDL; `bc6502` via `p6502.v` also present).
+  Sound: POKEY (`rtl/pokey/`, Verilog, converted from Mark Watson's VHDL), 8-bit
+  unsigned output (`audio_o`).
+- Clocking: MiSTer PLL `clk_12` (`clk_sys`, core `clk_12mhz`) and `clk_24` (video,
+  `ce_pix` = `clk_24` / 4). The core derives and clocks logic on internal signals:
+  `s_6mhz`, `s_6mhz_n` (divider of `s_12mhz`), `s_1h`, `s_8h`, `s_32h`, `s_256h_n`,
+  `s_16v`, `s_6_12`, `blank_clk`, several with asynchronous set/reset (about 20
+  `always` blocks). `clk_6mhz_o` out.
+- ROM loading: at run time through `dn_addr` (16-bit) / `dn_data` / `dn_wr` (`ioctl`
+  index 0), image layout from the MRA:
+
+| Offset | Size  | Contents (Rev 4 / Rev 3)            | Instance (`centipede.v`)      |
+|--------|-------|-------------------------------------|-------------------------------|
+| 0000   | 8 KB  | `136001-407..410` / `-307..310`     | `dpram #(13) rom` (program)   |
+| 2000   | 2 KB  | `136001-211.f7`                     | `pf_rom_0`                    |
+| 2800   | 2 KB  | `136001-212.hj7`                    | `pf_rom_1`                    |
+| 3000   | 256 B | `136001-213.p4`                     | `dpram #(8) vprom` (sync)     |
+
+- `dpram.v` (JimmyStones generic, Verilog): inferable, `init_file` parameter with
+  `$readmemh` already present. No derived Vivado copy expected (`DERIVED` empty).
+- RAM: work RAM 1 KB (`spram #(10,8)`), playfield RAM (`pf_ram_dp`, 4 x
+  `ram_256x8dp`), color RAM (`color_ram`, 16 x 4), all inferred Verilog. `nvram.v`
+  (high scores to the MiSTer HPS, 64 bytes, EAROM), `pause.v` (OSD pause, dimming).
+- Block RAM estimate: ROM 12.25 KB, RAM about 2 KB: about 4 to 6 of 50 RAMB36 tiles.
+- DIP switches from the MRA (`default="00,54,02"`): `sw1_i` = x"54" (language
+  English, 3 lives, bonus 12000, difficulty, credit minimum 1), `sw2_i` = x"02"
+  (coinage 1C_1C, untimed, no bonus coins).
+- Inputs (`playerinput_i`, active low): coin R/C/L, self test, cocktail, slam, start
+  2/1, fire 2/1. `joystick_i` (8 bits, two players), `trakball_i` (8 bits, h/v
+  direction and clock pairs) from `trackball.v` (JimmyStones, PS/2 mouse packets
+  `ps2_mouse[24:0]`, speed setting `status[16:14]`). Mouse button 1 ORed into fire.
+- Video: 9-bit RGB (3/3/3), 15 kHz, active-high or low syncs to be checked, vertical
+  game (MiSTer `screen_rotate`, `rotate_ccw=1`).
+- Romsets: the first local `~/roms/centiped.zip` held the Rev 3 program ROMs
+  (`136001-307..310`, CRCs `5ab0d9de 4c07fd3e ff69b424 44e40fa4`), graphics and
+  PROM identical to Rev 4. The pinned commit removed `Centipede (Rev 3).mra`
+  (setname `centiped3`, zip `centiped.zip|centiped3.zip`, MiSTer `_alternatives`);
+  its CRC list is in the parent commit `f2f1991`. Since 2026-11-20 (user) the local
+  `centiped.zip` is Rev 4: all 7 CRCs of the MRA match (`c4d995eb bcdebe1b 66d7b04a
+  33ce4640` program, `880acfb9 b1397029 6fa3093a`).
+- Upstream has no `LICENSE` file at the root.
+
+## 3. Plan (decisions: user, 2026-11-20)
+
+1. Tooling: `machine.conf` as Naughty Boy: `BOARD_TOP` empty, `B3_DIR=basys3`, MMCM
+   VCO 600 MHz, 12 MHz (`MMCM_O0=50`) and 24 MHz (`MMCM_O1=25`), `B3_SHELL=1`.
+2. Clocking (user): keep the upstream derived clocks, declare them as generated
+   clocks in the XDC (precedent: Naughty Boy `hcnt0`, BurgerTime sound clocks).
+   Conversion to clock enables to the backlog.
+3. Input (user): USB mouse on the Basys 3 USB-HID host connector in place of the
+   keyboard. The PIC24 presents the mouse as a PS/2 mouse; the host must send the
+   enable command (`F4`) before the mouse streams packets, so the PS/2 lines need a
+   host-to-device transmitter (open drain, `inout`). The shared shell has
+   `ps2_clk` / `ps2_dat` as inputs (keyboard, receive only). PS/2 mouse handling in
+   the shared shell (user, 2026-11-20: shared makes sense; Missile Command also uses
+   a PS/2 mouse and `trackball.v`): shell generic `PS2_MOUSE`, design in
+   `forks/shell/SPEC.md` section 11. The Centipede top makes the board PS/2 pins
+   `inout` and drives them low from the shell's `ps2_clk_oe` / `ps2_dat_oe`. Packets
+   from the shell port `mouse` (MiSTer `ps2_mouse[24:0]` format) to `trackball.v`.
+   Coin, start: buttons (shell `joy`, btnU/btnD coin, btnL start 1, btnR start 2).
+   Fire: mouse button 1 and joystick fire (JXADC). Joystick directions on JXADC kept
+   (`joystick_i`). Trackball speed fixed at 100 % (`mouse_speed` 0).
+4. Video (user): picture sideways, as Zaxxon (no rotation).
+5. ROMs at build time: core patch, parameter `ROM_INIT` and `init_file` names on the
+   `rom`, `pf_rom_0`, `pf_rom_1`, `vprom` `dpram` instances (`$readmemh` files in
+   `basys3/roms/`). `make roms SET=centiped|centiped3` (default `centiped`, Rev 4)
+   from the MRA CRC lists (Rev 3 list from commit `f2f1991`), files found by CRC.
+6. Wrapper `centipede_basys3.vhd` on the shell: DIPs fixed at the MRA defaults,
+   `sw1_i` x"54", `sw2_i` x"02", no switches (user, 2026-11-20: DIPs deferred).
+   Audio 8-bit unsigned, RGB 3 bits to 6 (`expand6`). `nvram` and `pause` not
+   instantiated (no HPS, no OSD); `hs_*` ports tied.
+7. Checks: `make elab`, `make diffs`, `make check`; bitstream by request.
+8. Later: high scores in Quad-SPI flash (as Pac-Man, DK), clock enables, README,
+   GitHub fork.
+
+Answered (user, 2026-11-20): default `SET` `centiped` (Rev 4 zip now local), PS/2
+mouse in the shared shell, DIP switches deferred (fixed defaults).
+
+Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
+
+## 3a. Base port (user, 2026-11-20: go ahead)
+
+- Fork tree: `MiSTer-devel/Arcade-Centipede_MiSTer` (clean clone found there, user:
+  use it), branch `Port-to-Basys-3` at `709666e`, `make fetch` (SHA-256 verified).
+- Core patch `centipede_rom_init`: module parameter `ROM_INIT` (default 0); 1 gives
+  the four ROM `dpram` instances the `init_file` names `centipede_prog.mem`,
+  `centipede_pf0.mem`, `centipede_pf1.mem`, `centipede_vprom.mem` (upstream
+  `dpram.v` already has `init_file` with `$readmemh`). No derived Vivado copy.
+- Core patch `vivado_verilog2001`: Vivado synthesis reads `.v` as Verilog 2001.
+  `centipede.v`: the `always` block with declarations named (`tb_sample`).
+  `trackball.v`: block named (`movement`), the four inputs declared `wire` (Vivado
+  rejects untyped inputs under `default_nettype none`, also with the file type
+  SystemVerilog: tried, synthesis failed), `default_nettype wire` restored at the end.
+  `trackball.v` is also the last Verilog file in the `.xpr`. `make elab` compiles
+  Verilog as SystemVerilog, where the T65 port `do` is a keyword: `machine.conf`
+  `ELAB_VERILOG=rtl/centipede.v` compiles it as Verilog (dev tool option,
+  `forks/SPEC.md` section 5).
+- First build (user, 2026-11-20): synthesis failed in `trackball.v`. The agent had
+  dropped the `trackball.v` part of the patch after the elab tool change, from `make
+  elab` alone (elab reads it as SystemVerilog; synthesis does not). Restored;
+  synthesis of a clean copy passed (71 s). Rule: check a core change with synthesis,
+  not only `make elab`.
+- Build (agent, 2026-11-20, after the fix): bitstream `centipede_basys3_centiped.bit`,
+  timing met (WNS +36.030 ns, WHS +0.053 ns), 1661 LUTs, 5 block RAM tiles.
+  CRITICAL WARNING Opt 31-430 (D pin of `shell/ps2_clk_meta_reg`,
+  `ps2_dat_meta_reg` undriven) and DRC RPBF-3 (buffering incomplete on `ps2_clk`,
+  `ps2_dat`), with a plain `'Z'` assignment and with explicit `IOBUF` instances (now
+  in the top). The routed checkpoint shows both D pins driven by `ps2_*_buf/IBUF/O`
+  from the pad (agent, Tcl trace): the messages come before the `IOBUF` macro is
+  expanded. To confirm with the mouse on hardware.
+
+## 3b. Hardware test, gated clocks, flip (2026-11-21 to 2026-11-23)
+
+- First load (user): white screen, sync and scanlines present. Debug build (scratch
+  copy, CPU status on the LEDs): CPU clock, reset, ROM fetch, color RAM writes all
+  active, CPU at 0x38xx at frame start. Simulation (xsim, POKEY stubbed: the converted
+  `complete_address_decoder.v` and `pokey_keyboard_scanner.v` loop in xsim, their
+  combinational blocks list their own outputs): picture mostly black with red and
+  green from frame 2. Later load (user, 2026-11-23): game runs, sound, mouse control;
+  tiles and static imagery correct, sprites recognizable with artifacts. The white
+  screen was not seen again; cause not isolated.
+- Sprite artifacts: two clocks gated in logic from the 12 MHz clock, `s_6_12 =
+  ~(s_6mhz & s_12mhz)` (`xxx1`, horizontal blank) and `blank_clk = ~s_12mhz &
+  (h_counter[3:0] == 1111)` (`s_256hd`, `s_256h2d`, `vblankd`: sprite line buffer
+  clear, `mob_n`). A LUT gating a clock can glitch (`s_6_12` when `s_6mhz` falls on the
+  rising 12 MHz edge). Core patch `vivado_gated_clocks`: both on the falling 12 MHz
+  edge with an enable (`s_6mhz`; `h_counter[3:0] == 1111`), same edges. Build:
+  `multiple_clock` 4 to 0, timing met (WNS +35.203 ns, WHS +0.055 ns).
+- Flip (user): sw11 inverted, down = flipped, up = not flipped (`scrn_flip_i <= not
+  sw(11)` in the top).
+- Hardware test (user, 2026-11-23): sprites still not clean. White screen of the
+  first load: probably the btnC-after-load effect of the second environment
+  (`forks/shell/SPEC.md` section 12), not this core.
+
+## 3c. Derived clock phase (2026-11-23)
+
+- Paths from the 12 MHz clock into the clocks made from h_counter bits (routed
+  checkpoint, Tcl trace): `mr` to `gry` (sprite line buffer to sprite picture),
+  h_counter into the `negedge s_6mhz` blocks with `h_counter[3:1]` enables (motion
+  object picture latches), RAM data into the CPU (`phi0a`). The derived clock edge
+  comes from the same 12 MHz edge as the source register change. In a zero-delay
+  simulation (and the core's design, from simulation) the logic on the derived clock
+  sees the new value; in hardware with hold met it sees the old one: sprite pixels one
+  12 MHz cycle off.
+- Core patch `vivado_derived_clocks` (replaces `vivado_gated_clocks`): the
+  `s_6mhz` ... `s_256h` bits come from `h_clk`, a copy of `h_counter[9:0]` on the
+  falling 12 MHz edge (reset value as h_counter). Derived edges then come half a period
+  after the 12 MHz registers change: new values captured, as in simulation. As data at
+  the rising 12 MHz edge `h_clk` equals `h_counter`. Also in the patch: the two gated
+  clocks of 3b (`xxx1` enable now `h_counter[0]`, the undelayed bit, as the original
+  gate). XDC generated clocks on `h_clk_reg[n]`.
+- Build (agent): timing met (WNS +25.427 ns, WHS +0.075 ns), `no_clock`,
+  `unconstrained_internal_endpoints`, `multiple_clock`, `generated_clocks` all 0.
+  `make check`, `make elab` passed. Load attempts failed while the board dropped from
+  the VM (OHCI USB 1.1 controller: `unable to open ftdi device`, `unable to configure
+  bitbang mode`); loaded after reconnect.
+- Hardware test (user, 2026-11-23): working well after btnC (sprites clean, sound,
+  mouse, sw11 flip).
+
+## 3d. Backlog
+
+- Possibly one pixel line/column clipped on the right side (user, 2026-11-23, Dell
+  UltraSharp 1704FPV). Parked until checked on more monitors.
+- DIP switches on sw0-sw12 (section 3).
+- btnC after JTAG load in the second environment: `forks/shell/SPEC.md` section 12.
+- `releases/Centipede (Rev 3).mra` restored from `f2f1991` (creation patch
+  `centiped3_mra`).
+- ROM script `basys3/tools/make_centipede_roms.sh` / `.py` (from Pac-Man): MRA parts by
+  CRC, image cut per the core download decode (`prog` 0000-1FFF, `pf0` 2000-27FF,
+  `pf1` 2800-2FFF, `vprom` 3000-30FF), package `centipede_roms_pkg.vhd` with
+  `CENTIPEDE_SW1` / `CENTIPEDE_SW2` from the MRA default. `SET=centiped` checked
+  (Rev 4 zip); `SET=centiped3` stops with "not found" on the Rev 4 zip (expected).
+- Top `centipede_basys3.vhd` on the shell: `PS2_MOUSE => true`, `SYS_MHZ => 12`,
+  `AUDIO_BITS => 8`, `SYNC_HIGH => true` (core `hsync` / `vsync` regs, active high as
+  named, to check on hardware), RGB `bbb_ggg_rrr` 3 bits each through `expand6`.
+  `PS2Clk` / `PS2Data` `inout`, driven low from `ps2_clk_oe` / `ps2_dat_oe`.
+  `trackball.v` (speed 100 %) from the shell `mouse` packets. Inputs as the MiSTer
+  top (active low): fire = mouse left or stick fire, coin btnU/btnD, start btnL/btnR,
+  self test and slam off, cabinet as MiSTer status 0; player 2 = player 1. sw11 flip
+  (`scrn_flip_i`). `pause`, `dn_*`, `hs_*` tied (typed constants: Vivado synthesis
+  cannot resolve literal types on ports of Verilog modules without a component).
+- XDC (from Naughty Boy): generated clocks for the logic-made clocks, from the
+  synthesis `check_timing` (`no_clock` 1262 pins to 0, `unconstrained_internal_endpoints`
+  0):
+
+| Clock    | Pin (Q)                       | Relation                                 |
+|----------|-------------------------------|------------------------------------------|
+| `s_6mhz` | `centipede/h_counter_reg[0]`  | 12 MHz / 2                               |
+| `s_1h`   | `h_counter_reg[1]`            | / 4                                      |
+| `s_2h`   | `h_counter_reg[2]`            | / 8                                      |
+| `s_4h`   | `h_counter_reg[3]`            | / 16                                     |
+| `s_8h`   | `h_counter_reg[4]`            | / 32 (`hsync_reg`)                       |
+| `s_32h`  | `h_counter_reg[6]`            | / 128 (`hs_reg`)                         |
+| `s_256h` | `h_counter_reg[9]`            | 768-clock line, high 512: edges 1 1025 1537 |
+| `s_16v`  | `v_counter_reg[4]`            | / 32 of the vertical counter clock (`irq_reg`) |
+| `phi0a`  | `centipede/phi0a_reg`         | / 2 of its clock (falling `s_1h`), CPU   |
+
+- Synthesis (agent, `tools/dev/synth.tcl` on a /tmp copy): passed, 61 s, no critical
+  warnings. Estimated timing on the synthesized netlist: WNS +36.8 ns, WHS -3.1 ns
+  (476 endpoints): hold on the logic-made clocks, to be fixed by the router or not;
+  the routed figures come from the first build.
+- `.xpr`: 36 sources (shell, third party, T65, POKEY, core, ROM files), `trackball.v`
+  last among the Verilog files.
+- Fork files (creation patches): `Makefile` (from Pac-Man: per-set bitstream
+  `basys3/centipede_basys3_<SET>.bit`), `LICENSE`, `basys3/build.tcl`, ROM scripts,
+  `basys3/README.md`; `.gitignore` and root `README.md` section (patches).
+- Checks: `make roms`, `make elab`, `make diffs`, `make check` passed.
+- Open for the build: routed hold slack, sync polarity, mouse on the PIC24 (reset
+  `FF` / `AA 00` / `F4` / `FA` sequence as documented for PS/2 mice, not yet seen on
+  this board).
+
+## 4. Status
+
+| Date       | Step                         | Result                       |
+|------------|------------------------------|------------------------------|
+| 2026-11-20 | survey, spec, plan           | awaiting approval            |
+| 2026-11-20 | machine.conf                 | written                      |
+| 2026-11-20 | open questions answered      | Rev 4, shell mouse, DIPs off |
+| 2026-11-20 | base port (3a)               | elab, check, synthesis pass  |
+| 2026-11-23 | hardware test (3b)           | runs, sound, mouse; sprite   |
+|            |                              | artifacts                    |
+| 2026-11-23 | gated clocks, sw11 flip (3b) | bitstream, timing met        |
+| 2026-11-23 | sprites still glitch (3b)    | hardware (user)              |
+| 2026-11-23 | derived clock phase (3c)     | pass (user), after btnC      |

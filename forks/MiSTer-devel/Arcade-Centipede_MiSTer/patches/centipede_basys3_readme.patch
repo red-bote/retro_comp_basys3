@@ -1,0 +1,121 @@
+# Creates basys3/README.md: the Basys 3 version of Centipede (hardware, build, sets,
+# IO, clock, core changes, board side, third-party additions, license).
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..4d079da
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,113 @@
++# Centipede - Digilent Basys 3
++
++Centipede (1980 Atari), FPGA core by Brad Parker (lisper), MiSTer port by Alan
++Steremberg, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Centipede_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB mouse on the Basys 3 USB-HID host port (the trackball). No keyboard.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the set (table below). The files are found by CRC-32, so the MAME
++  names and the MRA names both work.
++
++```
++make roms        # read ~/roms/centiped.zip, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/centipede_basys3_centiped.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `SET` selects the revision. One bitstream holds one revision, named after the set.
++
++  | SET                  | Game              | Romset                         |
++  |----------------------|-------------------|--------------------------------|
++  | `centiped` (default) | Centipede (Rev 4) | `centiped.zip`                 |
++  | `centiped3`          | Centipede (Rev 3) | `centiped.zip` or `centiped3.zip` (Rev 3 dump) |
++
++  The ROMs are taken from the set's MRA in `releases/`.
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Mouse           | trackball (move)                                    |
++| Mouse left      | fire                                                |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset (the mouse is set up again)                   |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
++| sw11 down / up  | screen flipped (default) / not flipped              |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls. The picture is sideways (vertical game, not
++rotated). The mouse may be plugged in after the bitstream is loaded.
++
++DIP switches: fixed at the MRA defaults (English, 3 lives, bonus 12,000, 1 coin 1
++credit, untimed), not on the switches.
++
++## Clock
++
++One MMCM: 12 MHz, the MiSTer clock of the core, and 24 MHz for the scan doubler. The
++core, made from the schematics, divides the 12 MHz clock in logic (6 MHz pixel clock,
++horizontal and vertical counter bits, the CPU clock phi0). These clocks are kept and
++declared as generated clocks in the XDC, so their paths are timed.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1 on the
++  Basys 3, default 0 on MiSTer (`centipede.v`).
++- Vivado synthesis reads the Verilog files as Verilog 2001, where Quartus is lenient:
++  two `always` blocks with declarations named (`centipede.v`, `trackball.v`), the
++  `trackball.v` inputs declared `wire` and its `default_nettype none` reset at the
++  end of the file.
++- Clocks made in logic (`centipede.v`): the horizontal counter bits used as clocks
++  (6 MHz ... 256H) come from a copy of the counter on the falling 12 MHz edge, so the
++  logic on them sees the values the 12 MHz logic has just written, as the core
++  expects (without it, sprites showed artifacts). Two clocks gated from the 12 MHz
++  clock (`s_6_12`, `blank_clk`) are the 12 MHz clock with an enable: a gated clock can
++  glitch in an FPGA.
++
++`releases/Centipede (Rev 3).mra` is the Rev 3 MRA the upstream moved to its
++alternatives, restored for `SET=centiped3`.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, mouse, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/centipede_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports, here with its PS/2 mouse
++option (`PS2_MOUSE`). `centipede_basys3.vhd` holds the clocks, the core, the trackball
++(`rtl/trackball.v`) and the input mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard (unused here), key mapping,
++  scan doubler and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): Brad Parker, Alan Steremberg, Jim Gregory and others, terms as
++  stated in their headers. Other code keeps the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.
