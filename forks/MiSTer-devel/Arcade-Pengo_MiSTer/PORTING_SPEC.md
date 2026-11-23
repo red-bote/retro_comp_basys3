@@ -97,3 +97,4 @@ Assumptions (user to confirm, section 5):
 | 2026-11-19 | survey, plan (sections 2-3)  | assumptions A-F open         |
 | 2026-11-19 | base port (3a)               | elab, check, build by user   |
 | 2026-11-20 | build, hardware test (user)  | pass, WNS 24.930, WHS 0.076  |
+| 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
