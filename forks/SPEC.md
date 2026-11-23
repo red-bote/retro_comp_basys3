@@ -220,6 +220,13 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
 - `tools/dev/timing_paths.tcl` (2026-11-17, Druaga): setup and hold paths between two
   clocks of a routed checkpoint, one per endpoint, e.g. to find paths launched and
   captured at the same edge.
+- `tools/dev/file_types.tcl` (2026-11-20, Moon Patrol): the Vivado file type of
+  source files in a scratch project, optionally set to VHDL 2008, the project kept to
+  read its `.xpr` entries. Shown: `.VHD` (upper case) is VHDL, VHDL 2008 is
+  `<FileInfo SFType="VHDL2008">`. `xpr_elab.py` takes extensions in any case since.
+  Option `-define` (2026-11-21, Time Pilot): Verilog defines of `sources_1`
+  (`verilog_define`), recorded as `<Define Name=".." Val=".."/>` in the fileset
+  `<Config>`. `xpr_elab.py` passes them to `xvlog` (`-d`).
 - `tools/dev/synth.tcl`: synthesis only (`synth_1`) of a project copy in `/tmp`, for
   build-time comparisons of variants (e.g. a parameter changed in the copy). Run copies
   one after another so they do not compete for CPU. Options (2026-11-16, Zaxxon

@@ -19,9 +19,14 @@ ppr = os.path.dirname(os.path.abspath(xpr))
 name = os.path.splitext(os.path.basename(xpr))[0]
 psrc = os.path.join(ppr, name + ".srcs")
 files = []
+# Verilog defines of the project (<Define Name= Val=/>, verilog_define), for xvlog.
+defines = []
+for n, v in re.findall(r'<Define Name="([^"]+)" Val="([^"]*)"/>', open(xpr).read()):
+    defines += ["-d", n + "=" + v]
 for p in re.findall(r'<File Path="([^"]+)"', open(xpr).read()):
     p = p.replace("$PPRDIR", ppr).replace("$PSRCDIR", psrc)
-    if p.endswith((".vhd", ".v", ".sv")) and not os.path.basename(p).endswith("_tb.vhd"):
+    # Extensions in any case (Vivado reads Graphics.VHD as VHDL).
+    if p.lower().endswith((".vhd", ".v", ".sv")) and not p.lower().endswith("_tb.vhd"):
         files.append(os.path.normpath(p))
 os.makedirs(work, exist_ok=True)
 work_abs = os.path.abspath(work)
@@ -29,8 +34,8 @@ os.chdir(work)
 missing = [f for f in files if not os.path.exists(f)]
 for f in missing:
     print("missing:", f)
-ver = [f for f in files if f.endswith((".v", ".sv")) and f not in missing]
-vhd = [f for f in files if f.endswith(".vhd") and f not in missing]
+ver = [f for f in files if f.lower().endswith((".v", ".sv")) and f not in missing]
+vhd = [f for f in files if f.lower().endswith(".vhd") and f not in missing]
 # Synthesis skips "pragma translate_off" ... "translate_on" regions (e.g. the T48 test
 # bench hooks, whose package some projects do not ship), xvhdl does not: compile a copy
 # of such files with those lines blanked (line numbers kept).
@@ -73,7 +78,8 @@ for g in sys.argv[5:]:
         sys.exit("VHDL entity %s not found for generic %s" % (top, gname))
 status = 1 if missing else 0
 if ver:
-    r = subprocess.run([V + "xvlog", "--relax", "-sv"] + ver, capture_output=True, text=True)
+    r = subprocess.run([V + "xvlog", "--relax", "-sv"] + defines + ver, capture_output=True,
+                       text=True)
     errs = [l for l in r.stdout.splitlines() if l.startswith("ERROR")]
     for e in errs:
         print(e)
