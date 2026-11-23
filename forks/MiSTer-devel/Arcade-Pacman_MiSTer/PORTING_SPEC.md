@@ -193,3 +193,4 @@ First port of the high score saving (user, 2026-11-20). Changes:
 | 2026-11-19 | shared third-party (step 4)  | check passed, no HDL change  |
 | 2026-11-20 | high scores (3d)             | elab, check passed           |
 | 2026-11-20 | high scores build, hardware  | pass (user)                  |
+| 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
