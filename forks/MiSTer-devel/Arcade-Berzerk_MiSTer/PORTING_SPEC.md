@@ -97,3 +97,4 @@ Assumptions (user to confirm):
 | 2026-11-20 | survey, plan, base port (3a) | elab, check, build by user   |
 | 2026-11-20 | build, hardware test (user)  | pass, WNS 37.654, WHS 0.072  |
 | 2026-11-20 | utilization                  | 9.5 block RAM tiles          |
+| 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
