@@ -55,6 +55,43 @@ DB9 pin 9 (pot A) ──[1 kΩ]──┬── Pmod pin 8 (FPGA)
 
 - XDC: pot lines without pull-up, LVCMOS33, bidirectional.
 
+### 3a. Adapter wiring
+
+Pmod plug (2 x 6, right angle) to a DB9 male connector (as on the 2600, the paddle
+cable ends in a DB9 female). Parts: two 1 kΩ resistors, two 10 nF capacitors (C0G or
+film, stable over temperature), RC pairs next to the Pmod pins.
+
+```
+ Pmod                                                  DB9 male
+ pin 1  (right) ------------------------------------- pin 4  fire, paddle A
+ pin 2  (left)  ------------------------------------- pin 3  fire, paddle B
+ pin 8  (pot A) ---+---[1 kΩ]------------------------ pin 9  pot, paddle A
+                   |
+                [10 nF]
+                   |
+                  GND
+ pin 9  (pot B) ---+---[1 kΩ]------------------------ pin 5  pot, paddle B
+                   |
+                [10 nF]
+                   |
+                  GND
+ pin 6, 12 (3.3 V) ---------------------------------- pin 7  paddle supply
+ pin 5, 11 (GND) ------------------------------------ pin 8  GND
+ pins 3, 4, 7, 10 unused                              pins 1, 2, 6 unused
+```
+
+| Pmod pin | JXADC (MiSTer-devel) | JA (other ports) | Use    | XDC                 |
+|----------|----------------------|------------------|--------|---------------------|
+| 1        | J3                   | J1               | fire A | pull-up             |
+| 2        | L3                   | L2               | fire B | pull-up             |
+| 8        | M3                   | K2               | pot A  | no pull-up, inout   |
+| 9        | M1                   | H2               | pot B  | no pull-up, inout   |
+
+- Fire buttons short their line to GND, the FPGA pull-ups hold it high otherwise.
+- 3.3 V instead of the 2600's 5 V on pin 7: the reader measures the charge time only.
+- The joystick adapter uses Pmod pins 1 to 4 and 7. A paddle port reads only this
+  adapter (section 1).
+
 ## 4. Reader module (`paddle_rc`)
 
 Two channels, one clock (the port's system clock), generic clock frequency.
