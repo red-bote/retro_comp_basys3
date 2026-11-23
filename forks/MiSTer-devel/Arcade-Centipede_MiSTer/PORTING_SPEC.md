@@ -242,3 +242,6 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 | 2026-11-23 | gated clocks, sw11 flip (3b) | bitstream, timing met        |
 | 2026-11-23 | sprites still glitch (3b)    | hardware (user)              |
 | 2026-11-23 | derived clock phase (3c)     | pass (user), after btnC      |
+| 2026-11-23 | merge to master, `make port` | elab, check passed; build,   |
+|            | on a fresh clone, Rev 4 zip  | hardware pass (user). WNS    |
+|            |                              | 25.427, WHS 0.075            |
