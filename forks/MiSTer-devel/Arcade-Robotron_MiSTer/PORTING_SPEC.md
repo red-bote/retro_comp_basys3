@@ -134,3 +134,4 @@ about 35 to 39 of 50. Joust build: 36 tiles. Critical warning Opt 31-430 on
 | 2026-11-20 | build (user)                 | Synth 8-1873 in mc6809is.v   |
 | 2026-11-20 | mc6809is.v as SystemVerilog  | check, build by user         |
 | 2026-11-20 | build joust, stargate (user) | pass, WNS 27.904, WHS 0.049  |
+| 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
