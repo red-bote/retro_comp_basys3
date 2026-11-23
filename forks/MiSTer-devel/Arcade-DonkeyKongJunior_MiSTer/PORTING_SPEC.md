@@ -308,6 +308,44 @@ its core patches applied in name order to the MiSTer files, `patch -l`):
 - `basys3/README.md`: section "Board side".
 - Checks: `make elab`, `make check` passed. Build and hardware test by the user.
 
+## 3l. High scores in the flash (2026-11-20, `docs/hiscore-flash.md`): reverted
+
+Reverted (user, 2026-11-20), not committed. After a longer run of the build: saving
+not consistent, stray characters on screen, occasional reset. Fork files, patches and
+`machine.conf` restored to the shell commit (fork `0c6f8cd`). The attempt is kept
+untracked in `~/tmp/dkjr_hiscore_attempt/` (fork files, metadata patches).
+
+Cause not found. Candidates, to separate before a new attempt:
+
+- Logic-made clocks unconstrained (3i): 918 `no_clock` endpoints in the build
+  (WNS 15.8 ns, WHS 0.063 ns on the constrained paths). The added logic changes the
+  placement of these unchecked paths. Test: a long run of the build without high
+  scores (e.g. `dkongjr_basys3_dkongjrj.bit`, 2026-11-18).
+- CPU pause every 20 s (`WAIT_N`), on MiSTer only when the OSD opens. Test: a build
+  with the check timer off.
+
+Attempt (as Donkey Kong):
+
+- Wrapper: `hiscore.v` (rtl, MiSTer parameters of the DK Jr top: 16-bit address, 4
+  config address bits, 2 length bits) and `hiscore_flash` (new source, `NEW_SRCS`,
+  same file as Pac-Man and Donkey Kong). Core `pause` and `hs_*` connected
+  (`hs_access` = read or write), core reset held during the start-up read. QSPI
+  ports, shell `LED_EXT`: led15 flash write, led14 restored. Slot 2 (0x3E4000).
+- `make_dkongjr_roms.py`: MRA index 3 config bytes, `nvram` size and a game ID
+  (CRC-32 of the MRA setname) into `dkongjr_roms_pkg`.
+
+  | Sets               | Config | Save |
+  |--------------------|--------|------|
+  | dkongjr, dkongjrj  | 88     | 168  |
+
+  Both sets have a config: no `gen_no_hs` path (the generator stops on a set
+  without one).
+- XDC: QSPI pins enabled. Makefile: `erase-hiscores` (slot 2 only).
+- README: high scores section, LEDs, `erase-hiscores`.
+- Checks: `make roms` (both sets: config 88 bytes, save 168 bytes), `make elab`,
+  `make check` passed. Hardware: first test pass, then the faults above on a longer
+  run (user, 2026-11-20).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -329,3 +367,6 @@ its core patches applied in name order to the MiSTer files, `patch -l`):
 | 2026-11-19 | shared shell (3k)            | elab, check, build by user   |
 | 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
 | 2026-11-19 | shared third-party (step 4)  | check passed, no HDL change  |
+| 2026-11-20 | high scores (3l)             | elab, check passed           |
+| 2026-11-20 | high scores build, hardware  | pass, then faults (user)     |
+| 2026-11-20 | high scores reverted (3l)    | fork at 0c6f8cd, check       |

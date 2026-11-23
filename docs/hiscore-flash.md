@@ -168,4 +168,10 @@ Three power-ups share the flash model:
 - Donkey Kong: done, `forks/MiSTer-devel/Arcade-DonkeyKong_MiSTer/PORTING_SPEC.md`
   section 3b. Build and hardware test open (user). Two copies of
   `hiscore_flash.vhd` now (Pac-Man, Donkey Kong), to be one in `forks/shell/`.
+- DK Jr: reverted (user, 2026-11-20). After a longer run: saving not consistent,
+  stray characters, occasional reset. Cause open (unconstrained logic-made clocks or
+  the CPU pause every 20 s),
+  `forks/MiSTer-devel/Arcade-DonkeyKongJunior_MiSTer/PORTING_SPEC.md` section 3l.
+  The same risk applies to Donkey Kong (logic-made clocks, check every 20 s): its
+  hardware test should include a long run.
 - `hiscore_flash` in `forks/shell/`: with the shell owner.
