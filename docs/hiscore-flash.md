@@ -1,9 +1,11 @@
 # High score saving in the configuration flash (spec)
 
-Status: Pac-Man works on hardware (user, 2026-11-20). Donkey Kong integrated, elab
-and check passed, build and hardware test by the user. Next: further ports, then
-`hiscore_flash` to `forks/shell/`. Pac-Man first, 20 s timer, slot table confirmed
-(user, 2026-11-20).
+Status: on hold (user, 2026-11-23). Pac-Man works on hardware (user, 2026-11-20).
+Donkey Kong: save not reliable on hardware, sometimes saved, sometimes not (user,
+2026-11-23). Pac-Man and Donkey Kong code kept as committed (user, 2026-11-23).
+DK Jr: reverted (section 5). No further ports, no move
+of `hiscore_flash` to `forks/shell/` while on hold. Pac-Man first, 20 s timer, slot
+table confirmed (user, 2026-11-20).
 
 ## 1. Scope
 

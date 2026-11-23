@@ -238,6 +238,9 @@ Second port of the high score saving (user, 2026-11-20), as Pac-Man:
   menu). Elab passed with dkong and dkong3b.
 - XDC: QSPI pins enabled. Makefile: `erase-hiscores` (slot 1 only).
 - README: high scores section, LEDs, `erase-hiscores`.
+- Hardware (user, 2026-11-23): save not reliable, sometimes saved, sometimes not.
+  High score work on hold (user). Code kept as committed (fork `2d60c1c`, user,
+  2026-11-23).
 
 ## 4. Status
 
@@ -254,3 +257,4 @@ Second port of the high score saving (user, 2026-11-20), as Pac-Man:
 | 2026-11-19 | builds, hardware (4 sets)    | pass (user), timing met      |
 | 2026-11-20 | high scores (3b)             | elab, check passed           |
 | 2026-11-20 | sampled walk drops steps     | no change, sw10 up (user)    |
+| 2026-11-23 | high scores, hardware        | not reliable, on hold (user) |
