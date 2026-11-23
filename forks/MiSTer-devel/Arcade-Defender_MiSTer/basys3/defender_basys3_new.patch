@@ -1,12 +1,14 @@
 --- /dev/null
 +++ b/basys3/defender_basys3.srcs/sources_1/new/defender_basys3.vhd
-@@ -0,0 +1,279 @@
+@@ -0,0 +1,315 @@
 +---------------------------------------------------------------------------------
-+-- Basys 3 top level for Defender
++-- Basys 3 top level for Defender, Colony 7 and Mayday (one game per build, make roms
++-- SET=defender, colony7, mayday)
 +-- Core: defender by Dar (https://github.com/MiSTer-devel/Arcade-Defender_MiSTer)
 +---------------------------------------------------------------------------------
 +--
 +-- 11/16/2026: initial Basys 3 release by Red~Bote
++-- 11/20/2026: Colony 7 and Mayday
 +--
 +---------------------------------------------------------------------------------
 +-- License:
@@ -25,12 +27,24 @@
 +--    (retro_comp_basys3/docs/cx78-two-button.md).
 +--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
 +--  Controls       keyboard       gamepad              button
++--   Defender:
 +--   thrust        Right/Left     toward ship facing
 +--   reverse       Right/Left     away from facing
 +--   up, down      Up, Down       up, down (B released)
 +--   hyperspace    Up + X         up + B
 +--   smart bomb    Down + X       down + B
 +--   fire          Left Ctrl      A
++--   Colony 7:
++--   move          arrows         8 directions
++--   fire          Left Ctrl      A
++--   bomb          X              B
++--   Mayday:
++--   move          Right, Up,     right, up, down
++--                 Down           (B released)
++--   fire          Left Ctrl      A
++--   back fire     X              B
++--   Mayday        Up/Down + X    up/down + B
++--   All:
 +--   coin          5                                   btnU, btnD
 +--   start1/2      1, 2                                btnL, btnR
 +--   reset                                             btnC
@@ -39,6 +53,7 @@
 +--   sw14      scanlines
 +--   sw13      15 kHz RGB
 +--   sw12      joystick mode, down = CX40, up = CX78+ two buttons
++--   sw1-0     Colony 7: bonus, lives (DIP switches)
 +--  Clock: 1 MMCM, 6 MHz (core, both edges) and 24 MHz (scandoubler), exact 1:4
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -48,6 +63,7 @@
 +use ieee.std_logic_1164.all;
 +use ieee.numeric_std.all;
 +use work.basys3_shell_pkg.all;
++use work.defender_roms_pkg.all;
 +---------------------------------------------------------------------------------
 +entity defender_basys3 is
 +port(
@@ -98,6 +114,7 @@
 +    signal m_move_down     : std_logic;
 +    signal m_hyperspace    : std_logic;
 +    signal m_smart_bomb    : std_logic;
++    signal mayday          : std_logic;
 +    --
 +    signal video_r         : std_logic_vector(2 downto 0);
 +    signal video_g         : std_logic_vector(2 downto 0);
@@ -150,14 +167,33 @@
 +    m_hyperspace <= m_up and m_fire_b;
 +    m_smart_bomb <= m_down and m_fire_b;
 +
-+    -- Registered in the core clock domain, as the MiSTer top (in0 to in2).
++    -- Registered in the core clock domain, as the MiSTer top (in0 to in2), per game
++    -- (DEFENDER_GAME, the MRA mod byte). Colony 7: DIP switches sw1-0 in input0.
++    -- Mayday: the hyperspace and smart bomb combinations are the Mayday button, B
++    -- alone is back fire. Left not used, as the MiSTer top.
 +    process(clock_6)
 +    begin
 +        if rising_edge(clock_6) then
 +            input0 <= "000" & m_coin & "0000";
-+            input1 <= m_move_down & m_reverse & m_start1 & m_start2 & m_hyperspace &
-+                      m_smart_bomb & m_thrust & m_fire_a;
-+            input2 <= "0000000" & m_move_up;
++            input1 <= (others => '0');
++            input2 <= (others => '0');
++            mayday <= '0';
++            case DEFENDER_GAME is
++                when x"01" =>
++                    input0 <= "000" & m_coin & "00" & sw(1 downto 0);
++                    input1 <= m_fire_b & m_fire_a & m_start1 & m_start2 & m_up & m_left &
++                              m_right & m_down;
++                when x"02" =>
++                    mayday <= '1';
++                    input1 <= m_move_down & '0' & m_start1 & m_start2 &
++                              (m_fire_b and not (m_up or m_down)) &
++                              (m_hyperspace or m_smart_bomb) & m_right & m_fire_a;
++                    input2 <= "0000000" & m_move_up;
++                when others =>
++                    input1 <= m_move_down & m_reverse & m_start1 & m_start2 &
++                              m_hyperspace & m_smart_bomb & m_thrust & m_fire_a;
++                    input2 <= "0000000" & m_move_up;
++            end case;
 +        end if;
 +    end process;
 +
@@ -187,7 +223,7 @@
 +        video_hs       => video_hs,
 +        video_vs       => video_vs,
 +        audio_out      => audio,
-+        mayday         => '0',
++        mayday         => mayday,
 +        input0         => input0,
 +        input1         => input1,
 +        input2         => input2,

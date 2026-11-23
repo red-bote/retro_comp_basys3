@@ -6,7 +6,7 @@
 # - clean: roms, ROM files, Vivado outputs, bitstreams
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..89b4cb6
+index 0000000..7e1823e
 --- /dev/null
 +++ b/Makefile
 @@ -0,0 +1,73 @@
@@ -51,7 +51,7 @@ index 0000000..89b4cb6
 +	@echo "  clean          Remove the ROM files, bitstreams and Vivado outputs."
 +	@echo
 +	@echo "Variables:"
-+	@echo "  SET=<game>     defender (default, the only set so far)."
++	@echo "  SET=<game>     defender (default), colony7 or mayday."
 +	@echo "  ROMDIR=<dir>   Directory with the romsets (default ~/roms)."
 +	@echo "  ROMZIP=<zips>  Romset files, comma-separated, in place of ROMDIR."
 +	@echo "  VIVADO=<path>  Vivado binary (default $(VIVADO))."

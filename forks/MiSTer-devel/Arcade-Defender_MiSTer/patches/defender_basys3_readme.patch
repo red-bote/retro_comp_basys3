@@ -2,13 +2,14 @@
 # third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..4537e6c
+index 0000000..6e49775
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,138 @@
 +# Defender - Digilent Basys 3
 +
-+Defender (1980 Williams), FPGA core by Dar, based on the MiSTer core
++Defender (1980 Williams), Colony 7 (1981 Taito) and Mayday (1980 Hoei), one game per
++build, FPGA core by Dar, based on the MiSTer core
 +(<https://github.com/MiSTer-devel/Arcade-Defender_MiSTer>).
 +
 +## Hardware
@@ -23,29 +24,37 @@ index 0000000..4537e6c
 +
 +Requirements:
 +
-+- Vivado 2020.2, make, unzip, xxd, openFPGALoader.
-+- Romset `defender.zip`.
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the game, as named in its MRA in `releases/`. The files are found by
++  CRC-32, so the MAME names and the MRA names both work.
 +
 +```
-+make roms           # unzip ~/roms/defender.zip, write ROM files
-+make bitstream      # Vivado batch build, basys3/defender_basys3_defender.bit
++make roms           # read the romset of SET, write the ROM files to basys3/roms/
++make bitstream      # Vivado batch build, basys3/defender_basys3_<SET>.bit
 +make load           # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
 +make clean          # remove roms, ROM files, bitstreams and Vivado outputs
 +```
 +
-+- `SET=defender` (default) selects the game, the only set so far.
-+- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
++| SET                | MRA in `releases/`         | Romset   |
++|--------------------|----------------------------|----------|
++| defender (default) | `Defender (Red Label).mra` | defender |
++| colony7            | `Colony 7 (Set 1).mra`     | colony7  |
++| mayday             | `Mayday (Set 1).mra`       | mayday   |
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
 +- `VIVADO=<path>` selects the Vivado binary.
++
++Not supported: Jin, and the romset variants without an MRA (colony7a, maydaya,
++maydayb).
 +
 +## IO
 +
 +| Input           | Function                                                  |
 +|-----------------|-----------------------------------------------------------|
-+| Right / Left    | toward the ship facing: thrust, away from it: reverse     |
-+| Up / Down       | move up / down                                            |
-+| X + Up          | hyperspace                                                |
-+| X + Down        | smart bomb                                                |
-+| Left Ctrl       | fire                                                      |
++| Arrow keys      | joystick                                                  |
++| Left Ctrl       | button A                                                  |
++| X               | button B                                                  |
 +| 1 / 2           | start 1 player / 2 players                                |
 +| 5               | coin                                                      |
 +| btnU, btnD      | coin                                                      |
@@ -53,8 +62,11 @@ index 0000000..4537e6c
 +| btnC            | reset                                                     |
 +| JXADC 1/2/3/4   | gamepad right/left/down/up (active low), as the arrows    |
 +| JXADC 7         | sw12 down: CX40 fire, button A                            |
-+| JXADC 9         | sw12 up: CX78+ left button, button A: fire                |
-+| JXADC 8         | sw12 up: CX78+ right button, button B: as X               |
++| JXADC 9         | sw12 up: CX78+ left button, button A                      |
++| JXADC 8         | sw12 up: CX78+ right button, button B                     |
++| sw0             | Colony 7: lives, down 2, up 3                             |
++| sw1             | Colony 7: bonus, down 20k/40k (30k/50k), up 30k/50k       |
++|                 | (40k/70k), as the MRA                                     |
 +| sw12 down       | CX40 joystick                                             |
 +| sw12 up         | CX78+ gamepad, two buttons                                |
 +| sw13 down       | 31 kHz VGA                                                |
@@ -62,10 +74,21 @@ index 0000000..4537e6c
 +| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz                |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                             |
 +
-+Thrust and reverse follow the ship: the core reports the ship facing, as the MiSTer
-+control Mode 2. Pushing the opposite way reverses the ship, then thrusts. While
-+button B (or X) is held, up and down give hyperspace and smart bomb, the ship does not
-+move vertically.
++Game controls:
++
++| Game     | Joystick                     | Button A | Button B                       |
++|----------|------------------------------|----------|--------------------------------|
++| Defender | see below                    | fire     | with up: hyperspace, with      |
++|          |                              |          | down: smart bomb               |
++| Colony 7 | 8 directions                 | fire     | bomb                           |
++| Mayday   | right, up, down              | fire     | alone: back fire, with up or   |
++|          |                              |          | down: Mayday                   |
++
++- Defender: thrust and reverse follow the ship. The core reports the ship facing, as
++  the MiSTer control Mode 2. Pushing the opposite way reverses the ship, then thrusts.
++- Defender and Mayday: the ship does not move vertically while button B (or X) is
++  held.
++- Colony 7 is a vertical game: the picture is not rotated (monitor on its side).
 +
 +Joystick mode (sw12):
 +
@@ -79,7 +102,8 @@ index 0000000..4537e6c
 +`retro_comp_basys3/docs/cx78-two-button.md`.
 +
 +Game settings, bookkeeping and high scores are in the CMOS RAM. It starts with the
-+defaults of the MiSTer MRA at each power-up, changes are not saved.
++defaults of the MiSTer MRA at each power-up (Colony 7, Mayday: zero), changes are not
++saved.
 +
 +## Clock
 +
