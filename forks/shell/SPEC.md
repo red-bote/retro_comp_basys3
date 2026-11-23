@@ -221,3 +221,71 @@ Per port: spec section in its `PORTING_SPEC.md`, patches regenerated, `make chec
 | 2026-11-19 | step 4: Zaxxon, Scramble,    | setup and hold met, pass     |
 |            | Defender, Naughty Boy,       | (user), scanlines sw14,      |
 |            | Kangaroo rebuilt, hardware   | migration complete           |
+
+## 11. PS/2 mouse option (proposal, 2026-11-20)
+
+Status: approved (user, 2026-11-20), implemented. First user: Centipede
+(`MiSTer-devel/Arcade-Centipede_MiSTer/PORTING_SPEC.md` section 3). Candidate second
+user: Missile Command (own `ps2_mouse` in the other session, not in this checkout).
+
+- Need: a USB mouse on the USB-HID host connector, in place of the keyboard. The
+  PIC24 presents it as a PS/2 mouse, which streams packets only after the host sends
+  the enable command `F4`. The shell PS/2 path is receive only (`ps2_clk`, `ps2_dat`
+  inputs, `io_ps2_keyboard`).
+- Generics `PS2_MOUSE : boolean := false` and `SYS_MHZ : natural := 24` (the
+  `clk_sys` rate, for the mouse host timing). False: shell unchanged (keyboard).
+  True: keyboard decoder replaced by a PS/2 mouse host; `kbd_joy`, `fn_pulse`,
+  `fn_toggle` zero (buttons and JXADC stick unchanged).
+- New ports, outputs only, so existing tops stay unchanged (outputs left
+  unassociated):
+
+| Port         | Dir | Meaning                                                    |
+|--------------|-----|------------------------------------------------------------|
+| `ps2_clk_oe` | out | '1': pull PS2Clk low (open drain), '0' when `PS2_MOUSE` false |
+| `ps2_dat_oe` | out | '1': pull PS2Data low                                      |
+| `mouse`      | out | 25 bits, MiSTer `ps2_mouse` format: bit 24 toggles per     |
+|              |     | packet, 23-16 Y delta, 15-8 X delta, 7-0 status byte       |
+
+- Port top with a mouse: board ports `PS2Clk`, `PS2Data` as `inout`,
+  `PS2Clk <= '0' when ps2_clk_oe = '1' else 'Z'` (same for data); the shell keeps
+  reading the pins through its synchronizers. XDC: pull-ups as now.
+- Mouse host (new shell-owned VHDL, MIT): after reset and a power-up delay, send `FF`
+  (reset), wait for `FA`, `AA`, `00`; send `F4`, wait for `FA`; then receive 3-byte
+  packets (11-bit frames, parity checked), packet alignment from bit 3 of the first
+  byte. Timeout restarts the sequence (mouse plugged in later). Host-to-device frame:
+  clock low at least 100 us, data low (start), release clock, shift 8 data bits,
+  parity, stop on the device clock, read the acknowledge bit.
+- Files: entity `basys3_ps2_mouse` in `basys3_shell.vhd`, before `basys3_shell`
+  (implementation, 2026-11-20). A separate file was the proposal; VHDL analysis needs
+  the entity also in the unelaborated `generate` branch, so a separate file would have
+  to be added to the `.xpr` of every shell port. One file: no `.xpr` change, no
+  `paths.sh` change. Clock line filtered (8 samples), frames checked (start, odd
+  parity, stop), 2 ms gap ends a partial frame. Shell `reset` (btnC, MMCM lock)
+  restarts the sequence.
+- Checks (2026-11-20): new shell copied into the 14 other shell forks; `make elab`
+  passed in all, `make check` passed in 12. DK and Pac-Man fail `check` on their
+  wrapper and XDC only: their metadata gained the QSPI high-score changes (commits
+  `26e378a`, `f712f07`) after those trees were ported, so the trees predate the
+  patches (not the shell). Re-port pending. Centipede (mouse): `make elab`, `make check`
+  passed. Rebuild of every shell port pending (section 8).
+- Effect on the other ports: shell file changes, generic default false, behaviour
+  unchanged; `make check` and a rebuild per port (section 8).
+- Tests: Centipede with a USB mouse (movement both axes, button 1, plug in after
+  configuration); one keyboard port unchanged (Pac-Man).
+
+## 12. Backlog: btnC needed after JTAG load (user, 2026-11-23, parked)
+
+- Observation (user): on a second work environment (macOS host, Xubuntu guest in
+  VirtualBox) every bitstream needs btnC after `make load` / openFPGALoader. Without
+  it the state varies between machines and between loads of the same bitstream: white
+  screen, or frozen picture. Not seen in the first environment.
+- Not caused by the 2026-11-20 HDL changes: Naughty Boy built on 2026-11-20 11:45
+  (shell before section 11) shows it too (A/B load, user). Not caused by
+  `usbcore.autosuspend=-1` in the guest (USB power management of the host side only).
+  openFPGALoader reports `done 1` on these loads.
+- Candidate fix, not applied: reset held for 2^20 `clk_sys` cycles after `locked`
+  rises (about 87 ms at 12 MHz), counter restarted when `locked` falls, in the shell
+  (all ports). Today `rst <= btnC or not locked` releases a few microseconds after the
+  MMCM locks.
+- Parked (user) until the difference between the two environments is understood
+  (host, VirtualBox USB controller OHCI vs xHCI, cable, board, JP1 position).

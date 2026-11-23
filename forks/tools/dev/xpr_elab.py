@@ -78,8 +78,18 @@ for g in sys.argv[5:]:
         sys.exit("VHDL entity %s not found for generic %s" % (top, gname))
 status = 1 if missing else 0
 if ver:
-    r = subprocess.run([V + "xvlog", "--relax", "-sv"] + defines + ver, capture_output=True,
-                       text=True)
+    # One compilation unit in .xpr order, SystemVerilog (Vivado synthesis accepts SV
+    # constructs in .v files). Environment ELAB_VERILOG (machine.conf, paths relative
+    # to the fork root): files compiled as Verilog instead, for a .v that uses an SV
+    # keyword as a name (e.g. the T65 port "do" in the Centipede core).
+    plain = os.environ.get("ELAB_VERILOG", "").split()
+    prj = os.path.join(work_abs, "verilog.prj")
+    with open(prj, "w") as fh:
+        for f in ver:
+            mode = "verilog" if any(f.endswith("/" + p) for p in plain) else "sv"
+            fh.write('%s work "%s"\n' % (mode, f))
+    r = subprocess.run([V + "xvlog", "--relax"] + defines + ["-prj", prj],
+                       capture_output=True, text=True)
     errs = [l for l in r.stdout.splitlines() if l.startswith("ERROR")]
     for e in errs:
         print(e)
