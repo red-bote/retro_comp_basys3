@@ -1,7 +1,6 @@
 # Vivado synthesis reads .v files as Verilog 2001, where Quartus is lenient. Declarations
-# in an unnamed always block: blocks named (centipede.v tb_sample, trackball.v movement).
-# trackball.v: input ports declared wire (default_nettype none), default_nettype
-# restored to wire at the end so later files keep implicit nets.
+# in an unnamed always block: block named (centipede.v tb_sample). trackball.v:
+# rewritten by trackball_distance (Verilog 2001 there).
 --- a/rtl/centipede.v
 +++ b/rtl/centipede.v
 @@ -1025,7 +1025,7 @@
@@ -13,37 +12,3 @@
  		reg tb_clk_v_last;
  		reg tb_clk_h_last;
  		tb_clk_v_last <= tb_v_ck;
---- a/rtl/trackball.v
-+++ b/rtl/trackball.v
-@@ -21,10 +21,10 @@
- `default_nettype none
- 
- module trackball(
--	input			clk,
--	input			flip,
--	input  [2:0]	mouse_speed,
--	input [24:0]	ps2_mouse,
-+	input wire		clk,
-+	input wire		flip,
-+	input wire [2:0]	mouse_speed,
-+	input wire [24:0]	ps2_mouse,
- 	output reg		v_dir,
- 	output reg		v_clk,
- 	output reg		h_dir,
-@@ -51,7 +51,7 @@
- 
- // Trackball movement
- always @(posedge clk)
--begin
-+begin : movement
- 	reg	old_mstate;
- 
- 	old_mstate <= mouse_clock;
-@@ -127,4 +127,5 @@
- 
- end
- 
--endmodule
-\ No newline at end of file
-+endmodule
-+`default_nettype wire

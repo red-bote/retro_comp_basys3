@@ -1,0 +1,229 @@
+# trackball.v rewritten: trackball counts from mouse distance. Before, a report set a
+# decaying pulse rate (2.2x range over all magnitudes) and the 8-bit magnitude wrapped
+# at 400 % for deltas of 64 and more: slow response. Now |delta| x speed goes to a
+# capped backlog, emitted at 1667 counts/s (12 MHz, within the 4-bit counter read
+# 4 times a frame). Verilog 2001 (wire ports, default_nettype restored).
+--- a/rtl/trackball.v
++++ b/rtl/trackball.v
+@@ -17,114 +17,133 @@
+ 	with this program. If not, see <http://www.gnu.org/licenses/>.
+ ===========================================================================*/
+ 
++// Basys 3: counts from mouse distance. Before, each mouse report set a pulse rate
++// (period 3500 to 7580 clocks, 2.2x over all magnitudes) that decayed, and the 8-bit
++// magnitude wrapped at 400 % for deltas of 64 and more: fast moves came out slow and
++// cursor travel did not follow mouse travel. Now each report adds |delta| x speed to
++// a backlog per axis, emitted as one trackball clock period per count every
++// COUNT_CYCLES clocks. A report in the other direction drops the backlog. The backlog
++// is capped (MAX_BACKLOG counts) so the cursor stops soon after the mouse.
++
+ `timescale 1 ps / 1 ps
+ `default_nettype none
+ 
+-module trackball(
+-	input			clk,
+-	input			flip,
+-	input  [2:0]	mouse_speed,
+-	input [24:0]	ps2_mouse,
++module trackball #(
++	// Clocks per trackball count. 7200 at 12 MHz: 1667 counts/s, 6.9 per Centipede
++	// trackball read (4 per frame, 4-bit counter).
++	parameter COUNT_CYCLES = 7200,
++	parameter MAX_BACKLOG = 24
++) (
++	input wire		clk,
++	input wire		flip,
++	input wire [2:0]	mouse_speed,
++	input wire [24:0]	ps2_mouse,
+ 	output reg		v_dir,
+ 	output reg		v_clk,
+ 	output reg		h_dir,
+ 	output reg		h_clk
+ );
+ 
+-// Trackball movement
+-localparam trackball_falloff_width = 11;
+-reg [trackball_falloff_width-1:0] trackball_falloff;
+-
+-reg [7:0] mouse_mag_x /* synthesis preserve noprune */;
+-reg [7:0] mouse_mag_y /* synthesis preserve noprune */;
+-
+-wire mouse_clock /* synthesis keep */ = ps2_mouse[24];
+-wire mouse_sign_x = /* synthesis preserve noprune */ ps2_mouse[4];
+-wire mouse_sign_y = /* synthesis preserve noprune */ ps2_mouse[5];
+-
+-localparam [15:0] clock_base = 16'd3500;
++wire mouse_clock = ps2_mouse[24];
++wire mouse_sign_x = ps2_mouse[4];
++wire mouse_sign_y = ps2_mouse[5];
++
++// Delta magnitudes, 9-bit two's complement deltas (sign in byte 0).
++wire [8:0] mag_x = mouse_sign_x ? 9'd0 - {1'b1, ps2_mouse[15:8]} : {1'b0, ps2_mouse[15:8]};
++wire [8:0] mag_y = mouse_sign_y ? 9'd0 - {1'b1, ps2_mouse[23:16]} : {1'b0, ps2_mouse[23:16]};
++
++// Speed in quarter counts per mouse count: 25 % 1, 50 % 2, 100 % 4, 200 % 8, 400 % 16
++// (mouse_speed 3, 4, 0, 1, 2).
++reg [4:0] quarters;
++always @(*)
++	case (mouse_speed)
++		3'd3: quarters = 5'd1;
++		3'd4: quarters = 5'd2;
++		3'd1: quarters = 5'd8;
++		3'd2: quarters = 5'd16;
++		default: quarters = 5'd4;
++	endcase
++
++localparam [15:0] MAX_Q = MAX_BACKLOG * 4;
++localparam HALF = COUNT_CYCLES / 2;
++
++reg old_mstate = 1'b0;
++// Direction of the backlog. h_dir, v_dir take it at the start of each clock period,
++// so a period under way finishes in its own direction.
++reg sign_x = 1'b0;
++reg sign_y = 1'b0;
++reg [15:0] acc_x = 0;
++reg [15:0] acc_y = 0;
++reg [15:0] div_x = 0;
++reg [15:0] div_y = 0;
++
++initial begin
++	h_dir = 1'b0;
++	v_dir = 1'b0;
++	h_clk = 1'b0;
++	v_clk = 1'b0;
++end
+ 
+-reg [15:0] h_clock_counter = 0;
+-reg [15:0] h_clock_max = 0;
+-reg [15:0] v_clock_counter = 0;
+-reg [15:0] v_clock_max = 0;
++// Backlog plus a new delta, capped.
++function [15:0] add_capped(input [15:0] acc, input [8:0] mag, input [4:0] q);
++	reg [15:0] sum;
++	begin
++		sum = acc + mag * q;
++		add_capped = (sum > MAX_Q) ? MAX_Q : sum;
++	end
++endfunction
+ 
+-// Trackball movement
+ always @(posedge clk)
+-begin
+-	reg	old_mstate;
++begin : emit
++	reg [15:0] ax, ay;
+ 
+ 	old_mstate <= mouse_clock;
+-	if(old_mstate != mouse_clock)
+-	begin
+-		h_dir <= mouse_sign_x;
+-		v_dir <= mouse_sign_y;
+-
+-		mouse_mag_x = mouse_sign_x ? -ps2_mouse[15:8] : ps2_mouse[15:8];
+-		mouse_mag_y = mouse_sign_y ? -ps2_mouse[23:16] : ps2_mouse[23:16];
++	ax = acc_x;
++	ay = acc_y;
+ 
+-		if(mouse_speed == 3'd3) // 25% speed
+-		begin
+-			mouse_mag_x = mouse_mag_x >> 2;
+-			mouse_mag_y = mouse_mag_y >> 2;
+-		end
+-		else if(mouse_speed == 3'd4) // 50% speed
+-		begin
+-			mouse_mag_x = mouse_mag_x >> 1;
+-			mouse_mag_y = mouse_mag_y >> 1;
+-		end
+-		else if(mouse_speed == 3'd1) // 200% speed
+-		begin
+-			mouse_mag_x = mouse_mag_x << 1;
+-			mouse_mag_y = mouse_mag_y << 1;
+-		end
+-		else if(mouse_speed == 3'd2) // 400% speed
+-		begin
+-			mouse_mag_x = mouse_mag_x << 2;
+-			mouse_mag_y = mouse_mag_y << 2;
+-		end
+-
+-		trackball_falloff <= {trackball_falloff_width{1'b1}};
++	// Emit: one clock period (two toggles, HALF clocks apart) per 4 quarter counts.
++	// The clock stays low when idle.
++	if (div_x != 0)
++		div_x <= div_x - 1'b1;
++	else if (h_clk) begin
++		h_clk <= 1'b0;
++		div_x <= HALF - 1;
++	end
++	else if (ax >= 4) begin
++		h_dir <= sign_x;
++		h_clk <= 1'b1;
++		ax = ax - 16'd4;
++		div_x <= HALF - 1;
+ 	end
+ 
+-	if(mouse_mag_x > 0) h_clock_max <= clock_base + ((16'd255 - {8'b0,mouse_mag_x}) << 4);
+-	else h_clock_max <= 0;
+-	if(mouse_mag_y > 0) v_clock_max <= clock_base + ((16'd255 - {8'b0,mouse_mag_y}) << 4);
+-	else v_clock_max <= 0;
+-
+-	if(trackball_falloff == 0)
+-	begin
+-		if (mouse_mag_x > 0) mouse_mag_x = mouse_mag_x - 1'b1;
+-		if (mouse_mag_y > 0) mouse_mag_y = mouse_mag_y - 1'b1;
+-		trackball_falloff <= {trackball_falloff_width{1'b1}};
+-	end
+-	else
+-		trackball_falloff <= trackball_falloff - 1'b1;
+-
+-	if(h_clock_max == 0)
+-		h_clock_counter <= 0;
+-	else
+-	begin
+-		h_clock_counter <= h_clock_counter + 1'b1;
+-		if(h_clock_counter >= h_clock_max)
+-		begin
+-			h_clock_counter <= 0;
+-			h_clk <= ~h_clk;
+-		end
++	if (div_y != 0)
++		div_y <= div_y - 1'b1;
++	else if (v_clk) begin
++		v_clk <= 1'b0;
++		div_y <= HALF - 1;
++	end
++	else if (ay >= 4) begin
++		v_dir <= sign_y;
++		v_clk <= 1'b1;
++		ay = ay - 16'd4;
++		div_y <= HALF - 1;
+ 	end
+ 
+-	if(v_clock_max == 0)
+-		v_clock_counter <= 0;
+-	else
+-	begin
+-		v_clock_counter <= v_clock_counter + 1'b1;
+-		if(v_clock_counter >= v_clock_max)
+-		begin
+-			v_clock_counter <= 0;
+-			v_clk <= ~v_clk;
++	// New report: add to the backlog, or restart it when the direction changes.
++	if (old_mstate != mouse_clock) begin
++		if (mag_x != 0) begin
++			sign_x <= mouse_sign_x;
++			ax = add_capped((mouse_sign_x != sign_x) ? 16'd0 : ax, mag_x, quarters);
++		end
++		if (mag_y != 0) begin
++			sign_y <= mouse_sign_y;
++			ay = add_capped((mouse_sign_y != sign_y) ? 16'd0 : ay, mag_y, quarters);
+ 		end
+ 	end
+ 
++	acc_x <= ax;
++	acc_y <= ay;
+ end
+ 
+-endmodule
+\ No newline at end of file
++endmodule
++`default_nettype wire

@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/centipede_basys3.srcs/sources_1/new/centipede_basys3.vhd
-@@ -0,0 +1,277 @@
+@@ -0,0 +1,294 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Centipede
 +-- Core: centipede by Brad Parker (lisper), MiSTer port by Alan Steremberg
@@ -35,6 +35,7 @@
 +--   sw14      scanlines
 +--   sw13      15 kHz RGB
 +--   sw11      down: screen flipped, up: not flipped
++--   sw10      down: mouse speed 400 %, up: 200 %
 +--  Clock: 1 MMCM, 12 MHz (core), 24 MHz (scandoubler)
 +--  Board side (video, mouse, joystick, buttons, audio): basys3_shell
 +--
@@ -105,7 +106,9 @@
 +    signal video_vs        : std_logic;
 +    signal video_hblank    : std_logic;
 +    signal video_vblank    : std_logic;
-+    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_hblank_d  : std_logic := '1';
++    signal video_vblank_d  : std_logic := '1';
++    signal video_r6       : std_logic_vector(5 downto 0);
 +    signal video_g6        : std_logic_vector(5 downto 0);
 +    signal video_b6        : std_logic_vector(5 downto 0);
 +    signal audio           : std_logic_vector(7 downto 0);
@@ -113,7 +116,7 @@
 +    signal core_led        : std_logic_vector(4 downto 1);
 +    signal clk_6mhz        : std_logic;
 +    -- Constant inputs of the Verilog modules (typed: no component declaration).
-+    constant MOUSE_SPEED   : std_logic_vector(2 downto 0) := "000"; -- 100 %
++    signal mouse_speed     : std_logic_vector(2 downto 0);
 +    constant ZERO_1        : std_logic := '0';
 +    constant ZERO_6        : std_logic_vector(5 downto 0) := (others => '0');
 +    constant ZERO_8        : std_logic_vector(7 downto 0) := (others => '0');
@@ -155,12 +158,15 @@
 +        T  => ps2_dat_t
 +    );
 +
-+    -- Mouse packets to trackball clock and direction signals, speed 100 %.
++    -- Mouse packets to trackball clock and direction signals. Speed: sw10 down 400 %
++    -- (trackball.v code 2), up 200 % (code 1).
++    mouse_speed <= "001" when sw(10) = '1' else "010";
++
 +    trackball : entity work.trackball
 +    port map (
 +        clk         => clock_12,
 +        flip        => control_flip,
-+        mouse_speed => MOUSE_SPEED,
++        mouse_speed => mouse_speed,
 +        ps2_mouse   => ps2_mouse,
 +        v_dir       => vtb_dir1,
 +        v_clk       => vtb_clk1,
@@ -232,6 +238,17 @@
 +    video_g6 <= expand6(rgb(5 downto 3));
 +    video_b6 <= expand6(rgb(8 downto 6));
 +
++    -- Blanking one 12 MHz cycle later: the core's colour register follows its blank by
++    -- half a pixel. Undelayed, the shell blanks the second half of the last pixel of
++    -- each line and the scan doubler can lose the right column.
++    process(clock_12)
++    begin
++        if rising_edge(clock_12) then
++            video_hblank_d <= video_hblank;
++            video_vblank_d <= video_vblank;
++        end if;
++    end process;
++
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 8,
@@ -265,8 +282,8 @@
 +        b => video_b6,
 +        hs => video_hs,
 +        vs => video_vs,
-+        hblank => video_hblank,
-+        vblank => video_vblank,
++        hblank => video_hblank_d,
++        vblank => video_vblank_d,
 +        audio => audio,
 +        joy => joy_BBBBFRLDU,
 +        fn_pulse => fn_pulse,

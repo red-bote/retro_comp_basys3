@@ -2,10 +2,10 @@
 # IO, clock, core changes, board side, third-party additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..4d079da
+index 0000000..70b7523
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,117 @@
 +# Centipede - Digilent Basys 3
 +
 +Centipede (1980 Atari), FPGA core by Brad Parker (lisper), MiSTer port by Alan
@@ -55,6 +55,7 @@ index 0000000..4d079da
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset (the mouse is set up again)                   |
 +| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
++| sw10 down / up  | mouse speed 400 % (default) / 200 %                 |
 +| sw11 down / up  | screen flipped (default) / not flipped              |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
@@ -83,9 +84,12 @@ index 0000000..4d079da
 +  files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1 on the
 +  Basys 3, default 0 on MiSTer (`centipede.v`).
 +- Vivado synthesis reads the Verilog files as Verilog 2001, where Quartus is lenient:
-+  two `always` blocks with declarations named (`centipede.v`, `trackball.v`), the
-+  `trackball.v` inputs declared `wire` and its `default_nettype none` reset at the
-+  end of the file.
++  an `always` block with declarations named (`centipede.v`).
++- Trackball (`trackball.v`, rewritten): each mouse report adds its distance times the
++  speed to a backlog of trackball counts, sent at up to 1667 counts/s (the most the
++  game's 4-bit counter takes between reads). Cursor travel follows mouse travel.
++  Before, a report set a decaying pulse rate, nearly the same for slow and fast moves,
++  and fast moves at 400 % wrapped to small values.
 +- Clocks made in logic (`centipede.v`): the horizontal counter bits used as clocks
 +  (6 MHz ... 256H) come from a copy of the counter on the falling 12 MHz edge, so the
 +  logic on them sees the values the 12 MHz logic has just written, as the core

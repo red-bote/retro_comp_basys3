@@ -179,8 +179,51 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 
 ## 3d. Backlog
 
-- Possibly one pixel line/column clipped on the right side (user, 2026-11-23, Dell
-  UltraSharp 1704FPV). Parked until checked on more monitors.
+- Right edge clipped by at least 1 pixel column (user, 2026-11-23 and 2026-11-24, Dell
+  UltraSharp 1704FPV).
+  - Core-only simulation (2026-11-24, `~/tmp/cent_blank`, not tracked), 12 MHz samples
+    as the shell takes them: `hblank_o` low for 512 samples (256 pixels), from
+    h_counter E10 to D10. `rgbi` (registered at the rising `s_6mhz_n` edge after
+    `blank_disp_n`) carries pixels from E12 to D11: 1 sample (half a pixel) later.
+  - The shell blanks with the undelayed `hblank`: sample D11 (second half of the last
+    pixel) is black. The scan doubler takes one sample per pixel. When that is the
+    second half, the last column is lost.
+  - Fix (user, 2026-11-24): `hblank` and `vblank` delayed by one `clk_sys` cycle in
+    the top before the shell. Shell window E11 to D11: all 256 pixels, E11 is black
+    from the core. Wrapper patch regenerated, check and elab passed. Hardware test
+    (user, 2026-11-24): clipping fixed.
+- Mouse speed (user, 2026-11-24): was fixed 100 % (`MOUSE_SPEED`). The core's
+  `trackball.v` has 25, 50, 200 and 400 % (`mouse_speed` 3, 4, 1, 2). Now sw10 down
+  400 % (default), up 200 %. README IO table, header, readme patch updated. Check and
+  elab passed. Hardware test (user, 2026-11-24): still slow with sw10 down.
+  - `trackball.v`: toggle period `3500 + 16 * (255 - mag)` cycles at 12 MHz, 3500 to
+    7580 over all magnitudes (2.2x), at most about 3400 toggles/s. The speed setting
+    has little effect.
+  - `mag` is 8 bits: at 400 % (`<< 2`) a delta of 64 wraps to 0, 65-127 come out
+    small. Fast moves are the slowest.
+  - Each report sets a speed that decays by 1 every 2048 cycles: cursor distance does
+    not follow mouse distance. Missile Command's `trackball.v` is the same design.
+  - Options: rewrite to counts from distance, tune (saturate, lower `clock_base`), or
+    saturate only. User chose the rewrite (2026-11-24).
+  - Limit: the core counts trackball clocks in a 4-bit counter (`centipede.v`
+    `tb_h_ctr`), read by the IRQ 4 times a frame (32V, about 240 Hz): at most 7 counts
+    per read, about 1680 counts/s. The old module peaked at about 1700.
+  - Rewrite, core patch `trackball_distance` (refactor for long-term maintainability,
+    organization rule): per axis a backlog in quarter counts. Each report adds
+    |delta| x speed (25 % 1, 50 % 2, 100 % 4, 200 % 8, 400 % 16 quarters per mouse
+    count, same `mouse_speed` codes), capped at `MAX_BACKLOG` 24 counts. A report in
+    the other direction restarts the backlog. Emitted as one clock period per count
+    every `COUNT_CYCLES` 7200 clocks (1667 counts/s at 12 MHz, 6.9 per read). The
+    direction is latched at the start of each period. Module interface unchanged
+    (`flip` unused, as before). The `trackball.v` hunks of `vivado_verilog2001` moved
+    into this patch (overlap, glob order).
+  - Unit test (`~/tmp/cent_tb_trackball`, not tracked): 100 % (-7, -2) gives 7 and 2
+    counts, 400 % delta 100 gives 24 (cap), 10 reports of (5, 3) at 400 % give 174
+    (rate limit) and 120, reversal +20 then -1 gives +1 (period under way), -1.
+  - README core-change bullet, readme patch regenerated. Check and elab passed.
+    Hardware test (user, 2026-11-24): response improved.
+  - Missile Command's `trackball.v` (with joystick input) has the same design. Not
+    changed: Missile Command response accepted as is (user, 2026-11-24).
 - DIP switches on sw0-sw12 (section 3).
 - btnC after JTAG load in the second environment: `forks/shell/SPEC.md` section 12.
 - `releases/Centipede (Rev 3).mra` restored from `f2f1991` (creation patch
