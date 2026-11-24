@@ -1,0 +1,60 @@
+# Output ports connected to concatenations with constant bits (1'bZ), accepted by
+# Quartus, rejected by Vivado (VRFC 10-3423): a vector wire on the port, the used bits
+# assigned from it (k526 ROM selects, colour PROM 1 data, sound clock enables).
+--- a/rtl/TimePilot_CPU.sv
++++ b/rtl/TimePilot_CPU.sv
+@@ -148,6 +148,9 @@
+ //Address decoding for Z80
+ //Most of the decoding is handled by the Konami 526 (82S153 PLA) - instantiate an instance of this IC here
+ wire n_cs_rom1, n_cs_rom2, n_cs_rom3, n_cs_k501, n_cs_vram_wram, n_cs_spriteram0, n_cs_spriteram1;
++//ROM select outputs of the k526, bit 3 unused (output port on a vector: Vivado)
++wire [3:0] k526_rom;
++assign {n_cs_rom3, n_cs_rom2, n_cs_rom1} = k526_rom[2:0];
+ k526 E1
+ (
+ 	.MREQ(n_mreq),
+@@ -162,7 +165,7 @@
+ 	.SPRAM1(n_cs_spriteram1),
+ 	.WRAM(n_cs_vram_wram),
+ 	.K501(n_cs_k501),
+-	.ROM({1'bZ, n_cs_rom3, n_cs_rom2, n_cs_rom1})
++	.ROM(k526_rom)
+ );
+ //The rest of the decoding is handled by the Konami 501 custom chip - instantiate an instance of this IC here
+ wire [7:0] k501_D, k501_Dout;
+@@ -809,11 +812,14 @@
+ wire [4:0] color_A = {tile_sprite_sel, pixel_D};
+ //Red & green (bits 1 and 0)
+ wire [4:0] prom_red, prom_green;
++//Color PROM 1 data, bit 0 unused (output port on a vector: Vivado)
++wire [7:0] color_prom_1_D;
++assign {prom_green[1:0], prom_red} = color_prom_1_D[7:1];
+ color_prom_1 #(.ROM_INIT(ROM_INIT)) B5
+ (
+ 	.ADDR(color_A),
+ 	.CLK(clk_49m),
+-	.DATA({prom_green[1:0], prom_red, 1'bZ}),
++	.DATA(color_prom_1_D),
+ 	.ADDR_DL(ioctl_addr),
+ 	.CLK_DL(clk_49m),
+ 	.DATA_IN(ioctl_data),
+--- a/rtl/TimePilot_SND.sv
++++ b/rtl/TimePilot_SND.sv
+@@ -87,12 +87,16 @@
+ wire [9:0] sound_cen_n = underclock ? 10'd31 : 10'd30;
+ wire [9:0] sound_cen_m = underclock ? 10'd843 : 10'd824;
+ wire cen_1m79, cen_timer;
++//Clock enable outputs, bits 8-1 unused (output port on a vector: Vivado)
++wire [9:0] sound_cen_out;
++assign cen_timer = sound_cen_out[9];
++assign cen_1m79 = sound_cen_out[0];
+ jtframe_frac_cen #(10) sound_cen
+ (
+ 	.clk(clk_49m),
+ 	.n(sound_cen_n),
+ 	.m(sound_cen_m),
+-	.cen({cen_timer, 8'bZZZZZZZZ, cen_1m79})
++	.cen(sound_cen_out)
+ );
+ 
+ //------------------------------------------------------------ CPU -------------------------------------------------------------//

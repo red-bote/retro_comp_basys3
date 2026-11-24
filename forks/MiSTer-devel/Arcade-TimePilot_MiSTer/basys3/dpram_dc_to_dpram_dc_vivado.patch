@@ -1,0 +1,202 @@
+--- a/rtl/ram_rom/dpram_dc.vhd
++++ b/basys3/timepilot_basys3.srcs/sources_1/new/dpram_dc_vivado.vhd
+@@ -1,8 +1,23 @@
++-- Copy of rtl/ram_rom/dpram_dc.vhd for the Basys 3 build. The MiSTer build uses the
++-- original.
++--
++-- The original is a Quartus altsyncram, which Vivado does not have. The ROMs are
++-- loaded at start-up through the MiSTer download, which the Basys 3 does not have.
++--
++-- Changes:
++--   - The altsyncram is replaced by an inferable dual-port RAM with the same behaviour
++--     (registered address, unregistered output, new data on read during write). The
++--     RAM is a shared variable. byteena_a/b and outdata_reg_a/b are not used (no
++--     instance in this core uses them).
++--   - init_file: the name of a ROM file that make roms writes (<name>.mem, length in
++--     the package timepilot_roms_pkg). Other names (upstream default " "): no
++--     contents. An instance with contents is a ROM (rom_mem.v, $readmemh), never
++--     written by the Basys 3 top level.
++
+ LIBRARY ieee;
+ USE ieee.std_logic_1164.all;
+-
+-LIBRARY altera_mf;
+-USE altera_mf.all;
++USE ieee.numeric_std.all;
++use work.timepilot_roms_pkg.all;
+ 
+ ENTITY dpram_dc IS
+ 	GENERIC
+@@ -32,105 +47,75 @@
+ 
+ 
+ ARCHITECTURE SYN OF dpram_dc IS
+-
+-	SIGNAL sub_wire0	: STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
+-	SIGNAL sub_wire1	: STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
+-
+-
+-
+-	COMPONENT altsyncram
+-	GENERIC (
+-		address_reg_b		: STRING;
+-		clock_enable_input_a		: STRING;
+-		clock_enable_input_b		: STRING;
+-		clock_enable_output_a		: STRING;
+-		clock_enable_output_b		: STRING;
+-		indata_reg_b		: STRING;
+-		init_file		: STRING;
+-		intended_device_family		: STRING;
+-		lpm_type		: STRING;
+-		numwords_a		: NATURAL;
+-		numwords_b		: NATURAL;
+-		operation_mode		: STRING;
+-		outdata_aclr_a		: STRING;
+-		outdata_aclr_b		: STRING;
+-		outdata_reg_a		: STRING;
+-		outdata_reg_b		: STRING;
+-		power_up_uninitialized		: STRING;
+-		read_during_write_mode_port_a		: STRING;
+-		read_during_write_mode_port_b		: STRING;
+-		widthad_a		: NATURAL;
+-		widthad_b		: NATURAL;
+-		width_a		: NATURAL;
+-		width_b		: NATURAL;
+-		width_byteena_a		: NATURAL;
+-		width_byteena_b		: NATURAL;
+-		wrcontrol_wraddress_reg_b		: STRING
+-	);
+-	PORT (
+-			wren_a	: IN STD_LOGIC ;
+-			clock0	: IN STD_LOGIC ;
+-			wren_b	: IN STD_LOGIC ;
+-			clock1	: IN STD_LOGIC ;
+-			address_a	: IN STD_LOGIC_VECTOR (widthad_a-1 DOWNTO 0);
+-			address_b	: IN STD_LOGIC_VECTOR (widthad_a-1 DOWNTO 0);
+-			q_a	: OUT STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
+-			q_b	: OUT STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
+-			byteena_a	: IN STD_LOGIC_VECTOR (width_a/8-1 DOWNTO 0) ;
+-			byteena_b	: IN STD_LOGIC_VECTOR (width_a/8-1 DOWNTO 0) ;
+-			data_a	: IN STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
+-			data_b	: IN STD_LOGIC_VECTOR (width_a-1 DOWNTO 0)
+-	);
+-	END COMPONENT;
+-
++	constant depth_rom : natural := rom_depth(init_file);
++	constant has_rom : boolean := depth_rom > 0;
++	constant depth : natural := 2**widthad_a;
++
++	type ram_t is array(0 to depth-1) of std_logic_vector(width_a-1 downto 0);
++	shared variable ram : ram_t := (others => (others => '0'));
++
++	component rom_mem is
++		generic (
++			AW    : integer;
++			DW    : integer;
++			DEPTH : integer;
++			MEM_FILE : string
++		);
++		port (
++			clk_a  : in  std_logic;
++			en_a   : in  std_logic;
++			addr_a : in  std_logic_vector(AW-1 downto 0);
++			q_a    : out std_logic_vector(DW-1 downto 0);
++			clk_b  : in  std_logic;
++			en_b   : in  std_logic;
++			addr_b : in  std_logic_vector(AW-1 downto 0);
++			q_b    : out std_logic_vector(DW-1 downto 0)
++		);
++	end component;
+ BEGIN
+-	q_a    <= sub_wire0(width_a-1 DOWNTO 0);
+-	q_b    <= sub_wire1(width_a-1 DOWNTO 0);
+-
+-	altsyncram_component : altsyncram
+-	GENERIC MAP (
+-		address_reg_b => "CLOCK1",
+-		clock_enable_input_a => "BYPASS",
+-		clock_enable_input_b => "BYPASS",
+-		clock_enable_output_a => "BYPASS",
+-		clock_enable_output_b => "BYPASS",
+-		indata_reg_b => "CLOCK1",
+-		init_file => init_file,
+-		intended_device_family => "Cyclone III",
+-		lpm_type => "altsyncram",
+-		numwords_a => 2**widthad_a,
+-		numwords_b => 2**widthad_a,
+-		operation_mode => "BIDIR_DUAL_PORT",
+-		outdata_aclr_a => "NONE",
+-		outdata_aclr_b => "NONE",
+-		outdata_reg_a => outdata_reg_a,
+-		outdata_reg_b => outdata_reg_a,
+-		power_up_uninitialized => "FALSE",
+-		read_during_write_mode_port_a => "NEW_DATA_NO_NBE_READ",
+-		read_during_write_mode_port_b => "NEW_DATA_NO_NBE_READ",
+-		widthad_a => widthad_a,
+-		widthad_b => widthad_a,
+-		width_a => width_a,
+-		width_b => width_a,
+-		width_byteena_a => width_a/8,
+-		width_byteena_b => width_a/8,
+-		wrcontrol_wraddress_reg_b => "CLOCK1"
++gen_rom : if has_rom generate
++	rom : rom_mem
++	generic map (
++		AW    => widthad_a,
++		DW    => width_a,
++		DEPTH => depth_rom,
++		MEM_FILE => init_file & ".mem"
+ 	)
+-	PORT MAP (
+-		wren_a => wren_a,
+-		clock0 => clock_a,
+-		wren_b => wren_b,
+-		clock1 => clock_b,
+-		address_a => address_a,
+-		address_b => address_b,
+-		data_a => data_a,
+-		data_b => data_b,
+-		q_a => sub_wire0,
+-		q_b => sub_wire1,
+-		byteena_a => byteena_a,
+-		byteena_b => byteena_b
++	port map (
++		clk_a  => clock_a,
++		en_a   => '1',
++		addr_a => address_a,
++		q_a    => q_a,
++		clk_b  => clock_b,
++		en_b   => '1',
++		addr_b => address_b,
++		q_b    => q_b
+ 	);
++end generate;
+ 
+-
+-
++gen_ram : if not has_rom generate
++	process(clock_a)
++	begin
++		if rising_edge(clock_a) then
++			if wren_a = '1' then
++				ram(to_integer(unsigned(address_a))) := data_a;
++				q_a <= data_a;
++			else
++				q_a <= ram(to_integer(unsigned(address_a)));
++			end if;
++		end if;
++	end process;
++
++	process(clock_b)
++	begin
++		if rising_edge(clock_b) then
++			if wren_b = '1' then
++				ram(to_integer(unsigned(address_b))) := data_b;
++				q_b <= data_b;
++			else
++				q_b <= ram(to_integer(unsigned(address_b)));
++			end if;
++		end if;
++	end process;
++end generate;
+ END SYN;

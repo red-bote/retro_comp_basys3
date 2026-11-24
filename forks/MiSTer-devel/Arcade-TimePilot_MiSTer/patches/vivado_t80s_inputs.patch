@@ -1,0 +1,31 @@
+# T80s instances: unused inputs tied to 1. Vivado ties unconnected inputs of a VHDL
+# entity instantiated from SystemVerilog to 0, not to the port defaults (1). Main Z80:
+# BUSRQ_n 0 granted the bus after the first opcode (black screen). Sound Z80: WAIT_n,
+# NMI_n, BUSRQ_n 0, CPU removed by synthesis. Quartus and xsim use the defaults.
+--- a/rtl/TimePilot_CPU.sv
++++ b/rtl/TimePilot_CPU.sv
+@@ -138,6 +138,10 @@
+ 	.CEN(cen_3m & ~pause),
+ 	.NMI_n(n_nmi),
+ 	.WAIT_n(n_wait),
++	//Unused inputs tied off: Vivado ties unconnected VHDL inputs to 0, not to their
++	//defaults
++	.INT_n(1'b1),
++	.BUSRQ_n(1'b1),
+ 	.MREQ_n(n_mreq),
+ 	.RD_n(n_rd),
+ 	.RFSH_n(n_rfsh),
+--- a/rtl/TimePilot_SND.sv
++++ b/rtl/TimePilot_SND.sv
+@@ -111,6 +111,11 @@
+ 	.CLK(clk_49m),
+ 	.CEN(cen_1m79),
+ 	.INT_n(n_irq),
++	//Unused inputs tied off: Vivado ties unconnected VHDL inputs to 0, not to their
++	//defaults
++	.WAIT_n(1'b1),
++	.NMI_n(1'b1),
++	.BUSRQ_n(1'b1),
+ 	.M1_n(n_m1),
+ 	.MREQ_n(n_mreq),
+ 	.IORQ_n(n_iorq),

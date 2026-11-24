@@ -1,0 +1,22 @@
+# Procedural assignments (always_comb) to signals declared as wire, accepted by Quartus,
+# rejected by Vivado (VRFC 10-1280): declared as logic.
+--- a/rtl/TimePilot_SND.sv
++++ b/rtl/TimePilot_SND.sv
+@@ -192,7 +192,7 @@
+ 
+ //AY-3-8910 timer (code adapted from MiSTer-X's Gyruss core, which uses an identical timer)
+ reg [3:0] timer_sel;
+-wire [3:0] timer_val;
++logic [3:0] timer_val;
+ always_comb begin
+ 	case(timer_sel)
+ 		0: timer_val = 4'h0;
+@@ -322,7 +322,7 @@
+ //Model this here (the PCB handles this via 3 74HC4066 switching ICs located at A2, A3 and A4)
+ wire signed [15:0] ay1A_light, ay1A_med, ay1A_heavy, ay1B_light, ay1B_med, ay1B_heavy, ay1C_light, ay1C_med, ay1C_heavy;
+ wire signed [15:0] ay2A_light, ay2A_med, ay2A_heavy, ay2B_light, ay2B_med, ay2B_heavy, ay2C_light, ay2C_med, ay2C_heavy;
+-wire signed [15:0] ay1A_sound, ay1B_sound, ay1C_sound, ay2A_sound, ay2B_sound, ay2C_sound;
++logic signed [15:0] ay1A_sound, ay1B_sound, ay1C_sound, ay2A_sound, ay2B_sound, ay2C_sound;
+ tp_lpf_light ay1A_lpf_light
+ (
+ 	.clk(clk_49m),

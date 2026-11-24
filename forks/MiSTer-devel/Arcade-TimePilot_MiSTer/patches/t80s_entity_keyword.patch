@@ -1,0 +1,13 @@
+# T80 instance without the entity keyword, accepted by Quartus, rejected by Vivado
+# (VRFC 10-2945): entity keyword added.
+--- a/rtl/cpu/T80/T80s.vhd
++++ b/rtl/cpu/T80/T80s.vhd
+@@ -111,7 +111,7 @@
+ 
+ begin
+ 
+-	u0 : work.T80
++	u0 : entity work.T80
+ 	generic map(
+ 		Mode => Mode,
+ 		IOWait => IOWait)

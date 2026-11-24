@@ -1,0 +1,27 @@
+# Upstream README.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes).
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,22 @@
+ # Time Pilot for [MiSTer](https://github.com/MiSTer-devel/Main_MiSTer/wiki)
+ An FPGA implementation of Time Pilot for the MiSTer platform
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see
++[basys3/README.md](basys3/README.md).
++
++The Basys 3 version changes core files shared with the MiSTer project (rtl/TimePilot.sv,
++rtl/TimePilot_CPU.sv, rtl/TimePilot_SND.sv, rtl/ram_rom/rom_loader.sv,
++rtl/cpu/T80/T80.vhd, rtl/cpu/T80/T80s.vhd):
++
++- ROMs built into the bitstream, selected by a new parameter ROM_INIT. The default 0
++  keeps the MiSTer ROM download at start-up.
++- Vivado synthesis errors fixed (accepted by Quartus): procedural assignments to
++  wires, output ports connected to concatenations with constant bits, a T80 logical
++  operator on vectors of different lengths, a T80 instance without the entity
++  keyword.
++
+ ## Credits
+ - Sorgelig: MiSTer project lead, original port of Time Pilot to MiSTer
+ - Dar (http://darfpga.blogspot.fr): Original Time Pilot core design

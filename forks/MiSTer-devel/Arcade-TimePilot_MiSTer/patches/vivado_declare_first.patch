@@ -1,0 +1,133 @@
+# Signals declared after a port connection or continuous assignment that uses them,
+# accepted by Quartus: Vivado makes an implicit 1-bit net at the first use (Synth
+# 8-992), so 8-bit buses (z80_Din, k501_Din, sound_Din) become 1 bit and the CPUs read
+# a broken data bus. The 13 signals are declared after the port list, later
+# declarations with a value become assign statements.
+--- a/rtl/TimePilot_CPU.sv
++++ b/rtl/TimePilot_CPU.sv
+@@ -69,6 +69,16 @@
+ 	input         hs_write
+ );
+ 
++//Declared before their first use: Vivado makes an implicit 1-bit net for a
++//port connection or continuous assignment ahead of the declaration
++wire [7:0] z80_Din, k501_Din;
++wire n_wait, n_ram_write, n_k501_enable;
++wire vram_wram_sel, n_vram_wram_wr;
++wire [10:0] vram_wram_A;
++wire [3:0] sprite_lbuff0_D, sprite_lbuff1_D;
++reg n_nmi = 1;
++reg sprite_lbuff_en, sprite_k083_flip;
++
+ //------------------------------------------------------- Signal outputs -------------------------------------------------------//
+ 
+ //Assign active high HBlank and VBlank outputs
+@@ -158,7 +168,6 @@
+ 	.ROM(k526_rom)
+ );
+ //The rest of the decoding is handled by the Konami 501 custom chip - instantiate an instance of this IC here
+-wire n_wait, n_ram_write, n_k501_enable;
+ wire [7:0] k501_D, k501_Dout;
+ k501 C3
+ (
+@@ -179,7 +188,7 @@
+ wire cs_beam = (~n_cs_k501 & z80_A[14]) & (z80_A[13:12] == 2'b00) & (z80_A[9:8] == 2'b00) & n_ram_write;
+ wire cs_mainlatch = (~n_cs_k501 & z80_A[14]) & (z80_A[13:12] == 2'b00) & (z80_A[9:8] == 2'b11) & ~n_ram_write;
+ //Multiplex data inputs to Z80
+-wire [7:0] z80_Din = ~n_cs_rom1 ? eprom1_D:
++assign z80_Din = ~n_cs_rom1 ? eprom1_D:
+                      ~n_cs_rom2 ? eprom2_D:
+                      ~n_cs_rom3 ? eprom3_D:
+                      ~n_cs_k501 ? k501_Dout:
+@@ -227,7 +236,7 @@
+ );
+ 
+ //Multiplex data input to Konami 501 data bus passthrough
+-wire [7:0] k501_Din = (~n_cs_vram_wram & ~vram_wram_sel & n_vram_wram_wr) ? vram_D:
++assign k501_Din = (~n_cs_vram_wram & ~vram_wram_sel & n_vram_wram_wr) ? vram_D:
+                       (~n_cs_vram_wram & vram_wram_sel & n_vram_wram_wr)  ? wram_D:
+                       (~n_cs_spriteram0 & n_spriteram0_wr)                ? spriteram_D[7:0]:
+                       (~n_cs_spriteram1 & n_spriteram1_wr)                ? spriteram_D[15:8]:
+@@ -262,8 +271,8 @@
+ 	.q(vram_D)
+ );
+ //Generate select line and write enable for work RAM/VRAM
+-wire vram_wram_sel = z80_A[11] & ~h_cnt[1];
+-wire n_vram_wram_wr = n_cs_vram_wram | n_ram_write;
++assign vram_wram_sel = z80_A[11] & ~h_cnt[1];
++assign n_vram_wram_wr = n_cs_vram_wram | n_ram_write;
+ 
+ //Main latch
+ reg nmi_mask = 0;
+@@ -289,7 +298,6 @@
+ end
+ 
+ //Generate VBlank NMI for Z80
+-reg n_nmi = 1;
+ always_ff @(posedge clk_49m) begin
+ 	if(cen_6m) begin
+ 		if(!nmi_mask)
+@@ -373,7 +381,7 @@
+ //--------------------------------------------------------- Tile layer ---------------------------------------------------------//
+ 
+ //Generate addresses for VRAM
+-wire [10:0] vram_wram_A = h_cnt[1] ? {h_cnt[2], vcnt_x[7:3], hcnt_x[7:3]} : z80_A[10:0];
++assign vram_wram_A = h_cnt[1] ? {h_cnt[2], vcnt_x[7:3], hcnt_x[7:3]} : z80_A[10:0];
+ 
+ //LDO, labelled D1 in the Time Pilot schematics, signals to the tilemap logic when to latch tilemap codes from VRAM.  It pulses
+ //low when the lower 3 bits of the horizontal counter are all 1, then on the rising edge, tilemap codes are latched.
+@@ -615,7 +623,6 @@
+ 
+ //Latch sprite color information, enable for sprite line buffer, sprite 083 flip at every 12 pixels
+ reg [5:0] sprite_color = 6'd0;
+-reg sprite_lbuff_en, sprite_k083_flip;
+ always_ff @(posedge clk_49m) begin
+ 	if(cen_6m) begin
+ 		if(h_cnt[3:0] == 4'b1011) begin
+@@ -766,7 +773,6 @@
+ wire cs_sprite_lbuff1 = ~(sprite_lbuff_en & ~sprite_lbuff_sel);
+ 
+ //Sprite line buffer bank 0
+-wire [3:0] sprite_lbuff0_D;
+ spram #(4, 8) B7
+ (
+ 	.clk(clk_49m),
+@@ -777,7 +783,6 @@
+ );
+ 
+ //Sprite line buffer bank 1
+-wire [3:0] sprite_lbuff1_D;
+ spram #(4, 8) C7
+ (
+ 	.clk(clk_49m),
+--- a/rtl/TimePilot_SND.sv
++++ b/rtl/TimePilot_SND.sv
+@@ -60,6 +60,11 @@
+ 	//an FPGA implementation)
+ );
+ 
++//Declared before their first use: Vivado makes an implicit 1-bit net for a
++//port connection or continuous assignment ahead of the declaration
++wire [7:0] sound_Din;
++reg n_irq = 1;
++
+ //------------------------------------------------------- Signal outputs -------------------------------------------------------//
+ 
+ //Multiplex controls and DIP switches to be output to CPU board
+@@ -125,7 +130,7 @@
+ wire cs_ay2_2 = (~n_mreq & n_rfsh & (sound_A[15:12] == 4'b0111));
+ wire cs_lpf = ~(n_wr | ~sound_A[15]);
+ //Multiplex data input to Z80
+-wire [7:0] sound_Din =
++assign sound_Din =
+ 		cs_soundrom           ? eprom7_D:
+ 		(cs_soundram & n_wr)  ? sndram_D:
+ 		(~ay1_bdir & ay1_bc1) ? ay1_D:
+@@ -169,7 +174,6 @@
+ 
+ //Generate Z80 interrupts
+ wire irq_clr = (~reset | ~(n_iorq | n_m1));
+-reg n_irq = 1;
+ always_ff @(posedge clk_49m or posedge irq_clr) begin
+ 	if(irq_clr)
+ 		n_irq <= 1;
