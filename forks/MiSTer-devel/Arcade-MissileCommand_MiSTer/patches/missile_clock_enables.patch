@@ -1,0 +1,158 @@
+# Clock enables instead of clocks decoded in logic (glitches, data races, untimed in
+# Vivado): bc6502 (rdy), MADSEL count and POKEY (enable_179) on the falling edge of
+# clk_10M, enabled at the rising edges of s_phi_0 and s_J7. F9 latch on clk_10M at the
+# rising edge of s_OUT_n. bc6502 critical reset steps with rdy. Same behaviour in
+# simulation (sim/ in the port metadata).
+--- a/rtl/micro.v
++++ b/rtl/micro.v
+@@ -33,6 +33,7 @@
+ 	input wire [7:0]	vcnt,
+ 	input wire [7:0]	s_db_in,
+ 	output wire			s_phi_0/*verilator public_flat*/,
++	output wire			s_phi_0_ce,
+ 	output wire			s_phi_2,
+ 	output reg			s_irq_n,
+ 	output wire			s_READWRITE,
+@@ -94,13 +95,21 @@
+ assign s_WRITE_n = s_C4;
+ assign s_br_w_n = s_D3_3;
+ 
++// CPU clock enable: rising edge of s_phi_0, sampled on the falling edge of clk_10M.
++// The CPU runs on the falling edge of clk_10M and steps with rdy. It samples the
++// values of the preceding rising edge, as with s_phi_0 as its clock (a clock decoded
++// in logic, which glitches and races its data).
++reg s_phi_0_last = 1'b0;
++always @(negedge clk_10M) s_phi_0_last <= s_phi_0;
++assign s_phi_0_ce = s_phi_0 & ~s_phi_0_last;
++
+ bc6502 bc6502
+ (
+ 	.reset(reset),
+-	.clk(s_phi_0),
++	.clk(~clk_10M),
+ 	.nmi(1'b0),
+ 	.irq(~s_irq_n),
+-	.rdy(~pause),
++	.rdy(~pause & s_phi_0_ce),
+ 	.so(1'b0),
+ 	.di(s_db_in),
+ 	.dout(s_db_out),
+--- a/rtl/missile.v
++++ b/rtl/missile.v
+@@ -88,6 +88,7 @@
+ wire [7:0]		vcnt;
+ wire			sync;
+ wire			s_phi_0;
++wire			s_phi_0_ce;
+ wire			s_phi_2;
+ wire			s_phi_x;
+ reg				s_phi_extend = 1'b0;
+@@ -153,6 +154,7 @@
+ 	.sync(sync),
+ 	.s_phi_2(s_phi_2),
+ 	.s_phi_0(s_phi_0),
++	.s_phi_0_ce(s_phi_0_ce),
+ 	.s_irq_n(s_irq_n), 
+ 	.s_READWRITE(s_READWRITE), 
+ 	.s_WRITE_n(s_WRITE_n), 
+@@ -334,17 +336,21 @@
+ // When an instruction matching the bit pattern xxx00001 syncs and no IRQ is underway, start the MADSEL countdown
+ // - This should send MADSEL high ready for the read/write 5 cycles later
+ reg		[3:0] MADSEL_count = 4'b0;
+-always @(posedge s_phi_0)
++// Clocked with the CPU: falling edge of clk_10M, enabled at the rising edge of s_phi_0.
++always @(negedge clk_10M)
+ begin
+-	if(s_db_in[4:0] == 5'b00001 && s_irq_n && sync) MADSEL_count <= 4'd3;
+-	
+-	if(MADSEL_count > 4'd0)
++	if(s_phi_0_ce)
+ 	begin
+-		MADSEL_count <= MADSEL_count - 4'b1;
+-		if(MADSEL_count == 4'd1) s_MADSEL <= 1'b1;
++		if(s_db_in[4:0] == 5'b00001 && s_irq_n && sync) MADSEL_count <= 4'd3;
++
++		if(MADSEL_count > 4'd0)
++		begin
++			MADSEL_count <= MADSEL_count - 4'b1;
++			if(MADSEL_count == 4'd1) s_MADSEL <= 1'b1;
++		end
++		else
++			s_MADSEL <= 1'b0;
+ 	end
+-	else
+-		s_MADSEL <= 1'b0;
+ end
+ 
+ ///////////////////////////////
+@@ -565,13 +571,20 @@
+ // POKEY
+ wire s_J7 = s_phi_2 | hcnt[1];
+ 
+-wire [3:0] pokey_ch0, pokey_ch1, pokey_ch2, pokey_ch3; 
++// POKEY clock enable: rising edge of s_J7, sampled on the falling edge of clk_10M, as
++// the CPU. The POKEY runs on the falling edge of clk_10M with enable_179 as its clock
++// enable, and writes only with it.
++reg s_J7_last = 1'b0;
++always @(negedge clk_10M) s_J7_last <= s_J7;
++wire s_J7_ce = s_J7 & ~s_J7_last;
++
++wire [3:0] pokey_ch0, pokey_ch1, pokey_ch2, pokey_ch3;
+ pokey pokey(
+-	.clk(s_J7),
+-	.enable_179(1'b1),
++	.clk(~clk_10M),
++	.enable_179(s_J7_ce),
+ 	.addr(s_addr[3:0]),
+ 	.data_in(s_db_out),
+-	.wr_en(~s_br_w_n & ~s_POKEY_n),
++	.wr_en(~s_br_w_n & ~s_POKEY_n & s_J7_ce),
+ 	.reset_n(~reset),
+ 	.data_out(s_pokey_out),
+ 	.pot_in(switches),
+@@ -585,10 +598,17 @@
+ 
+ // Outputs
+ // -------
++// F9 latch: loads at the rising edge of s_OUT_n (end of the write), detected on
++// clk_10M. s_OUT_n is an address decode, which glitches as a clock.
+ reg [7:0] s_F9 = 8'b0;
+-always @(posedge s_OUT_n or posedge reset)			// F9 latch
++reg s_OUT_n_last = 1'b1;
++always @(posedge clk_10M)
+ begin
+-	s_F9 <= reset ? 8'b0 : s_db_out;
++	s_OUT_n_last <= s_OUT_n;
++	if(reset)
++		s_F9 <= 8'b0;
++	else if(s_OUT_n && !s_OUT_n_last)
++		s_F9 <= s_db_out;
+ end
+ 
+ //wire s_FLIP = s_F9[6];
+--- a/rtl/bc6502/bc6502.v
++++ b/rtl/bc6502/bc6502.v
+@@ -15,6 +15,9 @@
+ 	
+ 	Generic original 6502 compatible core.
+ 	Undoc'd instructions are not supported.
++
++	Modified from the Bird Computer original: the critical reset sequencer
++	(cres) steps with rdy.
+ 	
+ ==============================================================-= */
+ 
+@@ -491,10 +494,12 @@
+ 		.s_sync(s_sync) );
+ 
+ 	// Generate critical reset
++	// Modified: steps with rdy, so that it counts CPU cycles when rdy is the clock
++	// enable of a CPU on a faster clock.
+ 	always @(posedge clk)
+ 		if (reset)
+ 			cres <= 8'hFF;
+-		else
++		else if (rdy)
+ 			cres <= {cres[6:0],1'b0};
+ 
+ 	//-------------------------------------------------------------

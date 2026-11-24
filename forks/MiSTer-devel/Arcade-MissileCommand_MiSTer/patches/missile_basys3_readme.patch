@@ -1,0 +1,136 @@
+# Creates basys3/README.md: hardware, build, IO, DIP switches, mouse speed, clock,
+# core changes, board side (shell), third-party additions and license of the Basys 3
+# port.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..dce2aed
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,127 @@
++# Missile Command - Digilent Basys 3
++
++Missile Command (1980 Atari), FPGA core by JimmyStones, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-MissileCommand_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB mouse on the Basys 3 USB-HID host port. Wired mice work best, some wireless
++  receivers are not recognized by the board.
++- Optional: Atari CX40 joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, unzip, openFPGALoader.
++- Romset `missile.zip`, revision 3 (as the MRA in `releases/`) or revision 2.
++
++```
++make roms           # unzip ~/roms/missile.zip, write ROM files
++make bitstream      # Vivado batch build, basys3/missile_basys3_missile.bit
++make load           # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean          # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++- `SET=missile` (default) selects the game, the only set so far.
++- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset. The ROMs are found by CRC, so
++  the file names of other MAME versions work.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                                  |
++|-----------------|-----------------------------------------------------------|
++| mouse           | cursor (trackball)                                        |
++| mouse left      | left base (Alpha)                                         |
++| mouse middle    | centre base (Delta)                                       |
++| mouse right     | right base (Omega)                                        |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low): cursor          |
++| JXADC 7         | joystick fire: centre base                                |
++| btnU            | coin                                                      |
++| btnL / btnR     | start 1 player / 2 players                                |
++| btnD            | self test, while held                                     |
++| btnC            | reset                                                     |
++| sw0-sw9         | DIP switches (below)                                      |
++| sw10-sw11       | mouse speed (below)                                       |
++| sw13 down       | 31 kHz VGA                                                |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)              |
++| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz                |
++| sw15 up         | audio off (PmodAMP2 shutdown)                             |
++
++DIP switches, all down = the MRA defaults except the trackball speed (sw9 inverted,
++down = fast, for the mouse):
++
++| Switch  | Setting           | Values (up = 1)                                          |
++|---------|-------------------|----------------------------------------------------------|
++| sw1-0   | language          | 0 English, 1 French, 2 German, 3 Spanish                 |
++| sw3-2   | coinage           | 0 1 coin 1 credit, 1 2 coins 1 credit, 2 free play,      |
++|         |                   | 3 1 coin 2 credits                                       |
++| sw5-4   | starting cities   | 0 6, 1 4, 2 5, 3 7                                       |
++| sw8-6   | bonus city at     | 0 10000, 1 12000, 2 14000, 3 15000, 4 18000, 5 20000,    |
++|         |                   | 6 8000, 7 none                                           |
++| sw9     | trackball speed   | 0 fast, 1 slow                                           |
++
++Mouse speed, sw11-10: 0 200 %, 1 100 %, 2 50 %, 3 25 %. Use it together with the
++trackball speed DIP (sw9) to suit the mouse. All down: fastest.
++
++The mouse is set up at power-up and when it is plugged in.
++
++## Clock
++
++The core runs on a 10 MHz clock with a 5 MHz pixel enable, as on MiSTer. Its 6502 CPU
++and POKEY run on the falling edge of the 10 MHz clock with clock enables (below). The
++scan doubler runs on 20 MHz (4 x the pixel rate). Both come from one MMCM (VCO
++600 MHz) in an exact 1:2 ratio.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1 on the
++  Basys 3, default 0 on MiSTer (`missile.v`, `dpram.v`).
++- Vivado synthesis errors, accepted by Quartus: net type `wire` on the ports of
++  `missile.v`, `micro.v`, `spram.v` and `trackball.v` (`default_nettype none`), and
++  `default_nettype wire` at the end of each file that sets `none`, so that the CPU
++  and POKEY files compiled after them keep the default.
++- Clock enables: the 6502 CPU, the POKEY, the MADSEL counter and the F9 output latch
++  ran on clocks decoded in logic, which glitch and race their data and which Vivado
++  does not time. They now run on the 10 MHz clock with clock enables at the same
++  edges (`micro.v`, `missile.v`). The CPU's critical reset sequencer steps with its
++  enable (`bc6502.v`, modified from the Bird Computer original).
++- CPU shift unit (`bc6502.v`): the shift carry is defined for every instruction, so
++  Vivado infers no latch for it. It is used by shifts only, the values are the same.
++- CPU result bus (`bc6502.v`): 0 instead of high impedance when no source drives it.
++  Vivado's conversion of the high-impedance default gave wrong accumulator shift
++  results. Registers load the bus only when a source drives it, the values are the
++  same.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, mouse, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/missile_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports, here with its PS/2 mouse
++option (`PS2_MOUSE`). `missile_basys3.vhd` holds the clocks, the core, the trackball
++(`rtl/trackball.v`), the input and DIP switch mapping and the self test on btnD.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard (unused here), key mapping,
++  scan doubler and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`basys3/LICENSE`).
++- Core files (`rtl/*`): GPL-3.0 (JimmyStones, `LICENSE`). The bc6502 CPU and the POKEY
++  keep the terms stated in their headers. Other code keeps the terms stated in its
++  files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

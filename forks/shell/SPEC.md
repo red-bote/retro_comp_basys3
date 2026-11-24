@@ -225,8 +225,7 @@ Per port: spec section in its `PORTING_SPEC.md`, patches regenerated, `make chec
 ## 11. PS/2 mouse option (proposal, 2026-11-20)
 
 Status: approved (user, 2026-11-20), implemented. First user: Centipede
-(`MiSTer-devel/Arcade-Centipede_MiSTer/PORTING_SPEC.md` section 3). Candidate second
-user: Missile Command (own `ps2_mouse` in the other session, not in this checkout).
+(`MiSTer-devel/Arcade-Centipede_MiSTer/PORTING_SPEC.md` section 3).
 
 - Need: a USB mouse on the USB-HID host connector, in place of the keyboard. The
   PIC24 presents it as a PS/2 mouse, which streams packets only after the host sends

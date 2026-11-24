@@ -1,0 +1,18 @@
+# bc6502 result bus res: default 0 instead of 8'bz. Vivado converted the Z default
+# into tristate_oe registers (a, x, y, sp, flags). In the netlist the second of two
+# LSR A gave A=00, C=0 (RTL 3F, 1). That netlist drew no game screen and showed the
+# flash of the hardware (one lit frame about every 128). Registers load res only
+# when a source drives it: same values.
+--- a/rtl/bc6502/bc6502.v
++++ b/rtl/bc6502/bc6502.v
+@@ -466,7 +466,9 @@
+ 		s_rti1 ? di :
+ 		s_update & (grp0|grp2) ? dil :
+ 		s_update & grp1 ? grp1_o :
+-		8'bz;
++		// Basys 3: 0 when no source drives res (was 8'bz). Registers load res only
++		// in the cases above.
++		8'h00;
+ 
+ 	// control unit
+ 	sequencer seq0(

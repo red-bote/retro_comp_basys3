@@ -1,0 +1,14 @@
+# bc6502 shift unit: sc (shift carry) defined in every branch. Before, the default
+# branch held it, and Vivado inferred a latch enabled by ir[7] (no_clock in the
+# timing checks). sc is used for shifts only (c = ~ir[7] ? sc : ci): same values.
+--- a/rtl/bc6502/bc6502.v
++++ b/rtl/bc6502/bc6502.v
+@@ -1218,6 +1218,8 @@
+ 	wire d_shift = ~ir[7];
+ 	/* verilator lint_off LATCH */
+ 	always @(ir or d or ci) begin
++		// Basys 3: sc defined in all branches (no latch). It is used for shifts only.
++		sc = 1'b0;
+ 		case(ir[7:5])
+ 		`ASL:	begin
+ 				o = {d[DBW-2:0],1'b0};

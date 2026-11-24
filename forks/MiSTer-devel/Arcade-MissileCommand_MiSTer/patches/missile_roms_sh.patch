@@ -1,0 +1,95 @@
+# Creates basys3/tools/make_missile_roms.sh: ROMs of the Missile Command MRA selected
+# by CRC (035822 revision 3 or 2). Writes one $readmemh file per ROM instance into
+# basys3/roms/ in the MiSTer download layout.
+diff --git a/basys3/tools/make_missile_roms.sh b/basys3/tools/make_missile_roms.sh
+new file mode 100755
+index 0000000..052e94b
+--- /dev/null
++++ b/basys3/tools/make_missile_roms.sh
+@@ -0,0 +1,86 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
++#   1. SET=missile (default, the only set so far) selects the game. Unzip ROMZIP
++#      (comma-separated) or the set's zip in ${ROMDIR:-~/roms} into unzip/.
++#   2. Select the ROMs by CRC32 (file names differ between MAME versions), as the MRA
++#      in releases/ ("Missile Command (rev 3).mra"). 035822 is accepted as revision 3
++#      (MRA) or revision 2.
++#   3. Write one $readmemh file per ROM instance (<name>.mem, one hex value per line),
++#      in the layout of the MiSTer download image (rtl/missile.v), read by the core
++#      with missile parameter ROM_INIT = 1: pgrom0 to pgrom2 two 2 KB ROMs each, l6
++#      the 32-byte write mask PROM.
++#   4. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++UNZIP="$HERE/unzip"
++SET="${SET:-missile}"
++
++# ROM instances as "<name>:<CRC alternatives of each part, '|'-separated>,...".
++case "$SET" in
++missile)
++    ZIPS="missile"
++    ROMS="pgrom0:7a62ce6a,df3bd57f
++        pgrom1:1a2f599a|a1cd384a,82e552bb
++        pgrom2:606e42e0,f752eaeb
++        l6:86a22140" ;;
++*)
++    echo "error: SET=$SET, expected missile" >&2
++    exit 1 ;;
++esac
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    romzips=()
++    for z in $ZIPS; do
++        romzips+=("${ROMDIR:-$HOME/roms}/$z.zip")
++    done
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$UNZIP" "$ROM_DIR"
++mkdir -p "$UNZIP" "$ROM_DIR"
++# CRC32 to file name, from the zip listings.
++declare -A by_crc
++for z in "${romzips[@]}"; do
++    unzip -q -o "$z" -d "$UNZIP"
++    while read -r crc name; do
++        by_crc[$crc]="$name"
++    done < <(unzip -lv "$z" |
++        awk 'NF == 8 && length($7) == 8 && $7 ~ /^[0-9a-f]+$/ { print $7, $8 }')
++done
++
++for r in $ROMS; do
++    name="${r%%:*}"
++    img="$UNZIP/$name.bin"
++    : > "$img"
++    IFS=, read -r -a parts <<< "${r#*:}"
++    for p in "${parts[@]}"; do
++        file=""
++        IFS='|' read -r -a crcs <<< "$p"
++        for c in "${crcs[@]}"; do
++            if [ -n "${by_crc[$c]:-}" ]; then
++                file="${by_crc[$c]}"
++                break
++            fi
++        done
++        if [ -z "$file" ]; then
++            echo "error: $name: no ROM with CRC $p in ${romzips[*]}" >&2
++            exit 1
++        fi
++        cat "$UNZIP/$file" >> "$img"
++    done
++    od -An -v -tx1 -w1 "$img" | tr -d ' ' > "$ROM_DIR/missile_$name.mem"
++done
++
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files for $SET in $ROM_DIR:"
++ls -1 "$ROM_DIR"

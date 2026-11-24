@@ -1,0 +1,85 @@
+# Creates Makefile with the user build targets:
+# - roms: ROM script (basys3/tools/make_missile_roms.sh), SET=missile
+# - bitstream: Vivado batch build of basys3/missile_basys3.xpr (build.tcl, from /tmp),
+#   copied to basys3/missile_basys3_<SET>.bit
+# - load: openFPGALoader, builds first when the bitstream is outdated
+# - clean: roms, ROM files, Vivado outputs, bitstreams
+diff --git a/Makefile b/Makefile
+new file mode 100644
+index 0000000..67bc03a
+--- /dev/null
++++ b/Makefile
+@@ -0,0 +1,73 @@
++# Basys 3 build, see basys3/README.md.
++
++PRJ_DIR   := basys3
++PRJ       := missile_basys3
++VIVADO    ?= /tools/Xilinx/Vivado/2020.2/bin/vivado
++SET       ?= missile
++WORK      := /tmp/$(PRJ)_bitstream
++PROMS     := basys3/roms/.done
++RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SET).bit
++# Set of the current ROM files (make_missile_roms.sh writes it into .done).
++ROMS_SET  := $(shell cat $(PROMS) 2>/dev/null)
++# Bitstream inputs: project, build script, project sources, core sources, ROM files.
++DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
++             $(shell find $(PRJ_DIR)/$(PRJ).srcs -type f) \
++             $(wildcard rtl/*.v rtl/*/*.v) \
++             $(wildcard basys3/roms/*.mem basys3/roms/*.vhd)
++
++define BUILD
++	mkdir -p $(WORK)
++	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
++	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
++	rm -rf $(WORK)
++	cp $(RUN_BIT) $(BIT)
++	@echo "Bitstream: $(BIT)"
++endef
++
++.PHONY: help roms bitstream load clean
++
++help:
++	@echo "Usage: make <target> [VAR=value ...]"
++	@echo
++	@echo "Targets:"
++	@echo "  roms           Write the ROM files of SET from its romsets to basys3/roms/."
++	@echo "  bitstream      Build the bitstream of SET with Vivado."
++	@echo "                 Output: $(PRJ_DIR)/$(PRJ)_<SET>.bit. Runs roms if needed."
++	@echo "  load           Program the FPGA over JTAG with the bitstream of SET"
++	@echo "                 (lost at power-off). Builds it first if it is missing."
++	@echo "  clean          Remove the ROM files, bitstreams and Vivado outputs."
++	@echo
++	@echo "Variables:"
++	@echo "  SET=<game>     missile (default, the only set so far)."
++	@echo "  ROMDIR=<dir>   Directory with the romsets (default ~/roms)."
++	@echo "  ROMZIP=<zips>  Romset files, comma-separated, in place of ROMDIR."
++	@echo "  VIVADO=<path>  Vivado binary (default $(VIVADO))."
++
++ifneq ($(ROMS_SET),$(SET))
++# ROM files of another set, or none: make roms runs for SET first.
++.PHONY: $(PROMS)
++endif
++
++roms $(PROMS):
++	SET=$(SET) basys3/tools/make_missile_roms.sh
++
++bitstream: $(PROMS)
++	$(BUILD)
++
++ifeq ($(ROMS_SET),$(SET))
++$(BIT): $(DEPS)
++	$(BUILD)
++else
++# The ROM files are of another set: an existing bitstream of SET is loaded as it is.
++$(BIT):
++	$(MAKE) bitstream SET=$(SET)
++endif
++
++load: $(BIT)
++	openFPGALoader -b basys3 $(BIT)
++
++clean:
++	rm -rf basys3/roms basys3/tools/unzip
++	rm -rf $(addprefix $(PRJ_DIR)/$(PRJ).,cache gen hw ip_user_files runs sim)
++	rm -f $(PRJ_DIR)/$(PRJ)_*.bit

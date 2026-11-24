@@ -1,0 +1,368 @@
+--- /dev/null
++++ b/basys3/missile_basys3.srcs/sources_1/new/missile_basys3.vhd
+@@ -0,0 +1,365 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Missile Command
++-- Core: missile by JimmyStones
++--   (https://github.com/MiSTer-devel/Arcade-MissileCommand_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/18/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see basys3/LICENSE)
++--  - Core (rtl/*): GPL-3.0 (JimmyStones), CPU and POKEY: terms as stated in their
++--    headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB mouse on the USB-HID host connector
++--   Atari CX40 joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       mouse          stick          button
++--   cursor        movement       directions
++--   left base     left button
++--   centre base   middle button  fire
++--   right base    right button
++--   coin                                        btnU
++--   start1/2                                    btnL, btnR
++--   self test                                   btnD (held)
++--   reset                                       btnC
++--  Switches: sw15 audio off, sw14 scanlines, sw13 15 kHz RGB, sw11-10 mouse speed,
++--   sw9-0 DIP
++--  Clock: 1 MMCM, 10 MHz (core) and 20 MHz (scandoubler), exact 1:2
++--  Board side (video, mouse, joystick, buttons, audio): basys3_shell
++--
++-- DIP switches and other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++library unisim;
++use unisim.vcomponents.all;
++---------------------------------------------------------------------------------
++entity missile_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : inout std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end missile_basys3;
++------------------------------------------------------------------------------
++architecture struct of missile_basys3 is
++
++    signal clock_20        : std_logic;
++    signal clock_10        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    signal ce_5m           : std_logic := '0';
++    --
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal ps2_clk_oe      : std_logic;
++    signal ps2_dat_oe      : std_logic;
++    signal ps2_clk_in      : std_logic;
++    signal ps2_dat_in      : std_logic;
++    signal ps2_clk_t       : std_logic;
++    signal ps2_dat_t       : std_logic;
++    signal mouse           : std_logic_vector(24 downto 0);
++    signal btnd_meta       : std_logic;
++    signal btnd_s          : std_logic;
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of btnd_meta, btnd_s : signal is "TRUE";
++    --
++    signal in2             : std_logic_vector(7 downto 0);
++    signal switches        : std_logic_vector(7 downto 0);
++    signal flip            : std_logic;
++    signal joystick        : std_logic_vector(3 downto 0);
++    signal vtb_dir         : std_logic;
++    signal vtb_clk         : std_logic;
++    signal htb_dir         : std_logic;
++    signal htb_clk         : std_logic;
++    signal m_fire_l        : std_logic;
++    signal m_fire_c        : std_logic;
++    signal m_fire_r        : std_logic;
++    --
++    signal video_r         : std_logic_vector(7 downto 0);
++    signal video_g         : std_logic_vector(7 downto 0);
++    signal video_b         : std_logic_vector(7 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal audio           : std_logic_vector(5 downto 0);
++
++    -- Verilog core modules: component declarations give the ports VHDL types, for the
++    -- constant port connections.
++    component trackball
++    port (
++        clk                  : in  std_logic;
++        flip                 : in  std_logic;
++        joystick             : in  std_logic_vector(3 downto 0);
++        joystick_analog      : in  std_logic_vector(15 downto 0);
++        joystick_mode        : in  std_logic;
++        joystick_sensitivity : in  std_logic;
++        mouse_speed          : in  std_logic_vector(1 downto 0);
++        ps2_mouse            : in  std_logic_vector(24 downto 0);
++        v_dir                : out std_logic;
++        v_clk                : out std_logic;
++        h_dir                : out std_logic;
++        h_clk                : out std_logic
++    );
++    end component;
++
++    component missile
++    generic (
++        ROM_INIT : integer := 0
++    );
++    port (
++        clk_10M     : in  std_logic;
++        ce_5M       : in  std_logic;
++        reset       : in  std_logic;
++        pause       : in  std_logic;
++        vtb_dir1    : in  std_logic;
++        vtb_clk1    : in  std_logic;
++        htb_dir1    : in  std_logic;
++        htb_clk1    : in  std_logic;
++        vtb_dir2    : in  std_logic;
++        vtb_clk2    : in  std_logic;
++        htb_dir2    : in  std_logic;
++        htb_clk2    : in  std_logic;
++        coin        : in  std_logic;
++        p1_start    : in  std_logic;
++        p2_start    : in  std_logic;
++        p1_fire_l   : in  std_logic;
++        p1_fire_c   : in  std_logic;
++        p1_fire_r   : in  std_logic;
++        p2_fire_l   : in  std_logic;
++        p2_fire_c   : in  std_logic;
++        p2_fire_r   : in  std_logic;
++        in2         : in  std_logic_vector(7 downto 0);
++        switches    : in  std_logic_vector(7 downto 0);
++        self_test   : in  std_logic;
++        slam        : in  std_logic;
++        flip        : out std_logic;
++        r           : out std_logic_vector(7 downto 0);
++        g           : out std_logic_vector(7 downto 0);
++        b           : out std_logic_vector(7 downto 0);
++        h_sync      : out std_logic;
++        v_sync      : out std_logic;
++        h_blank     : out std_logic;
++        v_blank     : out std_logic;
++        audio_o     : out std_logic_vector(5 downto 0);
++        dn_addr     : in  std_logic_vector(15 downto 0);
++        dn_data     : in  std_logic_vector(7 downto 0);
++        dn_wr       : in  std_logic;
++        hs_address  : in  std_logic_vector(13 downto 0);
++        hs_data_in  : in  std_logic_vector(7 downto 0);
++        hs_data_out : out std_logic_vector(7 downto 0);
++        hs_write    : in  std_logic;
++        hs_access   : in  std_logic
++    );
++    end component;
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM, VCO 600 MHz. 10 MHz (core clk_10M, the MiSTer clk_sys) and 20 MHz
++    -- (scandoubler, 4 x the 5 MHz pixel rate), exact 1:2, phase aligned.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_20,
++        clk_out2 => clock_10,
++        locked   => pll_lock
++    );
++
++    -- Pixel enable 5 MHz, as the MiSTer top.
++    process(clock_10)
++    begin
++        if rising_edge(clock_10) then
++            ce_5m <= not ce_5m;
++        end if;
++    end process;
++
++---------------------------------------------------------------------------
++    -- DIP switches, as the MiSTer top: sw1-0 language, sw3-2 coinage, sw5-4 starting
++    -- cities, sw8-6 bonus city, sw9 trackball speed (inverted: down = fast, for the
++    -- mouse). Upright, no coin multipliers, bonus credit off.
++    in2      <= '0' & sw(1 downto 0) & '0' & "00" & sw(3 downto 2);
++    switches <= '1' & sw(8 downto 6) & not sw(9) & '1' & sw(5 downto 4);
++
++    -- USB mouse: PS/2 lines open drain, pulled low by the shell's mouse host. IOBUF
++    -- instances: with a plain 'Z' assignment Vivado leaves the read path into the
++    -- shell unconnected.
++    ps2_clk_buf : IOBUF
++    port map (
++        O  => ps2_clk_in,
++        IO => ps2_clk,
++        I  => '0',
++        T  => ps2_clk_t
++    );
++    ps2_clk_t <= not ps2_clk_oe;
++    ps2_dat_t <= not ps2_dat_oe;
++    ps2_dat_buf : IOBUF
++    port map (
++        O  => ps2_dat_in,
++        IO => ps2_dat,
++        I  => '0',
++        T  => ps2_dat_t
++    );
++
++    -- Self test on btnD (held): the shell maps btnD to coin, so the top reads it.
++    process(clock_10)
++    begin
++        if rising_edge(clock_10) then
++            btnd_meta <= btnD;
++            btnd_s    <= btnd_meta;
++        end if;
++    end process;
++
++    -- Trackball emulation from the mouse and the digital joystick (joystick mode 0),
++    -- mouse speed on sw11-10 (inverted, both down = 200 %): 3 25 %, 2 50 %, 1 100 %,
++    -- 0 200 %. Joystick bits 3-0: up, down, left, right.
++    joystick <= joy_BBBBFRLDU(0) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(3);
++
++    u_trackball : trackball
++    port map (
++        clk                  => clock_10,
++        flip                 => flip,
++        joystick             => joystick,
++        joystick_analog      => (others => '0'),
++        joystick_mode        => '0',
++        joystick_sensitivity => '0',
++        mouse_speed          => not sw(11 downto 10),
++        ps2_mouse            => mouse,
++        v_dir                => vtb_dir,
++        v_clk                => vtb_clk,
++        h_dir                => htb_dir,
++        h_clk                => htb_clk
++    );
++
++    -- Mouse buttons in the MiSTer default order LMR: left, middle, right button =
++    -- left, centre, right base. Joystick fire = centre base.
++    m_fire_l <= mouse(0);
++    m_fire_c <= mouse(2) or joy_BBBBFRLDU(4);
++    m_fire_r <= mouse(1);
++
++    u_missile : missile
++    generic map (
++        ROM_INIT => 1
++    )
++    port map (
++        clk_10M     => clock_10,
++        ce_5M       => ce_5m,
++        reset       => reset,
++        pause       => '0',
++        vtb_dir1    => vtb_dir,
++        vtb_clk1    => vtb_clk,
++        htb_dir1    => htb_dir,
++        htb_clk1    => htb_clk,
++        vtb_dir2    => '0',
++        vtb_clk2    => '0',
++        htb_dir2    => '0',
++        htb_clk2    => '0',
++        coin        => joy_BBBBFRLDU(7),
++        p1_start    => joy_BBBBFRLDU(5),
++        p2_start    => joy_BBBBFRLDU(6),
++        p1_fire_l   => m_fire_l,
++        p1_fire_c   => m_fire_c,
++        p1_fire_r   => m_fire_r,
++        p2_fire_l   => m_fire_l,
++        p2_fire_c   => m_fire_c,
++        p2_fire_r   => m_fire_r,
++        in2         => in2,
++        switches    => switches,
++        self_test   => btnd_s,
++        slam        => '0',
++        flip        => flip,
++        r           => video_r,
++        g           => video_g,
++        b           => video_b,
++        h_sync      => video_hs,
++        v_sync      => video_vs,
++        h_blank     => video_hblank,
++        v_blank     => video_vblank,
++        audio_o     => audio,
++        dn_addr     => (others => '0'),
++        dn_data     => (others => '0'),
++        dn_wr       => '0',
++        hs_address  => (others => '0'),
++        hs_data_in  => (others => '0'),
++        hs_data_out => open,
++        hs_write    => '0',
++        hs_access   => '0'
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler at 20 MHz (/ 4 = 5 MHz, the pixel rate), mouse,
++    -- joystick and buttons, reset, 6-bit unsigned audio. The core outputs one bit per
++    -- colour, replicated to 8 bits: the upper 6 bits go to the shell. The core's syncs
++    -- are active high. btnD is not passed (self test above, not coin).
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 6,
++        SYNC_HIGH => true,
++        PS2_MOUSE => true,
++        SYS_MHZ => 10
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => '0',
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk_in,
++        ps2_dat => ps2_dat_in,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_10,
++        clk_vid => clock_20,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r(7 downto 2),
++        g => video_g(7 downto 2),
++        b => video_b(7 downto 2),
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        ps2_clk_oe => ps2_clk_oe,
++        ps2_dat_oe => ps2_dat_oe,
++        mouse => mouse
++    );
++
++------------------------------------------------------------------------
++end struct;

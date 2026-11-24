@@ -1,0 +1,78 @@
+# ROM contents at build time for the Basys 3 (no download there): missile parameter
+# ROM_INIT (default 0, MiSTer unchanged) selects missile_<name>.mem as init_file of
+# the program ROM and L6 PROM dpram instances. dpram.v reads init_file with $readmemh
+# when it is set.
+--- a/rtl/missile.v
++++ b/rtl/missile.v
+@@ -20,7 +20,9 @@
+ `timescale 1 ps / 1 ps
+ `default_nettype none
+ 
+-module missile(
++module missile #(
++	parameter ROM_INIT = 0 // Basys 3: ROM contents from missile_<name>.mem
++) (
+ 	input				clk_10M,
+ 	input				ce_5M,
+ 	input				reset,
+@@ -248,7 +250,7 @@
+ ///// PROGRAM MEMORY CIRCUIT /////
+ //////////////////////////////////
+ 
+-dpram #(12,8) pgrom0
++dpram #(12,8,ROM_INIT ? "missile_pgrom0.mem" : "") pgrom0
+ (
+ 	.clock(clk_10M),
+ 
+@@ -264,7 +266,7 @@
+ 	.data_b(),
+ 	.q_b(s_pgrom0_out)
+ );
+-dpram #(12,8) pgrom1
++dpram #(12,8,ROM_INIT ? "missile_pgrom1.mem" : "") pgrom1
+ (
+ 	.clock(clk_10M),
+ 
+@@ -280,7 +282,7 @@
+ 	.data_b(),
+ 	.q_b(s_pgrom1_out)
+ );
+-dpram #(12,8) pgrom2
++dpram #(12,8,ROM_INIT ? "missile_pgrom2.mem" : "") pgrom2
+ (
+ 	.clock(clk_10M),
+ 
+@@ -430,7 +432,7 @@
+ 
+ // L6 PROM (DRAM write mask)
+ wire	[7:0]	s_L6;
+-dpram #(5,8) L6
++dpram #(5,8,ROM_INIT ? "missile_l6.mem" : "") L6
+ (
+ 	// a - download from HPS
+ 	.clock(clk_10M),
+--- a/rtl/dpram.v
++++ b/rtl/dpram.v
+@@ -22,7 +22,8 @@
+ 
+ module dpram #(
+ 	parameter address_width = 10,
+-	parameter data_width = 8
++	parameter data_width = 8,
++	parameter init_file = "" // Basys 3: initial contents, $readmemh file
+ ) (
+ 	input	wire						clock,
+ 
+@@ -42,6 +43,12 @@
+ 	localparam ramLength = (2**address_width);
+ 	reg [data_width-1:0] mem [ramLength-1:0];
+ 
++	generate
++		if (init_file != "") begin : init
++			initial $readmemh(init_file, mem);
++		end
++	endgenerate
++
+ 	always @(posedge clock) begin
+ 		if(enable_a)
+ 		begin

@@ -1,0 +1,21 @@
+# Upstream README.MD: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the shared core changes).
+--- a/README.MD
++++ b/README.MD
+@@ -53,3 +53,16 @@
+ /_Arcade/cores/<game rbf>.rbf
+ /games/mame/<mame rom>.zip
+ /games/hbmame/<hbmame rom>.zip
++
++## Basys 3 port
++Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md. Game: Missile
++Command, with a USB mouse on the Basys 3 USB-HID port or a CX40 joystick.
++
++The Basys 3 version changes core files shared with the MiSTer project (rtl/missile.v,
++rtl/dpram.v, rtl/micro.v, rtl/spram.v, rtl/trackball.v, rtl/dpvram.v, rtl/sync.v,
++rtl/ls42.v):
++
++- ROMs built into the bitstream, selected by a new parameter ROM_INIT. The default 0
++  keeps the MiSTer ROM download at start-up.
++- Vivado synthesis errors fixed: net type `wire` on the ports, `default_nettype` reset
++  to `wire` at the end of each file that sets it to `none`.

@@ -1,0 +1,242 @@
+# Vivado errors, accepted by Quartus: ports without a net type under
+# default_nettype none (VRFC 10-1103, 10-845) get wire. Each file that sets
+# default_nettype none resets it to wire at its end, so that the files compiled after
+# it (bc6502, POKEY) keep the default net type.
+--- a/rtl/missile.v
++++ b/rtl/missile.v
+@@ -23,61 +23,61 @@
+ module missile #(
+ 	parameter ROM_INIT = 0 // Basys 3: ROM contents from missile_<name>.mem
+ ) (
+-	input				clk_10M,
+-	input				ce_5M,
+-	input				reset,
+-	input				pause,
++	input wire				clk_10M,
++	input wire				ce_5M,
++	input wire				reset,
++	input wire				pause,
+ 	
+-	input				vtb_dir1,
+-	input				vtb_clk1,
+-	input				htb_dir1,
+-	input				htb_clk1,
+-
+-	input				vtb_dir2,
+-	input				vtb_clk2,
+-	input				htb_dir2,
+-	input				htb_clk2,
++	input wire				vtb_dir1,
++	input wire				vtb_clk1,
++	input wire				htb_dir1,
++	input wire				htb_clk1,
++
++	input wire				vtb_dir2,
++	input wire				vtb_clk2,
++	input wire				htb_dir2,
++	input wire				htb_clk2,
+ 	
+-	input 				coin,
+-	input				p1_start,
+-	input				p2_start,
+-
+-	input				p1_fire_l,
+-	input				p1_fire_c,
+-	input				p1_fire_r,
+-	input				p2_fire_l,
+-	input				p2_fire_c,
+-	input				p2_fire_r,
+-
+-	input		 [7:0]	in2,
+-	input		 [7:0]	switches,
+-
+-	input				self_test,
+-	input				slam,
+-
+-	output				flip,
+-
+-	output		 [7:0]	r,
+-	output		 [7:0]	g,
+-	output		 [7:0]	b,
+-
+-	output				h_sync/*verilator public_flat*/,
+-	output				v_sync/*verilator public_flat*/,
+-	output				h_blank/*verilator public_flat*/,
+-	output				v_blank/*verilator public_flat*/,
++	input wire 				coin,
++	input wire				p1_start,
++	input wire				p2_start,
++
++	input wire				p1_fire_l,
++	input wire				p1_fire_c,
++	input wire				p1_fire_r,
++	input wire				p2_fire_l,
++	input wire				p2_fire_c,
++	input wire				p2_fire_r,
++
++	input wire		 [7:0]	in2,
++	input wire		 [7:0]	switches,
++
++	input wire				self_test,
++	input wire				slam,
++
++	output wire				flip,
++
++	output wire		 [7:0]	r,
++	output wire		 [7:0]	g,
++	output wire		 [7:0]	b,
++
++	output wire				h_sync/*verilator public_flat*/,
++	output wire				v_sync/*verilator public_flat*/,
++	output wire				h_blank/*verilator public_flat*/,
++	output wire				v_blank/*verilator public_flat*/,
+ 	
+-	output		 [5:0]	audio_o,
++	output wire		 [5:0]	audio_o,
+ 	
+-	input		[15:0]	dn_addr,
+-	input		 [7:0]	dn_data,
+-	input				dn_wr,
++	input wire		[15:0]	dn_addr,
++	input wire		 [7:0]	dn_data,
++	input wire				dn_wr,
+ 
+ 	
+-	input		[13:0]	hs_address,
+-	input		 [7:0]	hs_data_in,
+-	output		 [7:0]	hs_data_out,	
+-	input				hs_write,
+-	input				hs_access
++	input wire		[13:0]	hs_address,
++	input wire		 [7:0]	hs_data_in,
++	output wire		 [7:0]	hs_data_out,	
++	input wire				hs_write,
++	input wire				hs_access
+ );
+ 
+ 
+@@ -638,3 +638,5 @@
+ 
+ 
+ endmodule
++
++`default_nettype wire
+--- a/rtl/micro.v
++++ b/rtl/micro.v
+@@ -22,7 +22,7 @@
+ 
+ module micro
+ (
+-	input				clk_10M,
++	input wire			clk_10M,
+ 	input wire			s_phi_x,
+ 	input wire			s_phi_extend,
+ 	input wire			reset/*verilator public_flat*/,
+@@ -115,4 +115,6 @@
+ assign s_phi_2 = ~s_phi_0;
+ 
+ 
+-endmodule
+\ No newline at end of file
++endmodule
++
++`default_nettype wire
+--- a/rtl/spram.v
++++ b/rtl/spram.v
+@@ -25,11 +25,11 @@
+ 	parameter data_width = 8
+ )
+ (
+-	input 							clock,
+-	input [(address_width-1):0]		address,
+-	input [(data_width-1):0]		data,
++	input wire 							clock,
++	input wire [(address_width-1):0]		address,
++	input wire [(data_width-1):0]		data,
+ 	output reg [(data_width-1):0]	q,
+-	input							wren
++	input wire							wren
+ );
+ 
+ 	localparam ramLength = (2**address_width);
+@@ -49,3 +49,5 @@
+ 	end
+ 
+ endmodule
++
++`default_nettype wire
+--- a/rtl/trackball.v
++++ b/rtl/trackball.v
+@@ -21,14 +21,14 @@
+ `default_nettype none
+ 
+ module trackball(
+-	input			clk,
+-	input			flip,
+-	input  [3:0]	joystick,
+-	input [15:0]	joystick_analog,
+-	input			joystick_mode, // 0 = digital, 1 = analog
+-	input			joystick_sensitivity,
+-	input  [1:0]	mouse_speed,
+-	input [24:0]	ps2_mouse,
++	input wire			clk,
++	input wire			flip,
++	input wire  [3:0]	joystick,
++	input wire [15:0]	joystick_analog,
++	input wire			joystick_mode, // 0 = digital, 1 = analog
++	input wire			joystick_sensitivity,
++	input wire  [1:0]	mouse_speed,
++	input wire [24:0]	ps2_mouse,
+ 	output reg		v_dir,
+ 	output reg		v_clk,
+ 	output reg		h_dir,
+@@ -213,4 +213,6 @@
+ 
+ end
+ 
+-endmodule
+\ No newline at end of file
++endmodule
++
++`default_nettype wire
+--- a/rtl/dpram.v
++++ b/rtl/dpram.v
+@@ -69,4 +69,6 @@
+ 		end
+ 	end
+ 
+-endmodule
+\ No newline at end of file
++endmodule
++
++`default_nettype wire
+--- a/rtl/dpvram.v
++++ b/rtl/dpvram.v
+@@ -52,4 +52,6 @@
+ 		q_b <= mem[address_b];
+ 	end
+ 
+-endmodule
+\ No newline at end of file
++endmodule
++
++`default_nettype wire
+--- a/rtl/sync.v
++++ b/rtl/sync.v
+@@ -95,4 +95,6 @@
+ assign s_3INH = (vcnt[7:5] == 3'b111);
+ assign s_phi_x = (~(s_B8 & ~s_A7_1)) & (~(s_A7_1 & hcnt[1]));
+ 
+-endmodule
+\ No newline at end of file
++endmodule
++
++`default_nettype wire
+--- a/rtl/ls42.v
++++ b/rtl/ls42.v
+@@ -38,3 +38,5 @@
+ assign o[9] = ~(a && ~b && ~c && d);
+ 
+ endmodule
++
++`default_nettype wire
