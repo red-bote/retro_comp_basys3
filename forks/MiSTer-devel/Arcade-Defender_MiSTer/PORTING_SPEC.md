@@ -173,16 +173,23 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
   down = MRA default). Mayday: `input1` = down, 0, start 1, start 2, back fire,
   Mayday, right, fire. `input2` bit 0 = up. Left not used (as the MiSTer top).
 - Colony 7 is vertical (ccw): shown sideways, no rotation (user, as Robotron's
-  Sinistar and Playball).
+  Sinistar and Playball). Core input `flip` = 1 for Colony 7 (`DEFENDER_GAME` x"01"),
+  the cocktail mirror on both axes: top on the left, as the cw ports (user,
+  2026-11-26, shell SPEC section 17). Upstream equivalent: OSD Flip Screen
+  (`core_flip`). Hardware: top on the left (user, 2026-11-26).
 - `basys3/README.md`: sets, controls per set, `make roms SET=`.
 
 ## 4. Open items
 
-- User: commit the fork (`Port-to-Basys-3`) and this metadata.
-- Todo (user, 2026-11-20): Colony 7 with a trackball or USB mouse (as the Missile
-  Command port). The MiSTer top maps a digital 8-way stick to `input1`. To check
-  first: how the game reads the controls (MAME `colony7` inputs).
 - Jin: later, per user.
+- Closed (user, 2026-11-24): Colony 7 trackball or USB mouse todo (2026-11-20) dropped.
+  MAME `colony7` (`williams/williams.cpp`) reads a digital joystick (IN0 bits 0-3) and
+  two buttons, no trackball or dial. The MiSTer top and the MRA (8-way) do the same.
+  MAME Button 3 (IN1 bit 0, MiSTer `m_fire_c` on `input2` bit 0) stays unmapped on the
+  Basys 3. Its function is not documented in MAME or the MRA.
+- Not pursued (user, 2026-11-26): USB mouse buttons for Colony 7 (shell `PS2_MOUSE`,
+  as Missile Command). It would remove the keyboard (one USB-HID device) and needs mouse
+  movement converted to joystick directions.
 
 ## 5. Status
 
@@ -202,3 +209,14 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 |            |                              | check passed                 |
 | 2026-11-23 | Colony 7, Mayday build,      | pass (user)                  |
 |            | hardware                     |                              |
+| 2026-11-24 | Colony 7 controls (MAME)     | joystick, no trackball, todo |
+|            |                              | dropped (user)               |
+| 2026-11-24 | advance on btnD (shell SPEC  | elab, check passed, build by |
+|            | 13), shell import updated    | user                         |
+| 2026-11-24 | Williams coin door as        | elab, check passed, build by |
+|            | Robotron: advance btnD/F2,   | user                         |
+|            | auto up sw11/F1 toggle       |                              |
+| 2026-11-26 | FRAME option, sw14 inverted  | elab, check passed           |
+|            | (shell SPEC 15, 16)          |                              |
+| 2026-11-26 | Colony 7 core flip = 1 (top  | check, elab passed, hardware |
+|            | on the left)                 | pass (user)                  |
