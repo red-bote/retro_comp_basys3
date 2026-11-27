@@ -101,3 +101,5 @@ Assumptions (user to confirm, section 5):
 | 2026-11-19 | base port (3a)               | elab, check, build by user   |
 | 2026-11-20 | build, hardware test (user)  | pass, WNS 28.535, WHS 0.094  |
 | 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
+| 2026-11-26 | xsim FRAME, 2 frames         | pass, 240 x 253,             |
+|            |                              | outline complete             |
