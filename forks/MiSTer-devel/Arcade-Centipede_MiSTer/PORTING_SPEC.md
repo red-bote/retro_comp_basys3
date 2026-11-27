@@ -224,6 +224,12 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
     Hardware test (user, 2026-11-24): response improved.
   - Missile Command's `trackball.v` (with joystick input) has the same design. Not
     changed: Missile Command response accepted as is (user, 2026-11-24).
+- bc6502 result bus `res` default `8'bz` (user, 2026-11-24: fix as Missile Command).
+  The Missile Command netlist turned it into `tristate_oe` registers and computed wrong
+  results (hardware flash). Centipede shows no symptom on hardware. Core patch
+  `vivado_res_tristate`: default `8'h00`, same values (registers load `res` only when
+  a source drives it). README core-change bullet. Check and elab passed. Hardware
+  test (user, 2026-11-24): pass.
 - DIP switches on sw0-sw12 (section 3).
 - btnC after JTAG load in the second environment: `forks/shell/SPEC.md` section 12.
 - `releases/Centipede (Rev 3).mra` restored from `f2f1991` (creation patch
@@ -288,3 +294,7 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 | 2026-11-23 | merge to master, `make port` | elab, check passed; build,   |
 |            | on a fresh clone, Rev 4 zip  | hardware pass (user). WNS    |
 |            |                              | 25.427, WHS 0.075            |
+| 2026-11-24 | self test on sw12 (shell     | elab, check passed, hardware |
+|            | SPEC 13)                     | pass (user)                  |
+| 2026-11-24 | bc6502 `res` default 0       | elab, check passed, hardware |
+|            | (`vivado_res_tristate`)      | pass (user)                  |

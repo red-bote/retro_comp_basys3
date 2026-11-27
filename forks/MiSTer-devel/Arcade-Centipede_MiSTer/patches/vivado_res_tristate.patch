@@ -1,0 +1,17 @@
+# bc6502 result bus res: default 0 instead of 8'bz. Vivado converts the Z default
+# into tristate_oe registers (a, x, y, sp, flags). In Missile Command (same CPU) the
+# netlist then computed wrong results (LSR A) and the hardware showed a flash.
+# Registers load res only when a source drives it: same values.
+--- a/rtl/bc6502/bc6502.v
++++ b/rtl/bc6502/bc6502.v
+@@ -463,7 +463,9 @@
+ 		s_rti1 ? di :
+ 		s_update & (grp0|grp2) ? dil :
+ 		s_update & grp1 ? grp1_o :
+-		8'bz;
++		// Basys 3: 0 when no source drives res (was 8'bz). Registers load res only
++		// in the cases above.
++		8'h00;
+ 
+ 	// control unit
+ 	sequencer seq0(
