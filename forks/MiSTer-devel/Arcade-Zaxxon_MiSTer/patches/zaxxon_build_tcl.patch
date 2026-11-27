@@ -1,27 +1,25 @@
 # Creates basys3/build.tcl, Vivado batch build of the Basys 3 project (make bitstream).
-# It sets the real .xpr Path for the run, the sample variant (generic FLASH_SAMPLES) and
-# writes the tracked .xpr back.
+# It sets the real .xpr Path for the run and writes the tracked .xpr back. Optional
+# top-level generics for one build: the Makefile maps SAMPLES=flash to FLASH_SAMPLES and
+# FRAME=1 to FRAME. Same file as the other forks (was a bram|flash argument, refactored
+# 2026-11-26).
 diff --git a/basys3/build.tcl b/basys3/build.tcl
 new file mode 100644
-index 0000000..b4e50dd
+index 0000000..a5a39d4
 --- /dev/null
 +++ b/basys3/build.tcl
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,57 @@
 +# Batch build of the Basys 3 bitstream. Helper of make bitstream, run from /tmp:
-+#   vivado -mode batch -source build.tcl -tclargs <xpr> [bram|flash]
-+# The second argument selects the sound sample variant (top level generic
-+# FLASH_SAMPLES, default bram), set for this run only.
++#   vivado -mode batch -source build.tcl -tclargs <xpr> [<generics>]
++# <generics>: top-level generics as "<name>=<value> ...", for this build only (the
++# tracked .xpr is restored).
 +
 +if { [llength $argv] < 1 || [llength $argv] > 2 } {
-+    puts "ERROR: usage: -tclargs <xpr> \[bram|flash\]"
++    puts "ERROR: usage: -tclargs <xpr> \[<generics>\]"
 +    exit 2
 +}
 +set xpr [file normalize [lindex $argv 0]]
-+set samples [expr { [llength $argv] == 2 ? [lindex $argv 1] : "bram" }]
-+if { $samples ni {bram flash} } {
-+    puts "ERROR: samples variant must be bram or flash, not $samples"
-+    exit 2
-+}
++set generics [lindex $argv 1]
 +
 +proc write_file { path text } {
 +    set fh [open $path w]
@@ -45,10 +43,8 @@ index 0000000..b4e50dd
 +set progress ""
 +set rc [catch {
 +    open_project $xpr
-+    if { $samples eq "flash" } {
-+        set_property generic {FLASH_SAMPLES=true} [current_fileset]
-+    } else {
-+        set_property generic {} [current_fileset]
++    if { $generics ne "" } {
++        set_property generic $generics [current_fileset]
 +    }
 +    reset_run synth_1
 +    launch_runs impl_1 -to_step write_bitstream -jobs 4

@@ -2,10 +2,10 @@
 # changes, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..58a3f04
+index 0000000..9460db6
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,257 @@
+@@ -0,0 +1,261 @@
 +# Zaxxon - Digilent Basys 3
 +
 +Zaxxon (1982 Sega), Super Zaxxon (1982 Sega) and Future Spy (1984 Sega), FPGA core by
@@ -55,6 +55,10 @@ index 0000000..58a3f04
 +  three sets, and it stays in the flash until overwritten.
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/zaxxon_basys3_<SAMPLES>_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +## IO
 +
@@ -75,7 +79,7 @@ index 0000000..58a3f04
 +| sw12 up         | service coin: adds credits while up (up to 90)      |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
 +DIP switches, bank 1 (switch up inverts the default bit, layout of the MRAs in

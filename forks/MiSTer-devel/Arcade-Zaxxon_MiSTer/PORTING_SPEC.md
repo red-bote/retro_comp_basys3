@@ -515,3 +515,8 @@ copies in `~/tmp`):
 | 2026-11-19 | shared third-party (step 4)  | scanline fix, check passed   |
 | 2026-11-19 | step 4 build, hardware       | pass (user), WNS 11.254, WHS |
 |            | scanlines sw14               | 0.075                        |
+| 2026-11-26 | FRAME option, sw14 inverted  | check, elab passed, build by |
+|            | (shell SPEC 15, 16). Common  | user                         |
+|            | build.tcl, Makefile maps     |                              |
+|            | SAMPLES=flash to             |                              |
+|            | FLASH_SAMPLES (refactor)     |                              |
