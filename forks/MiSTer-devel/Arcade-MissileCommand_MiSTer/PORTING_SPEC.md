@@ -272,6 +272,19 @@ test passed (user, 2026-11-24), mouse speed defaults set (section 4).
   Wrapper patch and readme patch regenerated, check and elab passed. Build, hardware
   test (user): mouse speed right. Not done, not needed: `clock_base` lower, 200 %
   saturation, shell `E8`/`F3`.
+- Self test (user, 2026-11-24): btnD held did not suit a latched cabinet switch
+  (test switch on with the coin door open). Moved to sw12, up = on (shell SPEC
+  section 13), synchronized (`test_meta`, `test_s`). btnD to the shell: coin, as
+  btnU. Wrapper and readme patches regenerated, check and elab passed. Build and
+  hardware test by the user.
+- Right edge (user, 2026-11-24): "may be clipping a few pixel columns". Blank review
+  (shell SPEC section 14): the shell blanks only hcnt 257, a copy of column 0, all
+  256 columns shown. FRAME build (user, 2026-11-26): outline complete, closed.
+- FRAME option (user, 2026-11-25, shell SPEC section 15): shell import, top generic
+  `FRAME`, `build.tcl` in the Scramble form, Makefile `FRAME=1` (`_frame`), README.
+  `fork_makefile`, `missile_build_tcl`, `missile_basys3_readme`, `basys3/*.patch`
+  regenerated. Check and elab (both) passed. xsim (`tb_frame.v`) not run: zero-delay
+  oscillation at 100 ps (iteration limit), before any video. Not investigated.
 - Fork branch `Port-to-Basys-3`: created (user, 2026-11-23).
 - User: confirm `basys3/LICENSE` for the MIT terms (section 3a).
 - User: first build and hardware test (mouse, buttons, CX40, sound).
@@ -315,3 +328,8 @@ test passed (user, 2026-11-24), mouse speed defaults set (section 4).
 | 2026-11-24 | build, hardware test (user)  | pass, no flash               |
 | 2026-11-24 | sw9, sw11-10 inverted        | build, hardware test (user): |
 |            |                              | pass, mouse speed right      |
+| 2026-11-24 | self test btnD to sw12       | check, elab, build by user   |
+| 2026-11-25 | FRAME option                 | check, elab, build by user   |
+| 2026-11-26 | FRAME build (user)           | outline complete (Sylvania,  |
+|            |                              | manual H position), right    |
+|            |                              | edge closed                  |

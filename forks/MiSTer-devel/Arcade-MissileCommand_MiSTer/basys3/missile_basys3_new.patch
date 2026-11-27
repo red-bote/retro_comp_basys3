@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/missile_basys3.srcs/sources_1/new/missile_basys3.vhd
-@@ -0,0 +1,365 @@
+@@ -0,0 +1,369 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Missile Command
 +-- Core: missile by JimmyStones
@@ -27,12 +27,12 @@
 +--   left base     left button
 +--   centre base   middle button  fire
 +--   right base    right button
-+--   coin                                        btnU
++--   coin                                        btnU, btnD
 +--   start1/2                                    btnL, btnR
-+--   self test                                   btnD (held)
 +--   reset                                       btnC
-+--  Switches: sw15 audio off, sw14 scanlines, sw13 15 kHz RGB, sw11-10 mouse speed,
-+--   sw9-0 DIP
++--  Switches: sw15 audio off, sw14 scanlines off, sw13 15 kHz RGB, sw12 self test,
++--   sw11-10 mouse speed, sw9-0 DIP
++--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 10 MHz (core) and 20 MHz (scandoubler), exact 1:2
 +--  Board side (video, mouse, joystick, buttons, audio): basys3_shell
 +--
@@ -45,6 +45,9 @@
 +use unisim.vcomponents.all;
 +---------------------------------------------------------------------------------
 +entity missile_basys3 is
++generic(
++    FRAME       : boolean := false -- Window outline, build test of the monitor.
++);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -85,10 +88,10 @@
 +    signal ps2_clk_t       : std_logic;
 +    signal ps2_dat_t       : std_logic;
 +    signal mouse           : std_logic_vector(24 downto 0);
-+    signal btnd_meta       : std_logic;
-+    signal btnd_s          : std_logic;
++    signal test_meta       : std_logic;
++    signal test_s          : std_logic;
 +    attribute ASYNC_REG    : string;
-+    attribute ASYNC_REG of btnd_meta, btnd_s : signal is "TRUE";
++    attribute ASYNC_REG of test_meta, test_s : signal is "TRUE";
 +    --
 +    signal in2             : std_logic_vector(7 downto 0);
 +    signal switches        : std_logic_vector(7 downto 0);
@@ -230,12 +233,12 @@
 +        T  => ps2_dat_t
 +    );
 +
-+    -- Self test on btnD (held): the shell maps btnD to coin, so the top reads it.
++    -- Self test on sw12 (up = on), the cabinet test switch.
 +    process(clock_10)
 +    begin
 +        if rising_edge(clock_10) then
-+            btnd_meta <= btnD;
-+            btnd_s    <= btnd_meta;
++            test_meta <= sw(12);
++            test_s    <= test_meta;
 +        end if;
 +    end process;
 +
@@ -294,7 +297,7 @@
 +        p2_fire_r   => m_fire_r,
 +        in2         => in2,
 +        switches    => switches,
-+        self_test   => btnd_s,
++        self_test   => test_s,
 +        slam        => '0',
 +        flip        => flip,
 +        r           => video_r,
@@ -319,18 +322,19 @@
 +    -- Board side: scan doubler at 20 MHz (/ 4 = 5 MHz, the pixel rate), mouse,
 +    -- joystick and buttons, reset, 6-bit unsigned audio. The core outputs one bit per
 +    -- colour, replicated to 8 bits: the upper 6 bits go to the shell. The core's syncs
-+    -- are active high. btnD is not passed (self test above, not coin).
++    -- are active high.
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 6,
 +        SYNC_HIGH => true,
 +        PS2_MOUSE => true,
-+        SYS_MHZ => 10
++        SYS_MHZ => 10,
++        FRAME => FRAME
 +    )
 +    port map (
 +        btnC => btnC,
 +        btnU => btnU,
-+        btnD => '0',
++        btnD => btnD,
 +        btnL => btnL,
 +        btnR => btnR,
 +        sw => sw(15 downto 13),
