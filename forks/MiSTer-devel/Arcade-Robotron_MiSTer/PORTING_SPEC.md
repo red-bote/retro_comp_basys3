@@ -85,7 +85,10 @@ Assumptions (user to confirm):
   `dmy`). Auto up F1, advance F2.
 - G. Audio: sound board DAC, plus the upper 8 bits of the speech for the games with
   speech (Sinistar, Playball), unfiltered. The MiSTer filters left out.
-- H. Vertical games (Sinistar, Playball) shown sideways (no rotation).
+- H. Vertical games (Sinistar, Playball) shown sideways (no rotation). Top at the
+  right (ccw), the other shell ports at the left. No change for now (user,
+  2026-11-26). Candidate: core patch for a mirrored display fetch (shell SPEC
+  section 17).
 
 ## 3a. Base port
 
@@ -125,6 +128,50 @@ sound ROM 1, CMOS, decoders and sound RAM about 2, speech 4 (Sinistar, Playball)
 about 35 to 39 of 50. Joust build: 36 tiles. Critical warning Opt 31-430 on
 `shell/stick_meta_reg[4]` (JXADC(4) driven for the CX78+ pad), as Defender.
 
+## 3b. Blank alignment (2026-11-24, forks/shell/SPEC.md section 14)
+
+- Static review and one-line xsim: the top's hblank (upstream copy, `pcnt` from
+  the hsync edge) changes on odd `clock_12` edges, RGB on even ones. The scan doubler
+  keeps the even `pcnt` sample, upstream `arcade_video` the odd one. The 296-pixel
+  window is 1 pixel right of upstream. The core blanks 300 pixels internally, so no
+  stale pixel is shown.
+- Not visible on hardware (user). No change. Candidate fix: video_r/g/b delayed 1
+  `clock_12` in the top (an hblank delay does not move the window).
+- Playball (user, 2026-11-24): compared with MAME, about 2 more lines at the top and
+  about 5 fewer at the bottom (5-line diamond rows counted).
+  - xsim (3 frames, video_address at each vblank edge): vblank falls at line 6
+    column 60 and rises at line 246 column 60 (in hblank). Shown: lines 7 to 246,
+    240 lines, equal to MAME `williams_base` `set_raw(MASTER_CLOCK*2/3, 512, 6, 298,
+    260, 7, 247)`. Vsync: lines 248 to 251 (`video_address(13 downto 8) = 111110`).
+  - MAME `playball`: `set_visarea(6, 298-1, 8, 240-1)`, lines 8 to 239, ROT270
+    (`src/mame/williams/williams.cpp`, master 2026-11-24).
+  - The port does not lose bottom lines against these figures. Open: orientation of
+    the comparison (MAME rotates the picture 270 degrees, the port shows it unrotated:
+    MAME rows are raster columns), MAME version. No change.
+  - User (2026-11-25): top and bottom refer to a landscape monitor, scanlines
+    horizontal.
+  - 31 kHz frame from the core timing, doubled (derived from the HDL, not measured):
+    active 480, front porch 2, vsync 8, back porch 30, total 520 lines. VGA 640x480:
+    10, 2, 33, total 525. Sync start to first active line: 38 against 35. A monitor
+    that places a 480-line window 35 lines after sync start shows 3 black lines at
+    the top and drops the last 3 (1.5 core lines). Hypothesis, not confirmed.
+  - User (2026-11-25), MAME `-norotate`, 5-line diamond rows: MAME top about 4.5
+    rows, bottom 3 to 3.5 rows. Port on the Dell, 31 kHz: top 5 rows, bottom 2 rows
+    and 3 lines. Port against MAME: about +2.5 lines at the top, -2 to -4.5 at the
+    bottom, total visible about equal. Expected from the line windows (7-246 against
+    8-239): +1 and +7, total +8. Open: the Dell drops lines, or MAME line numbers
+    differ from the core counter.
+  - Original hardware: `williams_cpu.vhd` blanks horizontally only. The vertical
+    window (lines 7-246) is the MiSTer top's choice (`Arcade-Robotron.sv`, `lcnt`
+    14/254), equal to the MAME default. MAME is not a reference here (user).
+  - Test (user, 2026-11-25): shell option FRAME (forks/shell/SPEC.md section 15).
+    Port top generic `FRAME`, `build.tcl` in the Scramble form (generic list
+    argument), Makefile `FRAME=1` (bitstream `_frame`), README. xsim
+    (`~/tmp/blank_skew/tb_frame.v`, 3 frames): 240 displayed lines, 296 samples
+    each. First and last line all marked, other lines marked at samples 65 and 360
+    (first and last displayed) only. Frame 1 after start: last line not marked (no
+    previous count).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -135,3 +182,18 @@ about 35 to 39 of 50. Joust build: 36 tiles. Critical warning Opt 31-430 on
 | 2026-11-20 | mc6809is.v as SystemVerilog  | check, build by user         |
 | 2026-11-20 | build joust, stargate (user) | pass, WNS 27.904, WHS 0.049  |
 | 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
+| 2026-11-24 | blank alignment (3b)         | 1 px right of upstream, no   |
+|            |                              | change (user)                |
+| 2026-11-24 | coin door as Defender: btnD  | elab, check passed, build by |
+|            | advance, sw11 auto up, F1    | user                         |
+|            | toggle (was pulse), shell    |                              |
+|            | import updated               |                              |
+| 2026-11-24 | Playball vertical window     | xsim: lines 7-246 (MAME      |
+|            |                              | default), no change, open    |
+| 2026-11-25 | FRAME option (shell, top,    | elab (both), xsim pass,      |
+|            | build.tcl, Makefile, README) | diffs, check passed, build   |
+|            |                              | by user                      |
+| 2026-11-25 | Playball FRAME build (user)  | outline complete (Sylvania), |
+|            |                              | 1907FPT: left edge lost, no  |
+|            |                              | change, Playball window      |
+|            |                              | closed                       |

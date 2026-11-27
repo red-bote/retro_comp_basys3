@@ -2,10 +2,10 @@
 # version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..483b075
+index 0000000..6b18592
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,162 @@
 +# Williams games (Robotron core) - Digilent Basys 3
 +
 +Joust, Bubbles, Stargate, Alien Arena, Sinistar and Playball (Williams Electronics,
@@ -48,6 +48,10 @@ index 0000000..483b075
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
 +  (comma-separated).
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/robotron_basys3_<SET>_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +Not supported: Robotron 2084 and Splat! (a second joystick for the fire direction),
 +Blaster (its ROMs do not fit the block RAM of the xc7a35t).
@@ -61,20 +65,22 @@ index 0000000..483b075
 +| X               | button B                                                  |
 +| 1 / 2           | start 1 player / 2 players                                |
 +| 5               | coin                                                      |
-+| F1              | auto up (service)                                         |
-+| F2              | advance (service)                                         |
-+| btnU, btnD      | coin                                                      |
++| F1              | auto up on/off (toggle), as sw11                          |
++| F2              | advance (held), as btnD                                   |
++| btnU            | coin                                                      |
++| btnD            | advance (held): test mode, next test step                 |
 +| btnL / btnR     | start 1 player / 2 players                                |
 +| btnC            | reset                                                     |
 +| JXADC 1/2/3/4   | joystick right/left/down/up (active low), as the arrows   |
 +| JXADC 7         | sw12 down: CX40 fire, button A                            |
 +| JXADC 9         | sw12 up: CX78+ left button, button A                      |
 +| JXADC 8         | sw12 up: CX78+ right button, button B                     |
++| sw11 up         | auto up (coin door switch, with advance)                  |
 +| sw12 down       | CX40 joystick                                             |
 +| sw12 up         | CX78+ gamepad, two buttons                                |
 +| sw13 down       | 31 kHz VGA                                                |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)              |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz                |
++| sw14 up         | scanlines off (down: on, 31 kHz only)                     |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                             |
 +
 +Game controls:
@@ -118,7 +124,8 @@ index 0000000..483b075
 +## Video and audio
 +
 +- Picture as the original monitor: Sinistar and Playball are vertical games and show
-+  sideways.
++  sideways. The top of the picture is on the right, the opposite side from the other
++  vertical games on the Basys 3 (the core has no flip).
 +- Audio: the 8-bit sound board DAC. Sinistar and Playball add the speech (CVSD) output,
 +  unfiltered. The MiSTer filters (boxcar, high-pass, speech low-pass) are not used.
 +
