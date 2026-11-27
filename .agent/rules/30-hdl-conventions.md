@@ -7,7 +7,7 @@
 | Keyboard | onboard USB-HID host (PS/2 emulation) | `io_ps2_keyboard` scancodes decoded in the wrapper |
 | Joystick | Pmod JA pins 1/2/3/4/7 = right/left/down/up/fire | wrapper port `JA(4 downto 0)`, active low, XDC pull-ups; a machine without a direction may use that pin for a button |
 | Audio | PmodAMP2 on Pmod JXADC pins 1/2/4 = AIN/GAIN/SHUTD | PWM from the wrapper, wrapper port `JXADC(3 downto 0)`; sw15 up = audio off (SHUTD); GAIN fixed at low gain (pin high) |
-| Video | onboard VGA | sw13 down 31 kHz, up 15 kHz TV; sw14 up = scanlines (31 kHz only) |
+| Video | onboard VGA | sw13 down 31 kHz, up 15 kHz TV; sw14 up = scanlines (31 kHz only), shell ports: sw14 down = scanlines (see below) |
 | Buttons | btnC reset, btnU/btnD coin, btnL start 1, btnR start 2 | |
 | DIP switches | slide switches from sw0 upward | `dip <= DEFAULT xor sw`: switch down = upstream default; whole settings only |
 
@@ -29,6 +29,9 @@ on JA.
 - "all": every machine. Options are machine-specific. Scanlines apply to the 31 kHz
   output only. Replaces sw14 = PmodAMP2 gain
   (user, 2026-11-04), PmodAMP2 GAIN fixed at low gain.
+- Exception (user, 2026-11-26): the MiSTer-devel ports on the Basys 3 shell
+  (`forks/shell/`, SPEC section 16) invert sw14: down = scanlines on, up = off. All
+  other ports keep the table above until converted.
 - On the scheme: pinballwizz/TangNano9K-Pacman (first), TangNano20K-DonkeyKong,
   TangNano20K-DonkeyKongJr (sound options sw11 filter off, sw10 decay off, sw12
   reserved, same switch per function in both). Other ports are converted separately.

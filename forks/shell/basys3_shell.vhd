@@ -6,7 +6,7 @@
 ---------------------------------------------------------------------------------
 --
 -- Board side:
---  VGA, 31 kHz (scandoubler, sw14 up: scanlines). sw13 up: 15 kHz RGB, composite
+--  VGA, 31 kHz (scandoubler, sw14 down: scanlines). sw13 up: 15 kHz RGB, composite
 --   sync on HS
 --  USB keyboard on the USB-HID host connector (MAME default keys, kbd_joystick), or
 --   with PS2_MOUSE a USB mouse there (PS/2 mouse host, packets on mouse; the port top
@@ -22,6 +22,8 @@
 --  joy: BBBBFRLDU, active high, keyboard ORed with stick and buttons
 --  mouse (PS2_MOUSE): MiSTer ps2_mouse format, bit 24 toggles per packet, 23-16 Y,
 --   15-8 X, 7-0 status byte (buttons, signs). SYS_MHZ: clk_sys rate for its timing
+--  FRAME: white outline on the first and last displayed line and pixel (SPEC.md
+--   section 15, build test of the monitor window)
 ---------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -269,6 +271,7 @@ end rtl;
 
 library ieee;
 use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
 
 entity basys3_shell is
 generic (
@@ -277,7 +280,8 @@ generic (
     SYNC_HIGH : boolean := false;
     LED_EXT : boolean := false;
     PS2_MOUSE : boolean := false;
-    SYS_MHZ : natural := 24
+    SYS_MHZ : natural := 24;
+    FRAME : boolean := false
 );
 port (
     -- Board.
@@ -328,6 +332,11 @@ architecture struct of basys3_shell is
     signal sd_b : std_logic_vector(5 downto 0);
     signal sd_hs_n : std_logic;
     signal sd_vs_n : std_logic;
+    signal sd_blank : std_logic;
+    signal sd_vblank : std_logic;
+    signal fr_r : std_logic_vector(5 downto 0);
+    signal fr_g : std_logic_vector(5 downto 0);
+    signal fr_b : std_logic_vector(5 downto 0);
     signal r_x2 : std_logic_vector(5 downto 0);
     signal g_x2 : std_logic_vector(5 downto 0);
     signal b_x2 : std_logic_vector(5 downto 0);
@@ -377,6 +386,8 @@ begin
                 sd_g <= g;
                 sd_b <= b;
             end if;
+            sd_blank <= hblank or vblank;
+            sd_vblank <= vblank;
             if SYNC_HIGH then
                 sd_hs_n <= not hs;
                 sd_vs_n <= not vs;
@@ -387,16 +398,82 @@ begin
         end if;
     end process;
 
-    -- Scanlines with sw14 up: alternate lines at 50 % brightness (31 kHz output only).
-    scanlines <= "10" when sw(14) = '1' else "00";
+    -- FRAME (SPEC.md section 15): white on the first and last displayed line and on
+    -- the first and last displayed pixel. Pixels are the samples the scan doubler
+    -- stores: a replica of its ce_x1 divider counts them. The last pixel and line
+    -- come from the counts of the previous line and frame.
+    frame_gen : if FRAME generate
+        signal fr_hs_d : std_logic := '1';
+        signal fr_div : unsigned(1 downto 0) := (others => '0');
+        signal fr_lit : std_logic := '0'; -- Displayed samples in this line.
+        signal fr_pix : natural range 0 to 2047 := 0;
+        signal fr_pix_n : natural range 0 to 2047 := 0;
+        signal fr_line : natural range 0 to 2047 := 0;
+        signal fr_line_n : natural range 0 to 2047 := 0;
+        signal fr_mark : std_logic;
+    begin
+        process(clk_vid)
+            variable lines : natural range 0 to 2047;
+        begin
+            if rising_edge(clk_vid) then
+                -- Replica of the scan doubler divider (ce_x1 at fr_div = 1).
+                fr_hs_d <= sd_hs_n;
+                if fr_hs_d = '1' and sd_hs_n = '0' then
+                    fr_div <= "00";
+                else
+                    fr_div <= fr_div + 1;
+                end if;
+                if fr_div = "01" then
+                    if sd_blank = '0' then
+                        if fr_pix < 2047 then
+                            fr_pix <= fr_pix + 1;
+                        end if;
+                        fr_lit <= '1';
+                    else
+                        -- First blank sample after displayed ones: end of a line.
+                        lines := fr_line;
+                        if fr_lit = '1' then
+                            fr_pix_n <= fr_pix;
+                            if lines < 2047 then
+                                lines := lines + 1;
+                            end if;
+                        end if;
+                        if sd_vblank = '1' and lines /= 0 then
+                            fr_line_n <= lines;
+                            lines := 0;
+                        end if;
+                        fr_line <= lines;
+                        fr_pix <= 0;
+                        fr_lit <= '0';
+                    end if;
+                end if;
+            end if;
+        end process;
+
+        fr_mark <= '1' when sd_blank = '0' and (fr_pix = 0 or fr_pix + 1 = fr_pix_n or
+            fr_line = 0 or fr_line + 1 = fr_line_n) else '0';
+        fr_r <= (others => '1') when fr_mark = '1' else sd_r;
+        fr_g <= (others => '1') when fr_mark = '1' else sd_g;
+        fr_b <= (others => '1') when fr_mark = '1' else sd_b;
+    end generate;
+
+    frame_off : if not FRAME generate
+        fr_r <= sd_r;
+        fr_g <= sd_g;
+        fr_b <= sd_b;
+    end generate;
+
+    -- Scanlines with sw14 down (default on): alternate lines at 50 % brightness (31 kHz
+    -- output only). sw14 up: off.
+    scanlines <= "10" when sw(14) = '0' else "00";
 
     dblscan : entity work.scandoubler
     port map (
         clk_sys => clk_vid,
         scanlines => scanlines,
-        r_in => sd_r,
-        g_in => sd_g,
-        b_in => sd_b,
+        r_in => fr_r,
+        g_in => fr_g,
+        b_in => fr_b,
         hs_in => sd_hs_n,
         vs_in => sd_vs_n,
         r_out => r_x2,
@@ -417,9 +494,9 @@ begin
                 hsync <= hs_x2;
                 vsync <= vs_x2;
             else
-                vga_r <= sd_r(5 downto 2);
-                vga_g <= sd_g(5 downto 2);
-                vga_b <= sd_b(5 downto 2);
+                vga_r <= fr_r(5 downto 2);
+                vga_g <= fr_g(5 downto 2);
+                vga_b <= fr_b(5 downto 2);
                 hsync <= sd_hs_n and sd_vs_n; -- composite sync, active low
                 vsync <= '1';
             end if;

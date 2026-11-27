@@ -288,3 +288,218 @@ Status: approved (user, 2026-11-20), implemented. First user: Centipede
   MMCM locks.
 - Parked (user) until the difference between the two environments is understood
   (host, VirtualBox USB controller OHCI vs xHCI, cable, board, JP1 position).
+
+## 13. Service and test inputs (user, 2026-11-24)
+
+- Momentary inputs (service credit, advance, self test while held): btnD. The port
+  top synchronizes btnD (2 FF, `ASYNC_REG`) and passes '0' as `btnD` to the shell,
+  so coin stays on btnU and key 5 only.
+- Latched inputs (test mode, auto up): sw12, up = on. Exception (user, 2026-11-24):
+  ports with the CX78+ pad selector on sw12 (Scramble, Defender, Robotron,
+  `docs/cx78-two-button.md`) use sw11.
+- Keyboard, where a port has it: F2 advance (held, `fn_pulse(1)`), F1 auto up
+  (toggle, `fn_toggle(0)`), ORed with btnD and the switch.
+- Ports: Time Pilot (service, btnD), Pooyan (service, btnD), Centipede and Missile
+  Command (self test, sw12. Missile Command moved from btnD, user, 2026-11-24: the
+  cabinet test switch is latched, on while the coin door is open), Defender and
+  Robotron (Williams coin door: advance btnD/F2, auto up sw11/F1). Congo Bongo,
+  Kangaroo, Zaxxon: service credit on sw12 (before this rule, not changed).
+- A shell import older than the PS2_MOUSE option fails `make check` (content
+  differs). Updated: Time Pilot, Defender, Pooyan, Robotron (2026-11-24).
+
+## 14. Blank alignment survey (2026-11-24, investigation only)
+
+Trigger: Centipede lost its right pixel column (RGB registered half a pixel after
+hblank, fixed in the Centipede top by a 1-clock hblank/vblank delay).
+
+Mechanism:
+- The shell registers r/g/b at `clk_sys`, forced black while `hblank` or `vblank`
+  is '1'. The scan doubler keeps one of these samples per pixel (`ce_x1`).
+- The `ce_x1` phase is reset by the falling edge of `sd_hs_n`, so the kept sample
+  within a pixel is fixed per port by the core's hsync timing.
+- RGB later than hblank at the kept sample: the last lit column is blanked, one
+  blank column is shown at the left edge. RGB earlier: the reverse.
+- With the 15 kHz output (sw13 up) every `clk_sys` sample is shown, so a sub-pixel
+  lag shows as a half-width edge column.
+
+Method: static review of the RGB and blank paths of the 19 other shell ports
+(register stages from the pixel counter, sample phase, upstream `arcade_video`
+use). Naughty Boy and Robotron simulated over one line: full top in xsim, the core
+graphics forced lit, the samples the scan doubler stores logged (test bench and
+scripts in `~/tmp/blank_skew/`, not tracked).
+
+| Port            | Result (VGA)                                | 15 kHz              |
+|-----------------|---------------------------------------------|---------------------|
+| Naughty Boy     | RGB 1 pixel late: last lit column blanked   | as VGA              |
+|                 | (simulated: hcnt 090), black hcnt 0F0 shown |                     |
+| Robotron        | 296-pixel window 1 pixel right of upstream  | not reviewed        |
+|                 | (simulated), no stale pixel                 |                     |
+| Pac-Man, Pengo  | aligned                                     | last column at half |
+|                 |                                             | width (2 clk lag)   |
+| Missile Command | RGB 1 pixel late, the blanked column is a   | as VGA              |
+|                 | copy of column 0, all 256 columns shown     |                     |
+| BurgerTime      | aligned at the kept phase (same crop as     | not reviewed        |
+|                 | upstream), RGB and blank on opposite edges  |                     |
+| DK Jr.          | aligned for both outcomes of a clock race   | not reviewed        |
+| Time Pilot      | aligned, 1-clock PROM lag not sampled       | not reviewed        |
+| Druaga          | aligned, shell blank tied '0'               | aligned             |
+| Bagman, Berzerk, Congo Bongo, Defender, DK, Kangaroo, Moon Patrol, Pooyan,  |
+| Scramble, Zaxxon: aligned                                                     |
+
+Notes:
+- The static method did not reproduce the Centipede clip (different structure:
+  mixed falling-edge stages, hsync with asynchronous reset). Medium-confidence rows
+  (BurgerTime, Pac-Man, Pengo, Missile Command) are not simulated.
+- Naughty Boy simulation: `ena_pix` (inout port, no initial value) stays U in xsim.
+  Forced to 0 for 1 us. The FPGA starts it at 0.
+- Robotron: the shell keeps the even `pcnt` sample, upstream the odd one. The core
+  blanks 300 pixels internally, so both 296-pixel windows show core pixels.
+
+Decision (user, 2026-11-24): no visible issue on Naughty Boy or Robotron hardware.
+No change. Candidate fixes, not applied:
+- Naughty Boy: hblank/vblank delayed 3 `clock_12` in the top (Centipede pattern).
+- Robotron: video_r/g/b delayed 1 `clock_12` in the top, or the blank compares one
+  clock earlier. An hblank delay does not move the window.
+- Pac-Man, Pengo (15 kHz only): hblank/vblank delayed 2 `clk_sys`.
+
+Follow-up (user hardware test, 2026-11-24):
+- Pop Flamer (Naughty Boy core) missed 1 or 2 right columns. Naughty Boy fix applied
+  (user): blanking delayed 3 `clock_12`, xsim pass (Naughty Boy PORTING_SPEC 3g).
+- Playball: 2 bottom lines missing compared with MAME (user). xsim of the vertical
+  window: lines 7 to 246 of the Williams video counter (vblank changes at column 60,
+  in hblank), equal to the MAME default `set_raw(..., 260, 7, 247)`. MAME `playball`
+  overrides it with `set_visarea(6, 297, 8, 239)`. Open (Robotron PORTING_SPEC 3b).
+- Missile Command: "may be clipping a few columns" (user). Open, check with the self
+  test picture (sw12).
+
+## 15. FRAME option: displayed window outline (user, 2026-11-25)
+
+Purpose: show on the monitor whether it displays every line and pixel the shell
+outputs. Trigger: Playball bottom lines (section 14 follow-up), compared with MAME,
+which is not a reference for the original hardware (Robotron PORTING_SPEC 3b).
+
+Interface:
+- Shell generic `FRAME : boolean := false`. Port top generic `FRAME` (default
+  false), passed to the shell. Off: no logic, the build is unchanged.
+- Build: `make bitstream FRAME=1`. The Makefile passes `FRAME=true` as a top-level
+  generic to `build.tcl` (generic list argument, Scramble form, set for this run
+  only). Bitstream name gets `_frame`.
+
+Function:
+- White (all 6 bits of r/g/b) on the first and last displayed line and on the first
+  and last displayed pixel of each line. Displayed: hblank and vblank '0'.
+- Pixels: the samples the scan doubler stores. A replica of its `ce_x1` divider
+  (`clk_vid`, reset by the falling edge of `sd_hs_n`) counts the displayed samples
+  per line. The last pixel is the count of the previous line minus 1.
+- Lines: displayed lines per frame, counted in the same way. The last line is the
+  count of the previous frame minus 1. The first frame after start has no last line
+  mark.
+- Test: Robotron xsim, 3 frames (Robotron PORTING_SPEC 3b), pass.
+- 15 kHz output (sw13 up): the same marks, about 1 pixel wide (marks change at
+  `ce_x1`, the output shows every `clk_vid` sample).
+
+Rollout: shell and Robotron first (user, 2026-11-25), the other forks after the
+Playball hardware test. Done: Robotron, Naughty Boy (xsim pass, Makefile aligned to
+named bitstreams), Missile Command (no xsim, see its PORTING_SPEC 4). 2026-11-26 (user):
+all other forks, one at a time: shell import, top generic `FRAME`, common `build.tcl`
+(all 20 byte-identical), Makefile `FRAME=1` (named form: `_<SET>_frame`, plain form:
+`_frame`, Scramble after `_a<n>`, Zaxxon `_<SAMPLES>_frame`), README bullet, patches
+regenerated. `make check` and `make elab` (with and without FRAME) passed for all 20.
+No xsim beyond Robotron and Naughty Boy. Hardware test by the user.
+Hardware (user, 2026-11-26, Sylvania): Pop Flamer and Missile Command outlines
+complete after manual H position. About half a pixel of the left or right outline
+column lost depending on the H position: the LCD sampling of the analog line, not
+the port. Right edge items of section 14 closed.
+
+Hardware result (user, 2026-11-25, Playball, Dell 1907FPT): top and bottom outline
+visible, 4.5 diamond rows at the bottom (MAME 3 to 3.5). The vertical loss of section
+14 was the other monitor. Left edge not visible, horizontal position at its limit.
+
+31 kHz horizontal timing (Robotron xsim, `tb_frame.v`, us from hsync start):
+
+| Item               | Port  | VGA 640x480 |
+|--------------------|-------|-------------|
+| Sync width         | 2.00  | 3.81        |
+| First active pixel | 5.42  | 5.72        |
+| End of active      | 30.12 | 31.14       |
+| Line period        | 32.00 | 31.78       |
+
+The picture starts 0.30 us (about 4 core pixels) before the standard active window
+and ends 1.0 us before its end.
+
+Result (user, 2026-11-25): Sylvania monitor, after auto adjust, whole Playball
+outline visible. The left edge loss is specific to the 1907FPT. No timing change.
+Candidate, not applied: shell generic `VGA_DELAY` (31 kHz RGB delayed in `clk_vid`
+cycles, Robotron 16 at 24 MHz: picture 6.08 to 30.79 us).
+
+## 16. Scanlines on by default (user, 2026-11-26)
+
+- sw14 down (default): scanlines on. sw14 up: off. Was the reverse (sections 4, 7).
+  31 kHz output only, as before.
+- Kangaroo (user): looks better without scanlines, sw14 up.
+- Applied with the FRAME rollout (section 15), all 20 forks (2026-11-26): shell import,
+  top header (`sw14 scanlines off`), README row (`sw14 up | scanlines off (down: on,
+  31 kHz only)`).
+- Ports outside the shell: unchanged for now (user, 2026-11-26). The exception is noted
+  in `.agent/rules/30-hdl-conventions.md` (slide switch scheme).
+
+## 17. Vertical game orientation, sw11 flip (user, 2026-11-26, survey)
+
+Problem (user, 2026-11-24): Naughty Boy appeared rotated the other way than "the
+others". Goal: the same orientation for all vertical games with sw11 down.
+
+Method: static. The ports show the native raster (no rotation). Upstream MiSTer
+rotation (`screen_rotate`, `rotate_ccw`, framework `flip`) and the MRA `<rotation>`
+give the native direction. Assumed: cw native raster = game top at the left of a
+landscape monitor, ccw = top at the right. Not verified on hardware. Upstream games
+the port does not build (Pac-Man core: Dream Shopper, Van-Van Car, ccw) left out.
+
+| Port            | Upstream rotation          | Port sw11 down     | Predicted top |
+|-----------------|----------------------------|--------------------|---------------|
+| Bagman          | cw                         | native             | left          |
+| BurgerTime      | cw (ccw when core flipped) | native             | left          |
+| Centipede       | ccw                        | flipped (default)  | left          |
+| Congo Bongo     | cw                         | native             | left          |
+| Donkey Kong     | cw                         | native             | left          |
+| DK Jr           | cw                         | native             | left          |
+| Druaga          | cw                         | native             | left          |
+| Naughty Boy     | cw                         | native             | left          |
+| Pac-Man         | cw (puckman, mspacman,     | native             | left          |
+|                 | pacplus)                   |                    |               |
+| Pengo           | cw                         | native             | left          |
+| Pooyan          | cw                         | native             | left          |
+| Scramble sets   | cw (OSD option ccw)        | native             | left          |
+| Zaxxon          | cw                         | native             | left          |
+| Kangaroo        | cw, framework flip when    | native, no flip    | right, seen   |
+|                 | rotated                    |                    | left (user)   |
+| Time Pilot      | cw, framework flip when    | native, no flip    | right, seen   |
+|                 | rotated (`video_rotated`)  |                    | left (user)   |
+| Defender        | Colony 7: ccw              | core flip 1        | left          |
+| Robotron        | Sinistar, Playball: ccw    | native, no flip in | right         |
+|                 |                            | the core           |               |
+
+Horizontal games (Berzerk, Moon Patrol, Missile Command, Defender, Robotron
+horizontal sets): not affected.
+
+Hardware (user, 2026-11-26), sw11 down: top at the left for Naughty Boy, Pac-Man,
+Kangaroo, Time Pilot, Centipede. Top at the right for Playball, Sinistar, Colony 7.
+The prediction was wrong for Kangaroo and Time Pilot: the upstream framework flip
+when rotated does not mean an opposite native raster. Predictions from the upstream
+flip are withdrawn, the observation is the reference. Naughty Boy agrees with the
+majority.
+
+Different from the majority: the ccw games (Colony 7, Sinistar, Playball).
+- Colony 7: the Defender core has a `flip` input (`vid_flip <= screen_ctrl xor
+  flip`, scan counters mirrored). The port ties it to 0. Candidate: flip = 1 for
+  Colony 7 (set constant).
+- Sinistar, Playball: the Williams core (`williams_cpu.vhd`) has no flip. Candidate:
+  core patch, mirrored video memory address and pixel order for the display fetch
+  only (CPU timing, interrupts and the line counter unchanged), plus the blank window.
+  Needs xsim. Alternative: no change, documented.
+
+Decision (user, 2026-11-26):
+- Target: top at the left for all vertical games on the shell.
+- Colony 7: core flip = 1 (`DEFENDER_GAME` x"01"), applied. Hardware:
+  top on the left (user, 2026-11-26).
+- Sinistar, Playball: no change for now, top at the right, documented (Robotron
+  README and PORTING_SPEC). The core patch above stays a candidate.
