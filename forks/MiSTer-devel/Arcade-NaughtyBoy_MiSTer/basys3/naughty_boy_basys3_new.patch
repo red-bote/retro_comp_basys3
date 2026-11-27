@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/naughty_boy_basys3.srcs/sources_1/new/naughty_boy_basys3.vhd
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,235 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Naughty Boy and Pop Flamer (bootleg conversion)
 +-- Core: naughty_boy by darfpga (https://github.com/MiSTer-devel/Arcade-NaughtyBoy_MiSTer)
@@ -29,7 +29,7 @@
 +--   reset                                       btnC
 +--  Switches:
 +--   sw15      audio off
-+--   sw14      scanlines
++--   sw14      scanlines off
 +--   sw13      15 kHz RGB
 +--   sw11      flip screen
 +--   sw10      audio gain x1 (default x8: the core output spans about 2 % of the 12-bit
@@ -39,6 +39,7 @@
 +--    sw2-sw3   bonus life (10k, 30k, 50k, 70k)
 +--    sw4       difficulty (easier, harder)
 +--    sw5       cabinet (upright, cocktail)
++--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 12 MHz (core) and 24 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -50,6 +51,9 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity naughty_boy_basys3 is
++generic(
++    FRAME       : boolean := false -- Window outline, build test of the monitor.
++);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -89,7 +93,9 @@
 +    signal video_vs        : std_logic;
 +    signal video_hblank    : std_logic;
 +    signal video_vblank    : std_logic;
-+    signal video_r6        : std_logic_vector(5 downto 0);
++    signal hblank_sr       : std_logic_vector(2 downto 0) := (others => '1');
++    signal vblank_sr       : std_logic_vector(2 downto 0) := (others => '1');
++    signal video_r6       : std_logic_vector(5 downto 0);
 +    signal video_g6        : std_logic_vector(5 downto 0);
 +    signal video_b6        : std_logic_vector(5 downto 0);
 +    --
@@ -174,13 +180,25 @@
 +    -- Board side: inputs, keyboard and DAC at 12 MHz (clk_sys), scan doubler and VGA
 +    -- output at 24 MHz (clk_vid, sampling at clk_vid / 4 = 6 MHz, the pixel rate).
 +    -- Syncs active low (as from the core).
++    -- Blanking delayed 3 clock_12 (1.5 pixels) to the RGB timing: the core's hblank is
++    -- combinational from the pixel counter, RGB comes through a pixel register and the
++    -- registered palette PROMs. Undelayed, the shell blanked the last lit column.
++    process(clock_12)
++    begin
++        if rising_edge(clock_12) then
++            hblank_sr <= hblank_sr(1 downto 0) & video_hblank;
++            vblank_sr <= vblank_sr(1 downto 0) & video_vblank;
++        end if;
++    end process;
++
 +    video_r6 <= expand6(video_r);
 +    video_g6 <= expand6(video_g);
 +    video_b6 <= expand6(video_b);
 +
 +    shell : entity work.basys3_shell
 +    generic map (
-+        AUDIO_BITS => 12
++        AUDIO_BITS => 12,
++        FRAME => FRAME
 +    )
 +    port map (
 +        btnC => btnC,
@@ -208,8 +226,8 @@
 +        b => video_b6,
 +        hs => video_hs,
 +        vs => video_vs,
-+        hblank => video_hblank,
-+        vblank => video_vblank,
++        hblank => hblank_sr(2),
++        vblank => vblank_sr(2),
 +        audio => audio_dac,
 +        joy => joy_BBBBFRLDU,
 +        fn_pulse => fn_pulse,

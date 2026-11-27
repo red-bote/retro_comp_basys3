@@ -1,0 +1,53 @@
+# Creates basys3/tools/make_naughty_boy_image.py: the MiSTer download image (MRA index 0)
+# of a set, each ROM part found by CRC in the given zips.
+diff --git a/basys3/tools/make_naughty_boy_image.py b/basys3/tools/make_naughty_boy_image.py
+new file mode 100755
+index 0000000..9ef31a5
+--- /dev/null
++++ b/basys3/tools/make_naughty_boy_image.py
+@@ -0,0 +1,45 @@
++#!/usr/bin/env python3
++# Write the MiSTer download image (MRA index 0) of a set from its MRA and zips.
++#
++# Each ROM part is found by CRC in the zips, in the given order, as the MiSTer MRA
++# loader does (inline bytes and repeat included). File names in the zips do not
++# matter, so MAME and MRA romset names both work.
++#
++# Usage: make_naughty_boy_image.py <mra> <image> <zip> [<zip> ...]
++# The image contains ROM data: do not commit or distribute.
++
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, out = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++
++def part_data(part):
++    repeat = int(str(part.get("repeat", "1")), 0)
++    if not part.get("crc"):
++        return bytes(int(b, 16) for b in str(part.text).split()) * repeat
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data * repeat
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if not image:
++    sys.exit("error: no index 0 in %s" % mra)
++with open(out, "wb") as f:
++    f.write(image)

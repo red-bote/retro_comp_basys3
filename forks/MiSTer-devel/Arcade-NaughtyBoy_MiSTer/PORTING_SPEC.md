@@ -13,7 +13,7 @@ Sound on hardware at about the level of the other machines (user, 2026-11-10).
 | SRC_DIR    | `rtl`                                                                    |
 | Board      | MiSTer (DE10-Nano, Cyclone V), Quartus project                           |
 | Board top  | none for the Basys 3: `Arcade-NaughtyBoy.sv` is the MiSTer `emu` top     |
-| Romsets    | `naughtyb.zip`, Pop Flamer bootleg `popflamen.zip` (local, see 2)        |
+| Romsets    | `naughtyb.zip`, Pop Flamer bootleg `popflamen.zip` (see 2, 3h)           |
 
 ## 2. Survey (2026-11-09, user clone)
 
@@ -180,6 +180,58 @@ User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` sectio
   entries, README section "Board side" (patch regenerated).
 - Checks: `make elab`, `make check` passed. Build and hardware test by the user.
 
+## 3g. Blank alignment (2026-11-24, forks/shell/SPEC.md section 14)
+
+- Static review and one-line xsim: RGB reaches the shell 1.5 pixels after hblank
+  (hblank combinational from `hcnt_i`, RGB through the `fr_bit*` register and the
+  registered palette PROMs). At the scan doubler sample the shell blanks the last lit
+  column (hcnt 090) and shows the internally black hcnt 0F0. Upstream has the same lag.
+- Not visible on hardware (user). No change. Candidate fix: hblank/vblank delayed 3
+  `clock_12` in the top.
+- Hardware (user, 2026-11-24): Pop Flamer misses 1 or 2 columns on the right edge.
+  Fix applied (user): `hblank_sr`, `vblank_sr` in `naughty_boy_basys3.vhd`, the shell
+  gets the core's blanking 3 `clock_12` later. xsim after the fix: shell window hcnt
+  0F1 to 090, all lit, no lit sample blanked. README "Board side" states it.
+
+## 3h. ROM script by MRA CRC (user, 2026-11-24)
+
+- Problem (user): `make roms SET=popflamen` needed a hand-made `popflamen.zip`. The
+  script took fixed file names (`pfb2-*.bin`) from `<SET>.zip`. The MRA names
+  `popflame.zip|popflamn.zip` (older MAME names). Current MAME: `popflamen`, clone of
+  `popflame` (`src/mame/phoenix/naughtyb.cpp`). The local `popflame.zip` is the
+  parent set without the clone's files.
+- Refactor (maintainability, as Centipede): new `basys3/tools/make_naughty_boy_image.py`
+  builds the download image from the set's MRA, each part found by CRC (inline bytes
+  and repeat as the MiSTer loader). The shell script selects the MRA per `SET`
+  (`naughtyb`, `popflamen`, alias `popflamn`) and searches `popflamen.zip` and the
+  MRA's zips in `ROMDIR`, or `ROMZIP` (comma-separated). Requirement `unzip` replaced
+  by `python3`.
+- Check: `naughtyb` ROM package identical to the old script's. `popflamen` and
+  `popflamn` resolve from the local `popflamen.zip`.
+- New patch `patches/naughty_boy_image_py.patch`. Regenerated: `naughty_boy_roms_sh`,
+  `fork_makefile` (help text), `naughty_boy_basys3_readme` (set table).
+- `.gitignore` had no `/basys3/*.bit` (all other forks have it): a bitstream copy
+  (ROM data) in `basys3/` showed as untracked and failed `make check`. Added,
+  `fork_gitignore.patch` regenerated.
+- Shell import was older than the master (PS2_MOUSE option): `make check` failed.
+  Updated from `forks/shell/basys3_shell.vhd` (shell SPEC section 13).
+
+## 3i. FRAME option (user, 2026-11-25, forks/shell/SPEC.md section 15)
+
+- Shell import with the FRAME option. Top generic `FRAME` (default false) to the
+  shell. `build.tcl` in the Scramble form (generic list argument).
+- Makefile refactor (maintainability, as Missile Command and Robotron): bitstream
+  copied to `basys3/naughty_boy_basys3_<SET>.bit` (was the run output only). The ROM
+  script writes the set name into `basys3/roms/.done`. ROM files of another set are
+  rewritten before a build. `popflamn` mapped to `popflamen` in the Makefile.
+  `FRAME=1` passes `FRAME=true` and adds `_frame` to the name.
+- README build section and `FRAME=1` bullet. Regenerated: `fork_makefile`,
+  `naughty_boy_build_tcl`, `naughty_boy_roms_sh`, `naughty_boy_basys3_readme`,
+  `basys3/*.patch`.
+- xsim (`~/tmp/blank_skew/tb_frame.v`, 3 frames, only `ena_pix` forced): 224 lines
+  of 288 samples. First and last line all marked, other lines at samples 64 and 351
+  only. 31 kHz: sync 2.25 us, first pixel 5.33 us, end 29.29 us, line 32.0 us.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -199,3 +251,12 @@ User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` sectio
 | 2026-11-19 | shared third-party (step 4)  | scanline fix, check passed   |
 | 2026-11-19 | step 4 build, hardware       | pass (user), WNS 33.110, WHS |
 |            | scanlines sw14               | 0.108                        |
+| 2026-11-24 | blank alignment (3g)         | sim: last column blanked,    |
+|            |                              | not visible (user), no change|
+| 2026-11-24 | blank delay 3 clocks (3g)    | xsim pass, build by user     |
+| 2026-11-24 | ROM script by MRA CRC (3h)   | check passed, roms tested    |
+| 2026-11-25 | FRAME option, Makefile (3i)  | elab (both), check, xsim     |
+|            |                              | pass, build by user          |
+| 2026-11-26 | FRAME build, Pop Flamer      | outline complete (Sylvania,  |
+|            | (user)                       | manual H position), right    |
+|            |                              | edge closed                  |

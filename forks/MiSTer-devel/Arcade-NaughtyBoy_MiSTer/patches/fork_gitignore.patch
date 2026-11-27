@@ -2,10 +2,10 @@
 # build.
 diff --git a/.gitignore b/.gitignore
 new file mode 100644
-index 0000000..57ad051
+index 0000000..6bf5085
 --- /dev/null
 +++ b/.gitignore
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,15 @@
 +# Basys 3 build: roms, files generated from them, Vivado outputs
 +*.zip
 +/basys3/tools/unzip/
@@ -16,6 +16,7 @@ index 0000000..57ad051
 +/basys3/*.ip_user_files/
 +/basys3/*.runs/
 +/basys3/*.sim/
++/basys3/*.bit
 +.Xil/
 +*.jou
 +*.log
