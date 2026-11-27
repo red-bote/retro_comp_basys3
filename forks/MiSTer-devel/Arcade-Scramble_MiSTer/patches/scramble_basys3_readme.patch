@@ -2,10 +2,10 @@
 # gain, core changes, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..a8b4d3f
+index 0000000..3648ad6
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,136 @@
 +# Scramble - Digilent Basys 3
 +
 +Scramble (1981 Konami) and Super Cobra (1981 Konami), FPGA core by MikeJ, based on the
@@ -41,6 +41,10 @@ index 0000000..a8b4d3f
 +  `make bitstream AUDIO_SHIFT=2` writes `basys3/scramble_basys3_scrambles_a2.bit`.
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/scramble_basys3_<SET>_frame.bit` (after `_a<n>`): a white outline on the
++  first and last displayed line and pixel. All four sides visible: the monitor shows
++  the whole picture.
 +
 +Scramble: the MiSTer MRA is for the Stern set `scrambles`, a MAME clone set that takes
 +its sound ROMs and colour PROM from `scramble.zip`. `SET=scramble` builds the MAME
@@ -67,7 +71,7 @@ index 0000000..a8b4d3f
 +| sw12 up         | CX78+ gamepad, two buttons                          |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
 +Joystick mode (sw12):

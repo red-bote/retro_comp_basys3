@@ -5,12 +5,13 @@
 # - load: openFPGALoader, builds first when the bitstream is outdated
 # - clean: roms, ROM files, Vivado outputs, bitstreams
 # - AUDIO_SHIFT=<n>: audio gain generic, bitstream basys3/scramble_basys3_<SET>_a<n>.bit
+# FRAME=1: window outline test variant (top-level generic FRAME), _frame.
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..74d92fb
+index 0000000..4adced6
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,85 @@
 +# Basys 3 build, see basys3/README.md.
 +
 +PRJ_DIR   := basys3
@@ -22,8 +23,12 @@ index 0000000..74d92fb
 +RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
 +# Audio gain 2**AUDIO_SHIFT (top-level generic). Unset: the default of the top level.
 +AUDIO_SHIFT ?=
-+GENERICS  := $(if $(AUDIO_SHIFT),AUDIO_SHIFT=$(AUDIO_SHIFT))
-+BIT       := $(PRJ_DIR)/$(PRJ)_$(SET)$(if $(AUDIO_SHIFT),_a$(AUDIO_SHIFT)).bit
++# FRAME=1: white outline of the displayed window (top-level generic FRAME).
++FRAME     ?=
++GENERICS  := $(strip $(if $(AUDIO_SHIFT),AUDIO_SHIFT=$(AUDIO_SHIFT)) \
++             $(if $(FRAME),FRAME=true))
++VARIANT   := $(if $(AUDIO_SHIFT),_a$(AUDIO_SHIFT))$(if $(FRAME),_frame)
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SET)$(VARIANT).bit
 +# Set of the current ROM files (make_scramble_roms.sh writes it into .done).
 +ROMS_SET  := $(shell cat $(PROMS) 2>/dev/null)
 +# Bitstream inputs: project, build script, project sources, core sources, ROM files.
@@ -59,6 +64,8 @@ index 0000000..74d92fb
 +	@echo "  SET=<game>     scrambles (default, Stern), scramble (Konami) or scobra"
 +	@echo "                 (Super Cobra)."
 +	@echo "  AUDIO_SHIFT=<n> Audio gain 2**n (default 1, x2). Bitstream name gets _a<n>."
++	@echo "  FRAME=1        White outline of the displayed window (monitor test)."
++	@echo "                 Bitstream name gets _frame."
 +	@echo "  ROMDIR=<dir>   Directory with the romsets (default ~/roms)."
 +	@echo "  ROMZIP=<zips>  Romset files, comma-separated, in place of ROMDIR."
 +	@echo "  VIVADO=<path>  Vivado binary (default $(VIVADO))."
@@ -80,7 +87,7 @@ index 0000000..74d92fb
 +else
 +# The ROM files are of another set: an existing bitstream of SET is loaded as it is.
 +$(BIT):
-+	$(MAKE) bitstream SET=$(SET) AUDIO_SHIFT=$(AUDIO_SHIFT)
++	$(MAKE) bitstream SET=$(SET) AUDIO_SHIFT=$(AUDIO_SHIFT) FRAME=$(FRAME)
 +endif
 +
 +load: $(BIT)
