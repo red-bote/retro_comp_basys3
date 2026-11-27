@@ -175,6 +175,24 @@ First port of the high score saving (user, 2026-11-20). Changes:
 - No core change. `hiscore.v` uses `ram_addr` before its declaration: xsim needs
   `--relax`, elaboration passed. Vivado synthesis accepts it (user build).
 
+## 3e. Plan: remaining sets (user, 2026-11-26, not started)
+
+Answer B of section 3 deferred the other sets. Now planned, after the orientation
+decision (`forks/shell/SPEC.md` section 17).
+
+- Sets with local romsets: `alibaba`, `crush2`, `dremshpr`, `eggor`, `eyes`,
+  `jumpshot`, `lizwiz`, `mrtnt`, `ponpoko`. `vanvan` when the user supplies the zip.
+  Jr. Pac-Man stays out (section 3, C).
+- Per set: ROM script `case` entry (MRA by CRC, no new table expected), README set
+  table, Makefile help, `make roms` check of the ROM files against the zip.
+- Already in the top: mod decode (`MOD_*`, all upstream values), set-specific inputs.
+  To check per set: DIP bank and defaults, high score config, ROM sizes against the
+  block RAM.
+- Orientation: `dremshpr` and `vanvan` are ccw (MRA, upstream `rotate_ccw`), `ponpoko`
+  horizontal. ccw sets flipped by default (`flip_screen`, as Centipede), per the
+  target side of section 17.
+- Build and hardware test by the user, one set at a time or grouped (user to choose).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -194,3 +212,4 @@ First port of the high score saving (user, 2026-11-20). Changes:
 | 2026-11-20 | high scores (3d)             | elab, check passed           |
 | 2026-11-20 | high scores build, hardware  | pass (user)                  |
 | 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
+| 2026-11-26 | remaining sets planned (3e)  | not started                  |

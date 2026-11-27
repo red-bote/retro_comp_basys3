@@ -2,10 +2,10 @@
 # DIP switches, high scores, clock, core changes, third-party additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..f298fe2
+index 0000000..d4d664e
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,148 @@
 +# Pac-Man - Digilent Basys 3
 +
 +Pac-Man (1980 Namco), Ms. Pac-Man (1981 Midway) and Pac-Man Plus (1982 Namco), FPGA
@@ -55,6 +55,10 @@ index 0000000..f298fe2
 +  MAME dump (`pm1_prg1.6e` ...).
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/pacman_basys3_<SET>_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +## IO
 +
@@ -71,7 +75,7 @@ index 0000000..f298fe2
 +| sw11 up         | flip screen                                         |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +| led14           | high scores restored from the flash at start-up     |
 +| led15           | high score write to the flash                       |

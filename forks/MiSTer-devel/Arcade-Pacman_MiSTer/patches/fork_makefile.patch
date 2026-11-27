@@ -1,12 +1,13 @@
 # Creates the Makefile of the Basys 3 build: make roms, bitstream (one per set,
 # basys3/pacman_basys3_<SET>.bit), load, erase-hiscores, clean, help. See
 # basys3/README.md.
+# FRAME=1: window outline test variant (top-level generic FRAME), _frame.
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..f25b259
+index 0000000..3427a19
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,90 @@
 +# Basys 3 build, see basys3/README.md.
 +
 +PRJ_DIR   := basys3
@@ -20,7 +21,10 @@ index 0000000..f25b259
 +ERASE_BIN := /tmp/$(PRJ)_erase.bin
 +PROMS     := basys3/roms/.done
 +RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
-+BIT       := $(PRJ_DIR)/$(PRJ)_$(SET).bit
++# FRAME=1: white outline of the displayed window (top-level generic FRAME).
++FRAME     ?=
++GENERICS  := $(if $(FRAME),FRAME=true)
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SET)$(if $(FRAME),_frame).bit
 +# Set of the current ROM files (make_pacman_roms.sh writes it into .done).
 +ROMS_SET  := $(shell cat $(PROMS) 2>/dev/null)
 +# Bitstream inputs: project, build script, project sources, core sources, ROM files.
@@ -32,7 +36,8 @@ index 0000000..f25b259
 +define BUILD
 +	mkdir -p $(WORK)
 +	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
-+	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
++	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl \
++	    -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr "$(GENERICS)"
 +	rm -rf $(WORK)
 +	cp $(RUN_BIT) $(BIT)
 +	@echo "Bitstream: $(BIT)"
@@ -56,6 +61,8 @@ index 0000000..f25b259
 +	@echo "  SET=<game>       puckman (default), mspacman or pacplus."
 +	@echo "  ROMDIR=<dir>     Directory with the romsets (default ~/roms)."
 +	@echo "  ROMZIP=<zips>    Romset files, comma-separated, in place of ROMDIR."
++	@echo "  FRAME=1          White outline of the displayed window (monitor test)."
++	@echo "                   Bitstream name gets _frame."
 +	@echo "  VIVADO=<path>    Vivado binary (default $(VIVADO))."
 +
 +ifneq ($(ROMS_SET),$(SET))
@@ -75,7 +82,7 @@ index 0000000..f25b259
 +else
 +# The ROM files are of another set: an existing bitstream of SET is loaded as it is.
 +$(BIT):
-+	$(MAKE) bitstream SET=$(SET)
++	$(MAKE) bitstream SET=$(SET) FRAME=$(FRAME)
 +endif
 +
 +load: $(BIT)
