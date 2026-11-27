@@ -1,10 +1,10 @@
 # Creates basys3/README.md: build, IO, clock and core changes of the Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..ab6604d
+index 0000000..b4d94a8
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,105 @@
 +# Moon Patrol - Digilent Basys 3
 +
 +Moon Patrol (1982 Irem), FPGA core on the PACE framework (pacedev.net) with the sound
@@ -35,6 +35,10 @@ index 0000000..ab6604d
 +
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/moonpatrol_basys3_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +## IO
 +
@@ -51,7 +55,7 @@ index 0000000..ab6604d
 +| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
 +Player 2 uses the player 1 controls. Jump is also on up, for a one-button joystick.

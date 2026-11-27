@@ -150,3 +150,5 @@ Assumptions (user to confirm):
 | 2026-11-21 | utilization                  | 15 block RAM tiles           |
 | 2026-11-21 | generated clocks             | all three found (no "No      |
 |            |                              | valid object")               |
+| 2026-11-26 | xsim FRAME, 2 frames         | pass, 248 x 240,             |
+|            |                              | outline complete             |
