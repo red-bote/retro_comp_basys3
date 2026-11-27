@@ -2,10 +2,10 @@
 # changes, board side, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..2d80c16
+index 0000000..3a1427b
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,133 @@
+@@ -0,0 +1,137 @@
 +# Congo Bongo - Digilent Basys 3
 +
 +Congo Bongo (1983 Sega) and Tip Top (1983 Sega), FPGA core by darfpga, based on the
@@ -54,6 +54,10 @@ index 0000000..2d80c16
 +  `releases/_alternatives/`, from MiSTer-devel/MRA-Alternatives_MiSTer).
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/congo_bongo_basys3_<SET>_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +## IO
 +
@@ -73,7 +77,7 @@ index 0000000..2d80c16
 +| sw12 up         | service                                             |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
 +With sw10 up, as the MiSTer "Diagonal joystick" option, up moves up and right, right

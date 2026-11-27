@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/congo_bongo_basys3.srcs/sources_1/new/congo_bongo_basys3.vhd
-@@ -0,0 +1,225 @@
+@@ -0,0 +1,230 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Congo Bongo
 +-- Core: congo_bongo by darfpga (https://github.com/MiSTer-devel/Arcade-CongoBongo_MiSTer)
@@ -28,13 +28,14 @@
 +--   reset                                       btnC
 +--  Switches:
 +--   sw15      audio off
-+--   sw14      scanlines
++--   sw14      scanlines off
 +--   sw13      15 kHz RGB
 +--   sw12      service
 +--   sw11      flip screen
 +--   sw10      diagonal joystick: directions turned 45 degrees (MiSTer OSD option)
 +--   sw0-sw7   DIP switch bank 1, down = default, up inverts the default bit
 +--             (MRA default 7F). Bank 2 (coinage) fixed at 33.
++--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 24 MHz (core and scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -46,6 +47,9 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity congo_bongo_basys3 is
++generic(
++    FRAME       : boolean := false -- Window outline, build test of the monitor.
++);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -188,7 +192,8 @@
 +
 +    shell : entity work.basys3_shell
 +    generic map (
-+        AUDIO_BITS => 16
++        AUDIO_BITS => 16,
++        FRAME => FRAME
 +    )
 +    port map (
 +        btnC => btnC,
