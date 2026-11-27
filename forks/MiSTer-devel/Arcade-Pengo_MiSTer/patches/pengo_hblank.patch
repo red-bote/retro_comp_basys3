@@ -1,0 +1,13 @@
+# Horizontal blanking one pixel short: O_HBLANK was vout_hblank AND its one-pixel
+# delayed copy, so it rose one pixel late (95 blank pixels, 289 displayed, the extra
+# column black). O_HBLANK is vout_hblank, the timing of the Pac-Man core: 288 pixels.
+--- a/rtl/pengo_video.vhd
++++ b/rtl/pengo_video.vhd
+@@ -328,6 +328,6 @@
+ 		q_b(7 downto 6)   =>  O_BLUE
+   );
+ 
+-O_HBLANK <= vout_hblank and vout_hblank_t1;
++O_HBLANK <= vout_hblank;
+ 
+ end architecture;

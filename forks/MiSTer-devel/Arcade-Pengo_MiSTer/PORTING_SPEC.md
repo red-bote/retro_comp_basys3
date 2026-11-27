@@ -90,6 +90,24 @@ Assumptions (user to confirm, section 5):
   512 bytes of the lookup PROM, wave, palette), `make elab` (no warnings),
   `make check` passed.
 
+## 3b. 289 displayed pixels per line (2026-11-27)
+
+- xsim FRAME (2 frames): 224 lines of 289 samples. The hardware shows 288.
+- Cause (`rtl/pengo_video.vhd`, upstream since eb6f72e "new sys, release"):
+  `O_HBLANK <= vout_hblank and vout_hblank_t1`. `vout_hblank_t1` is `vout_hblank`
+  one pixel later, so `O_HBLANK` rises one pixel after `vout_hblank` and falls with
+  it: 95 blank pixels per line instead of 96.
+- The extra pixel is the last of each line. `final_col` is 0 while `vout_hblank` is
+  1, palette entries 0 and 16 are 00: the column is black. FRAME marks it as the last
+  pixel, one column beyond the game picture.
+- Pac-Man core (same hardware family): `O_HBLANK` set at hcnt 097, cleared at 0F7,
+  the same timing as `vout_hblank`: 288 pixels.
+- Candidates: no change (one black column), or core patch `O_HBLANK <= vout_hblank`
+  (as the Pac-Man core). Applied (user, 2026-11-27): `patches/pengo_hblank.patch`,
+  README core changes bullet.
+- xsim after the patch (2 frames): 224 lines of 288 pixels, first sample unchanged,
+  outline complete.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -98,3 +116,9 @@ Assumptions (user to confirm, section 5):
 | 2026-11-19 | base port (3a)               | elab, check, build by user   |
 | 2026-11-20 | build, hardware test (user)  | pass, WNS 24.930, WHS 0.076  |
 | 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
+| 2026-11-26 | xsim FRAME, 2 frames         | pass, 224 x 289,             |
+|            |                              | outline complete             |
+| 2026-11-27 | 289 pixels per line (3b)     | cause found                  |
+| 2026-11-27 | `pengo_hblank` patch (3b)    | xsim 224 x 288, check, elab  |
+|            |                              | passed, build by user        |
+| 2026-11-27 | FRAME build (user)           | outline complete, 288 pixels |
