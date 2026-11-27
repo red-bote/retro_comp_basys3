@@ -2,7 +2,7 @@
 # top in the MiSTer core to derive it from): MMCM, inputs, DIPs, scan doubler, audio.
 --- /dev/null
 +++ b/basys3/kangaroo_basys3.srcs/sources_1/new/kangaroo_basys3.vhd
-@@ -0,0 +1,256 @@
+@@ -0,0 +1,261 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Kangaroo and Funky Fish (make roms SET=kangaroo|fnkyfish)
 +-- Core: kangaroo_dispatcher by Rodimus
@@ -33,7 +33,7 @@
 +--   reset                                       btnC
 +--  Switches:
 +--   sw15      audio off
-+--   sw14      scanlines
++--   sw14      scanlines off
 +--   sw13      15 kHz RGB
 +--   sw12      service
 +--   sw0-sw7   DIP switches, down = default (MRA default 00, Funky Fish 02):
@@ -41,6 +41,7 @@
 +--    sw1       difficulty (Funky Fish: cabinet, down = upright)
 +--    sw2-sw3   bonus life (Funky Fish: sw2 flip screen)
 +--    sw4-sw7   coinage
++--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 10 MHz (core, as the board crystal) and 40 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -52,6 +53,9 @@
 +use work.kangaroo_set_pkg.all;
 +---------------------------------------------------------------------------------
 +entity kangaroo_basys3 is
++generic(
++    FRAME       : boolean := false -- Window outline, build test of the monitor.
++);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -221,7 +225,8 @@
 +    generic map (
 +        AUDIO_BITS => 16,
 +        AUDIO_SIGNED => true,
-+        SYNC_HIGH => true
++        SYNC_HIGH => true,
++        FRAME => FRAME
 +    )
 +    port map (
 +        btnC => btnC,

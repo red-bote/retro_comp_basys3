@@ -2,10 +2,10 @@
 # side, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..021fb84
+index 0000000..13bed7f
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,139 @@
 +# Kangaroo - Digilent Basys 3
 +
 +Kangaroo (1982 Sun Electronics) and Funky Fish (1981 Sun Electronics), FPGA core by
@@ -62,6 +62,10 @@ index 0000000..021fb84
 +  have none), as the MiSTer mod byte does, and the DIP switch default of the game.
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/kangaroo_basys3_<SET>_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +## IO
 +
@@ -79,7 +83,7 @@ index 0000000..021fb84
 +| sw12 up         | service                                        |
 +| sw13 down       | 31 kHz VGA                                     |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)   |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz     |
++| sw14 up         | scanlines off (down: on, 31 kHz only)          |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                  |
 +
 +DIP switches (switch up sets the bit, layout of `releases/Kangaroo.mra`):
