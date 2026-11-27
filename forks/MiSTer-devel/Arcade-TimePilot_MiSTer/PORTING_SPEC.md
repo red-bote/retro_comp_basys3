@@ -2,8 +2,7 @@
 
 Status: black screen (section 4) traced to Vivado tying unconnected T80s inputs to 0
 (section 5): core patch `vivado_t80s_inputs`. Build and hardware test passed (user,
-2026-11-24). Assumptions A-H of section 3 to be confirmed by the user (user,
-2026-11-21: go for Time Pilot).
+2026-11-24). Assumptions A-H of section 3 confirmed (user, 2026-11-24).
 
 ## 1. Upstream
 
@@ -84,7 +83,7 @@ Status: black screen (section 4) traced to Vivado tying unconnected T80s inputs 
 
 Approach as the Berzerk and Moon Patrol ports, on the shared shell.
 
-Assumptions (user to confirm):
+Assumptions (confirmed by the user, 2026-11-24):
 
 - A. Fresh and independent port, one set, no `SET` variable.
 - B. Clocks: one MMCM, `DIVCLK_DIVIDE` 3, `CLKFBOUT_MULT_F` 29.5 (VCO 983.33 MHz),
@@ -101,7 +100,9 @@ Assumptions (user to confirm):
 - F. DIP switches: sw0-sw7 XOR the MRA default of `sw[1]` (lives, cabinet, bonus,
   difficulty, attract sound), coinage `sw[0]` at its default (1 coin 1 credit).
 - G. Colours: the MiSTer weighting table to 8 bits, the upper 6 bits to the shell.
-- H. Player 2 on the player 1 controls. Service not wired.
+- H. Player 2 on the player 1 controls. Service not wired. Changed (user,
+  2026-11-24): service on btnD (held), as Missile Command self test: the top
+  synchronizes btnD and passes '0' as `btnD` to the shell. Coin on btnU and key 5.
 
 ## 3a. Base port
 
@@ -161,6 +162,10 @@ Assumptions (user to confirm):
 | 2026-11-24 | `vivado_t80s_inputs`, shell  | elab, check passed, build by |
 |            | import updated               | user                         |
 | 2026-11-24 | build, hardware test (user)  | pass                         |
+| 2026-11-24 | service on btnD (H), README  | elab, check passed, build by |
+|            | core changes bullet          | user                         |
+| 2026-11-26 | hardware retest (user)       | pass, top at the left (shell |
+|            |                              | SPEC section 17)             |
 
 ## 5. Black screen: simulation (2026-11-24)
 

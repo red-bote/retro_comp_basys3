@@ -2,10 +2,10 @@
 # Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..873235f
+index 0000000..8094325
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,121 @@
 +# Time Pilot - Digilent Basys 3
 +
 +Time Pilot (1982 Konami), FPGA core by Ace (original core design by Dar), based on the
@@ -35,6 +35,10 @@ index 0000000..873235f
 +
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/timepilot_basys3_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +## IO
 +
@@ -44,14 +48,15 @@ index 0000000..873235f
 +| Left Ctrl       | fire                                                |
 +| 1 / 2           | start 1 player / 2 players                          |
 +| 5               | coin                                                |
-+| btnU, btnD      | coin                                                |
++| btnU            | coin                                                |
++| btnD            | service (held)                                      |
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |
 +| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
 +| sw0-sw7         | DIP switches (down = MRA default, see below)        |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
 +Player 2 uses the player 1 controls. The picture is not rotated: the game is vertical,
@@ -90,6 +95,10 @@ index 0000000..873235f
 +  (`TimePilot_CPU.sv`, `TimePilot_SND.sv`), a T80 logical operator on vectors of
 +  different lengths (`T80.vhd`), a T80 instance without the `entity` keyword
 +  (`T80s.vhd`).
++- Vivado reads differently from Quartus: signals used before their declaration
++  became 1-bit nets, they are now declared first (`TimePilot_CPU.sv`). Unconnected
++  T80 inputs were tied to 0 instead of their defaults, which stopped both Z80s. They
++  are now tied to 1 (`TimePilot_CPU.sv`, `TimePilot_SND.sv`).
 +
 +The project sets the Verilog define `MISTER_K503`, as the Quartus project.
 +
