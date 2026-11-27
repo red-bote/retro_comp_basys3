@@ -90,6 +90,30 @@ Assumptions (user to confirm):
   (no warnings), `make check` passed. Scan for logical operators on vectors of
   different lengths (Synth 8-509, Pooyan): none found.
 
+## 3b. FRAME outline: stray dot, gaps (user, 2026-11-26)
+
+- Hardware (user): FRAME build shows a stray white dot and gaps in the outline.
+- Cause (`rtl/video_gen.vhd`): `vblank` changes at `vcnt` 474 and 32, and `vcnt`
+  steps at `hcnt` 255 to 448. `hblank` is 0 from `hcnt` 7 to 454, so a displayed
+  line is `hcnt` 7-255 plus 448-454 and spans the `vcnt` step. `vblank` changes 7
+  pixels before the end of a displayed line.
+  - Top: a 7-pixel piece (`hcnt` 448-454) alone on the first line. FRAME marks it
+    as the top line (stray dot, top right). The first full line is not marked (top
+    gap) and takes its last pixel from the 7-pixel count (dot at pixel 7, no right
+    mark).
+  - Bottom: the last line has 249 pixels, `hcnt` 448-454 blanked (bottom right
+    corner missing).
+  - The game picture has the same piece and short line (core, also upstream).
+- xsim (`tb_frame.v`, 2 frames): line 1: 7 displayed, all marked. Line 2: 256
+  displayed, marks at 0 and 6 only. Lines 3-224: 256, marks at 0 and 255. Last line:
+  249, all marked.
+- Candidate (top, no core change): `vblank` to the shell changes only at the rising
+  edge of `hblank`. Result: 224 lines of 256 pixels. The 7 pixels at the top right
+  are hidden, 7 pixels at the bottom right are shown. Applied (user, 2026-11-26):
+  `hblank_d`, `vblank_h` in `berzerk_basys3.vhd`.
+- xsim after the fix (2 frames): 224 lines of 256 pixels. Top and bottom lines all
+  marked, the other 222 marked at pixel 0 and 255.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -98,3 +122,7 @@ Assumptions (user to confirm):
 | 2026-11-20 | build, hardware test (user)  | pass, WNS 37.654, WHS 0.072  |
 | 2026-11-20 | utilization                  | 9.5 block RAM tiles          |
 | 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
+| 2026-11-26 | FRAME build (user)           | stray dot, gaps (3b)         |
+| 2026-11-26 | xsim FRAME, 2 frames (3b)    | vblank 7 px before line end  |
+| 2026-11-26 | vblank at hblank start (3b)  | xsim pass, build by user     |
+| 2026-11-26 | FRAME build (user)           | outline complete, no dot     |

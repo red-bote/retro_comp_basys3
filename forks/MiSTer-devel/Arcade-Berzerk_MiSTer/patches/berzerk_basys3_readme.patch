@@ -2,10 +2,10 @@
 # Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..58130e5
+index 0000000..14c224f
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,114 @@
 +# Berzerk - Digilent Basys 3
 +
 +Berzerk (1980 Stern), FPGA core by Dar (DarFPGA), based on the MiSTer core
@@ -36,6 +36,10 @@ index 0000000..58130e5
 +
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/berzerk_basys3_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +## IO
 +
@@ -53,7 +57,7 @@ index 0000000..58130e5
 +| sw12 up         | dark colours (MiSTer colour mode Dark)              |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
 +Player 2 uses the player 1 controls.
@@ -94,6 +98,11 @@ index 0000000..58130e5
 +`basys3/berzerk_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
 +`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `berzerk_basys3.vhd` holds
 +the clocks, the core, the colour mapping and the input and DIP switch mapping.
++
++The core changes vertical blanking 7 pixels before the end of a displayed line, which
++leaves a 7-pixel piece above the first line and a last line 7 pixels short. The top
++passes vertical blanking to the shell only at the start of horizontal blanking: 224
++lines of 256 pixels.
 +
 +## Third-party additions
 +
