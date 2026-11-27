@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/bagman_basys3.srcs/sources_1/new/bagman_basys3.vhd
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,242 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Bagman
 +-- Core: bagman by Dar (darfpga), MiSTer port by Sorgelig
@@ -30,10 +30,11 @@
 +--   reset                                       btnC
 +--  Switches:
 +--   sw15      audio off
-+--   sw14      scanlines
++--   sw14      scanlines off
 +--   sw13      15 kHz RGB
 +--   sw11      flip screen
 +--   sw0-sw7   DIP switches, down = MRA default
++--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 12 MHz (core), 24 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -46,6 +47,9 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity bagman_basys3 is
++generic(
++    FRAME       : boolean := false -- Window outline, build test of the monitor.
++);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -200,7 +204,8 @@
 +
 +    shell : entity work.basys3_shell
 +    generic map (
-+        AUDIO_BITS => 13
++        AUDIO_BITS => 13,
++        FRAME => FRAME
 +    )
 +    port map (
 +        btnC => btnC,

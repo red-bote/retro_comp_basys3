@@ -159,3 +159,5 @@ Assumptions (user to confirm):
 |            |                              | estimated)                   |
 | 2026-11-20 | generated clocks             | all five found (no "No valid |
 |            |                              | object")                     |
+| 2026-11-26 | xsim FRAME, 2 frames         | pass, 224 x 256,             |
+|            |                              | outline complete             |

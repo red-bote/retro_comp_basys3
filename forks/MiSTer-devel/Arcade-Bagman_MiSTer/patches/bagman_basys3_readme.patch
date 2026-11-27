@@ -2,10 +2,10 @@
 # of the Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..fa82f23
+index 0000000..6b2f9b1
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,131 @@
 +# Bagman - Digilent Basys 3
 +
 +Bagman (1982 Valadon Automation), FPGA core by Dar (DarFPGA), based on the MiSTer core
@@ -50,6 +50,10 @@ index 0000000..fa82f23
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
 +  (comma-separated).
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/bagman_basys3_<SET>_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +## IO
 +
@@ -68,7 +72,7 @@ index 0000000..fa82f23
 +| sw11 up         | flip screen                                         |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
 +Player 2 uses the player 1 controls. The picture is not rotated: the game is vertical,
