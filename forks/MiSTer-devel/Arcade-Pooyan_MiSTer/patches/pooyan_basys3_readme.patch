@@ -2,10 +2,10 @@
 # Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..d0fe32b
+index 0000000..01e3aba
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,113 @@
 +# Pooyan - Digilent Basys 3
 +
 +Pooyan (1982 Konami), FPGA core by Dar (DarFPGA), based on the MiSTer core
@@ -35,6 +35,10 @@ index 0000000..d0fe32b
 +
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
 +- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/pooyan_basys3_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
 +
 +## IO
 +
@@ -44,7 +48,8 @@ index 0000000..d0fe32b
 +| Left Ctrl       | fire                                                |
 +| 1 / 2           | start 1 player / 2 players                          |
 +| 5               | coin                                                |
-+| btnU, btnD      | coin                                                |
++| btnU            | coin                                                |
++| btnD            | service (held): credit without coin count           |
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |
 +| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
@@ -52,7 +57,7 @@ index 0000000..d0fe32b
 +| sw11 up         | flip screen                                         |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
-+| sw14 up         | scanlines, alternate lines at 50 %, 31 kHz          |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
 +Player 2 uses the player 1 controls.

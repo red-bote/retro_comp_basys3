@@ -103,3 +103,6 @@ Assumptions (user to confirm):
 | 2026-11-20 | t80_vector_widths patch      | check, build by user         |
 | 2026-11-20 | build, hardware test (user)  | pass, WNS 27.564, WHS 0.033  |
 | 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
+| 2026-11-24 | service on btnD (shell SPEC  | elab, check passed, build by |
+|            | 13), shell import updated    | user                         |
+| 2026-11-26 | hardware retest (user)       | pass                         |

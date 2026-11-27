@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/pooyan_basys3.srcs/sources_1/new/pooyan_basys3.vhd
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,235 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Pooyan
 +-- Core: pooyan by Dar (darfpga), MiSTer port
@@ -24,16 +24,18 @@
 +--  Controls       keyboard       stick          button
 +--   move          arrows         stick
 +--   fire          Left Ctrl      fire
-+--   coin          5                             btnU, btnD
++--   coin          5                             btnU
++--   service                                     btnD (held)
 +--   start1/2      1, 2                          btnL, btnR
 +--   reset                                       btnC
 +--  Switches:
 +--   sw15      audio off
-+--   sw14      scanlines
++--   sw14      scanlines off
 +--   sw13      15 kHz RGB
 +--   sw11      flip screen
 +--   sw0-sw7   DIP switches of bank 2, down = default, up inverts the default bit
 +--             (MiSTer menu default)
++--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 14.328 MHz (sound board), 12 MHz (core), 24 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -46,6 +48,9 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity pooyan_basys3 is
++generic(
++    FRAME       : boolean := false -- Window outline, build test of the monitor.
++);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -99,6 +104,10 @@
 +    --
 +    signal video_clk       : std_logic;
 +    signal hs_data_out     : std_logic_vector(7 downto 0);
++    signal btnd_meta       : std_logic := '0';
++    signal btnd_s          : std_logic := '0';
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of btnd_meta, btnd_s : signal is "TRUE";
 +
 +---------------------------------------------------------------------------
 +begin
@@ -121,6 +130,16 @@
 +    -- DIP switches: bank 1 (coinage) 1 coin 1 credit, as the MiSTer top. Bank 2 on
 +    -- sw0-sw7, switch up inverts the default bit.
 +    dip_sw2 <= DSW2_DEFAULT xor sw(7 downto 0);
++
++    -- Service on btnD (held, momentary input): the shell maps btnD to coin, so the
++    -- top reads it.
++    process(clock_12)
++    begin
++        if rising_edge(clock_12) then
++            btnd_meta <= btnD;
++            btnd_s    <= btnd_meta;
++        end if;
++    end process;
 +
 +    -- Inputs active high, as the MiSTer top. Player 2 uses the player 1 controls.
 +    pooyan : entity work.pooyan
@@ -148,7 +167,7 @@
 +        start2        => joy_BBBBFRLDU(6),
 +        start1        => joy_BBBBFRLDU(5),
 +        coin1         => joy_BBBBFRLDU(7),
-+        service       => '0',
++        service       => btnd_s,
 +        fire1         => joy_BBBBFRLDU(4),
 +        right1        => joy_BBBBFRLDU(3),
 +        left1         => joy_BBBBFRLDU(2),
@@ -178,12 +197,13 @@
 +
 +    shell : entity work.basys3_shell
 +    generic map (
-+        AUDIO_BITS => 11
++        AUDIO_BITS => 11,
++        FRAME => FRAME
 +    )
 +    port map (
 +        btnC => btnC,
 +        btnU => btnU,
-+        btnD => btnD,
++        btnD => '0',
 +        btnL => btnL,
 +        btnR => btnR,
 +        sw => sw(15 downto 13),
