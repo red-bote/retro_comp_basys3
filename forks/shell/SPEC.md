@@ -476,8 +476,7 @@ the port does not build (Pac-Man core: Dream Shopper, Van-Van Car, ccw) left out
 | Time Pilot      | cw, framework flip when    | native, no flip    | right, seen   |
 |                 | rotated (`video_rotated`)  |                    | left (user)   |
 | Defender        | Colony 7: ccw              | core flip 1        | left          |
-| Robotron        | Sinistar, Playball: ccw    | native, no flip in | right         |
-|                 |                            | the core           |               |
+| Robotron        | Sinistar, Playball: ccw    | core flip (patch)  | left          |
 
 Horizontal games (Berzerk, Moon Patrol, Missile Command, Defender, Robotron
 horizontal sets): not affected.
@@ -502,5 +501,6 @@ Decision (user, 2026-11-26):
 - Target: top at the left for all vertical games on the shell.
 - Colony 7: core flip = 1 (`DEFENDER_GAME` x"01"), applied. Hardware:
   top on the left (user, 2026-11-26).
-- Sinistar, Playball: no change for now, top at the right, documented (Robotron
-  README and PORTING_SPEC). The core patch above stays a candidate.
+- Sinistar, Playball: no change at first (2026-11-26). Core patch applied
+  (user, 2026-11-30): Robotron PORTING_SPEC section 3c. Hardware: top on the left
+  (user, 2026-11-30).

@@ -79,6 +79,19 @@ USB-JTAG connection (`make load`):
 | Buttons | Pushbuttons btnC, btnU, btnD, btnL, btnR | btnC = reset (and MMCM lock hold); btnU/btnD = coin; btnL = start 1; btnR = start 2 |
 | DIP Switches | Slide switches sw0 to sw12 | `dip <= DEFAULT xor sw` (switch down = upstream default); mapped to machine DIP settings |
 
+USB keyboards:
+- The onboard PIC24 host translates the keyboard to PS/2. It supports HID boot
+  protocol keyboards without a built-in hub. Compatibility depends on the PIC24
+  firmware, not on the port bitstream.
+- Known to work: Dell 413c:2112.
+- Known incompatible: iHome IH-K1010B (1a2c:0e24). Key presses are sporadic and the
+  board's BUSY LED (LD16) pulses about every 0.5 s while the keyboard is idle (no
+  device: LD16 dark, a working keyboard: one quick flash per HID report). Its
+  descriptors are a standard boot keyboard (two HID interfaces, 98 mA, 10 ms
+  polling), so the cause is the device and PIC24 interaction, not visible from a PC.
+- To check a keyboard on Linux: `lsusb -t` (hub, interfaces), `lsusb -v -d <vid:pid>`
+  (boot subclass 1, protocol 1 on interface 0).
+
 ## 4. Firmware Policy (Roms)
 
 - Original machine firmware (roms) is protected by manufacturer copyrights and is never

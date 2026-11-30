@@ -200,7 +200,7 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 
 ## 4. Open items
 
-- Jin (3e): build and hardware test (user).
+- Jin (3e): hardware pass (user, 2026-11-30). Closed.
 - Closed (user, 2026-11-24): Colony 7 trackball or USB mouse todo (2026-11-20) dropped.
   MAME `colony7` (`williams/williams.cpp`) reads a digital joystick (IN0 bits 0-3) and
   two buttons, no trackball or dial. The MiSTer top and the MRA (8-way) do the same.
@@ -242,3 +242,4 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 | 2026-11-30 | Jin (3e)                     | make roms SET=jin (game 3,   |
 |            |                              | CMOS zero), elab, check      |
 |            |                              | passed                       |
+| 2026-11-30 | Jin build, hardware          | pass (user)                  |

@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/robotron_basys3.srcs/sources_1/new/robotron_basys3.vhd
-@@ -0,0 +1,468 @@
+@@ -0,0 +1,477 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for the Williams 2nd generation games (Robotron core)
 +-- Core: williams_soc by Slingshot and others, MiSTer port
@@ -8,6 +8,7 @@
 +---------------------------------------------------------------------------------
 +--
 +-- 11/20/2026: initial Basys 3 release by Red~Bote
++-- 11/30/2026: Sinistar, Playball: core flip, top on the left as the other vertical games
 +--
 +---------------------------------------------------------------------------------
 +-- License:
@@ -40,6 +41,7 @@
 +--   sw13      15 kHz RGB
 +--   sw12      CX78 pad on JXADC
 +--   sw11      auto up (up = on)
++--  Video: Sinistar and Playball (vertical, ccw) with core flip, top on the left
 +--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 12 MHz (core), 24 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
@@ -124,6 +126,7 @@
 +    signal jb8             : std_logic_vector(7 downto 0);
 +    signal sw8             : std_logic_vector(7 downto 0);
 +    signal sinistar        : std_logic;
++    signal flip            : std_logic;
 +    signal sg_state        : std_logic;
 +    --
 +    signal mem_addr        : std_logic_vector(15 downto 0);
@@ -261,6 +264,11 @@
 +    -- DIP switches: all MRA defaults are 0. Bit 1 advance, bit 0 auto up.
 +    sw8 <= "000000" & m_advance & m_autoup;
 +
++    -- Sinistar, Playball (vertical, ccw): display fetch mirrored by the core, the top
++    -- of the picture on the left as the other vertical games on the shell.
++    flip <= '1' when WILLIAMS_GAME = MOD_SINISTAR or WILLIAMS_GAME = MOD_PLAYBALL else
++        '0';
++
 +---------------------------------------------------------------------------
 +    soc : entity work.williams_soc
 +    generic map (
@@ -280,6 +288,7 @@
 +        sinistar    => sinistar,
 +        game        => WILLIAMS_GAME,
 +        ROM_BANK    => rom_bank,
++        flip        => flip,
 +        JOY_X       => x"7",
 +        JOY_Y       => x"7",
 +        DIGITAL_X   => x"7",

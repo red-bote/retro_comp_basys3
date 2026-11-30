@@ -174,6 +174,14 @@ Three power-ups share the flash model:
   stray characters, occasional reset. Cause open (unconstrained logic-made clocks or
   the CPU pause every 20 s),
   `forks/MiSTer-devel/Arcade-DonkeyKongJunior_MiSTer/PORTING_SPEC.md` section 3l.
+  Backlog (user, 2026-11-30).
   The same risk applies to Donkey Kong (logic-made clocks, check every 20 s): its
   hardware test should include a long run.
 - `hiscore_flash` in `forks/shell/`: with the shell owner.
+- Erase range, to confirm (2026-11-30): `openFPGALoader -f -o 0x3E4000` with an 8 KB
+  file reported `start addr: 003e4000, end_addr: 003f0000` (48 KB erased, to the next
+  64 KB boundary). If so, `make erase-hiscores` in Pac-Man (0x3E0000) also erases the
+  Donkey Kong slot and slots 2-7 (section 3d: "other ports keep their scores" not
+  met). Test: save a Donkey Kong score, Pac-Man `make erase-hiscores`, reload Donkey
+  Kong. Fix if confirmed: erase file covering the 64 KB block with the other slots
+  read back first, or a sector erase via the bridge.

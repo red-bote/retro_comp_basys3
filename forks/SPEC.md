@@ -317,6 +317,17 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   are recorded as creation patches.
 - Step 7 writes the wrapper, XDC and `.xpr` patches into `$META/basys3/`.
 - Iteration: edit in the fork, `make diffs`, `make check`.
+- `make audit FORK=...` (`audit.sh`, `audit_defaults.py`): lists the VHDL inputs with
+  a default that Verilog/SystemVerilog instances of the project leave unconnected
+  (omitted or `.port()`). Vivado synthesis ties them to 0, xsim and Quartus use the
+  default. Lines marked CHECK (default not 0, positional or `.*` instance) are
+  reviewed for each new port and after core changes: tie the input in the instance
+  (core patch) or record why it is unused in the port spec. Not covered: VHDL
+  component declarations of Verilog modules. `audit_defaults.py <directory>` audits
+  a source tree without a project (survey of an unported core).
+  Refactor (user, 2026-11-30): Time Pilot black screen (T80s `WAIT_n`, `BUSRQ_n`,
+  `NMI_n`, `INT_n` held low on Vivado), found by netlist simulation. One shared check
+  replaces a manual review per port.
 - A Vivado GUI session rewrites the `.xpr` (absolute `Path`, `sim_1` options). `make
   diffs` refuses a `.xpr` whose `Path` is not the placeholder; restore the `.xpr` first
   (git checkout, or `normalize_xpr.sh` and removal of the GUI additions).
@@ -369,6 +380,16 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
 
 ## 7. Backlog
 
+- Unconnected VHDL inputs with defaults (`make audit`, user, 2026-11-30):
+  - Ported forks reviewed: no change needed. Time Pilot `dpram_dc` `byteena_a/b`:
+    not used by `dpram_dc_vivado.vhd`. Donkey Kong, DK Jr `dpram` `enable_b`: port B
+    is the MiSTer download port or unused, ROMs built in (`ROM_INIT`). T80 `out0`,
+    T80pa `r800_mode`, `dirset`, `dir`: default 0.
+  - Time Pilot '84, when ported: `TimePilot84_SND.sv` T80s A9 `WAIT_n`, `NMI_n`,
+    `BUSRQ_n` unconnected (default 1). Tie as Time Pilot (`vivado_t80s_inputs`).
+    `dpram_dc` `byteena_a/b`: use the Time Pilot Vivado copy.
+  - Battle Zone, when ported: `top.sv` `dpram` `progRom` and `vecRam2` `enable_a`
+    unconnected (default 1). Tie to 1.
 - Thread limit in the per-port `build.tcl` (13 copies), user 2026-11-13: to do later.
   Proposal: `build.tcl` writes a Tcl file with `set_param general.maxThreads` into its
   `/tmp` work directory and sets it as `TCL.PRE` of synthesis and each implementation

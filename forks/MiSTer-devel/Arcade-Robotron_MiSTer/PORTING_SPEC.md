@@ -86,9 +86,8 @@ Assumptions (user to confirm):
 - G. Audio: sound board DAC, plus the upper 8 bits of the speech for the games with
   speech (Sinistar, Playball), unfiltered. The MiSTer filters left out.
 - H. Vertical games (Sinistar, Playball) shown sideways (no rotation). Top at the
-  right (ccw), the other shell ports at the left. No change for now (user,
-  2026-11-26). Candidate: core patch for a mirrored display fetch (shell SPEC
-  section 17).
+  right (ccw), the other shell ports at the left. No change at first (user,
+  2026-11-26). Core flip for the display fetch: section 3c (user, 2026-11-30).
 
 ## 3a. Base port
 
@@ -172,6 +171,40 @@ about 35 to 39 of 50. Joust build: 36 tiles. Critical warning Opt 31-430 on
     (first and last displayed) only. Frame 1 after start: last line not marked (no
     previous count).
 
+## 3c. Display flip for Sinistar and Playball (user, 2026-11-30)
+
+Goal: top of the picture at the left, as the other vertical games on the shell (shell
+SPEC section 17). The core has no flip. The game flip bit (`screen_control`, cocktail
+player 2) switches both decoder PROMs: `decoder.6` (video line) and `decoder.4` (CPU
+address). It changes the CPU memory map, so it is not usable as a display flip.
+
+Display fetch (`williams_cpu.vhd`): per 1 MHz step, three reads at clock_12 phases 0,
+4, 8 (banks 00, 01, 10), address = bank, `video_prom_address` (line, `decoder.6`),
+`video_address(5 downto 0)` (column). Each byte: two pixels, high nibble first.
+`decoder.6` (CRC 83faf25e, all sets): screen_control 0: line i to i - 1, 1: i to
+254 - i. Visible lines 7-246 map onto themselves in both halves. Visible columns:
+bank 00 3-51, bank 01 3-50, bank 10 2-50.
+
+Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchanged):
+
+- Line: `decoder.6` input bit 8 = `screen_control xor flip` (mirrored line from the
+  PROM).
+- Column: 53 - column, bank order 10, 01, 00, nibbles swapped. Visible window maps
+  onto itself (bank 10 column 2 to bank 00 column 51).
+- Not changed: video counter, syncs, blanking, interrupts, CPU and blitter access,
+  `video_visible` (screen position). Blaster paths (line 0 and 7 background, erase
+  behind) not reviewed with flip: the top sets flip only for Sinistar and Playball.
+- `williams_soc.vhd`: `flip` passed through. Top: flip = 1 for MOD_SINISTAR,
+  MOD_PLAYBALL (constant, as Colony 7). No switch (sw11 is auto up).
+- Verification: xsim (`~/tmp/blank_skew/tb_flip.v`, `run_flip.sh`, `cmp_flip.py`),
+  Playball, video RAM seeded with an address pattern (simulation copy of
+  `gen_ram.vhd`), one frame with flip forced 0 and 1. Byte per screen position (line,
+  column, bank slot) compared with the mirrored position of the other run, nibbles
+  swapped: 35040 visible positions, 34847 match. The 193 others: memory columns 3-4
+  only, one side 00 in each case (98 and 95). Probable cause, not confirmed: the game
+  writes there during the frame, and the two runs read the position at different
+  times. Hardware: Sinistar, Playball pass, top on the left (user, 2026-11-30).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -197,3 +230,8 @@ about 35 to 39 of 50. Joust build: 36 tiles. Critical warning Opt 31-430 on
 |            |                              | 1907FPT: left edge lost, no  |
 |            |                              | change, Playball window      |
 |            |                              | closed                       |
+| 2026-11-30 | display flip (3c): core      | xsim 34847 of 35040 match    |
+|            | patch williams_flip, top,    | (rest: columns 3-4, see 3c), |
+|            | README                       | check, elab passed, build by |
+|            |                              | user                         |
+| 2026-11-30 | Sinistar, Playball hardware  | pass (user), top on the left |
