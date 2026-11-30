@@ -137,6 +137,29 @@ Assumptions (user to confirm):
   warnings), `make check` passed. Scan for logical operators on vectors of different
   lengths (Synth 8-509): none found (`T80.vhd` already has `ioq and "000000111"`).
 
+## 3b. Vertical sync offset on sw8-sw11 (user, 2026-11-29)
+
+- Hardware (user, FRAME build, Sylvania): bottom of the outline not visible with the
+  monitor V position at its limit.
+- Core timing (`iremm52_video_controller.vhd`), 31 kHz output lines (doubled):
+
+| Item                          | Port         | VGA 640x480 |
+|-------------------------------|--------------|-------------|
+| Total lines                   | 564, 56.7 Hz | 525, 60 Hz  |
+| Displayed lines               | 496          | 480         |
+| Sync start to first displayed | 24           | 35          |
+| Last displayed to sync start  | 40           | 10          |
+
+- Options: A `vs_offset` on switches, B crop to 240 lines, C no change. User: A,
+  sw8-sw11.
+- Change (top only, no core patch): core input `vs_offset` = sw(11 downto 8), signed,
+  all down = 0 as MiSTer. Vertical sync moves by the value in core lines (-8 to +7, 2
+  output lines each), relative to the picture. sw8-sw10 up: sync later, picture up on
+  the monitor. sw11 up: -8 added, picture down. The switches are not synchronised:
+  a change can disturb sync for one frame.
+- Result (user, Sylvania): bottom visible with +7. Top and bottom not visible at
+  once (496 lines). Crop to 240 lines (option B) not pursued (user, 2026-11-29).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -152,3 +175,14 @@ Assumptions (user to confirm):
 |            |                              | valid object")               |
 | 2026-11-26 | xsim FRAME, 2 frames         | pass, 248 x 240,             |
 |            |                              | outline complete             |
+| 2026-11-29 | FRAME build, hardware (user) | bottom of frame not visible  |
+|            |                              | (Sylvania, V position at     |
+|            |                              | max)                         |
+| 2026-11-29 | vs_offset on sw8-sw11 (3b)   | elab, check passed, build by |
+|            |                              | user                         |
+| 2026-11-29 | vs_offset build, hardware    | bottom visible with sw8-sw10 |
+|            | (user, Sylvania)             | up (+7). Top and bottom not  |
+|            |                              | visible at once: about 16 V  |
+|            |                              | position steps between them  |
+| 2026-11-29 | 496 lines vs monitor (3b)    | left as is (user): sw8-sw11  |
+|            |                              | kept, no crop                |

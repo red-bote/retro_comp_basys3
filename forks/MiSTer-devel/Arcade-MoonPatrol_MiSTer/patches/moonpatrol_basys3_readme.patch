@@ -1,10 +1,10 @@
 # Creates basys3/README.md: build, IO, clock and core changes of the Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..b4d94a8
+index 0000000..73f2fab
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,112 @@
 +# Moon Patrol - Digilent Basys 3
 +
 +Moon Patrol (1982 Irem), FPGA core on the PACE framework (pacedev.net) with the sound
@@ -53,12 +53,19 @@ index 0000000..b4d94a8
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |
 +| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
++| sw8-sw11        | vertical sync offset (all down: 0, see below)       |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
 +| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
 +Player 2 uses the player 1 controls. Jump is also on up, for a one-button joystick.
++
++Vertical sync offset (the MiSTer menu setting): sw8-sw11 are a signed number in core
++lines, sw8 = 1, sw9 = 2, sw10 = 4, sw11 = -8. A positive value moves the picture up on
++the monitor, a negative value down. The picture has 248 lines (496 at 31 kHz, VGA has
++480), so a monitor with too little vertical position range can lose the top or bottom
++lines.
 +
 +DIP switches as in the MiSTer core: 1 coin 1 credit, bonus at 10000, 30000, 50000,
 +3 lives. High scores are not saved.
