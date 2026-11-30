@@ -161,3 +161,4 @@ Assumptions (user to confirm):
 |            |                              | object")                     |
 | 2026-11-26 | xsim FRAME, 2 frames         | pass, 224 x 256,             |
 |            |                              | outline complete             |
+| 2026-11-29 | FRAME build, hardware (user) | pass, outline complete       |
