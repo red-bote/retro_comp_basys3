@@ -4,10 +4,10 @@
 # DIP defaults, high score config and save length).
 diff --git a/basys3/tools/make_pacman_roms.py b/basys3/tools/make_pacman_roms.py
 new file mode 100755
-index 0000000..3a82d22
+index 0000000..504c93e
 --- /dev/null
 +++ b/basys3/tools/make_pacman_roms.py
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,177 @@
 +#!/usr/bin/env python3
 +# Write the ROM files of the Basys 3 build from a set's MRA and its zips.
 +#
@@ -30,8 +30,10 @@ index 0000000..3a82d22
 +#
 +# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line), and the VHDL
 +# package pacman_roms_pkg.vhd: rom_depth (ROM length by name, 0: no ROM), the MRA mod
-+# byte (index 1), the DIP switch defaults (switches default, banks 0-3) and the high
-+# score config of hiscore.v (index 3) with the save length (nvram index 4).
++# byte (index 1), the DIP switch defaults (switches default, banks 0-3), the high
++# score config of hiscore.v (index 3) with the save length (nvram index 4), and the
++# high score game ID (CRC-32 of the set name: sets with the same mod byte, e.g. eggor,
++# eyes and mrtnt, keep apart in the flash).
 +#
 +# Usage: make_pacman_roms.py <mra> <rom dir> <set> <zip> [<zip> ...]
 +# The ROM files contain ROM data: do not commit or distribute.
@@ -154,6 +156,8 @@ index 0000000..3a82d22
 +    "    type hs_cfg_t is array(natural range <>) of std_logic_vector(7 downto 0);",
 +    "    constant PACMAN_HS_LEN : natural := %d;" % hs_len,
 +    "    constant PACMAN_HS_CFG_LEN : natural := %d;" % len(hs_cfg),
++    "    constant PACMAN_GAME_ID : std_logic_vector(31 downto 0) := x\"%08X\";"
++    % zlib.crc32(set_name.encode()),
 +]
 +cfg = ["x\"%02X\"" % b for b in (hs_cfg or b"\x00")]
 +lines.append("    constant PACMAN_HS_CFG : hs_cfg_t(0 to %d) := (" % (len(cfg) - 1))

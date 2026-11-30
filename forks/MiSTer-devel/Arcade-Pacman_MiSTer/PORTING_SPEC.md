@@ -51,8 +51,9 @@ MRA sets and local romsets (`~/roms`):
 | Lizard Wizard                       | `lizwiz`   | yes          |
 | Mr. TNT                             | `mrtnt`    | yes          |
 | Ponpoko                             | `ponpoko`  | yes          |
+| Van-Van Car                         | `vanvan`   | yes          |
 | Jr. Pac-Man (upstream WIP)          | `jrpacman` | yes          |
-| Birdiy, Eeek!, Number Crash, Pac-Man Club, Super Glob, Van-Van Car, Woodpecker | - | no |
+| Birdiy, Eeek!, Number Crash, Pac-Man Club, Super Glob, Woodpecker | - | no |
 | Pac-Manic Miner (homebrew, no zip)  | -          | -            |
 
 ## 3. Plan
@@ -175,7 +176,7 @@ First port of the high score saving (user, 2026-11-20). Changes:
 - No core change. `hiscore.v` uses `ram_addr` before its declaration: xsim needs
   `--relax`, elaboration passed. Vivado synthesis accepts it (user build).
 
-## 3e. Plan: remaining sets (user, 2026-11-26, not started)
+## 3e. Remaining sets (user, 2026-11-26, implemented 2026-11-27)
 
 Answer B of section 3 deferred the other sets. Now planned, after the orientation
 decision (`forks/shell/SPEC.md` section 17).
@@ -191,7 +192,34 @@ decision (`forks/shell/SPEC.md` section 17).
 - Orientation: `dremshpr` and `vanvan` are ccw (MRA, upstream `rotate_ccw`), `ponpoko`
   horizontal. ccw sets flipped by default (`flip_screen`, as Centipede), per the
   target side of section 17.
-- Build and hardware test by the user, one set at a time or grouped (user to choose).
+- Build and hardware test by the user: all 10 sets pass (2026-11-28, 2026-11-29).
+
+Implementation (2026-11-27):
+- `vanvan.zip` supplied locally: `vanvan` included.
+- ROM script: `case` entries for the 10 sets. `make_pacman_roms.py` unchanged in
+  its decode: all 10 images fill the six ROMs (no error), the ROM sizes are those of
+  the existing sets (no block RAM change).
+- Mod bytes (MRA): alibaba 10, crush2 3 (no mod), dremshpr 14, eggor 7, eyes 7,
+  jumpshot 16, lizwiz 6, mrtnt 7, ponpoko 11, vanvan 12. All decoded in the top
+  already.
+- Finding: eggor, eyes and mrtnt share mod 7. The high score game ID was "PAC" & mod,
+  so a set would restore another set's scores (eyes and mrtnt also have the same save
+  length, 66). Refactor: `make_pacman_roms.py` writes `PACMAN_GAME_ID` = CRC-32 of the
+  set name, the top passes it to `hiscore_flash`. Effect: scores saved by an earlier
+  puckman, mspacman or pacplus bitstream do not match the new ID and are replaced at
+  the first save.
+- Finding: Van-Van Car audio is signed (MiSTer `AUDIO_S = mod_van`, core output
+  `wav1s + wav2s`). Top: MSB inverted for `MOD_VAN` (`audio_u`). Dream Shopper
+  audio is unsigned (`wav1u + wav2u + wav3u`).
+- Orientation: `ROTATE_CCW` = `MOD_DSHOP or MOD_VAN` (MiSTer `rotate_ccw`).
+  `flip_screen <= sw(11) xor ROTATE_CCW`.
+- High scores: `jumpshot` MRA has `<nvram>` without size: no saving (as MiSTer).
+- DIP switches: sw0-sw7 = MRA bits 16-23 (bank 2). Cabinet bits and bank 3
+  (`ponpoko`, `vanvan`, `dremshpr`) fixed at the MRA default.
+- README: set table (maker and year from the MRAs), buttons, orientation, DIP note,
+  Jump Shot note. Makefile help.
+- Checks: ROM script for all 10 sets, `make elab` with alibaba, vanvan, jumpshot,
+  `make check` passed. ROM files restored to puckman.
 
 ## 4. Status
 
@@ -213,3 +241,17 @@ decision (`forks/shell/SPEC.md` section 17).
 | 2026-11-20 | high scores build, hardware  | pass (user)                  |
 | 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
 | 2026-11-26 | remaining sets planned (3e)  | not started                  |
+| 2026-11-27 | remaining sets (3e)          | ROM script all 10, elab      |
+|            |                              | (3 sets), check passed,      |
+|            |                              | build by user                |
+| 2026-11-28 | vanvan build, hardware       | pass (user): sound, flip,    |
+|            |                              | coin/start                   |
+| 2026-11-28 | dremshpr build, hardware     | pass (user): top on the left |
+| 2026-11-28 | eggor, eyes, mrtnt hardware  | pass (user): separate high   |
+|            |                              | scores                       |
+| 2026-11-29 | jumpshot build, hardware     | pass (user): no high score   |
+|            |                              | saving                       |
+| 2026-11-29 | ponpoko build, hardware      | pass (user): coin, start     |
+| 2026-11-29 | alibaba, crush2, lizwiz      | pass (user)                  |
+|            | hardware                     |                              |
+| 2026-11-29 | remaining sets (3e)          | all 10 pass, done            |

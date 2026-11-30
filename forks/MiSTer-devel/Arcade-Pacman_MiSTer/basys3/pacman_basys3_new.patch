@@ -1,14 +1,17 @@
 --- /dev/null
 +++ b/basys3/pacman_basys3.srcs/sources_1/new/pacman_basys3.vhd
-@@ -0,0 +1,461 @@
+@@ -0,0 +1,476 @@
 +---------------------------------------------------------------------------------
-+-- Basys 3 top level for Pac-Man, Ms. Pac-Man and Pac-Man Plus
++-- Basys 3 top level for Pac-Man, Ms. Pac-Man, Pac-Man Plus and the other Pac-Man
++-- hardware games of the core
 +-- Core: pacman by MikeJ and Sorgelig
 +--   (https://github.com/MiSTer-devel/Arcade-Pacman_MiSTer)
 +---------------------------------------------------------------------------------
 +--
 +-- 11/16/2026: initial Basys 3 release by Red~Bote
 +-- 11/20/2026: high scores saved to the QSPI configuration flash
++-- 11/27/2026: Ali Baba, Crush Roller, Dream Shopper, Eggor, Eyes, Jump Shot, Lizard
++--             Wizard, Mr. TNT, Ponpoko, Van-Van Car
 +--
 +---------------------------------------------------------------------------------
 +-- License:
@@ -22,8 +25,9 @@
 +--   USB keyboard on the USB-HID host connector (MAME default keys)
 +--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
 +--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
-+--  Game set: chosen at build time (make roms SET=mspacman|pacplus|puckman), read from
-+--   the generated package pacman_roms_pkg
++--  Game set: chosen at build time (make roms SET=puckman|mspacman|pacplus|alibaba|
++--   crush2|dremshpr|eggor|eyes|jumpshot|lizwiz|mrtnt|ponpoko|vanvan), read from the
++--   generated package pacman_roms_pkg
 +--  Controls       keyboard       stick          button
 +--   move          arrows         stick
 +--   fire 1        Left Ctrl      fire                          (games with a button)
@@ -35,7 +39,7 @@
 +--   sw15      audio off
 +--   sw14      scanlines off
 +--   sw13      15 kHz RGB
-+--   sw11      flip screen
++--   sw11      flip screen (ccw games Dream Shopper and Van-Van Car: flipped when down)
 +--   sw0-sw7   DIP switches, down = default, up inverts the default bit (MRA default)
 +--  High scores: saved to the QSPI configuration flash (hiscore.v, hiscore_flash), slot 0
 +--   at 0x3E0000, checked every 20 s, restored at start-up
@@ -101,6 +105,8 @@
 +    constant MOD_JMPST : std_logic := to_sl(PACMAN_MOD = 16);
 +    constant MOD_NUMCR : std_logic := to_sl(PACMAN_MOD = 17);
 +    constant MOD_GM    : std_logic := MOD_GORK or MOD_MRTNT;
++    -- Vertical games with the monitor turned ccw (MiSTer rotate_ccw).
++    constant ROTATE_CCW : std_logic := MOD_DSHOP or MOD_VAN;
 +
 +    signal clock_24        : std_logic;
 +    signal pll_lock        : std_logic;
@@ -137,6 +143,8 @@
 +    signal video_g6        : std_logic_vector(5 downto 0);
 +    signal video_b6        : std_logic_vector(5 downto 0);
 +    signal audio           : std_logic_vector(9 downto 0);
++    signal audio_u         : std_logic_vector(9 downto 0);
++    signal flip_screen     : std_logic;
 +    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
 +    signal fn_pulse        : std_logic_vector(7 downto 0);
 +    signal fn_toggle       : std_logic_vector(7 downto 0);
@@ -258,6 +266,10 @@
 +    dipsw2 <= PACMAN_SW3 when (MOD_NUMCR or MOD_PONP or MOD_VAN or MOD_DSHOP) = '1'
 +              else x"FF";
 +
++    -- The ccw games are flipped with sw11 down (core flip): top on the left, as the cw
++    -- games (forks/shell/SPEC.md section 17).
++    flip_screen <= sw(11) xor ROTATE_CCW;
++
 +    pacman : entity work.PACMAN
 +    generic map (
 +        ROM_INIT => true
@@ -288,7 +300,7 @@
 +        mod_van         => MOD_VAN or MOD_DSHOP,
 +        mod_dshop       => MOD_DSHOP,
 +        mod_club        => MOD_CLUB,
-+        flip_screen     => sw(11),
++        flip_screen     => flip_screen,
 +        h_offset        => (others => '0'),
 +        v_offset        => (others => '0'),
 +        mod_jr          => '0',
@@ -337,7 +349,7 @@
 +            CLK_HZ        => 24_324_000,
 +            CHECK_SECONDS => 20,
 +            SLOT_BASE     => x"3E0000",
-+            GAME_ID       => x"504143" & std_logic_vector(to_unsigned(PACMAN_MOD, 8)),
++            GAME_ID       => PACMAN_GAME_ID,
 +            CFG_LEN       => PACMAN_HS_CFG_LEN,
 +            SAVE_LEN      => PACMAN_HS_LEN
 +        )
@@ -418,6 +430,9 @@
 +    video_g6 <= expand6(video_g);
 +    video_b6 <= expand6(video_b);
 +
++    -- Van-Van Car audio is signed (MiSTer AUDIO_S), the shell takes unsigned.
++    audio_u <= (audio(9) xor MOD_VAN) & audio(8 downto 0);
++
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 10,
@@ -453,7 +468,7 @@
 +        vs => video_vs,
 +        hblank => video_hblank,
 +        vblank => video_vblank,
-+        audio => audio,
++        audio => audio_u,
 +        joy => joy_BBBBFRLDU,
 +        fn_pulse => fn_pulse,
 +        fn_toggle => fn_toggle,

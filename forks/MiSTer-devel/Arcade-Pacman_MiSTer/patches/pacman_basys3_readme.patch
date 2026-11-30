@@ -2,15 +2,15 @@
 # DIP switches, high scores, clock, core changes, third-party additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..d4d664e
+index 0000000..f3ba2de
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,172 @@
 +# Pac-Man - Digilent Basys 3
 +
-+Pac-Man (1980 Namco), Ms. Pac-Man (1981 Midway) and Pac-Man Plus (1982 Namco), FPGA
-+core by MikeJ and Sorgelig, based on the MiSTer core
-+(<https://github.com/MiSTer-devel/Arcade-Pacman_MiSTer>).
++Pac-Man (1980 Namco), Ms. Pac-Man (1981 Midway), Pac-Man Plus (1982 Namco) and other
++games on Pac-Man hardware (table below), FPGA core by MikeJ and Sorgelig, based on the
++MiSTer core (<https://github.com/MiSTer-devel/Arcade-Pacman_MiSTer>).
 +
 +## Hardware
 +
@@ -45,11 +45,21 @@ index 0000000..d4d664e
 +- `SET` selects the game. One bitstream holds one game, named after the set, so the
 +  bitstreams of several sets can exist side by side.
 +
-+  | SET                  | Game                           | Romset         |
-+  |----------------------|--------------------------------|----------------|
-+  | `puckman` (default)  | Pac-Man / Puck Man (JP, Set 1) | `puckman.zip`  |
-+  | `mspacman`           | Ms. Pac-Man                    | `mspacman.zip` |
-+  | `pacplus`            | Pac-Man Plus                   | `pacplus.zip`  |
++  | SET                 | Game                                    | Romset                    |
++  |---------------------|-----------------------------------------|---------------------------|
++  | `puckman` (default) | Pac-Man / Puck Man (JP, Set 1)          | `puckman.zip`             |
++  | `mspacman`          | Ms. Pac-Man                             | `mspacman.zip`            |
++  | `pacplus`           | Pac-Man Plus                            | `pacplus.zip`             |
++  | `alibaba`           | Ali Baba and 40 Thieves (1982 Sega)     | `alibaba.zip`             |
++  | `crush2`            | Crush Roller, set 2 (1981 Alpha Denshi) | `crush.zip`, `crush2.zip` |
++  | `dremshpr`          | Dream Shopper (1982 Sanritsu)           | `dremshpr.zip`            |
++  | `eggor`             | Eggor (1983 Telko)                      | `eggor.zip`               |
++  | `eyes`              | Eyes, US set 1 (1982 Techstar)          | `eyes.zip`                |
++  | `jumpshot`          | Jump Shot (1985 Bally Midway)           | `jumpshot.zip`            |
++  | `lizwiz`            | Lizard Wizard (1985 Techstar)           | `lizwiz.zip`              |
++  | `mrtnt`             | Mr. TNT (1983 Techstar)                 | `mrtnt.zip`               |
++  | `ponpoko`           | Ponpoko (1982 Sigma)                    | `ponpoko.zip`             |
++  | `vanvan`            | Van-Van Car (1983 Sanritsu)             | `vanvan.zip`              |
 +
 +  The ROMs are taken from the set's MRA in `releases/`. `puckman` needs the current
 +  MAME dump (`pm1_prg1.6e` ...).
@@ -65,14 +75,17 @@ index 0000000..d4d664e
 +| Input           | Function                                            |
 +|-----------------|-----------------------------------------------------|
 +| Arrow keys      | move                                                |
++| Left Ctrl       | button 1 (games with buttons, see below)            |
++| X               | button 2                                            |
 +| 1 / 2           | start 1 player / 2 players                          |
 +| 5               | coin                                                |
 +| btnU, btnD      | coin                                                |
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |
 +| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| JXADC 7         | joystick fire: button 1                             |
 +| sw0-sw7         | DIP switches (down = default, see below)            |
-+| sw11 up         | flip screen                                         |
++| sw11 up         | flip screen (dremshpr, vanvan: unflipped)           |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
 +| sw14 up         | scanlines off (down: on, 31 kHz only)               |
@@ -80,7 +93,13 @@ index 0000000..d4d664e
 +| led14           | high scores restored from the flash at start-up     |
 +| led15           | high score write to the flash                       |
 +
-+Player 2 uses the player 1 controls. The cabinet is upright.
++Player 2 uses the player 1 controls. The cabinet is upright. Buttons, as the MiSTer
++top: `alibaba`, `dremshpr`, `eggor`, `eyes`, `jumpshot`, `lizwiz`, `mrtnt`,
++`ponpoko` and `vanvan` use button 1 and 2, the others none.
++
++Vertical games: the picture is not rotated (monitor on its side), the top on the
++left. `dremshpr` and `vanvan` are ccw games, flipped by the core with sw11 down so
++the top is on the left as well. `ponpoko` is horizontal.
 +
 +DIP switches (switch up inverts the default bit, layout of the MRAs in `releases/`,
 +default C9):
@@ -92,6 +111,10 @@ index 0000000..d4d664e
 +| sw4-sw5 | bonus life                 | 10,000          |
 +| sw6     | difficulty                 | normal          |
 +| sw7     | ghost names (Pac-Man only) | normal          |
++
++The other sets: sw0-sw7 are MRA DIP bits 16-23, see the set's MRA. Bits outside them
++(cabinet, and bank 3 of `ponpoko` and `vanvan`: coinage, demo sounds,
++invulnerability, missile effect) stay at the MRA default.
 +
 +## High scores
 +
@@ -109,6 +132,7 @@ index 0000000..d4d664e
 +- Each set saves its own scores. Scores of another set (another bitstream) are
 +  ignored and replaced at the first save.
 +- `make erase-hiscores` erases the saved scores.
++- `jumpshot`: no saving, its MRA has no save length (as on MiSTer).
 +
 +## Clock
 +

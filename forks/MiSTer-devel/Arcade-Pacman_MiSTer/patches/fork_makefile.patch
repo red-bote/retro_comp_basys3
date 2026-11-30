@@ -4,10 +4,10 @@
 # FRAME=1: window outline test variant (top-level generic FRAME), _frame.
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..3427a19
+index 0000000..c7f3b17
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,92 @@
 +# Basys 3 build, see basys3/README.md.
 +
 +PRJ_DIR   := basys3
@@ -58,7 +58,9 @@ index 0000000..3427a19
 +	@echo "  clean            Remove the ROM files, bitstreams and Vivado outputs."
 +	@echo
 +	@echo "Variables:"
-+	@echo "  SET=<game>       puckman (default), mspacman or pacplus."
++	@echo "  SET=<game>       puckman (default), mspacman, pacplus, alibaba, crush2,"
++	@echo "                   dremshpr, eggor, eyes, jumpshot, lizwiz, mrtnt, ponpoko"
++	@echo "                   or vanvan."
 +	@echo "  ROMDIR=<dir>     Directory with the romsets (default ~/roms)."
 +	@echo "  ROMZIP=<zips>    Romset files, comma-separated, in place of ROMDIR."
 +	@echo "  FRAME=1          White outline of the displayed window (monitor test)."

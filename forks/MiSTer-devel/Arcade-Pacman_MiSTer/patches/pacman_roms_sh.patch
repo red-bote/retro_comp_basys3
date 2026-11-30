@@ -3,16 +3,26 @@
 # basys3/roms/.
 diff --git a/basys3/tools/make_pacman_roms.sh b/basys3/tools/make_pacman_roms.sh
 new file mode 100755
-index 0000000..58747c8
+index 0000000..bf7e998
 --- /dev/null
 +++ b/basys3/tools/make_pacman_roms.sh
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,77 @@
 +#!/bin/bash
 +# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
 +#   1. SET selects the game and its MRA in releases/:
 +#        puckman (default)   Pac-Man - Puck Man (JP, Set 1).mra
 +#        mspacman            Ms. Pac-Man.mra
 +#        pacplus             Pac-Man Plus.mra
++#        alibaba             Ali Baba and 40 Thieves.mra
++#        crush2              Crush Roller (Set 2).mra
++#        dremshpr            Dream Shopper.mra
++#        eggor               Eggor.mra
++#        eyes                Eyes (US, Set 1).mra
++#        jumpshot            Jump Shot.mra
++#        lizwiz              Lizard Wizard.mra
++#        mrtnt               Mr. TNT.mra
++#        ponpoko             Ponpoko.mra
++#        vanvan              Van-Van Car.mra
 +#   2. make_pacman_roms.py finds each ROM of the MRA by CRC in ROMZIP
 +#      (comma-separated) or in the MRA's zips in ${ROMDIR:-~/roms}, and writes one
 +#      $readmemh file per ROM (pacman_prog0/1, pacman_gfx, pacman_wave, pacman_clut,
@@ -32,8 +42,19 @@ index 0000000..58747c8
 +    mspacman) mra="$REL/Ms. Pac-Man.mra" ;;
 +    pacplus)  mra="$REL/Pac-Man Plus.mra" ;;
 +    puckman)  mra="$REL/Pac-Man - Puck Man (JP, Set 1).mra" ;;
++    alibaba)  mra="$REL/Ali Baba and 40 Thieves.mra" ;;
++    crush2)   mra="$REL/Crush Roller (Set 2).mra" ;;
++    dremshpr) mra="$REL/Dream Shopper.mra" ;;
++    eggor)    mra="$REL/Eggor.mra" ;;
++    eyes)     mra="$REL/Eyes (US, Set 1).mra" ;;
++    jumpshot) mra="$REL/Jump Shot.mra" ;;
++    lizwiz)   mra="$REL/Lizard Wizard.mra" ;;
++    mrtnt)    mra="$REL/Mr. TNT.mra" ;;
++    ponpoko)  mra="$REL/Ponpoko.mra" ;;
++    vanvan)   mra="$REL/Van-Van Car.mra" ;;
 +    *)
-+        echo "error: unknown SET=$SET (puckman, mspacman, pacplus)" >&2
++        echo "error: unknown SET=$SET (puckman, mspacman, pacplus, alibaba, crush2," \
++            "dremshpr, eggor, eyes, jumpshot, lizwiz, mrtnt, ponpoko, vanvan)" >&2
 +        exit 1
 +        ;;
 +esac
