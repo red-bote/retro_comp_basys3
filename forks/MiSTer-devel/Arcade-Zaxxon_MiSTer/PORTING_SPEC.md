@@ -520,3 +520,5 @@ copies in `~/tmp`):
 |            | build.tcl, Makefile maps     |                              |
 |            | SAMPLES=flash to             |                              |
 |            | FLASH_SAMPLES (refactor)     |                              |
+| 2026-11-29 | SAMPLES=flash build,         | pass (user)                  |
+|            | hardware                     |                              |
