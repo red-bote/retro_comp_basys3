@@ -465,7 +465,8 @@ the port does not build (Pac-Man core: Dream Shopper, Van-Van Car, ccw) left out
 | Druaga          | cw                         | native             | left          |
 | Naughty Boy     | cw                         | native             | left          |
 | Pac-Man         | cw (puckman, mspacman,     | native             | left          |
-|                 | pacplus)                   |                    |               |
+|                 | pacplus, others)           |                    |               |
+|                 | dremshpr, vanvan: ccw      | core flip default  | left          |
 | Pengo           | cw                         | native             | left          |
 | Pooyan          | cw                         | native             | left          |
 | Scramble sets   | cw (OSD option ccw)        | native             | left          |
