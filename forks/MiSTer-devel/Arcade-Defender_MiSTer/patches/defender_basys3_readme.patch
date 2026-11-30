@@ -2,14 +2,14 @@
 # third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..18adc06
+index 0000000..3a63f20
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,154 @@
 +# Defender - Digilent Basys 3
 +
-+Defender (1980 Williams), Colony 7 (1981 Taito) and Mayday (1980 Hoei), one game per
-+build, FPGA core by Dar, based on the MiSTer core
++Defender (1980 Williams), Colony 7 (1981 Taito), Mayday (1980 Hoei) and Jin (1982
++Falcon), one game per build, FPGA core by Dar, based on the MiSTer core
 +(<https://github.com/MiSTer-devel/Arcade-Defender_MiSTer>).
 +
 +## Hardware
@@ -40,6 +40,7 @@ index 0000000..18adc06
 +| defender (default) | `Defender (Red Label).mra` | defender |
 +| colony7            | `Colony 7 (Set 1).mra`     | colony7  |
 +| mayday             | `Mayday (Set 1).mra`       | mayday   |
++| jin                | `Jin.mra`                  | jin      |
 +
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
 +  (comma-separated).
@@ -49,8 +50,7 @@ index 0000000..18adc06
 +  displayed line and pixel. All four sides visible: the monitor shows the whole
 +  picture.
 +
-+Not supported: Jin, and the romset variants without an MRA (colony7a, maydaya,
-+maydayb).
++Not supported: the romset variants without an MRA (colony7a, maydaya, maydayb).
 +
 +## IO
 +
@@ -72,8 +72,11 @@ index 0000000..18adc06
 +| JXADC 9         | sw12 up: CX78+ left button, button A                      |
 +| JXADC 8         | sw12 up: CX78+ right button, button B                     |
 +| sw0             | Colony 7: lives, down 2, up 3                             |
++|                 | Jin: lives, down 3, up 4                                  |
 +| sw1             | Colony 7: bonus, down 20k/40k (30k/50k), up 30k/50k       |
 +|                 | (40k/70k), as the MRA                                     |
++| sw2-sw1         | Jin: level complete, down/down 55 %, down/up 65 %,        |
++|                 | up/down 75 %, up/up 85 % (sw2/sw1)                        |
 +| sw11 up         | auto up (coin door switch, with advance)                  |
 +| sw12 down       | CX40 joystick                                             |
 +| sw12 up         | CX78+ gamepad, two buttons                                |
@@ -91,6 +94,7 @@ index 0000000..18adc06
 +| Colony 7 | 8 directions                 | fire     | bomb                           |
 +| Mayday   | right, up, down              | fire     | alone: back fire, with up or   |
 +|          |                              |          | down: Mayday                   |
++| Jin      | 8 directions                 | button 1 | button 2                       |
 +
 +- Defender: thrust and reverse follow the ship. The core reports the ship facing, as
 +  the MiSTer control Mode 2. Pushing the opposite way reverses the ship, then thrusts.
@@ -99,6 +103,8 @@ index 0000000..18adc06
 +- Colony 7 is a vertical game: the picture is not rotated (monitor on its side). The
 +  core flip is set, so the top of the picture is on the left, as in the other vertical
 +  games on the Basys 3.
++- Jin is a vertical game (cw): not rotated, no flip, the top of the picture is on the
++  left.
 +
 +Joystick mode (sw12):
 +
@@ -112,7 +118,7 @@ index 0000000..18adc06
 +`retro_comp_basys3/docs/cx78-two-button.md`.
 +
 +Game settings, bookkeeping and high scores are in the CMOS RAM. It starts with the
-+defaults of the MiSTer MRA at each power-up (Colony 7, Mayday: zero), changes are not
++defaults of the MiSTer MRA at each power-up (Colony 7, Mayday, Jin: zero), changes are not
 +saved.
 +
 +## Clock

@@ -179,9 +179,28 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
   (`core_flip`). Hardware: top on the left (user, 2026-11-26).
 - `basys3/README.md`: sets, controls per set, `make roms SET=`.
 
+### 3e. Jin (user, 2026-11-30)
+
+- `make roms SET=jin`: `releases/Jin.mra` (Falcon 1982), romset `jin.zip`, index 1
+  game 3 (MiSTer `mod_jin`). `make_defender_roms.py` accepts game 3, the shell script
+  and the Makefile help take `jin`.
+- Wrapper, as the MiSTer top (`mod_jin`):
+  - `input1` = B, A, start 1, start 2, right, left, down, up. 8-way stick, two
+    buttons (MRA `Button 1`, `Button 2`, no function names).
+  - `input0`: coin, advance, auto up (as Defender).
+  - Core `extvbl` = 1: vblank from line 495 instead of 502 (`rtl/defender.vhd`, the
+    only use). The wrapper drove `extvbl` '0' before, now per game.
+  - DIP switches (MRA `<switches>`, DIP byte 2, MiSTer `sw[2] | input2`): bit 3 lives
+    (3, 4), bits 6-5 level complete (55 %, 65 %, 75 %, 85 %). sw0 lives, sw2-sw1
+    level complete, OR'd onto `input2` bits 3 and 6-5. All down = MRA default (3
+    lives, 55 %).
+- Jin is vertical (cw): shown sideways, no rotation, core `flip` 0: top on the left,
+  as the cw ports (section 3d, shell SPEC section 17).
+- `basys3/README.md`: set table, controls, sw0-sw2 for Jin.
+
 ## 4. Open items
 
-- Jin: later, per user.
+- Jin (3e): build and hardware test (user).
 - Closed (user, 2026-11-24): Colony 7 trackball or USB mouse todo (2026-11-20) dropped.
   MAME `colony7` (`williams/williams.cpp`) reads a digital joystick (IN0 bits 0-3) and
   two buttons, no trackball or dial. The MiSTer top and the MRA (8-way) do the same.
@@ -220,3 +239,6 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 |            | (shell SPEC 15, 16)          |                              |
 | 2026-11-26 | Colony 7 core flip = 1 (top  | check, elab passed, hardware |
 |            | on the left)                 | pass (user)                  |
+| 2026-11-30 | Jin (3e)                     | make roms SET=jin (game 3,   |
+|            |                              | CMOS zero), elab, check      |
+|            |                              | passed                       |

@@ -1,17 +1,18 @@
 # Creates basys3/tools/make_defender_roms.sh: SET selects the MRA (defender, colony7,
-# mayday), make_defender_roms.py writes the ROM files into basys3/roms/.
+# mayday, jin), make_defender_roms.py writes the ROM files into basys3/roms/.
 diff --git a/basys3/tools/make_defender_roms.sh b/basys3/tools/make_defender_roms.sh
 new file mode 100755
-index 0000000..3c7068b
+index 0000000..0bfb024
 --- /dev/null
 +++ b/basys3/tools/make_defender_roms.sh
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,57 @@
 +#!/bin/bash
 +# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
 +#   1. SET selects the game and its MRA in releases/:
 +#        defender (default)   Defender (Red Label).mra
 +#        colony7              Colony 7 (Set 1).mra
 +#        mayday               Mayday (Set 1).mra
++#        jin                  Jin.mra
 +#   2. make_defender_roms.py finds each ROM of the MRA by CRC in ROMZIP
 +#      (comma-separated) or in the zips the MRA names, in ${ROMDIR:-~/roms}, cuts the
 +#      MiSTer download image (index 0) at the core's download addresses into one
@@ -31,8 +32,9 @@ index 0000000..3c7068b
 +    defender) mra="$REL/Defender (Red Label).mra" ;;
 +    colony7)  mra="$REL/Colony 7 (Set 1).mra" ;;
 +    mayday)   mra="$REL/Mayday (Set 1).mra" ;;
++    jin)      mra="$REL/Jin.mra" ;;
 +    *)
-+        echo "error: unknown SET=$SET (defender, colony7, mayday)" >&2
++        echo "error: unknown SET=$SET (defender, colony7, mayday, jin)" >&2
 +        exit 1
 +        ;;
 +esac

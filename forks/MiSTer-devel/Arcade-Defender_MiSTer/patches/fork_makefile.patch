@@ -7,7 +7,7 @@
 # FRAME=1: window outline test variant (top-level generic FRAME), _frame.
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..c62173b
+index 0000000..309a067
 --- /dev/null
 +++ b/Makefile
 @@ -0,0 +1,79 @@
@@ -56,7 +56,7 @@ index 0000000..c62173b
 +	@echo "  clean          Remove the ROM files, bitstreams and Vivado outputs."
 +	@echo
 +	@echo "Variables:"
-+	@echo "  SET=<game>     defender (default), colony7 or mayday."
++	@echo "  SET=<game>     defender (default), colony7, mayday or jin."
 +	@echo "  ROMDIR=<dir>   Directory with the romsets (default ~/roms)."
 +	@echo "  ROMZIP=<zips>  Romset files, comma-separated, in place of ROMDIR."
 +	@echo "  FRAME=1        White outline of the displayed window (monitor test)."

@@ -1,14 +1,15 @@
 --- /dev/null
 +++ b/basys3/defender_basys3.srcs/sources_1/new/defender_basys3.vhd
-@@ -0,0 +1,345 @@
+@@ -0,0 +1,362 @@
 +---------------------------------------------------------------------------------
-+-- Basys 3 top level for Defender, Colony 7 and Mayday (one game per build, make roms
-+-- SET=defender, colony7, mayday)
++-- Basys 3 top level for Defender, Colony 7, Mayday and Jin (one game per build, make
++-- roms SET=defender, colony7, mayday, jin)
 +-- Core: defender by Dar (https://github.com/MiSTer-devel/Arcade-Defender_MiSTer)
 +---------------------------------------------------------------------------------
 +--
 +-- 11/16/2026: initial Basys 3 release by Red~Bote
 +-- 11/20/2026: Colony 7 and Mayday
++-- 11/30/2026: Jin
 +--
 +---------------------------------------------------------------------------------
 +-- License:
@@ -44,6 +45,10 @@
 +--   fire          Left Ctrl      A
 +--   back fire     X              B
 +--   Mayday        Up/Down + X    up/down + B
++--   Jin:
++--   move          arrows         8 directions
++--   button 1      Left Ctrl      A
++--   button 2      X              B
 +--   All:
 +--   coin          5                                   btnU
 +--   advance       F2                                  btnD (held)
@@ -57,7 +62,9 @@
 +--   sw12      joystick mode, down = CX40, up = CX78+ two buttons
 +--   sw11      auto up (up = on)
 +--   sw1-0     Colony 7: bonus, lives (DIP switches)
++--   sw2-0     Jin: level complete (sw2-1), lives (sw0) (DIP switches)
 +--  Colony 7 (vertical, ccw): core flip set, top on the left as the cw games
++--  Jin (vertical, cw): no flip, top on the left
 +--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 6 MHz (core, both edges) and 24 MHz (scandoubler), exact 1:4
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
@@ -124,6 +131,7 @@
 +    signal m_smart_bomb    : std_logic;
 +    signal mayday          : std_logic;
 +    signal flip            : std_logic;
++    signal extvbl          : std_logic;
 +    --
 +    signal video_r         : std_logic_vector(2 downto 0);
 +    signal video_g         : std_logic_vector(2 downto 0);
@@ -187,6 +195,8 @@
 +    -- the MiSTer top (sw[0] | input0).
 +    -- Mayday: the hyperspace and smart bomb combinations are the Mayday button, B
 +    -- alone is back fire. Left not used, as the MiSTer top.
++    -- Jin: DIP switches on input2, as the MiSTer top (sw[2] | input2). sw0 lives
++    -- (bit 3), sw2-1 level complete (bits 6-5).
 +    process(clock_6)
 +    begin
 +        if rising_edge(clock_6) then
@@ -206,6 +216,10 @@
 +                              (m_fire_b and not (m_up or m_down)) &
 +                              (m_hyperspace or m_smart_bomb) & m_right & m_fire_a;
 +                    input2 <= "0000000" & m_move_up;
++                when x"03" =>
++                    input1 <= m_fire_b & m_fire_a & m_start1 & m_start2 & m_right &
++                              m_left & m_down & m_up;
++                    input2 <= '0' & sw(2 downto 1) & '0' & sw(0) & "000";
 +                when others =>
 +                    input1 <= m_move_down & m_reverse & m_start1 & m_start2 &
 +                              m_hyperspace & m_smart_bomb & m_thrust & m_fire_a;
@@ -218,6 +232,9 @@
 +    -- top to the left, the side of the cw ports on the shell.
 +    flip <= '1' when DEFENDER_GAME = x"01" else '0';
 +
++    -- Jin: vblank from line 495 (MiSTer extvbl).
++    extvbl <= '1' when DEFENDER_GAME = x"03" else '0';
++
 +    defender : entity work.defender
 +    generic map (
 +        ROM_INIT => true
@@ -226,7 +243,7 @@
 +        clock_6        => clock_6,
 +        reset          => reset,
 +        pause          => '0',
-+        extvbl         => '0',
++        extvbl         => extvbl,
 +        defender_state => def_state,
 +        dn_clk         => clock_6,
 +        dn_addr        => (others => '0'),

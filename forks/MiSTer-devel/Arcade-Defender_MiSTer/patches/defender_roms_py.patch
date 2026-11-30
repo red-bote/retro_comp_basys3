@@ -3,7 +3,7 @@
 # Writes the package defender_roms_pkg.vhd with the game number (MRA index 1).
 diff --git a/basys3/tools/make_defender_roms.py b/basys3/tools/make_defender_roms.py
 new file mode 100755
-index 0000000..524aec0
+index 0000000..61edaf0
 --- /dev/null
 +++ b/basys3/tools/make_defender_roms.py
 @@ -0,0 +1,95 @@
@@ -44,7 +44,7 @@ index 0000000..524aec0
 +    ("defender_cmos", 0x7400, 0x0100, 4),
 +    ("defender_snd", 0x8000, 0x1000, 8),
 +]
-+SUPPORTED = {0: "Defender", 1: "Colony 7", 2: "Mayday"}
++SUPPORTED = {0: "Defender", 1: "Colony 7", 2: "Mayday", 3: "Jin"}
 +
 +
 +def part_data(part):
