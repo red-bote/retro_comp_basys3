@@ -103,3 +103,4 @@ Assumptions (user to confirm, section 5):
 | 2026-11-20 | LICENSE upstream list        | fixed (Kangaroo text)        |
 | 2026-11-26 | xsim FRAME, 2 frames         | pass, 240 x 253,             |
 |            |                              | outline complete             |
+| 2026-11-29 | FRAME build, hardware (user) | pass, outline complete       |
