@@ -1,0 +1,19 @@
+# Upstream README.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the shared core changes).
+--- a/README.md
++++ b/README.md
+@@ -76,3 +76,14 @@
+ In service mode with fire button pressed enter the following sequence:
+ `5xR 6xL 3xR 7xLz`.
+ [Source](https://github.com/mamedev/mame/blob/a32810d97465ae077ece35984a98a92abbf3462f/src/mame/drivers/galaga.cpp#L555-L559)
++
++Basys 3 port
++------------
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see
++[basys3/README.md](basys3/README.md). Game: Galaga, with a USB keyboard on the Basys
++3 USB-HID port or a CX40 joystick.
++
++The Basys 3 version changes core files shared with the MiSTer project
++(`rtl/galaga.vhd`, `rtl/dpram.vhd`): ROMs built into the bitstream, selected by a new
++generic `ROM_INIT`. The default false keeps the MiSTer ROM download at start-up.

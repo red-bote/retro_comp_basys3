@@ -1,0 +1,110 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on galaga, the ROM contents names (rom_file) as dpram generic init_file on
+# the seven ROM instances, with the entity keyword (Vivado VRFC 10-2945). dpram.vhd
+# declares init_file (unused, read by the Basys 3 copy dpram_vivado.vhd). As Pac-Man.
+--- a/rtl/galaga.vhd
++++ b/rtl/galaga.vhd
+@@ -103,6 +103,11 @@
+ use ieee.numeric_std.all;
+ 
+ entity galaga is
++generic (
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++);
+ port(
+ 	clock_18       : in std_logic;
+ 	reset          : in std_logic;
+@@ -159,6 +164,14 @@
+ end galaga;
+ 
+ architecture struct of galaga is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
++
+ 
+  signal reset_n: std_logic;
+  signal clock_18n : std_logic;
+@@ -1090,7 +1103,7 @@
+ );
+ 
+ -- cs51xx program ROM
+-cs51xx_prog : work.dpram generic map (10,8)
++cs51xx_prog : entity work.dpram generic map (10,8, rom_file("galaga_51xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1139,7 +1152,7 @@
+ );
+ 
+ -- cs54xx program ROM
+-cs54xx_prog : work.dpram generic map (10,8)
++cs54xx_prog : entity work.dpram generic map (10,8, rom_file("galaga_54xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1211,7 +1224,7 @@
+ rom54_cs <= '1' when dn_addr(15 downto 10) = "101001" else '0';
+ 
+ -- cpu1 program ROM
+-rom_cpu1 : work.dpram generic map (14,8)
++rom_cpu1 : entity work.dpram generic map (14,8, rom_file("galaga_cpu1"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1225,7 +1238,7 @@
+ );
+ 
+ -- cpu2 program ROM
+-rom_cpu2 : work.dpram generic map (12,8)
++rom_cpu2 : entity work.dpram generic map (12,8, rom_file("galaga_cpu2"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1239,7 +1252,7 @@
+ );
+ 
+ -- cpu3 program ROM
+-rom_cpu3 : work.dpram generic map (12,8)
++rom_cpu3 : entity work.dpram generic map (12,8, rom_file("galaga_cpu3"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1253,7 +1266,7 @@
+ );
+ 
+ -- background graphics ROM
+-bg_graphics : work.dpram generic map (13,8)
++bg_graphics : entity work.dpram generic map (13,8, rom_file("galaga_bg"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1355,7 +1368,7 @@
+ );
+ 
+ -- sprite graphics ROM
+-sp_graphics : work.dpram generic map (13,8)
++sp_graphics : entity work.dpram generic map (13,8, rom_file("galaga_sp"))
+ port map
+ (
+ 	clock_a   => clock_18,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in galaga.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(

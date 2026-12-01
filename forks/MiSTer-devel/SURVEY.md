@@ -164,6 +164,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |      |                |          |        | Ported (hardware pass, 2026-12-01):   |
 |      |                |          |        | TV80, not T80                         |
 | 3    | Galaga         | galagamw | 37     | Namco Z80 x3, samples                 |
+|      |                |          |        | Ported (hardware pass, 2026-12-01):   |
+|      |                |          |        | darfpga VHDL, T80, no samples         |
 | 4    | Xevious        | sxevious | 87     | Namco Z80 x3, samples, cloned locally |
 | 5    | Gaplus         | gaplus   | 98     | 6809 (Druaga), cloned locally         |
 | 6    | TimePilot84    | tp84     | 97     | Time Pilot family, audit fix known    |

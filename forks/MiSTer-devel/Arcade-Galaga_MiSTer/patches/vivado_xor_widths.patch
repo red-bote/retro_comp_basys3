@@ -1,0 +1,17 @@
+# Logical operator on vectors of different lengths, accepted by Quartus, rejected by
+# Vivado (Synth 8-509, first build 2026-12-01): background pixel select, "&" binds
+# before "xor". Parenthesized as the sprite pixel select (lines 567-568): the result
+# Quartus gives (2-bit side padded on the left with 0).
+--- a/rtl/galaga.vhd
++++ b/rtl/galaga.vhd
+@@ -605,8 +605,8 @@
+                  bg_bank & '1' & bgtile_num_r(6 downto 0) &     hcnt(2) & not vcnt(2 downto 0);
+ 
+ bgpalette_addr <= bgtile_color_r(5 downto 0) &
+-									bggraphx_do(to_integer(unsigned('1' & (hcnt(1 downto 0)) xor (flip_hs & flip_hs)))) &
+-									bggraphx_do(to_integer(unsigned('0' & (hcnt(1 downto 0)) xor (flip_hs & flip_hs))));
++									bggraphx_do(to_integer(unsigned('1' & (hcnt(1 downto 0) xor (flip_hs & flip_hs))))) &
++									bggraphx_do(to_integer(unsigned('0' & (hcnt(1 downto 0) xor (flip_hs & flip_hs)))));
+ 
+ bgbits <= bgpalette_do(3 downto 0);
+ 

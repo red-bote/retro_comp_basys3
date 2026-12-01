@@ -1,0 +1,72 @@
+# Creates basys3/tools/make_galaga_roms.py: MRA parts by CRC, one .mem file per ROM.
+diff --git a/basys3/tools/make_galaga_roms.py b/basys3/tools/make_galaga_roms.py
+new file mode 100644
+index 0000000..9ad19bd
+--- /dev/null
++++ b/basys3/tools/make_galaga_roms.py
+@@ -0,0 +1,65 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does (inline bytes included).
++# The core's download decode routes the image by dn_addr (rtl/galaga.vhd). The MRA
++# lists the 2600j part twice: the 8 KB background ROM holds it twice.
++#
++# Output in <rom dir>: galaga_<name>.mem ($readmemh, one hex byte per line).
++#
++# Usage: make_galaga_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++# Name, image offset, size (dpram instance in rtl/galaga.vhd).
++REGIONS = [
++    ("cpu1", 0x0000, 0x4000),  # rom_cpu1
++    ("cpu2", 0x4000, 0x1000),  # rom_cpu2
++    ("cpu3", 0x5000, 0x1000),  # rom_cpu3
++    ("sp", 0x6000, 0x2000),  # sp_graphics
++    ("bg", 0x8000, 0x2000),  # bg_graphics
++    ("51xx", 0xA000, 0x0400),  # cs51xx_prog
++    ("54xx", 0xA400, 0x0400),  # cs54xx_prog
++]
++IMAGE_LEN = 0xA800
++
++
++def part_data(part):
++    if not part.get("crc"):
++        data = bytes(int(b, 16) for b in str(part.text).split())
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if len(image) != IMAGE_LEN:
++    sys.exit("error: image is %d bytes, expected %d" % (len(image), IMAGE_LEN))
++
++for name, offset, size in REGIONS:
++    data = image[offset:offset + size]
++    lines = "".join("%02x\n" % b for b in data)
++    with open(os.path.join(rom_dir, "galaga_%s.mem" % name), "w") as f:
++        f.write(lines)
