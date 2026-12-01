@@ -1,0 +1,353 @@
+--- /dev/null
++++ b/basys3/ccastles_basys3.srcs/sources_1/new/ccastles_basys3.vhd
+@@ -0,0 +1,350 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Crystal Castles
++-- Core: CCastles by Enceladus (0xECEAD)
++--   (https://github.com/MiSTer-devel/Arcade-CrystalCastles_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 11/30/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see basys3/LICENSE)
++--  - Core (rtl/*): GPL-2.0 (Enceladus), CPU, POKEY and trackball emulation: terms
++--    as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB mouse on the USB-HID host connector (trackball)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--   Logic analyzer on Pmod JB, pins 1-4/7-10 = output latch 8N q0-q7
++--  Controls       mouse          stick          button
++--   move          mouse          stick (sw10)
++--   jump/start1   left button    fire           btnL
++--   start2                                      btnR
++--   coin                                        btnU, btnD
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw12      self test (up)
++--   sw10      trackball from: down mouse, up stick
++--   sw9, sw8  trackball speed: both down 100 %, sw8 up 200 %, sw9 up 50 %, both
++--             up 25 %
++--  LEDs: led0, led1 trackball lights P1, P2. led2 coin counter
++--  Build option FRAME (make FRAME=1): white outline of the displayed window
++--  Clock: 1 MMCM, 10 MHz (core), 20 MHz (scandoubler)
++--  Board side (video, mouse, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++library unisim;
++use unisim.vcomponents.all;
++---------------------------------------------------------------------------------
++entity ccastles_basys3 is
++generic(
++    FRAME       : boolean := false -- Window outline, build test of the monitor.
++);
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : inout std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JB          : out std_logic_vector(7 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end ccastles_basys3;
++------------------------------------------------------------------------------
++architecture struct of ccastles_basys3 is
++
++    component CCastles is
++    generic (
++        ROM_INIT : integer := 0
++    );
++    port (
++        clk       : in  std_logic;
++        reset_n   : in  std_logic;
++        SELFTEST  : in  std_logic;
++        COCKTAIL  : in  std_logic;
++        STARTJMP1 : in  std_logic;
++        STARTJMP2 : in  std_logic;
++        COINL     : in  std_logic;
++        COINR     : in  std_logic;
++        COINA     : in  std_logic;
++        SLAM      : in  std_logic;
++        STARTLED1 : out std_logic;
++        STARTLED2 : out std_logic;
++        LIGHTBULB : out std_logic;
++        DBG_8N    : out std_logic_vector(7 downto 0);
++        HBLANK    : out std_logic;
++        HSYNC     : out std_logic;
++        VBLANK    : out std_logic;
++        VSYNC     : out std_logic;
++        RGBout    : out std_logic_vector(8 downto 0);
++        SOUT      : out std_logic_vector(7 downto 0);
++        tb1VD     : in  std_logic;
++        tb1VC     : in  std_logic;
++        tb1HD     : in  std_logic;
++        tb1HC     : in  std_logic;
++        dn_clk    : in  std_logic;
++        dn_wr     : in  std_logic;
++        dn_addr   : in  std_logic_vector(15 downto 0);
++        dn_data   : in  std_logic_vector(7 downto 0)
++    );
++    end component;
++
++    component TrackballEmu is
++    port (
++        clk              : in  std_logic;
++        joystick_digital : in  std_logic_vector(3 downto 0);
++        joystick_analog  : in  std_logic_vector(15 downto 0);
++        ps2_mouse        : in  std_logic_vector(24 downto 0);
++        mode             : in  std_logic_vector(1 downto 0);
++        sensitivity      : in  std_logic_vector(1 downto 0);
++        v_dir_in         : in  std_logic;
++        v_clk_in         : in  std_logic;
++        h_dir_in         : in  std_logic;
++        h_clk_in         : in  std_logic;
++        v_dir_out        : out std_logic;
++        v_clk_out        : out std_logic;
++        h_dir_out        : out std_logic;
++        h_clk_out        : out std_logic
++    );
++    end component;
++
++    signal clock_10        : std_logic;
++    signal clock_20        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    signal reset_n         : std_logic;
++    --
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal ps2_clk_oe      : std_logic;
++    signal ps2_dat_oe      : std_logic;
++    signal ps2_mouse       : std_logic_vector(24 downto 0);
++    signal ps2_clk_in      : std_logic;
++    signal ps2_dat_in      : std_logic;
++    signal ps2_clk_t       : std_logic;
++    signal ps2_dat_t       : std_logic;
++    signal m_jump1         : std_logic;
++    signal m_start2        : std_logic;
++    signal m_coin          : std_logic;
++    signal joystick        : std_logic_vector(3 downto 0);
++    signal tb_mode         : std_logic_vector(1 downto 0);
++    signal tb_speed        : std_logic_vector(1 downto 0);
++    signal tb_vd           : std_logic;
++    signal tb_vc           : std_logic;
++    signal tb_hd           : std_logic;
++    signal tb_hc           : std_logic;
++    signal latch_8n        : std_logic_vector(7 downto 0);
++    signal led_in          : std_logic_vector(15 downto 0);
++    --
++    signal rgb             : std_logic_vector(8 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(7 downto 0);
++    -- Constant inputs of the Verilog modules (typed).
++    constant ZERO_1        : std_logic := '0';
++    constant ZERO_8        : std_logic_vector(7 downto 0) := (others => '0');
++    constant ZERO_16       : std_logic_vector(15 downto 0) := (others => '0');
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM 10 MHz (core game clock, the MiSTer clk_game) and 20 MHz
++    -- (scandoubler, 4 x the 5 MHz pixel rate).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_10,
++        clk_out2 => clock_20,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- USB mouse: PS/2 lines open drain, pulled low by the shell's mouse host. IOBUF
++    -- instances: with a plain 'Z' assignment Vivado leaves the read path into the
++    -- shell unconnected.
++    ps2_clk_buf : IOBUF
++    port map (
++        O  => ps2_clk_in,
++        IO => ps2_clk,
++        I  => '0',
++        T  => ps2_clk_t
++    );
++    ps2_clk_t <= not ps2_clk_oe;
++    ps2_dat_t <= not ps2_dat_oe;
++    ps2_dat_buf : IOBUF
++    port map (
++        O  => ps2_dat_in,
++        IO => ps2_dat,
++        I  => '0',
++        T  => ps2_dat_t
++    );
++
++    -- Trackball emulation: mouse (mode 2), or the stick as a digital joystick (mode
++    -- 0) with sw10 up. MiSTer joystick bit order: up, down, left, right.
++    tb_mode <= "00" when sw(10) = '1' else "10";
++    joystick <= joy_BBBBFRLDU(0) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(2) &
++                joy_BBBBFRLDU(3);
++
++    -- Speed (core codes 0-3 = 25, 50, 100, 200 %): both down 100 %.
++    with sw(9 downto 8) select tb_speed <=
++        "10" when "00",
++        "11" when "01",
++        "01" when "10",
++        "00" when others;
++
++    tbemu : TrackballEmu
++    port map (
++        clk              => clock_10,
++        joystick_digital => joystick,
++        joystick_analog  => ZERO_16,
++        ps2_mouse        => ps2_mouse,
++        mode             => tb_mode,
++        sensitivity      => tb_speed,
++        v_dir_in         => ZERO_1,
++        v_clk_in         => ZERO_1,
++        h_dir_in         => ZERO_1,
++        h_clk_in         => ZERO_1,
++        v_dir_out        => tb_vd,
++        v_clk_out        => tb_vc,
++        h_dir_out        => tb_hd,
++        h_clk_out        => tb_hc
++    );
++
++    -- Inputs as the MiSTer top (active high). Jump/start 1: mouse left button,
++    -- stick fire or btnL. Self test on sw12 (latched input). Cocktail, slam, coin R
++    -- and aux off.
++    m_jump1  <= joy_BBBBFRLDU(4) or joy_BBBBFRLDU(5) or ps2_mouse(0);
++    m_start2 <= joy_BBBBFRLDU(6);
++    m_coin   <= joy_BBBBFRLDU(7);
++    reset_n  <= not reset;
++
++    core : CCastles
++    generic map (
++        ROM_INIT => 1
++    )
++    port map (
++        clk       => clock_10,
++        reset_n   => reset_n,
++        SELFTEST  => sw(12),
++        COCKTAIL  => ZERO_1,
++        STARTJMP1 => m_jump1,
++        STARTJMP2 => m_start2,
++        COINL     => m_coin,
++        COINR     => ZERO_1,
++        COINA     => ZERO_1,
++        SLAM      => ZERO_1,
++        STARTLED1 => open,
++        STARTLED2 => open,
++        LIGHTBULB => open,
++        DBG_8N    => latch_8n,
++        HBLANK    => video_hblank,
++        HSYNC     => video_hs,
++        VBLANK    => video_vblank,
++        VSYNC     => video_vs,
++        RGBout    => rgb,
++        SOUT      => audio,
++        tb1VD     => tb_vd,
++        tb1VC     => tb_vc,
++        tb1HD     => tb_hd,
++        tb1HC     => tb_hc,
++        dn_clk    => clock_10,
++        dn_wr     => ZERO_1,
++        dn_addr   => ZERO_16,
++        dn_data   => ZERO_8
++    );
++
++    -- Output latch 8N (MAME ccastles.cpp): q0, q1 trackball lights P1, P2 (active low),
++    -- q5 coin counter R. The core names q0 LIGHTBULB and q1 STARTLED2. Its STARTLED1
++    -- is 6P q6 (BOTHRAM), not a lamp. JB carries the latch for a logic analyzer.
++    JB <= latch_8n;
++    led_in <= "0000000000000" & latch_8n(5) & not latch_8n(1) & not latch_8n(0);
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler at 20 MHz (/ 4 = 5 MHz, the pixel rate), mouse,
++    -- joystick and buttons, reset, 8-bit unsigned audio. RGB rrr_ggg_bbb. The core's
++    -- syncs are active high.
++    video_r6 <= expand6(rgb(8 downto 6));
++    video_g6 <= expand6(rgb(5 downto 3));
++    video_b6 <= expand6(rgb(2 downto 0));
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 8,
++        SYNC_HIGH => true,
++        LED_EXT => true,
++        PS2_MOUSE => true,
++        SYS_MHZ => 10,
++        FRAME => FRAME
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk_in,
++        ps2_dat => ps2_dat_in,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_10,
++        clk_vid => clock_20,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        led_in => led_in,
++        ps2_clk_oe => ps2_clk_oe,
++        ps2_dat_oe => ps2_dat_oe,
++        mouse => ps2_mouse
++    );
++
++------------------------------------------------------------------------
++end struct;

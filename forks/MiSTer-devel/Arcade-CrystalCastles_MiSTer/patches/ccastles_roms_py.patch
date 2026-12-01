@@ -1,0 +1,64 @@
+# Creates basys3/tools/make_ccastles_roms.py: MRA parts by CRC, one .mem file per EPROM.
+diff --git a/basys3/tools/make_ccastles_roms.py b/basys3/tools/make_ccastles_roms.py
+new file mode 100644
+index 0000000..c56695c
+--- /dev/null
++++ b/basys3/tools/make_ccastles_roms.py
+@@ -0,0 +1,57 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does (inline bytes included).
++# The core's download decode routes each 8 KB block to one EPROM by dn_addr(15:13)
++# (rtl/ProgramMemory.v, rtl/MotionObjectPictureRom.v):
++#
++#   0 ccastles_1f   1 ccastles_1h   2 ccastles_8d   3 ccastles_8b
++#   4 ccastles_1k   5 ccastles_1l   6 ccastles_1n
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line).
++#
++# Usage: make_ccastles_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++CHIPS = ["1f", "1h", "8d", "8b", "1k", "1l", "1n"]
++SIZE = 0x2000
++
++
++def part_data(part):
++    if not part.get("crc"):
++        data = bytes(int(b, 16) for b in str(part.text).split())
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if len(image) != len(CHIPS) * SIZE:
++    sys.exit("error: image is %d bytes, expected %d" % (len(image), len(CHIPS) * SIZE))
++
++for i, chip in enumerate(CHIPS):
++    with open(os.path.join(rom_dir, "ccastles_%s.mem" % chip), "w") as f:
++        f.write("".join("%02x\n" % b for b in image[i * SIZE:(i + 1) * SIZE]))

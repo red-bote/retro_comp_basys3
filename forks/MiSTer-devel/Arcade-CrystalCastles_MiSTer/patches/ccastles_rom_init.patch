@@ -1,0 +1,188 @@
+# ROMs and color RAM at build time: parameter ROM_INIT (default 0, MiSTer download).
+# 1 gives the seven dprom2764 instances the init files ccastles_<chip>.mem and the
+# color RAM ccastles_cram.mem (a copy of cram.rom, a file type Vivado reads), from
+# make roms. dprom2764 and cram82S09 get an INIT_FILE parameter.
+--- a/rtl/CCastles.v
++++ b/rtl/CCastles.v
+@@ -1,4 +1,8 @@
+-module CCastles   
++module CCastles
++#(
++   // Basys 3: 1 = ROMs and color RAM from init files at build time (no download).
++   parameter ROM_INIT = 0
++)
+ (
+    // clock and reset
+    input         clk,         // 10MHz
+@@ -68,7 +72,7 @@
+ );
+ 
+ wire BANK0n, BANK1n;
+-ProgramMemory rom
++ProgramMemory #(.ROM_INIT(ROM_INIT)) rom
+ (
+    .clk(clk),
+    .address(BA[12:0]),
+@@ -249,7 +253,7 @@
+ wire MATCHn;
+ wire [4:0] MOVADR;
+ wire [2:0] AR;
+-MotionObjectPictureRom mopr
++MotionObjectPictureRom #(.ROM_INIT(ROM_INIT)) mopr
+ (
+    .clk(clk), .ce5(ce5), .ce2Hd5(ce2Hd5),
+    .CK1(CK1), .PLAYER2(PLAYER2),
+@@ -311,7 +315,7 @@
+ );
+ 
+ wire [8:0] rgb_data;
+-ColorMemory cmem
++ColorMemory #(.ROM_INIT(ROM_INIT)) cmem
+ (
+    .clk(clk), .ce5(ce5),
+    .CRAMn(CRAMn), .BD(BD), .BA(BA[5:0]),
+--- a/rtl/ColorMemory.v
++++ b/rtl/ColorMemory.v
+@@ -1,4 +1,7 @@
+ module ColorMemory
++#(
++   parameter ROM_INIT = 0
++)
+ (
+    input   clk, ce5,
+       
+@@ -22,7 +25,7 @@
+ wire [4:0] addr = CRAMn ? { A4, A3, A2, A1, A0 } : BA[4:0];
+ wire [8:0] rbg;
+ 
+-cram82S09 ic10R
++cram82S09 #(.INIT_FILE(ROM_INIT ? "ccastles_cram.mem" : "cram.rom")) ic10R
+  (
+    .clk(clk),
+    .we(~CRAMn),
+--- a/rtl/MotionObjectPictureRom.v
++++ b/rtl/MotionObjectPictureRom.v
+@@ -1,4 +1,7 @@
+ module MotionObjectPictureRom
++#(
++   parameter ROM_INIT = 0
++)
+ (
+    input clk, ce5, ce2Hd5,
+    input CK1, PLAYER2,
+@@ -37,7 +40,7 @@
+ `else
+ 
+ wire prog_rom8D_we = dn_wr & (dn_addr[15:13] == 3'd2);
+-dprom2764 ic8D
++dprom2764 #(.INIT_FILE(ROM_INIT ? "ccastles_8d.mem" : "")) ic8D
+ (
+    .a_clk(clk), 
+    .a_addr(addr),
+@@ -50,7 +53,7 @@
+ );
+ 
+ wire prog_rom8B_we = dn_wr & (dn_addr[15:13] == 3'd3);
+-dprom2764 ic8B
++dprom2764 #(.INIT_FILE(ROM_INIT ? "ccastles_8b.mem" : "")) ic8B
+ (
+    .a_clk(clk), 
+    .a_addr(addr),
+--- a/rtl/ProgramMemory.v
++++ b/rtl/ProgramMemory.v
+@@ -1,4 +1,7 @@
+ module ProgramMemory
++#(
++   parameter ROM_INIT = 0
++)
+ (
+    input clk,
+    input [12:0] address,
+@@ -55,7 +58,7 @@
+ `else
+ 
+ wire prog_rom1F_we = dn_wr & (dn_addr[15:13] == 3'd0);
+-dprom2764 ic1F
++dprom2764 #(.INIT_FILE(ROM_INIT ? "ccastles_1f.mem" : "")) ic1F
+ (
+    .a_clk(clk), 
+    .a_addr(address),
+@@ -68,7 +71,7 @@
+ );
+ 
+ wire prog_rom1H_we = dn_wr & (dn_addr[15:13] == 3'd1);
+-dprom2764 ic1H
++dprom2764 #(.INIT_FILE(ROM_INIT ? "ccastles_1h.mem" : "")) ic1H
+ (
+    .a_clk(clk), 
+    .a_addr(address),
+@@ -81,7 +84,7 @@
+ );
+ 
+ wire prog_rom1K_we = dn_wr & (dn_addr[15:13] == 3'd4);
+-dprom2764 ic1K
++dprom2764 #(.INIT_FILE(ROM_INIT ? "ccastles_1k.mem" : "")) ic1K
+ (
+    .a_clk(clk), 
+    .a_addr(address),
+@@ -94,7 +97,7 @@
+ );
+ 
+ wire prog_rom1L_we = dn_wr & (dn_addr[15:13] == 3'd5);
+-dprom2764 ic1L
++dprom2764 #(.INIT_FILE(ROM_INIT ? "ccastles_1l.mem" : "")) ic1L
+ (
+    .a_clk(clk), 
+    .a_addr(address),
+@@ -107,7 +110,7 @@
+ );
+ 
+ wire prog_rom1N_we = dn_wr & (dn_addr[15:13] == 3'd6);
+-dprom2764 ic1N
++dprom2764 #(.INIT_FILE(ROM_INIT ? "ccastles_1n.mem" : "")) ic1N
+ (
+    .a_clk(clk), 
+    .a_addr(address),
+--- a/rtl/SupportChips.v
++++ b/rtl/SupportChips.v
+@@ -22,7 +22,7 @@
+ // --------------------------------------------------------------------------------------------------------------------------------
+ // AM2764      8K x 8-Bit EPROM				Dual port version for Rom Downloader
+ 
+-module dprom2764
++module dprom2764 # ( parameter INIT_FILE = "" )
+ (
+    input a_clk,
+    input [12:0] a_addr,
+@@ -38,7 +38,12 @@
+ always @(posedge a_clk) a_data <= mem[a_addr];
+ always @(posedge b_clk) if (b_we) mem[b_addr] <= b_data;
+ 
+-endmodule   
++// Basys 3: contents from an init file at build time (ROM_INIT), no download.
++initial begin
++   if (INIT_FILE != "") $readmemh(INIT_FILE, mem);
++end
++
++endmodule
+ 
+ // --------------------------------------------------------------------------------------------------------------------------------
+ // TMS4416      16k x 4b DRAM (x4)     combined into single 32k x 8b SRAM
+@@ -185,7 +190,7 @@
+ // --------------------------------------------------------------------------------------------------------------------------------
+ // 82S09            64 X 9 RAM      Color RAM
+ 
+-module cram82S09
++module cram82S09 # ( parameter INIT_FILE = "cram.rom" )
+ (
+    input clk,
+ 
+@@ -205,7 +210,7 @@
+ end
+ 
+ initial begin
+-   $readmemh("cram.rom", mem);         // initial colors at boot
++   $readmemh(INIT_FILE, mem);         // initial colors at boot
+ end
+ 
+ endmodule   

@@ -1,0 +1,66 @@
+# Creates basys3/tools/make_ccastles_roms.sh: ROM files of the MRA (make roms).
+diff --git a/basys3/tools/make_ccastles_roms.sh b/basys3/tools/make_ccastles_roms.sh
+new file mode 100755
+index 0000000..27721f4
+--- /dev/null
++++ b/basys3/tools/make_ccastles_roms.sh
+@@ -0,0 +1,59 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
++#   1. SET selects the MRA in releases/: ccastles (default, the only set)
++#      Crystal Castles.mra.
++#   2. make_ccastles_roms.py finds each ROM of the MRA by CRC in ROMZIP
++#      (comma-separated) or in the MRA's zips in ${ROMDIR:-~/roms}, and writes one
++#      $readmemh file per EPROM (ccastles_1f ... ccastles_1n .mem). The core reads
++#      them with parameter ROM_INIT = 1.
++#   3. Copy rtl/cram.rom (initial color RAM, part of the core, no rom data) to
++#      ccastles_cram.mem: Vivado reads memory files by their .mem type.
++#   4. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++REL="$HERE/../../releases"
++SET="${SET:-ccastles}"
++
++case "$SET" in
++    ccastles) mra="$REL/Crystal Castles.mra" ;;
++    *)
++        echo "error: unknown SET=$SET (ccastles)" >&2
++        exit 1
++        ;;
++esac
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    # Zips named in the MRA index 0 (zip="a.zip|b.zip"), those present in ROMDIR.
++    zips="$(grep -o '<rom index="0"[^>]*zip="[^"]*"' "$mra" | sed 's/.*zip="//; s/"$//')"
++    IFS='|' read -r -a names <<< "$zips"
++    romzips=()
++    for n in "${names[@]}"; do
++        z="${ROMDIR:-$HOME/roms}/$n"
++        [ -f "$z" ] && romzips+=("$z")
++    done
++    if [ "${#romzips[@]}" -eq 0 ]; then
++        echo "error: no romset of $zips in ${ROMDIR:-$HOME/roms}" \
++            "(set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_ccastles_roms.py" "$mra" "$ROM_DIR" "${romzips[@]}"
++cp "$HERE/../../rtl/cram.rom" "$ROM_DIR/ccastles_cram.mem"
++
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files ($SET) in $ROM_DIR:"
++ls -1 "$ROM_DIR"

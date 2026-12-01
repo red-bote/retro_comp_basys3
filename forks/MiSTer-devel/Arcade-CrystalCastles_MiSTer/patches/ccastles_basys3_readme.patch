@@ -1,0 +1,132 @@
+# Creates basys3/README.md: hardware, build, IO, clock, core changes, board side, license.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..f185361
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,125 @@
++# Crystal Castles - Digilent Basys 3
++
++Crystal Castles (1983 Atari), FPGA core by Enceladus, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-CrystalCastles_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB mouse on the Basys 3 USB-HID host port. Wired mice work best, some wireless
++  receivers are not recognized by the board.
++- Optional: Atari CX40 joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++- Optional: logic analyzer on Pmod JB (below).
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- Romset `ccastles.zip`, as the MRA in `releases/`.
++
++```
++make roms           # read ~/roms/ccastles.zip, write ROM files to basys3/roms/
++make bitstream      # Vivado batch build, basys3/ccastles_basys3_ccastles.bit
++make load           # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean          # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `SET=ccastles` (default) selects the game, the only set.
++- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset. The ROMs are found by CRC, so
++  the file names of other MAME versions work.
++- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/ccastles_basys3_<SET>_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
++
++## IO
++
++| Input           | Function                                                  |
++|-----------------|-----------------------------------------------------------|
++| mouse           | Bentley Bear (trackball)                                  |
++| mouse left      | jump, start 1 player                                      |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low), with sw10 up    |
++| JXADC 7         | joystick fire: jump, start 1 player                       |
++| btnU, btnD      | coin                                                      |
++| btnL            | jump, start 1 player                                      |
++| btnR            | start 2 players                                           |
++| btnC            | reset                                                     |
++| sw8-sw9         | trackball speed (below)                                   |
++| sw10 down       | trackball from the mouse                                  |
++| sw10 up         | trackball from the joystick (or the arrow keys)           |
++| sw12 up         | self test (the cabinet test switch)                       |
++| sw13 down       | 31 kHz VGA                                                |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)              |
++| sw14 up         | scanlines off (down: on, 31 kHz only)                     |
++| sw15 up         | audio off (PmodAMP2 shutdown)                             |
++
++Trackball speed: sw9 and sw8 down 100 %, sw8 up 200 %, sw9 up 50 %, both up 25 %.
++
++The game has no DIP switches. Its settings (coinage, lives, difficulty) are set in
++the self test and kept in the NVRAM, which starts empty at each power-up and is not
++saved. led0 and led1 show the trackball lights of player 1 and 2, led2 the coin
++counter.
++
++The mouse is set up at power-up and when it is plugged in.
++
++Pmod JB carries the game's output latch 8N for a logic analyzer (names from MAME
++`ccastles.cpp`, core names in brackets):
++
++| JB pin | Latch bit | Function                                       |
++|--------|-----------|------------------------------------------------|
++| 1      | q0        | trackball light P1, active low (`LIGHTBULB`)   |
++| 2      | q1        | trackball light P2, active low (`STARTLED2`)   |
++| 3      | q2        | NVRAM store, with q3 (`STORE`)                 |
++| 4      | q3        | NVRAM store, with q2 (`STORE`)                 |
++| 7      | q4        | spare (`RECALLn`)                              |
++| 8      | q5        | coin counter R (`COINCNTL_R`)                  |
++| 9      | q6        | coin counter L (`COINCNTL_L`)                  |
++| 10     | q7        | ROM bank (`BANK0n`)                            |
++
++## Clock
++
++The core runs on one 10 MHz clock with clock enables (5 MHz pixel, CPU and POKEY), as
++on MiSTer. The scan doubler runs on 20 MHz (4 x the pixel rate). Both come from one
++MMCM (VCO 600 MHz) in an exact 1:2 ratio.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1 on the
++  Basys 3, default 0 on MiSTer (`CCastles.v`, `ProgramMemory.v`,
++  `MotionObjectPictureRom.v`, `ColorMemory.v`, `SupportChips.v`). The initial color
++  RAM `cram.rom` is read as a copy, `ccastles_cram.mem`, a file type Vivado reads.
++- Logic analyzer port: `DBG_8N` on `CCastles` brings out the output latch 8N
++  (`CCastles.v`, `CoinCountOutput.v`). MiSTer leaves it unconnected.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, mouse, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/ccastles_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports, here with its PS/2 mouse
++option (`PS2_MOUSE`). `ccastles_basys3.vhd` holds the clocks, the core, the trackball
++emulation (`rtl/TrackballEmu.v`), the input mapping and the self test on sw12.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`basys3/LICENSE`).
++- Core files (`rtl/*`): GPL-2.0 (Enceladus, `LICENSE`). The 65C02 CPU, the POKEY and
++  the trackball emulation keep the terms stated in their headers. Other code keeps
++  the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

@@ -1,0 +1,43 @@
+# Basys 3: output port DBG_8N on CCastles (the output latch 8N, q7..q0) for a logic
+# analyzer on Pmod JB. Unconnected on MiSTer.
+--- a/rtl/CCastles.v
++++ b/rtl/CCastles.v
+@@ -17,6 +17,8 @@
+    // Outputs
+    output        STARTLED1, STARTLED2,
+    output        LIGHTBULB,
++   // Basys 3: output latch 8N (q7..q0) for a logic analyzer, unconnected on MiSTer.
++   output [7:0]  DBG_8N,
+    
+    // Video
+    output        HBLANK,
+@@ -351,7 +353,8 @@
+    .BANK0n(BANK0n), .BANK1n(BANK1n), 
+    .COINCNTL_L(COINCNTL_L), .COINCNTL_R(),
+    .RECALLn(RECALLn), .STORE(STORE),
+-   .STARTLED2(STARTLED2), .LIGHTBULB(LIGHTBULB)
++   .STARTLED2(STARTLED2), .LIGHTBULB(LIGHTBULB),
++   .DBG(DBG_8N)
+ );
+ 
+ assign RGBout = HBLANK2 | VBLANK ? 9'b000000000 : rgb_data;
+--- a/rtl/CoinCountOutput.v
++++ b/rtl/CoinCountOutput.v
+@@ -8,7 +8,9 @@
+    output BANK0n, BANK1n, 
+    output COINCNTL_L, COINCNTL_R,
+    output RECALLn, STORE,
+-   output STARTLED2, LIGHTBULB
++   output STARTLED2, LIGHTBULB,
++   // Basys 3: the latch bits for a logic analyzer.
++   output [7:0] DBG
+ );
+ 
+ reg [7:0] q;
+@@ -37,5 +39,6 @@
+ assign STARTLED2 = q[1];
+ assign LIGHTBULB = q[0];
+ assign STORE = ~q[2] & q[3];
++assign DBG = q;
+  
+ endmodule

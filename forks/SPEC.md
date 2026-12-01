@@ -400,6 +400,10 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   save not reliable, DK Jr reverted):
   `docs/hiscore-flash.md`.
   Not for the Zaxxon flash sample build.
+- Crystal Castles NVRAM (user, 2026-12-01, backlog): the game issues no store, the
+  NVRAM is lost on btnC (`PORTING_SPEC.md` section 3c). Options: A store on reset,
+  B A plus recall as a copy (`nvram` rewrite, recommended), C B plus flash backing
+  (`docs/hiscore-flash.md`).
 - Save state by configuration readback, experiment (user, 2026-11-19, after the high
   scores): one small core first (e.g. Pac-Man), no core changes. Save: stop the core
   clocks (`BUFGCE` in the wrapper), capture the flip-flops (`CAPTUREE2`), read back

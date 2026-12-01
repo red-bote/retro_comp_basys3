@@ -1,0 +1,222 @@
+repo,class,reason,sets,smallest_set,rom_kb_min,rom_kb_max,rom_source,mra_kb,program_kb,graphics_kb,sound_kb,other_kb,unknown_parts,sdram,ddram,framebuffer,vector,cpus,sound,hdl_kb,vertical,buttons,controls
+Arcade-10YardFight_MiSTer,A,SDRAM in MiSTer,6,10yard,129.3,129.3,mame,642.0,56.0,73.3,0.0,0.0,0,1,0,0,0,Z80 8080 6800,AY MSM5205,500,0,2,
+Arcade-1942_MiSTer,D,no MRA,0,,,,,,,,,,0,0,0,0,0,Z80,AY,221,0,0,
+Arcade-1943_MiSTer,D,no MRA,0,,,,,,,,,,0,1,0,0,0,Z80 6809,OPN AY,708,0,0,
+Arcade-ActFancer_MiSTer,D,logic size: 68000/ARM,4,actfancr,1056.0,1056.0,mame,1088.0,224.0,768.0,64.0,0.0,36,1,1,0,0,Z80 6502 6809 68000 8048 8051 6800 ARM,OPN OPL OKI6295 AY,8560,0,2,analog
+Arcade-Alpha68k_MiSTer,C,ROM above block RAM and free QSPI,14,timesold,2048.0,3392.0,mame,3584.0,448.0,1600.0,0.0,0.0,0,1,1,0,0,Z80 68000,OPN OPL AY SN76489,1208,1,5,
+Arcade-Arabian_MiSTer,A,,4,arabian,66.0,66.0,mame,32.0,34.0,32.0,0.0,0.0,0,0,0,0,0,Z80 8080,AY,503,1,1,
+Arcade-Arkanoid_MISTer,A,tight block RAM,1,arkanoid,169.5,169.5,mame,161.5,72.0,97.5,0.0,0.0,0,0,0,0,0,Z80,AY,322,1,0,spinner analog mouse
+Arcade-ArmedF_MiSTer,D,logic size: 68000,18,legionjb,624.0,1188.2,mame,1616.0,304.0,160.0,0.0,160.0,4,1,1,0,0,Z80 68000 8080 8051,OPL,1377,1,5,
+Arcade-Asteroids_MiSTer,D,"vector display, framebuffer",4,asteroid,8.2,14.2,mame,8.2,8.0,0.2,0.0,0.0,0,1,0,0,1,6502,POKEY,717,0,3,spinner analog mouse
+Arcade-Astrocade_MiSTer,A,SDRAM DDRAM in MiSTer,6,seawolf2,8.0,40.0,mame,8.0,8.0,0.0,0.0,0.0,0,1,1,0,0,Z80,samples,939,1,2,paddle analog
+Arcade-Atari-system1_MiSTer,D,logic size: 68000,26,marble5,522.5,1482.5,mame,4705.5,288.0,210.5,0.0,24.0,0,1,0,0,0,6502 68000,POKEY speech,641,0,1,analog mouse
+Arcade-AtariSystem2_MiSTer,C,graphics ROM above block RAM,34,paperboyp,568.0,1952.0,mame,2192.5,208.0,360.0,0.0,0.0,0,1,0,0,0,6502,YM2151 POKEY speech,897,1,3,spinner analog
+Arcade-ATetris_MiSTer,A,,1,atetris,128.0,128.0,mame,128.0,64.0,64.0,0.0,0.0,0,0,0,0,0,6502,POKEY,200,0,0,
+Arcade-Athena_MiSTer,B,program/sound ROM in QSPI,6,athena,291.0,307.0,mame,515.0,144.0,147.0,0.0,0.0,0,0,0,0,0,Z80 8080,OPL,513,0,2,analog
+Arcade-Aztarac_MiSTer,D,"vector display, framebuffer",1,aztarac,64.0,64.0,mame,56.0,56.0,8.0,0.0,0.0,0,1,0,0,1,Z80 68000,AY,1000,0,4,spinner analog mouse
+Arcade-Badlands_MiSTer,D,logic size: 68000,1,badlands,896.0,896.0,mame,896.0,320.0,576.0,0.0,0.0,0,1,0,0,0,6502 68000,YM2151,914,0,0,spinner paddle analog mouse
+Arcade-Bagman_MiSTer,A,,5,squaitsa,28.1,64.1,mame,88.1,12.0,16.1,0.0,0.0,0,0,0,0,0,Z80,AY,238,1,2,spinner
+Arcade-BankPanic_MiSTer,A,,2,bankp,121.1,121.1,mame,128.5,56.0,64.5,0.0,0.6,0,0,0,0,0,Z80,SN76489,249,1,5,
+Arcade-Batman_MiSTer,C,ROM above block RAM and free QSPI,1,batman,3522.0,3522.0,mame,3522.0,832.0,2178.0,512.0,0.0,0,1,0,0,0,6502 68000,YM2151 OKI6295,914,0,2,analog
+Arcade-BattleZone_MiSTer,D,"vector display, framebuffer",3,bzone,17.8,21.8,mame,20.2,16.0,0.2,0.0,1.5,0,0,0,0,1,,POKEY samples,2865,0,1,analog
+Arcade-Berzerk_MiSTer,A,,1,berzerk,16.0,16.0,mame,24.0,12.0,0.0,4.0,0.0,0,0,0,0,0,Z80 8080,,225,0,0,
+Arcade-BlackWidow_MiSTer,D,"vector display, framebuffer",2,bwidow,38.2,38.3,mame,40.2,38.0,0.2,0.0,0.0,0,1,1,0,1,6502,POKEY,565,0,4,
+Arcade-Blasteroids_MiSTer,D,logic size: 68000,5,blstroid,1600.0,1600.0,mame,1600.5,320.0,1280.0,0.0,0.0,0,1,0,0,0,6502 68000,YM2151,922,0,4,spinner paddle analog mouse
+Arcade-Blockade_MiSTer,A,,4,blockade,2.5,5.0,mame,2.0,2.0,0.5,0.0,0.0,22,0,0,0,0,8080,,104,0,1,
+Arcade-BloodBros_MiSTer,C,ROM above block RAM and free QSPI,5,bloodbro,2880.2,2880.2,mame,5056.0,576.0,2176.2,128.0,0.0,0,1,0,0,0,Z80 68000 6800,YM2151 OPN OPL OKI6295,1139,0,3,
+Arcade-BluePrint_MiSTer,A,,6,blueprntj,44.0,52.0,mame,44.0,28.0,16.0,0.0,0.0,2,0,0,0,0,Z80 8080,AY,472,1,0,
+Arcade-BombJack_MiSTer,A,,1,bombjack,112.0,112.0,mame,128.0,48.0,64.0,0.0,0.0,0,0,0,0,0,Z80,AY,367,1,0,
+Arcade-BoogieWings_MiSTer,C,ROM above block RAM and free QSPI,5,boogwing,15041.0,15041.0,mame,18112.0,1088.0,12929.0,1024.0,0.0,96,1,1,0,0,68000 6800,YM2151 OKI6295,1656,0,2,
+Arcade-Bosconian_MiSTer,A,,1,bosco,49.1,49.1,mame,57.5,28.0,8.6,0.0,12.5,0,0,0,0,0,Z80,samples,339,0,0,
+Arcade-Breakout_MiSTer,A,,1,breakout,0.0,0.0,mra,0.0,,,,,0,0,0,0,0,,,95,1,1,spinner paddle analog
+Arcade-BubSys_MiSTer,D,logic size: 68000,1,twinbeeb,265.7,265.7,mame,269.0,8.5,0.0,0.0,257.2,0,1,0,0,0,Z80 68000,AY speech,988,1,2,
+Arcade-BubSysROM_MiSTer,D,logic size: 68000,3,gwarrior,328.5,328.5,mame,328.5,328.0,0.0,0.0,0.5,0,1,0,0,0,Z80 68000,AY speech,1584,1,2,
+Arcade-BurgerTime_MiSTer,A,,1,btime,52.0,52.0,mame,64.0,20.0,32.0,0.0,0.0,0,0,0,0,0,6502,AY,180,1,0,
+Arcade-BurningRubber_MiSTer,A,,1,brubber,52.0,52.0,mame,52.0,20.0,32.0,0.0,0.0,0,0,0,0,0,6502,AY,174,1,0,
+Arcade-CanyonBomber_MiSTer,A,,1,canyon,5.8,5.8,mame,5.8,4.0,1.8,0.0,0.0,0,0,0,0,0,6502,,174,0,0,
+Arcade-CaveBanpresto_MiSTer,C,ROM above block RAM and free QSPI,35,hotdogst,7424.1,33792.1,mame,7424.1,1280.0,5632.1,512.0,0.0,0,1,0,0,0,Z80 68000,YM2151 OPN OKI6295 AY,3130,1,4,
+Arcade-Cave_MiSTer,C,ROM above block RAM and free QSPI,29,uopoko,11264.1,46080.1,mame,11264.1,1024.0,8192.1,2048.0,0.0,8,1,0,0,0,Z80 68000,OPN OKI6295 AY,2070,1,5,
+Arcade-Centipede_MiSTer,A,,1,centiped,12.2,12.2,mame,12.2,8.0,4.2,0.0,0.0,0,0,0,0,0,6502,POKEY,262,1,0,mouse
+Arcade-Chameleon_MiSTer,A,,1,chameleo,60.1,60.1,mame,60.1,44.0,16.1,0.0,0.0,0,0,0,0,0,6502,SN76489,215,0,0,
+Arcade-ChampionBaseball_MiSTer,A,,18,talbot,40.3,100.5,mame,24.0,32.0,8.3,0.0,0.0,0,0,0,0,0,Z80 8080,AY,531,1,3,
+Arcade-ChinaGate_MiSTer,D,logic size: 68000/ARM,2,chinagat,1440.8,1440.8,mame,1440.8,288.0,896.0,256.0,0.8,0,1,0,0,0,Z80 6502 6809 68000 8048 8051 6800 ARM,YM2151 OPN OKI6295 AY MSM5205,7782,0,3,
+Arcade-CityConnection_MiSTer,C,graphics ROM above block RAM,3,citycon,256.0,256.3,mame,256.0,80.0,176.0,0.0,0.0,0,1,0,0,0,6809,OPN AY,545,0,2,
+Arcade-ComputerSpace_MiSTer,A,,1,Computer Space,0.0,0.0,mra,0.0,,,,,0,0,0,0,0,,,295,0,2,
+Arcade-CongoBongo_MiSTer,A,,1,congo,132.2,132.2,mame,136.2,40.0,92.2,0.0,0.0,0,0,0,0,0,Z80 8080,SN76489 samples,329,1,1,analog mouse
+Arcade-CosmicGuerilla_MiSTer,A,SDRAM in MiSTer,1,cosmicg,9.0,9.0,mame,9.0,0.0,1.0,0.0,8.0,0,1,0,0,0,TMS9900,samples,169,1,1,mouse
+Arcade-Cosmic_MiSTer,A,SDRAM in MiSTer,5,cosmica,16.0,24.0,mame,29.0,10.0,4.0,0.0,2.0,0,1,0,0,0,Z80,samples,259,1,2,mouse
+Arcade-CrazyBalloon_MiSTer,A,,1,crbaloon,16.0,16.0,mame,20.0,12.0,4.0,0.0,0.0,0,0,0,0,0,Z80,samples,467,1,0,
+Arcade-CrazyClimber_MiSTer,A,,1,cclimber,40.1,40.1,mame,40.0,20.0,12.1,8.0,0.0,0,0,0,0,0,Z80,AY,195,0,0,
+Arcade-CrazyKong_MiSTer,A,,2,ckong,48.1,52.1,mame,96.1,20.0,20.1,8.0,0.0,0,0,0,0,0,Z80,AY,197,1,1,
+Arcade-CrystalCastles_MiSTer,A,,1,ccastles,57.0,57.0,mame,56.0,40.0,17.0,0.0,0.0,0,0,0,0,0,,POKEY,168,0,0,analog mouse
+Arcade-Darius2NinjaWarriors_MiSTer,C,ROM above block RAM and free QSPI,5,darius2,4864.0,8449.0,mame,6400.0,1280.0,1024.0,1536.0,1024.0,0,1,1,0,0,Z80 68000 6800,OPN AY MSM5205,1388,0,2,
+Arcade-Darius2WarriorBlade_MiSTer,C,ROM above block RAM and free QSPI,4,darius2do,6786.0,13442.6,mame,6784.0,1152.0,2048.0,1536.0,2050.0,0,1,1,0,0,Z80 68000 6800,OPN AY MSM5205,1376,0,2,
+Arcade-Darius_MiSTer,D,logic size: 68000,5,dariuso,1827.0,1955.0,mame,1952.0,576.0,800.0,64.0,387.0,0,1,1,0,0,68000 6800,OPN AY MSM5205,1955,0,2,
+Arcade-Dcon_MiSTer,C,ROM above block RAM and free QSPI,1,dcon,4416.0,4416.0,mame,5056.0,576.0,3712.0,128.0,0.0,0,1,0,0,0,Z80 68000 6800,YM2151 OPN OPL OKI6295,1142,0,2,
+Arcade-Deco156Simple_Mister,D,no MRA,0,,,,,,,,,,0,1,0,0,0,,OPN OKI6295,1323,0,0,
+Arcade-Deco16_Mister,C,ROM above block RAM and free QSPI,4,cbuster,3264.2,8513.0,mame,8640.0,576.0,2432.2,256.0,0.0,0,1,0,0,0,68000,OPN OKI6295 AY,1621,1,4,
+Arcade-DECOCassette_MiSTer,A,SDRAM in MiSTer,61,ctsttape,37.5,1029.1,mame,20.0,29.0,0.5,0.0,8.0,5,1,0,0,0,8048,AY,635,1,4,analog
+Arcade-Defender_MiSTer,A,,4,jin,19.0,30.0,mame,36.0,18.0,1.0,0.0,0.0,0,0,0,0,0,6809 6800,,391,1,8,
+Arcade-DenjinMakai_MiSTer,C,ROM above block RAM and free QSPI,2,denjinmk,10176.5,10176.5,mame,10496.0,1088.0,5248.5,256.0,3584.0,0,1,1,0,0,Z80 68000 6800,YM2151 OPN OPL OKI6295,1381,0,2,
+Arcade-DigDug_MiSTer,A,,1,digdug,55.0,55.0,mame,54.8,28.0,26.5,0.0,0.5,0,0,0,0,0,Z80,,261,1,0,
+Arcade-Dominos_MiSTer,A,,1,dominos,5.3,5.3,mame,5.3,4.0,1.3,0.0,0.0,0,0,0,0,0,6502,,154,0,0,
+Arcade-DonkeyKong3_MiSTer,A,,1,dkong3,73.3,73.3,mame,73.3,32.0,25.2,0.0,16.0,0,0,0,0,0,Z80 6502,,330,1,1,
+Arcade-DonkeyKongJunior_MiSTer,A,,1,dkongjr,44.8,44.8,mame,160.0,28.0,16.8,0.0,0.0,0,0,0,0,0,Z80 8048,,530,1,1,
+Arcade-DonkeyKong_MiSTer,A,,2,dkong,32.8,32.8,mame,66.5,20.0,12.8,0.0,0.0,0,0,0,0,0,Z80 8080 8048,,701,1,1,
+Arcade-DottoriKun_MiSTer,A,,1,dotrikun,16.0,16.0,mame,16.0,16.0,0.0,0.0,0.0,0,0,0,0,0,Z80,,194,0,1,
+Arcade-Druaga_MiSTer,A,,7,superpac,32.8,76.8,mame,77.5,20.0,12.5,0.0,0.2,0,0,0,0,0,6809,,212,1,2,
+Arcade-Escape_MiSTer,D,logic size: 68000,5,klaxp1,592.0,2256.0,mame,2432.0,192.0,272.0,128.0,0.0,0,1,0,0,0,6502 68000,YM2151 OPN OKI6295 speech,946,0,4,analog
+Arcade-Exerion_MiSTer,A,,1,exeriont,89.0,89.0,mame,88.0,32.0,57.0,0.0,0.0,0,0,0,0,0,Z80 8080,AY,371,1,0,
+Arcade-Exidy2_MiSTer,A,,6,targ,11.3,48.3,mame,82.3,10.0,1.3,0.0,0.0,0,0,0,0,0,Z80 6502 8080,AY,489,0,0,
+Arcade-ExpressRaider_MiSTer,C,graphics ROM above block RAM,1,exprraid,417.0,417.0,mame,417.0,80.0,337.0,0.0,0.0,0,0,0,0,0,6502 6809,OPN OPL AY,725,0,2,
+Arcade-Finalizer_MiSTer,A,,1,finalizr,146.6,146.6,mame,146.6,50.0,96.6,0.0,0.0,0,0,0,0,0,Z80 6809 8048,AY SN76489,526,1,2,
+Arcade-FoodFight_MiSTer,D,logic size: 68000,1,foodf,88.5,88.5,mame,88.2,64.0,24.2,0.0,0.2,0,0,0,0,0,68000,POKEY,239,0,0,analog
+Arcade-Freeze_MiSTer,A,,5,tripool,40.0,56.0,mame,56.0,32.0,8.0,0.0,0.0,0,0,0,0,0,Z80,AY,249,1,5,
+Arcade-Frenzy_MiSTer,A,,1,frenzy,24.0,24.0,mame,36.0,20.0,0.0,4.0,0.0,0,0,0,0,0,Z80 8080,,246,0,0,
+Arcade-Fuuki_MiSTer,C,ROM above block RAM and free QSPI,9,pbancho,11648.0,57856.0,mame,16128.0,1152.0,8192.0,256.0,2048.0,2,1,1,1,0,Z80 68000 8080,OPN OPL OKI6295 AY,1603,0,3,
+Arcade-Galaga_MiSTer,A,,1,galagamw,37.0,37.0,mame,42.0,24.0,12.5,0.0,0.5,0,0,0,0,0,Z80,samples,277,1,0,
+Arcade-Galaxian_MiSTer,A,,17,mrdonight,1.5,28.0,mra,1.5,,,,,0,0,0,0,0,Z80 8080,,462,1,1,
+Arcade-Galivan_MiSTer,C,graphics ROM above block RAM,2,galivan,353.2,353.2,mame,353.2,112.0,241.0,0.0,0.2,0,1,0,0,0,Z80,OPL,343,1,3,
+Arcade-Gaplus_MiSTer,A,,1,gaplus,98.2,98.2,mame,100.2,56.0,42.0,0.0,0.2,0,0,0,0,0,6809,,214,1,0,
+Arcade-Gauntlet_MiSTer,D,logic size: 68000,28,gauntlet,481.2,1344.0,mame,1344.0,208.0,273.2,0.0,0.0,3,1,0,0,0,6502 68000,POKEY speech,677,0,4,
+Arcade-GnG_MiSTer,D,no MRA,0,,,,,,,,,,0,1,0,0,0,Z80 6809,OPN AY,694,0,0,
+Arcade-Godzilla_MiSTer,C,ROM above block RAM and free QSPI,1,godzilla,9920.5,9920.5,mame,10496.0,576.0,6272.5,512.0,2560.0,0,1,1,0,0,Z80 68000 6800,YM2151 OPN OPL OKI6295,1366,0,3,
+Arcade-Guardians_MiSTer,C,ROM above block RAM and free QSPI,1,grdians,35840.0,35840.0,mame,35840.0,2048.0,32768.0,0.0,1024.0,0,1,0,0,0,68000,,563,0,3,analog
+Arcade-GulfWarII_MiSTer,D,"vector display, framebuffer",2,gulfwar2,992.6,1032.6,mame,1033.8,288.0,432.6,0.0,272.0,0,1,0,0,1,Z80 68000 8080,,1068,1,2,
+Arcade-GundamSD_MiSTer,C,ROM above block RAM and free QSPI,1,sdgndmps,5056.5,5056.5,mame,5056.5,576.0,4224.5,256.0,0.0,0,1,0,0,0,Z80 68000 6800,YM2151 OPN OKI6295,1053,0,2,
+Arcade-Gyruss_MiSTer,A,,1,gyruss,92.5,92.5,mame,92.5,52.0,40.5,0.0,0.0,0,0,0,0,0,Z80 6809 8048,AY,662,1,1,
+Arcade-HeatedBarrel_MiSTer,C,ROM above block RAM and free QSPI,6,heatbrl,5440.5,5952.5,mame,5568.0,576.0,2176.5,128.0,2560.0,0,1,1,0,0,Z80 68000 6800,YM2151 OPN OPL OKI6295,1070,0,2,
+Arcade-HyperDuel_MiSTer,C,ROM above block RAM and free QSPI,3,hyprduel,4864.0,4864.0,mame,4864.0,512.0,0.0,256.0,4096.0,0,1,0,0,0,68000,YM2151 OPN OKI6295,963,0,3,
+Arcade-IGSPGM_MiSTer,C,ROM above block RAM and free QSPI,104,pgm,4352.0,86288.0,mame,4224.0,256.0,2048.0,0.0,2048.0,212,1,1,1,0,Z80 68000 V30 ARM,,1572,1,5,spinner paddle analog
+Arcade-IkariWarriors_MiSTer,C,graphics ROM above block RAM,4,ikarijp,579.0,763.8,mame,835.0,144.0,435.0,0.0,0.0,0,1,0,0,0,Z80 8080,OPL,542,1,4,
+Arcade-Inferno_MiSTer,A,SDRAM in MiSTer,1,inferno,136.8,136.8,mame,136.5,112.0,24.8,0.0,0.0,0,1,0,0,0,6809 6800,,413,0,0,analog
+Arcade-IremM107_MiSTer,C,ROM above block RAM and free QSPI,4,airass,7808.0,10368.0,mame,7808.3,896.0,6144.0,0.0,768.0,0,1,1,0,0,V30,YM2151,947,1,3,
+Arcade-IremM62_MiSTer,A,SDRAM in MiSTer,11,ldrun,97.8,514.3,mame,642.3,48.0,49.5,0.0,0.2,0,1,0,0,0,Z80 8080 6800,AY MSM5205,519,1,2,
+Arcade-IremM72_MiSTer,D,logic size: 68000/V30,23,rtype,896.0,2692.0,mame,896.0,256.0,640.0,0.0,0.0,1,1,1,0,0,Z80 68000 V30,YM2151,1966,1,4,
+Arcade-IremM90_MiSTer,C,framebuffer in the core,9,dynablst,1472.0,2880.0,mame,1472.3,320.0,1024.0,0.0,128.0,0,1,1,1,0,Z80 8080,YM2151,686,0,2,
+Arcade-IremM92_MiSTer,C,ROM above block RAM and free QSPI,29,gunforce,2816.0,10624.0,mame,2816.3,640.0,2048.0,0.0,128.0,0,1,1,1,0,V30,YM2151,946,1,6,
+Arcade-IronHorse_MiSTer,A,tight block RAM,1,ironhors,193.2,193.2,mame,193.2,64.0,129.2,0.0,0.0,0,0,0,0,0,Z80 6809,OPN AY,724,0,3,
+Arcade-Jackal_MiSTer,C,graphics ROM above block RAM,1,jackal,624.5,624.5,mame,640.5,112.0,512.5,0.0,0.0,0,1,0,0,0,6809,YM2151 AY,478,1,2,
+Arcade-Jailbreak_MiSTer,A,,1,jailbrek,144.6,144.6,mame,144.6,32.0,96.6,16.0,0.0,0,0,0,0,0,6809,AY SN76489 speech,373,0,2,
+Arcade-Joust2_MiSTer,B,program/sound ROM in QSPI,2,joust2,284.8,284.8,mame,352.0,140.0,144.8,0.0,0.0,0,0,0,0,0,6809 6800,YM2151 speech,857,1,0,
+Arcade-JunoFirst_MiSTer,A,,2,junofrst,104.0,104.0,mame,96.0,80.0,0.0,0.0,24.0,0,0,0,0,0,Z80 6809 8080 8048,AY,1103,1,2,
+Arcade-Kangaroo_MiSTer,A,,5,fnkyfish,36.0,46.0,mame,24.0,20.0,16.0,0.0,0.0,0,0,0,0,0,Z80 8080,AY,406,1,2,
+Arcade-KickAndRun_MiSTer,C,graphics ROM above block RAM,1,kicknrun,372.8,372.8,mame,436.8,180.0,192.8,0.0,0.0,0,1,1,0,0,Z80 6800,OPN AY,774,0,2,
+Arcade-KillerInstinct_MiSTer,C,ROM above block RAM and free QSPI,16,kinst,6656.0,6656.0,mame,4608.0,0.0,0.0,0.0,6656.0,8,1,0,0,0,,,1013,0,6,
+Arcade-Klax_MiSTer,D,logic size: 68000,6,klax,769.4,769.4,mame,256.0,256.0,384.0,128.0,1.4,0,0,1,0,0,68000,OKI6295,504,0,0,
+Arcade-Kyugo_MiSTer,A,,21,gyrodine,116.8,352.8,mame,212.8,40.0,76.8,0.0,0.0,0,0,0,0,0,Z80 8080,AY,486,1,0,
+Arcade-LadyBug_MiSTer,A,,4,cavenger,36.1,40.6,mame,40.0,24.0,12.1,0.0,0.0,0,0,0,0,0,Z80,SN76489,403,1,0,
+Arcade-LaserdiscGames_MiSTer,C,laserdisc video stream,24,superdq,24.0,212.5,mame,24.0,16.0,8.0,0.0,0.0,9,1,1,0,0,Z80 6502 6809 8080 TMS9900,AY,2152,0,6,
+Arcade-Legionnaire_MiSTer,C,ROM above block RAM and free QSPI,3,legionna,4416.5,4416.5,mame,5568.0,576.0,2048.5,128.0,1664.0,0,1,1,0,0,Z80 68000 6800,YM2151 OPN OPL OKI6295,1063,0,2,
+Arcade-Leland_MiSTer,D,logic size: 8086,6,offroad,1128.1,4352.2,mame,7168.1,968.0,160.1,0.0,0.0,0,1,1,0,0,Z80 8086,YM2151,1470,0,3,spinner analog mouse
+Arcade-MajorHavoc_MiSTer,D,"vector display, framebuffer",1,mhavoc,120.2,120.2,mame,120.2,0.0,0.2,0.0,120.0,0,1,0,0,1,6502,POKEY,599,0,0,spinner analog mouse
+Arcade-MarbleMadness2_MiSTer,D,ROM size unknown,1,,,,,,,,,,19,1,0,0,0,6502 68000,YM2151 OPN OKI6295,916,0,0,mouse
+Arcade-MarioBros_MiSTer,A,,1,mario,64.5,64.5,mame,80.0,32.0,32.5,0.0,0.0,0,0,0,0,0,Z80 8080 8048,samples,692,0,1,
+Arcade-MCR1_MiSTer,A,,2,kick,80.0,80.0,mame,104.0,40.0,40.0,0.0,0.0,0,0,0,0,0,Z80,AY,269,1,2,spinner mouse
+Arcade-MCR2_MiSTer,A,SDRAM in MiSTer,6,twotigerc,92.0,108.0,mame,224.0,44.0,48.0,0.0,0.0,0,1,0,0,0,Z80,AY,271,1,5,spinner
+Arcade-MCR3_MiSTer,A,SDRAM DDRAM in MiSTer,4,journey,136.0,232.0,mame,232.0,56.0,80.0,0.0,0.0,0,1,1,0,0,Z80,AY samples,291,1,6,spinner
+Arcade-MCR3Mono_MiSTer,D,logic size: 68000,6,demoderm,224.0,480.0,mame,288.0,80.0,144.0,0.0,0.0,0,1,0,0,0,Z80 6809 68000,,678,0,4,spinner paddle analog
+Arcade-MCR3Scroll_MiSTer,D,logic size: 68000,3,crater,220.0,260.0,mame,260.0,56.0,164.0,0.0,0.0,0,1,0,0,0,Z80 68000,AY,538,1,5,spinner paddle analog
+Arcade-MegaSys1A_MiSTer,C,ROM above block RAM and free QSPI,33,p47,1984.5,3200.5,mame,5120.5,384.0,1088.5,512.0,0.0,7,1,1,0,0,68000,OPN OKI6295,708,1,4,
+Arcade-MissileCommand_MiSTer,A,,1,missile,12.0,12.0,mame,12.0,12.0,0.0,0.0,0.0,0,0,0,0,0,6502,POKEY,198,0,0,analog mouse
+Arcade-MoonPatrol_MiSTer,A,SDRAM in MiSTer,1,mpatrol,48.8,48.8,mame,48.0,20.0,12.8,0.0,16.0,0,1,0,0,0,Z80 6800,AY,473,0,0,
+Arcade-MrDo_MiSTer,A,,1,mrdo,56.4,56.4,mame,56.4,32.0,24.1,0.0,0.3,0,0,0,0,0,Z80,SN76489,312,1,1,
+Arcade-MrJong_MiSTer,A,,1,mrjong,40.3,40.3,mame,40.3,32.0,8.3,0.0,0.0,0,0,0,0,0,Z80,SN76489,299,1,1,
+Arcade-MysticMarathon_MiSTer,A,,2,mysticmp,160.0,160.8,mame,168.5,136.0,24.0,0.0,0.0,0,0,0,0,0,6809 6800,,385,0,0,
+Arcade-NaughtyBoy_MiSTer,A,,2,popflamn,32.0,32.5,mra,32.0,,,,,0,0,0,0,0,Z80 8080,,220,1,0,
+Arcade-NextSpace_MiSTer,D,logic size: 68000,4,paddlema,866.8,866.8,mame,1122.8,320.0,546.8,0.0,0.0,0,1,1,0,0,Z80 68000,OPL,700,1,3,paddle
+Arcade-NightSlashers_MiSTer,C,ROM above block RAM and free QSPI,4,nslasher,13632.5,13632.5,mame,16832.0,1088.0,11520.5,1024.0,0.0,0,1,1,0,0,Z80 ARM,YM2151 OPN OKI6295,1895,0,3,
+Arcade-NinjaKun_MiSTer,A,,3,nova2001,60.0,104.0,mame,96.0,28.0,32.0,0.0,0.0,0,0,0,0,0,Z80,AY,218,0,0,
+Arcade-OffTheWall_MiSTer,D,logic size: 68000,2,offtwall,1090.0,1090.0,mame,1090.0,320.0,770.0,0.0,0.0,0,1,0,0,0,6502 68000,YM2151,757,0,1,spinner paddle analog mouse
+Arcade-Pacman_MiSTer,A,,21,birdiy,24.8,57.2,mame,48.8,16.0,8.3,0.0,0.5,0,0,0,0,0,Z80,AY SN76489,308,1,1,
+Arcade-Pengo_MiSTer,A,,1,pengo,49.5,49.5,mame,49.5,32.0,17.0,0.0,0.5,0,0,0,0,0,Z80,,214,1,0,
+Arcade-PenguinKunWars_MiSTer,A,,1,pkunwar,104.0,104.0,mame,104.0,40.0,64.0,0.0,0.0,0,0,0,0,0,Z80,AY,179,0,0,analog
+Arcade-Performan_MiSTer,A,,2,perfrman,89.3,89.3,mame,113.8,40.0,48.8,0.0,0.5,0,0,0,0,0,Z80 8080,AY,336,1,0,
+Arcade-Phoenix_MiSTer,A,,2,phoenix,24.5,24.5,mame,24.0,16.0,8.5,0.0,0.0,0,0,0,0,0,Z80 8080,,244,1,0,
+Arcade-PinballAction,A,,1,pbaction,160.0,160.0,mame,40.0,48.0,112.0,0.0,0.0,0,0,0,0,0,Z80,AY,229,0,4,
+Arcade-Pleiads_MiSTer,A,,1,pleiads,24.5,24.5,mame,24.0,16.0,8.5,0.0,0.0,0,0,0,0,0,Z80 8080,,211,1,0,
+Arcade-PolePosition_MiSTer,A,,15,poleposa1n,76.0,224.6,mra,76.0,,,,,0,0,0,0,0,Z80 8080 Z8000,speech,791,0,3,spinner paddle analog mouse
+Arcade-PolyPlay_MiSTer,A,,2,polyplay,36.0,50.0,mame,36.0,35.0,1.0,0.0,0.0,0,0,0,0,0,Z80 8080,,285,0,1,
+Arcade-Pong_MiSTer,A,,1,pong,17.8,17.8,mame,0.0,17.8,0.0,0.0,0.0,0,0,0,0,0,,,110,0,0,paddle analog
+Arcade-Pooyan_MiSTer,A,,1,pooyan,56.5,56.5,mame,56.0,40.0,16.5,0.0,0.0,0,0,0,0,0,Z80,AY,258,1,0,
+Arcade-Popeye_MiSTer,A,,2,skyskipr,46.3,68.3,mame,68.6,28.0,18.1,0.0,0.2,0,0,0,0,0,Z80,AY,223,0,2,analog mouse
+Arcade-PrehistoricIsle_MiSTer,D,logic size: 68000,5,prehisle,1696.0,1696.0,mame,2080.0,320.0,1248.0,128.0,0.0,0,1,1,0,0,Z80 68000,OPL,754,0,3,
+Arcade-PrimalRage_MiSTer,C,ROM above block RAM and free QSPI,8,tmek,28801.5,42624.0,mame,46720.0,512.0,3201.5,0.0,25088.0,8,1,1,0,0,68000,,569,0,4,analog
+Arcade-Psikyo_MiSTer,C,ROM above block RAM and free QSPI,17,samuraia,6016.0,15744.0,mame,18944.0,640.0,4352.0,1024.0,0.0,2,1,1,0,0,Z80 68000 8080,OPN AY,1843,1,6,
+Arcade-PsikyoSH2_MiSTer,C,ROM above block RAM and free QSPI,23,gnbarich,19456.2,78848.0,mame,77824.2,1024.0,16384.2,2048.0,0.0,0,1,1,1,0,SH2,,493,1,20,analog mouse
+Arcade-Psychic5_MiSTer,C,graphics ROM above block RAM,1,psychic5,449.5,449.5,mame,449.5,160.0,289.5,0.0,0.0,0,1,0,0,0,Z80,OPN AY,589,1,2,
+Arcade-QBert_MiSTer,A,,5,reactor,52.0,108.0,mame,116.0,36.0,16.0,0.0,0.0,0,0,0,0,0,6502,,727,1,2,spinner analog mouse
+Arcade-Qix_MiSTer,A,,12,slither,22.0,78.0,mame,48.0,10.0,12.0,0.0,0.0,0,0,0,0,0,6809 6805,SN76489 speech,549,1,5,spinner analog mouse
+Arcade-Raiden2_MiSTer,C,ROM above block RAM and free QSPI,32,raiden2,14272.6,15296.0,mame,14592.0,1088.0,12416.0,512.0,256.6,2,1,1,0,0,Z80 V30,YM2151 OPN OKI6295,1960,1,2,
+Arcade-Raiden_MiSTer,C,ROM above block RAM and free QSPI,6,raiden,2368.0,2368.0,mame,2368.0,704.0,1600.0,64.0,0.0,0,1,1,0,0,Z80 V30,YM2151 OPN OPL OKI6295,2279,1,2,
+Arcade-RaizingMD_MiSTer,C,ROM above block RAM and free QSPI,28,sstriker,2912.0,30848.5,mame,2912.0,576.0,32.0,256.0,2048.0,0,1,1,0,0,Z80 68000 8080,OPN OKI6295,2030,1,4,analog
+Arcade-RallyX_MiSTer,A,,2,nrallyx,21.1,21.1,mame,20.8,16.0,4.6,0.0,0.5,0,0,0,0,0,Z80,,195,0,1,
+Arcade-Rampart_MiSTer,D,logic size: 68000,4,rampartj,1410.0,1666.0,mame,4482.0,1024.0,130.0,256.0,0.0,0,1,0,0,0,68000,OKI6295,620,0,2,spinner paddle analog mouse
+Arcade-ReliefPitcher_MiSTer,C,ROM above block RAM and free QSPI,3,relief,3842.0,3842.0,mame,4098.0,512.0,2306.0,1024.0,0.0,0,1,0,0,0,68000,OKI6295,617,0,3,analog
+Arcade-RingKing_MiSTer,C,graphics ROM above block RAM,1,ringking,304.5,304.5,mame,304.5,96.0,208.5,0.0,0.0,0,0,0,0,0,Z80,AY,276,1,3,
+Arcade-RiverPatrol_MiSTer,A,,1,rpatroln,32.1,32.1,mame,32.0,20.0,12.1,0.0,0.0,0,0,0,0,0,Z80,AY,201,0,0,
+Arcade-Robotron_MiSTer,A,,11,alienaru,51.0,235.0,mame,53.1,50.0,1.0,0.0,0.0,0,0,0,0,0,6809 6800,speech,439,1,8,analog
+Arcade-RushnAttack_MiSTer,A,,2,gberet,128.5,144.5,mame,144.5,48.0,80.5,0.0,0.0,0,0,0,0,0,Z80,SN76489,194,0,2,
+Arcade-Salamander_MiSTer,D,logic size: 68000,6,salamand,560.0,560.0,mame,560.0,416.0,0.0,144.0,0.0,6,1,0,0,0,Z80 68000,speech K007232,1673,0,2,
+Arcade-ScooterShooter_MiSTer,A,tight block RAM,1,scotrsht,161.2,161.2,mame,161.2,64.0,97.2,0.0,0.0,0,0,0,0,0,Z80 6809,OPN AY,707,1,1,
+Arcade-Scramble_MiSTer,A,SDRAM in MiSTer,22,spdcoin,16.0,56.0,mame,56.0,12.0,4.0,0.0,0.0,6,1,0,0,0,Z80,AY,331,1,4,spinner
+Arcade-SDGundamRainbow_MiSTer,C,ROM above block RAM and free QSPI,2,grainbow,5696.0,5696.0,mame,10240.0,1088.0,2176.0,128.0,2304.0,0,1,1,0,0,Z80 68000 6800,YM2151 OPN OPL OKI6295,1565,0,3,
+Arcade-SegaG80V_MiSTer,A,SDRAM in MiSTer,10,elim2a,29.0,59.1,mame,67.0,28.0,1.0,0.0,0.0,0,1,0,0,0,Z80 8048,AY,1485,1,4,spinner analog mouse
+Arcade-SEGASYS1_MiSTer,A,,18,flicky,120.2,168.2,mame,176.4,40.0,80.2,0.0,0.0,0,0,0,0,0,Z80,SN76489,247,1,5,spinner mouse
+Arcade-SegaSystem32_MiSTer,C,ROM above block RAM and free QSPI,45,slipstrm,8320.0,26634.0,mame,26688.0,2176.0,6144.0,0.0,0.0,0,1,0,0,0,Z80,OPN,1523,0,6,spinner paddle analog gun mouse
+Arcade-SegaVCO_MiSTer,A,,2,turbo,153.9,186.6,mame,340.0,24.0,111.9,0.0,18.0,0,0,0,0,0,Z80,,818,1,3,spinner analog
+Arcade-SegaVICZ80_MiSTer,A,SDRAM in MiSTer,2,pulsar,16.1,17.1,mame,32.1,16.0,0.0,0.0,0.0,0,1,0,0,0,Z80 8048,AY samples,1802,1,1,
+Arcade-SegaXBoard_MiSTer,C,ROM above block RAM and free QSPI,25,aburner,3264.0,6016.1,mame,4800.1,640.0,2240.0,384.0,0.0,11,1,1,0,0,Z80 68000,YM2151,995,0,4,paddle analog gun
+Arcade-SeibuCupSoccer_MiSTer,C,ROM above block RAM and free QSPI,6,cupsoc,4544.0,4544.0,mame,10496.0,1088.0,1152.0,256.0,2048.0,0,1,1,0,0,Z80 68000 6800,YM2151 OPN OPL OKI6295,1538,0,2,
+Arcade-Shuuz_MiSTer,C,ROM above block RAM and free QSPI,2,shuuz,2048.0,2048.0,mame,2048.0,256.0,1536.0,256.0,0.0,0,1,0,0,0,68000,,434,0,2,spinner paddle analog mouse
+Arcade-SilverLand_MiSTer,A,,1,silvland,36.1,36.1,mame,44.0,24.0,12.1,0.0,0.0,0,0,0,0,0,Z80,AY,198,0,0,
+Arcade-SkullXBones_MiSTer,C,ROM above block RAM and free QSPI,5,skullxbo,2912.0,2912.0,mame,3104.0,512.0,2144.0,256.0,0.0,0,1,0,0,0,6502 68000,YM2151 OKI6295,976,0,2,analog
+Arcade-SkySkipper_MiSTer,D,no MRA,0,,,,,,,,,,0,0,0,0,0,Z80,AY,206,0,0,analog mouse
+Arcade-SlapFight_MiSTer,B,program/sound ROM in QSPI,2,tigerhb1,200.8,347.8,mame,352.8,56.0,144.8,0.0,0.0,0,0,0,0,0,Z80 8080,AY,410,1,0,
+Arcade-SNK6502_MiSTer,A,,24,sasuke,26.0,56.1,mame,74.1,20.0,4.0,0.0,2.0,4,0,0,0,0,,,623,1,4,analog
+Arcade-SNK68_MiSTer,C,ROM above block RAM and free QSPI,16,pow,2496.0,3840.0,mame,3584.2,320.0,2112.0,64.0,0.0,48,1,1,0,0,Z80 68000,OPL,747,1,6,
+Arcade-SNK_TripleZ80_MiSTer,B,program/sound ROM in QSPI,3,aso,283.0,283.0,mame,515.0,144.0,139.0,0.0,0.0,0,0,0,0,0,Z80 8080,OPL,484,1,3,
+Arcade-SolomonsKey_MiSTer,C,graphics ROM above block RAM,1,solomon,288.0,288.0,mame,260.0,96.0,192.0,0.0,0.0,0,0,0,0,0,Z80,AY,182,0,2,
+Arcade-Sonson_MiSTer,A,SDRAM in MiSTer,1,sonson,120.8,120.8,mame,128.8,56.0,64.8,0.0,0.0,0,1,0,0,0,6809,AY,938,0,0,
+Arcade-SpaceDuel_MiSTer,D,"vector display, framebuffer",3,spacduel,26.2,26.2,mame,28.2,26.0,0.2,0.0,0.0,0,1,0,0,1,6502,POKEY,669,0,4,
+Arcade-SpaceFirebird_MiSTer,D,no MRA,0,,,,,,,,,,0,1,0,0,0,Z80 8048,samples,592,0,0,
+Arcade-SpaceInvaders_MiSTer,A,SDRAM in MiSTer,21,maze,4.0,18.0,mame,16.1,4.0,0.0,0.0,0.0,0,1,0,0,0,Z80 8080,samples,377,1,3,analog gun mouse
+Arcade-SpaceRace_MiSTer,A,,1,spacerace,0.0,0.0,mra,0.0,,,,,0,0,0,0,0,,,123,0,0,
+Arcade-Sprint1_MiSTer,A,,1,sprint1,10.3,10.3,mame,10.3,8.0,2.3,0.0,0.0,0,0,0,0,0,6502,,192,0,0,
+Arcade-Sprint2_MiSTer,A,,1,sprint2,10.3,10.3,mame,10.3,8.0,2.3,0.0,0.0,0,0,0,0,0,6502,,188,0,0,
+Arcade-StarCastle_MiSTer,D,"vector display, framebuffer",8,barrier,4.4,16.4,mame,4.0,4.0,0.4,0.0,0.0,0,1,0,0,1,,,642,1,14,mouse
+Arcade-StarForce_MiSTer,A,tight block RAM,2,baluba,160.0,160.0,mame,176.0,40.0,120.0,0.0,0.0,0,0,0,0,0,Z80 8080,SN76489,474,1,1,
+Arcade-StarWars_MiSTer,D,"vector display, framebuffer",2,starwars,72.2,136.2,mame,72.2,64.0,0.2,0.0,8.0,0,1,1,0,1,6809,POKEY speech,672,0,4,analog mouse
+Arcade-Subs_MiSTer,A,SDRAM in MiSTer,1,subs,10.5,10.5,mame,10.5,6.5,4.0,0.0,0.0,0,1,0,0,0,6502,,187,0,0,
+Arcade-SuperBreakout_MiSTer,A,,1,sbrkout,7.3,7.3,mame,9.3,6.0,1.3,0.0,0.0,0,0,0,0,0,6502,,175,1,0,paddle analog
+Arcade-SuprLoco_MiSTer,A,,1,suprloco,105.5,105.5,mame,105.5,56.0,49.5,0.0,0.0,0,0,0,0,0,Z80,OPN SN76489,262,0,2,
+Arcade-TaitoAsuka_MiSTer,D,logic size: 68000,32,cadash,1632.0,6412.0,mame,4352.0,608.0,0.0,0.0,1024.0,37,1,1,0,0,Z80 68000 6800,YM2151 OPN AY MSM5205,2100,1,2,
+Arcade-TaitoF2_MiSTer,C,framebuffer in the core,63,qtorimon,960.0,11840.0,mame,960.0,576.0,256.0,128.0,0.0,4,1,1,1,0,Z80 68000,OPN AY SN76489,1841,1,6,spinner paddle analog
+Arcade-TaitoSystemSJ_MiSTer,A,,26,alpine,52.2,86.2,mame,114.0,36.0,16.2,0.0,0.0,26,0,0,0,0,Z80 8080 6805,AY,657,1,6,
+Arcade-TankBattalion_MiSTer,A,,1,tankbatt,10.2,10.2,mame,10.2,8.0,2.2,0.0,0.0,0,0,0,0,0,6502,,96,1,1,
+Arcade-Tank_MiSTer,C,framebuffer in the core,3,tank,2.0,2.0,mame,2.0,0.0,2.0,0.0,0.0,0,0,1,1,0,,,219,1,0,
+Arcade-TattooAssassins_MiSTer,C,ROM above block RAM and free QSPI,1,tattass,25665.0,25665.0,mame,26753.0,1088.0,22529.0,0.0,2048.0,5,1,1,0,0,6809 ARM,,1037,0,6,
+Arcade-Tecmo_MiSTer,C,graphics ROM above block RAM,4,rygar,520.0,992.0,mame,960.0,88.0,416.0,16.0,0.0,3,1,0,0,0,Z80,MSM5205,734,1,2,
+Arcade-Tempest_MiSTer,D,"vector display, framebuffer",1,tempest,25.8,25.8,mame,25.8,20.0,0.2,0.0,5.5,0,1,0,0,1,6502,POKEY,536,0,2,spinner analog mouse
+Arcade-TerraCresta_MiSTer,D,logic size: 68000,10,terracre,313.2,497.2,mame,505.2,176.0,137.0,0.0,0.2,0,0,1,0,0,Z80 68000,OPL,646,1,3,
+Arcade-TIAMC1_MiSTer,A,,6,bilyard,56.0,88.0,mame,56.0,24.0,32.0,0.0,0.0,0,0,0,0,0,Z80 8080,,279,0,2,spinner paddle analog
+Arcade-TimePilot84_MISTer,A,,1,tp84,97.2,97.2,mame,97.2,48.0,49.2,0.0,0.0,0,0,0,0,0,Z80 6809,AY SN76489,432,1,2,
+Arcade-TimePilot_MiSTer,A,,1,timeplt,52.6,52.6,mame,52.6,28.0,24.6,0.0,0.0,0,0,0,0,0,Z80,AY,306,1,0,
+Arcade-TNKIII_MiSTer,B,program/sound ROM in QSPI,2,tnk3,219.0,219.0,mame,515.0,128.0,91.0,0.0,0.0,0,0,0,0,0,Z80 8080,OPL,753,1,4,
+Arcade-Toobin_MiSTer,C,ROM above block RAM and free QSPI,6,toobin,2640.0,2640.0,mame,3152.5,576.0,2064.0,0.0,0.0,0,1,0,0,0,6502 68000,YM2151 POKEY,759,1,4,analog
+Arcade-TraverseUSA_MiSTer,A,,2,travrusa,84.8,88.8,mame,88.8,36.0,48.8,0.0,0.0,0,0,0,0,0,Z80 8080 6800,AY,428,1,2,
+Arcade-TrioThePunch_MiSTer,D,logic size: 68000/ARM,2,triothep,1152.0,1152.0,mame,1152.0,320.0,768.0,64.0,0.0,12,1,1,0,0,Z80 6502 6809 68000 8048 8051 6800 ARM,OPN OPL OKI6295 AY,8571,0,3,analog
+Arcade-TropicalAngel_MiSTer,A,SDRAM in MiSTer,2,troangel,112.8,112.8,mame,112.8,40.0,72.8,0.0,0.0,0,1,0,0,0,Z80 8080 6800,AY MSM5205,473,0,2,
+Arcade-TurkeyShoot_MiSTer,A,,1,tshoot,156.8,156.8,mame,156.5,132.0,24.8,0.0,0.0,0,0,0,0,0,6809 6800,,387,0,0,gun
+Arcade-Tutankham_MiSTer,A,,4,tutankhm,68.0,68.0,mame,60.0,68.0,0.0,0.0,0.0,22,0,0,0,0,Z80 6809 8080,AY,760,1,0,analog
+Arcade-Ultratank_MiSTer,A,,1,ultratnk,13.5,13.5,mame,13.5,8.0,5.0,0.0,0.5,0,0,0,0,0,6502,,155,0,0,
+Arcade-UPLFramebuffer_MiSTer,A,SDRAM in MiSTer,27,nova2001,60.0,2016.0,mame,64.0,28.0,32.0,0.0,0.0,3,1,0,0,0,Z80 8080,,432,1,2,
+Arcade-Vastar_MiSTer,A,,11,moguchan,26.1,81.0,mame,93.1,16.0,10.1,0.0,0.0,0,0,0,0,0,Z80 8080,AY,398,1,0,
+Arcade-VBall_MiSTer,C,graphics ROM above block RAM,1,vball,998.0,998.0,mame,928.0,96.0,774.0,128.0,0.0,0,1,1,0,0,Z80 6502 8080,YM2151 OPN OKI6295,743,0,2,
+Arcade-Victory_MiSTer,D,"vector display, framebuffer",2,victory,64.5,64.5,mame,64.5,64.0,0.5,0.0,0.0,0,0,0,0,1,6502,speech,458,0,4,spinner analog mouse
+Arcade-Vindicators_MiSTer,D,logic size: 68000,8,vindictr,1232.0,1232.0,mame,1488.5,448.0,784.0,0.0,0.0,0,1,0,0,0,6502 68000,YM2151 POKEY,968,0,6,analog
+Arcade-Xevious_MiSTer,A,,2,sxevious,87.2,87.5,mame,88.0,28.0,58.8,0.0,0.5,0,0,0,0,0,Z80,samples,312,1,0,
+Arcade-XSleena_MiSTer,C,graphics ROM above block RAM,1,xsleenaba,896.2,896.2,mame,896.3,160.0,736.2,0.0,0.0,0,1,0,0,0,6809,OPN OPL AY,848,0,2,
+Arcade-Xybots_MiSTer,D,logic size: 68000,5,xybots,872.0,872.0,mame,1032.5,256.0,616.0,0.0,0.0,0,1,0,0,0,6502 68000,YM2151,869,0,3,analog
+Arcade-Zaxxon_MiSTer,A,SDRAM in MiSTer,3,szaxxon,104.5,128.5,mame,144.5,20.0,84.5,0.0,0.0,0,1,0,0,0,Z80,,241,1,2,mouse
+Arcade-ZigZag_MiSTer,A,,1,zigzagb,32.0,32.0,mame,24.0,16.0,16.0,0.0,0.0,0,0,0,0,0,Z80,AY,218,1,0,
