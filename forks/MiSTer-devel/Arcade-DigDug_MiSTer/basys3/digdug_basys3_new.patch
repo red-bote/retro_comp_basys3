@@ -1,0 +1,288 @@
+--- /dev/null
++++ b/basys3/digdug_basys3.srcs/sources_1/new/digdug_basys3.vhd
+@@ -0,0 +1,285 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Dig Dug
++-- Core: FPGA DigDug by MiSTer-X
++--   (https://github.com/MiSTer-devel/Arcade-DigDug_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/01/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see basys3/LICENSE)
++--  - Core (rtl/*): GPL-3.0 (MiSTer-X), TV80 CPU: terms as stated in its headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   pump          Left Ctrl      fire
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw12      test switch (up)
++--   sw11      vertical flip
++--   sw10      continue (up inverts the default: no)
++--   sw8-sw9   difficulty (up inverts the default bit: medium)
++--   sw0-sw7   DIP switches DSW0 (coin B, bonus, lives), up inverts the default bit
++--  Picture sideways (vertical game)
++--  Build option FRAME (make FRAME=1): white outline of the displayed window
++--  Clock: 1 MMCM, 48 MHz (core master clock), 24 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++---------------------------------------------------------------------------------
++entity digdug_basys3 is
++generic(
++    FRAME       : boolean := false -- Window outline, build test of the monitor.
++);
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end digdug_basys3;
++------------------------------------------------------------------------------
++architecture struct of digdug_basys3 is
++
++    component FPGA_DIGDUG is
++    generic (
++        ROM_INIT : integer := 0
++    );
++    port (
++        RESET       : in  std_logic;
++        MCLK        : in  std_logic;
++        INP0        : in  std_logic_vector(7 downto 0);
++        INP1        : in  std_logic_vector(7 downto 0);
++        DSW0        : in  std_logic_vector(7 downto 0);
++        DSW1        : in  std_logic_vector(7 downto 0);
++        PH          : in  std_logic_vector(8 downto 0);
++        PV          : in  std_logic_vector(8 downto 0);
++        PCLK        : out std_logic;
++        POUT        : out std_logic_vector(7 downto 0);
++        SOUT        : out std_logic_vector(7 downto 0);
++        LED         : out std_logic_vector(7 downto 0);
++        V_FLIP      : in  std_logic;
++        ROMCL       : in  std_logic;
++        ROMAD       : in  std_logic_vector(15 downto 0);
++        ROMDT       : in  std_logic_vector(7 downto 0);
++        ROMEN       : in  std_logic;
++        PAUSE       : in  std_logic;
++        hs_address  : in  std_logic_vector(10 downto 0);
++        hs_data_out : out std_logic_vector(7 downto 0);
++        hs_data_in  : in  std_logic_vector(7 downto 0);
++        hs_write    : in  std_logic;
++        hs_access   : in  std_logic
++    );
++    end component;
++
++    component HVGEN is
++    port (
++        HPOS : out std_logic_vector(8 downto 0);
++        VPOS : out std_logic_vector(8 downto 0);
++        PCLK : in  std_logic;
++        iRGB : in  std_logic_vector(11 downto 0);
++        oRGB : out std_logic_vector(11 downto 0);
++        HBLK : out std_logic;
++        VBLK : out std_logic;
++        HSYN : out std_logic;
++        VSYN : out std_logic
++    );
++    end component;
++
++    signal clock_48        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal inp0            : std_logic_vector(7 downto 0);
++    signal inp1            : std_logic_vector(7 downto 0);
++    signal dsw0            : std_logic_vector(7 downto 0);
++    signal dsw1            : std_logic_vector(7 downto 0);
++    --
++    signal pclk            : std_logic;
++    signal hpos            : std_logic_vector(8 downto 0);
++    signal vpos            : std_logic_vector(8 downto 0);
++    signal pix             : std_logic_vector(7 downto 0);
++    signal rgb_in          : std_logic_vector(11 downto 0);
++    signal rgb             : std_logic_vector(11 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(7 downto 0);
++    -- Constant inputs of the Verilog modules (typed).
++    constant ZERO_1        : std_logic := '0';
++    constant ZERO_8        : std_logic_vector(7 downto 0) := (others => '0');
++    constant ZERO_11       : std_logic_vector(10 downto 0) := (others => '0');
++    constant ZERO_16       : std_logic_vector(15 downto 0) := (others => '0');
++    -- DIP defaults of the MiSTer top (OSD defaults). DSW0: lives 3, bonus M3, coin B
++    -- 1 coin 1 credit. DSW1 (7-0: coin A, freeze, demo sound, continue, cabinet,
++    -- difficulty): 1 coin 1 credit, 1 (as MiSTer), off, no, upright, medium.
++    constant DSW0_DEF      : std_logic_vector(7 downto 0) := "10011001";
++    constant DSW1_DEF      : std_logic_vector(7 downto 0) := "00111110";
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM 48 MHz (core master clock MCLK) and 24 MHz (scandoubler, 4 x the
++    -- 6 MHz pixel rate).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_48,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- Inputs as the MiSTer top (active high), upright: one control set, player 2
++    -- plays on the player 1 controls. INP0: test switch (sw12), coin 2 off, coin 1,
++    -- start 2, start 1, pump 2 off, pump 1. INP1: player 2 off, player 1 left, down,
++    -- right, up.
++    inp0 <= sw(12) & '0' & '0' & joy_BBBBFRLDU(7) & joy_BBBBFRLDU(6) &
++            joy_BBBBFRLDU(5) & '0' & joy_BBBBFRLDU(4);
++    inp1 <= "0000" & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(3) &
++            joy_BBBBFRLDU(0);
++
++    -- DIP switches: switch up inverts the default bit. sw8-sw9 difficulty, sw10
++    -- continue. Coin A, freeze, demo sound and cabinet fixed.
++    dsw0 <= DSW0_DEF xor sw(7 downto 0);
++    dsw1 <= DSW1_DEF xor ("0000" & sw(10) & '0' & sw(9 downto 8));
++
++    core : FPGA_DIGDUG
++    generic map (
++        ROM_INIT => 1
++    )
++    port map (
++        RESET       => reset,
++        MCLK        => clock_48,
++        INP0        => inp0,
++        INP1        => inp1,
++        DSW0        => dsw0,
++        DSW1        => dsw1,
++        PH          => hpos,
++        PV          => vpos,
++        PCLK        => pclk,
++        POUT        => pix,
++        SOUT        => audio,
++        LED         => open,
++        V_FLIP      => sw(11),
++        ROMCL       => clock_48,
++        ROMAD       => ZERO_16,
++        ROMDT       => ZERO_8,
++        ROMEN       => ZERO_1,
++        PAUSE       => ZERO_1,
++        hs_address  => ZERO_11,
++        hs_data_out => open,
++        hs_data_in  => ZERO_8,
++        hs_write    => ZERO_1,
++        hs_access   => ZERO_1
++    );
++
++    -- Video timing of the MiSTer top (rtl/HVGEN.v) on the core's pixel clock. RGB as
++    -- the MiSTer top: POUT bbgggrrr to 4-bit b, g, r ({b, g, r}).
++    rgb_in <= pix(7 downto 6) & "00" & pix(5 downto 3) & '0' & pix(2 downto 0) & '0';
++
++    hvgen_i : HVGEN
++    port map (
++        HPOS => hpos,
++        VPOS => vpos,
++        PCLK => pclk,
++        iRGB => rgb_in,
++        oRGB => rgb,
++        HBLK => video_hblank,
++        VBLK => video_vblank,
++        HSYN => video_hs,
++        VSYN => video_vs
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler at 24 MHz (/ 4 = 6 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, 8-bit unsigned audio. RGB r 3, g 3, b 2 bits. The
++    -- syncs are active low.
++    video_r6 <= expand6(rgb(3 downto 1));
++    video_g6 <= expand6(rgb(7 downto 5));
++    video_b6 <= expand6(rgb(11 downto 10));
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 8,
++        SYS_MHZ => 48,
++        FRAME => FRAME
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_48,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;

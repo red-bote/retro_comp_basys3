@@ -1,0 +1,20 @@
+# Upstream readme.txt: Basys 3 port section (branch Port-to-Basys-3, pointer to
+# basys3/README.md, the shared core changes).
+--- a/readme.txt
++++ b/readme.txt
+@@ -67,3 +67,15 @@
+ /_Arcade/cores/<game rbf>.rbf
+ /_Arcade/mame/<mame rom>.zip
+ /_Arcade/hbmame/<hbmame rom>.zip
++
++---------------------------------------------------------------------------------
++Basys 3 port
++---------------------------------------------------------------------------------
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++Game: Dig Dug, with a USB keyboard on the Basys 3 USB-HID port or a CX40 joystick.
++
++The Basys 3 version changes core files shared with the MiSTer project
++(rtl/FPGA_DIGDUG.v, rtl/DIGDUG_CORES.v, rtl/DIGDUG_VIDEO.v, rtl/DIGDUG_SPRITE.v,
++rtl/dprams.v): ROMs built into the bitstream, selected by a new parameter ROM_INIT.
++The default 0 keeps the MiSTer ROM download at start-up.

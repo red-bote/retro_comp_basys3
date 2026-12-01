@@ -1,0 +1,63 @@
+# Creates basys3/tools/make_digdug_roms.sh: ROM files of the MRA (make roms).
+diff --git a/basys3/tools/make_digdug_roms.sh b/basys3/tools/make_digdug_roms.sh
+new file mode 100755
+index 0000000..b0a3e3e
+--- /dev/null
++++ b/basys3/tools/make_digdug_roms.sh
+@@ -0,0 +1,56 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
++#   1. SET selects the MRA in releases/: digdug (default, the only set)
++#      Dig Dug (Rev 2).mra.
++#   2. make_digdug_roms.py finds each ROM of the MRA by CRC in ROMZIP
++#      (comma-separated) or in the MRA's zips in ${ROMDIR:-~/roms}, and writes one
++#      $readmemh file per ROM region (digdug_rom0 ... digdug_palet .mem). The core
++#      reads them with parameter ROM_INIT = 1.
++#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++REL="$HERE/../../releases"
++SET="${SET:-digdug}"
++
++case "$SET" in
++    digdug) mra="$REL/Dig Dug (Rev 2).mra" ;;
++    *)
++        echo "error: unknown SET=$SET (digdug)" >&2
++        exit 1
++        ;;
++esac
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    # Zips named in the MRA index 0 (zip="a.zip|b.zip"), those present in ROMDIR.
++    zips="$(grep -o '<rom index="0"[^>]*zip="[^"]*"' "$mra" | sed 's/.*zip="//; s/"$//')"
++    IFS='|' read -r -a names <<< "$zips"
++    romzips=()
++    for n in "${names[@]}"; do
++        z="${ROMDIR:-$HOME/roms}/$n"
++        [ -f "$z" ] && romzips+=("$z")
++    done
++    if [ "${#romzips[@]}" -eq 0 ]; then
++        echo "error: no romset of $zips in ${ROMDIR:-$HOME/roms}" \
++            "(set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_digdug_roms.py" "$mra" "$ROM_DIR" "${romzips[@]}"
++
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files ($SET) in $ROM_DIR:"
++ls -1 "$ROM_DIR"

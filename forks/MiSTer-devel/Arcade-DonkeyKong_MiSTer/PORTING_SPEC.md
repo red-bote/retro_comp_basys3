@@ -258,3 +258,4 @@ Second port of the high score saving (user, 2026-11-20), as Pac-Man:
 | 2026-11-20 | high scores (3b)             | elab, check passed           |
 | 2026-11-20 | sampled walk drops steps     | no change, sw10 up (user)    |
 | 2026-11-23 | high scores, hardware        | not reliable, on hold (user) |
+| 2026-12-01 | JB logic analyzer port       | prepared, dropped (user)     |

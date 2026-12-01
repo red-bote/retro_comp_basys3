@@ -1,0 +1,208 @@
+# Basys 3: parameter ROM_INIT (default 0) on FPGA_DIGDUG, passed to DIGDUG_CORES,
+# DIGDUG_VIDEO and DIGDUG_SPRITE. DLROM and DLROMe get INIT_FILE ($readmemh when not
+# empty), the 11 ROM instances digdug_<instance>.mem with ROM_INIT 1 (no download).
+--- a/rtl/dprams.v
++++ b/rtl/dprams.v
+@@ -95,7 +95,7 @@
+ endmodule
+ 
+ 
+-module DLROM #(parameter AW,parameter DW)
++module DLROM #(parameter AW,parameter DW,parameter INIT_FILE="")
+ (
+ 	input							CL0,
+ 	input [(AW-1):0]			AD0,
+@@ -108,6 +108,8 @@
+ );
+ 
+ reg [DW-1:0] core[0:((2**AW)-1)] /* synthesis ramstyle = "no_rw_check, M10K" */;
++// Basys 3: ROM content from INIT_FILE at build time (no download).
++initial if (INIT_FILE != "") $readmemh(INIT_FILE, core);
+ 
+ always @(posedge CL0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+@@ -115,7 +117,7 @@
+ endmodule
+ 
+ 
+-module DLROMe #(parameter AW,parameter DW)
++module DLROMe #(parameter AW,parameter DW,parameter INIT_FILE="")
+ (
+ 	input							RE0,
+ 	input							CL0,
+@@ -129,6 +131,8 @@
+ );
+ 
+ reg [DW-1:0] core[0:((2**AW)-1)] /* synthesis ramstyle = "no_rw_check, M10K" */;
++// Basys 3: ROM content from INIT_FILE at build time (no download).
++initial if (INIT_FILE != "") $readmemh(INIT_FILE, core);
+ 
+ always @(posedge CL0) if (RE0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+--- a/rtl/FPGA_DIGDUG.v
++++ b/rtl/FPGA_DIGDUG.v
+@@ -7,6 +7,10 @@
+ `timescale 1 ps / 1 ps
+ 
+ module FPGA_DIGDUG
++#(
++	// Basys 3: 1 = ROMs from init files at build time (no download).
++	parameter ROM_INIT = 0
++)
+ (
+ 	input          RESET,      // RESET
+ 	input          MCLK,       // Master Clock (48.0MHz) = VCLKx8
+@@ -56,7 +60,7 @@
+ //-----------------------------------------------
+ wire	[2:0]	RSTS,IRQS,NMIS;
+ 
+-DIGDUG_CORES cores
++DIGDUG_CORES #(ROM_INIT) cores
+ (
+ 	.MCLK(MCLK),
+ 	.RSTS(RSTS),.IRQS(IRQS),.NMIS(NMIS),
+@@ -80,7 +84,7 @@
+ wire [7:0]	WAVEAD;
+ wire [3:0]	WAVEDT;
+ 
+-DLROM #(8,4) wave(WAVECL,WAVEAD,WAVEDT, ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[15:8]==8'hD8));
++DLROM #(8,4,ROM_INIT ? "digdug_wave.mem" : "") wave(WAVECL,WAVEAD,WAVEDT, ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[15:8]==8'hD8));
+ 
+ 
+ //-----------------------------------------------
+@@ -142,7 +146,7 @@
+ //-----------------------------------------------
+ //  Video Module
+ //-----------------------------------------------
+-DIGDUG_VIDEO video
++DIGDUG_VIDEO #(ROM_INIT) video
+ (
+ 	.CLK48M(MCLK),
+ 	.POSH(PH),.POSV(PV),
+--- a/rtl/DIGDUG_CORES.v
++++ b/rtl/DIGDUG_CORES.v
+@@ -7,6 +7,10 @@
+ `timescale 1 ps / 1 ps
+ 
+ module DIGDUG_CORES
++#(
++	// Basys 3: 1 = ROMs from init files at build time (no download).
++	parameter ROM_INIT = 0
++)
+ (
+ 	input				MCLK,			// Clock (48.0MHz)
+ 
+@@ -43,7 +47,7 @@
+ wire	[7:0]	CPU0DO;
+ 
+ wire  [7:0] CPU0IR;
+-DLROM #(14,8) rom0( DEV_CL, CPU0AD[13:0], CPU0IR, ROMCL,ROMAD[13:0],ROMDT,ROMEN & (ROMAD[15:14]==2'b00) ); 
++DLROM #(14,8,ROM_INIT ? "digdug_rom0.mem" : "") rom0( DEV_CL, CPU0AD[13:0], CPU0IR, ROMCL,ROMAD[13:0],ROMDT,ROMEN & (ROMAD[15:14]==2'b00) ); 
+ 
+ wire NMI0;
+ CPUNMIACK n0( RSTS[0], CPU0CL, CPU0AD, NMIS[0], NMI0 );
+@@ -70,7 +74,7 @@
+ wire	[7:0]	CPU1DO;
+ 
+ wire  [7:0] CPU1IR;
+-DLROM #(13,8) rom1( DEV_CL, CPU1AD[12:0], CPU1IR, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[15:13]==3'b100) );
++DLROM #(13,8,ROM_INIT ? "digdug_rom1.mem" : "") rom1( DEV_CL, CPU1AD[12:0], CPU1IR, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[15:13]==3'b100) );
+ 
+ CPUCORE cpu1 (
+ 	.RESET(RSTS[1]),.CLK(CPU1CL),
+@@ -94,7 +98,7 @@
+ wire	[7:0]	CPU2DO;
+ 
+ wire  [7:0] CPU2IR;
+-DLROM #(12,8) rom2( DEV_CL, CPU2AD[11:0], CPU2IR, ROMCL,ROMAD[11:0],ROMDT,ROMEN & (ROMAD[15:12]==4'hA) ); 
++DLROM #(12,8,ROM_INIT ? "digdug_rom2.mem" : "") rom2( DEV_CL, CPU2AD[11:0], CPU2IR, ROMCL,ROMAD[11:0],ROMDT,ROMEN & (ROMAD[15:12]==4'hA) ); 
+ 
+ wire NMI2;
+ CPUNMIACK n2( RSTS[2], CPU2CL, CPU2AD, NMIS[2], NMI2 );
+--- a/rtl/DIGDUG_VIDEO.v
++++ b/rtl/DIGDUG_VIDEO.v
+@@ -7,6 +7,10 @@
+ `timescale 1 ps / 1 ps
+ 
+ module DIGDUG_VIDEO
++#(
++	// Basys 3: 1 = ROMs from init files at build time (no download).
++	parameter ROM_INIT = 0
++)
+ (
+ 	input					CLK48M,
+ 	input	  [8:0]		POSH,
+@@ -73,7 +77,7 @@
+ //---------------------------------------
+ wire  [4:0]	SPCOL;
+ 
+-DIGDUG_SPRITE sprite
++DIGDUG_SPRITE #(ROM_INIT) sprite
+ (
+ 	.RCLK(VCLKx8),.VCLK(VCLK),.VCLKx2(VCLKx2),
+ 	.POSH(SPH),.POSV(SPV),
+@@ -95,7 +99,7 @@
+ 
+ wire [10:0]	FGCHAD = {1'b0,FGSCDT[6:0],PV[2:0]};
+ wire  [7:0]	FGCHDT;
+-DLROM #(11,8) fgchip(~VCLKx2,FGCHAD,FGCHDT, ROMCL,ROMAD[10:0],ROMDT,ROMEN & (ROMAD[15:11]=={4'hD,1'b0}));
++DLROM #(11,8,ROM_INIT ? "digdug_fgchip.mem" : "") fgchip(~VCLKx2,FGCHAD,FGCHDT, ROMCL,ROMAD[10:0],ROMDT,ROMEN & (ROMAD[15:11]=={4'hD,1'b0}));
+ wire  [7:0] FGCHPX = FGCHDT >> (PH[2:0]);
+ 
+ wire  [3:0] FGCLUT = FG_CLMODE ? FGSCDT[3:0] : ({FGSCDT[7:5],1'b0}|{2'b00,FGSCDT[4],1'b0});
+@@ -110,16 +114,16 @@
+ 
+ wire [11:0] BGSCAD = {BG_SELECT,VSAD};
+ wire  [7:0] BGSCDT;
+-DLROM #(12,8) bgscrn(VCLKx2,BGSCAD,BGSCDT, ROMCL,ROMAD[11:0],ROMDT,ROMEN & (ROMAD[15:12]==4'hB));
++DLROM #(12,8,ROM_INIT ? "digdug_bgscrn.mem" : "") bgscrn(VCLKx2,BGSCAD,BGSCDT, ROMCL,ROMAD[11:0],ROMDT,ROMEN & (ROMAD[15:12]==4'hB));
+ 
+ wire [11:0] BGCHAD = {BGSCDT,~PH[2],PV[2:0]};
+ wire  [7:0] BGCHDT;
+-DLROM #(12,8) bgchip(~VCLKx2,BGCHAD,BGCHDT, ROMCL,ROMAD[11:0],ROMDT,ROMEN & (ROMAD[15:12]==4'hC));
++DLROM #(12,8,ROM_INIT ? "digdug_bgchip.mem" : "") bgchip(~VCLKx2,BGCHAD,BGCHDT, ROMCL,ROMAD[11:0],ROMDT,ROMEN & (ROMAD[15:12]==4'hC));
+ wire  [7:0] BGCHPI = BGCHDT << (PH[1:0]);
+ wire  [1:0] BGCHPX = {BGCHPI[7],BGCHPI[3]};
+ 
+ wire  [7:0] BGCLAD = BG_CUTOFF ? {6'h0F,BGCHPX} : {BG_COLBNK,BGSCDT[7:4],BGCHPX};
+-DLROM #(8,4) bgclut(VCLKx2,BGCLAD,BGCOL, ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[15:8]==8'hDA));
++DLROM #(8,4,ROM_INIT ? "digdug_bgclut.mem" : "") bgclut(VCLKx2,BGCLAD,BGCOL, ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[15:8]==8'hDA));
+ 
+ 
+ //---------------------------------------
+@@ -127,7 +131,7 @@
+ //---------------------------------------
+ wire [4:0] CMIX = SPCOL[4] ? {1'b1,SPCOL[3:0]} : FGCOL[4] ? {1'b0,FGCOL[3:0]} : {1'b0,BGCOL};
+ 
+-DLROM #(5,8) palet( VCLK, CMIX, POUT, ROMCL,ROMAD[4:0],ROMDT,ROMEN & (ROMAD[15:5]=={8'hDB,3'b000}) );
++DLROM #(5,8,ROM_INIT ? "digdug_palet.mem" : "") palet( VCLK, CMIX, POUT, ROMCL,ROMAD[4:0],ROMDT,ROMEN & (ROMAD[15:5]=={8'hDB,3'b000}) );
+ assign PCLK = ~VCLK;
+ assign VBLK = (PH<9'd64)&(PV==9'd224);
+ 
+--- a/rtl/DIGDUG_SPRITE.v
++++ b/rtl/DIGDUG_SPRITE.v
+@@ -7,6 +7,10 @@
+ `timescale 1 ps / 1 ps
+ 
+ module DIGDUG_SPRITE
++#(
++	// Basys 3: 1 = ROMs from init files at build time (no download).
++	parameter ROM_INIT = 0
++)
+ (
+ 	input				RCLK,			// Rendering Clock
+ 	input				VCLK,			// Video Dot Clock
+@@ -89,11 +93,11 @@
+ end
+ 
+ wire [7:0] CHRD;
+-DLROMe #(14,8) spchip((PHASE==4'd5),~RCLK,{SN,SV[3],SU[3:2],SV[2:0]},CHRD, ROMCL,ROMAD[13:0],ROMDT,ROMEN & (ROMAD[15:14]==2'b01));
++DLROMe #(14,8,ROM_INIT ? "digdug_spchip.mem" : "") spchip((PHASE==4'd5),~RCLK,{SN,SV[3],SU[3:2],SV[2:0]},CHRD, ROMCL,ROMAD[13:0],ROMDT,ROMEN & (ROMAD[15:14]==2'b01));
+ wire [7:0] PIX = CHRD << (SU[1:0]);
+ 
+ wire [7:0] WDT;
+-DLROMe #(8,8)  spclut((PHASE==4'd5), RCLK,{SC,PIX[7],PIX[3]},WDT, ROMCL,ROMAD[7:0],ROMDT,ROMEN & (ROMAD[15:8]==8'hD9));
++DLROMe #(8,8,ROM_INIT ? "digdug_spclut.mem" : "")  spclut((PHASE==4'd5), RCLK,{SC,PIX[7],PIX[3]},WDT, ROMCL,ROMAD[7:0],ROMDT,ROMEN & (ROMAD[15:8]==8'hD9));
+ 
+ wire [4:0] LBOUT;
+ wire [2:0] unused;

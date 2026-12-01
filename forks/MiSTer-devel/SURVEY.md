@@ -159,7 +159,10 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |------|----------------|----------|--------|---------------------------------------|
 | 1    | CrystalCastles | ccastles | 57     | 6502, POKEY, trackball on the mouse   |
 |      |                |          |        | (Missile Command, Centipede)          |
+|      |                |          |        | Ported (hardware pass, 2026-12-01)    |
 | 2    | DigDug         | digdug   | 55     | Namco Z80 x3, cloned locally          |
+|      |                |          |        | Ported (hardware pass, 2026-12-01):   |
+|      |                |          |        | TV80, not T80                         |
 | 3    | Galaga         | galagamw | 37     | Namco Z80 x3, samples                 |
 | 4    | Xevious        | sxevious | 87     | Namco Z80 x3, samples, cloned locally |
 | 5    | Gaplus         | gaplus   | 98     | 6809 (Druaga), cloned locally         |

@@ -1,0 +1,26 @@
+# Upstream .gitignore: entries for the Basys 3 build (roms, ROM files, Vivado outputs,
+# bitstreams).
+--- a/.gitignore
++++ b/.gitignore
+@@ -12,4 +12,19 @@
+ verilator/obj_dir/*
+ verilator/x64/*
+ verilator/roms/*
+-verilator/imgui.ini
+\ No newline at end of file
++verilator/imgui.ini
++# Basys 3 build: roms, files generated from them, Vivado outputs
++*.zip
++/basys3/tools/unzip/
++/basys3/roms/
++/basys3/*.cache/
++/basys3/*.gen/
++/basys3/*.hw/
++/basys3/*.ip_user_files/
++/basys3/*.runs/
++/basys3/*.sim/
++/basys3/*.bit
++.Xil/
++*.jou
++*.log
++*.str
