@@ -2,17 +2,21 @@
 # basys3/README.md, the shared core changes).
 --- a/README.md
 +++ b/README.md
-@@ -65,3 +65,13 @@
+@@ -65,3 +65,17 @@
  /_Arcade/cores/CrystalCastles_20221121.rbf
  /_Arcade/mame/ccastles.zip
  ```
 +
 +## Basys 3 port
-+Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md. Game: Crystal
-+Castles, with a USB mouse on the Basys 3 USB-HID port or a CX40 joystick.
++Digilent Basys 3 version on branch Port-to-Basys-3: see
++[basys3/README.md](basys3/README.md). Game: Crystal Castles, with a USB mouse on the
++Basys 3 USB-HID port or a CX40 joystick.
 +
 +The Basys 3 version changes core files shared with the MiSTer project (rtl/CCastles.v,
 +rtl/ProgramMemory.v, rtl/MotionObjectPictureRom.v, rtl/ColorMemory.v,
-+rtl/SupportChips.v): ROMs and the initial color RAM built into the bitstream,
-+selected by a new parameter ROM_INIT. The default 0 keeps the MiSTer ROM download at
-+start-up.
++rtl/SupportChips.v, rtl/CoinCountOutput.v):
++
++- ROMs and the initial color RAM built into the bitstream, selected by a new parameter
++  ROM_INIT. The default 0 keeps the MiSTer ROM download at start-up.
++- A new output DBG_8N (the output latch 8N) for a logic analyzer, unconnected on
++  MiSTer.
