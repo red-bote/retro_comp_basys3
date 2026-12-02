@@ -1,0 +1,42 @@
+# Logical operator on vectors of different lengths, accepted by Quartus, rejected by
+# Vivado (Synth 8-509, synthesis check 2026-12-01): sprite graphics address (15 bits)
+# xor spflips (13 bits). spflips padded to 15 bits on the left, the flip bits in
+# place, the two upper address bits unflipped (as Scramble, Zaxxon, Galaga).
+# Background scroll select: bg_mask (9 bits, upper 6 always 0) xor a 3-bit offset,
+# bg_mask(2 downto 0) used (same index).
+--- a/rtl/xevious.vhd
++++ b/rtl/xevious.vhd
+@@ -736,10 +736,10 @@
+ -- set graphics rom address (external) from sprite code, flip mask, sprite size (2xV, 2xH), sprite horizontal tile and vertical line
+ -- rom data will be latch within sprite machine loop at sprite_state = "010" and sprite_state = "011"
+ with sprite_attr(1 downto 0) select
+-sp_grphx_addr <=  (sp_code_ext(8 downto 0)                                    & sprite_vcnt(3) & sprite_hcnt(3 downto 2) & sprite_vcnt(2 downto 0) ) xor spflips when "00",
+-									(sp_code_ext(8 downto 1) & 						      sprite_hcnt(4)  & sprite_vcnt(3) & sprite_hcnt(3 downto 2) & sprite_vcnt(2 downto 0) ) xor spflips when "01",
+-									(sp_code_ext(8 downto 2) & sprite_vcnt(4) & sp_code_ext(0)  & sprite_vcnt(3) & sprite_hcnt(3 downto 2) & sprite_vcnt(2 downto 0) ) xor spflips when "10",
+-									(sp_code_ext(8 downto 2) & sprite_vcnt(4) & sprite_hcnt(4)  & sprite_vcnt(3) & sprite_hcnt(3 downto 2) & sprite_vcnt(2 downto 0) ) xor spflips when others;
++sp_grphx_addr <=  (sp_code_ext(8 downto 0)                                    & sprite_vcnt(3) & sprite_hcnt(3 downto 2) & sprite_vcnt(2 downto 0) ) xor ("00" & spflips) when "00",
++									(sp_code_ext(8 downto 1) & 						      sprite_hcnt(4)  & sprite_vcnt(3) & sprite_hcnt(3 downto 2) & sprite_vcnt(2 downto 0) ) xor ("00" & spflips) when "01",
++									(sp_code_ext(8 downto 2) & sprite_vcnt(4) & sp_code_ext(0)  & sprite_vcnt(3) & sprite_hcnt(3 downto 2) & sprite_vcnt(2 downto 0) ) xor ("00" & spflips) when "10",
++									(sp_code_ext(8 downto 2) & sprite_vcnt(4) & sprite_hcnt(4)  & sprite_vcnt(3) & sprite_hcnt(3 downto 2) & sprite_vcnt(2 downto 0) ) xor ("00" & spflips) when others;
+ 
+ -- set palette rom address with sprite color_set and serialized sprite graphics (1.5byte => 3bits) with respect to horizontal flip cmd
+ sp_palette_addr <= sprite_color(5 downto 0) &
+@@ -864,12 +864,12 @@
+ 		bg_color_delay_5 <= bg_color_delay_5(6 downto 0) & bg_palette_msb_do(1);
+ 
+ 		-- select delay line output to finish bg horizontal scrolling with respect to 3 lsb bits
+-		bg_color(0) <= bg_color_delay_0(to_integer(unsigned(bg_mask xor bg_offset_hs(2 downto 0))));
+-		bg_color(1) <= bg_color_delay_1(to_integer(unsigned(bg_mask xor bg_offset_hs(2 downto 0))));
+-		bg_color(2) <= bg_color_delay_2(to_integer(unsigned(bg_mask xor bg_offset_hs(2 downto 0))));
+-		bg_color(3) <= bg_color_delay_3(to_integer(unsigned(bg_mask xor bg_offset_hs(2 downto 0))));
+-		bg_color(4) <= bg_color_delay_4(to_integer(unsigned(bg_mask xor bg_offset_hs(2 downto 0))));
+-		bg_color(5) <= bg_color_delay_5(to_integer(unsigned(bg_mask xor bg_offset_hs(2 downto 0))));
++		bg_color(0) <= bg_color_delay_0(to_integer(unsigned(bg_mask(2 downto 0) xor bg_offset_hs(2 downto 0))));
++		bg_color(1) <= bg_color_delay_1(to_integer(unsigned(bg_mask(2 downto 0) xor bg_offset_hs(2 downto 0))));
++		bg_color(2) <= bg_color_delay_2(to_integer(unsigned(bg_mask(2 downto 0) xor bg_offset_hs(2 downto 0))));
++		bg_color(3) <= bg_color_delay_3(to_integer(unsigned(bg_mask(2 downto 0) xor bg_offset_hs(2 downto 0))));
++		bg_color(4) <= bg_color_delay_4(to_integer(unsigned(bg_mask(2 downto 0) xor bg_offset_hs(2 downto 0))));
++		bg_color(5) <= bg_color_delay_5(to_integer(unsigned(bg_mask(2 downto 0) xor bg_offset_hs(2 downto 0))));
+ 
+ 		-- set fg color or transparent color with respect to fg serialized graphic bit
+ 		if fg_bit = '1' then

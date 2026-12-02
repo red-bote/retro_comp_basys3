@@ -1,0 +1,142 @@
+# Creates basys3/README.md: hardware, build, IO, clock, core changes, board side, license.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..adb86b1
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,135 @@
++# Xevious - Digilent Basys 3
++
++Xevious (1982 Namco) and Super Xevious (1984 Namco), FPGA core by Dar (darfpga),
++based on the MiSTer core (<https://github.com/MiSTer-devel/Arcade-Xevious_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari CX40 joystick or Atari CX78+ two-button gamepad on Pmod JXADC
++  (`retro_comp_basys3/docs/cx78-two-button.md`), Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- Romsets of the MRAs in `releases/`: `xevious.zip` (with the 50xx, 51xx and 54xx
++  programs, or `namco50.zip`, `namco51.zip`, `namco54.zip`), and for Super Xevious
++  `sxevious.zip` as well.
++
++```
++make roms           # read the romsets in ~/roms, write ROM files to basys3/roms/
++make bitstream      # Vivado batch build, basys3/xevious_basys3_<SET>.bit
++make load           # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean          # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `SET=xevious` (default) or `SET=sxevious` (Super Xevious, not tested) selects the
++  game. One game per bitstream.
++- `ROMDIR=<dir>` or `ROMZIP=<zip>,<zip>` selects the romsets. The ROMs are found by
++  CRC, so the file names of other MAME versions work.
++- `VIVADO=<path>` selects the Vivado binary.
++- `FRAME=1` (bitstream, load) builds a test variant,
++  `basys3/xevious_basys3_<SET>_frame.bit`: a white outline on the first and last
++  displayed line and pixel. All four sides visible: the monitor shows the whole
++  picture.
++
++## IO
++
++| Input           | Function                                                  |
++|-----------------|-----------------------------------------------------------|
++| arrow keys      | move                                                      |
++| Left Ctrl       | zapper (air shots)                                        |
++| X               | blaster (bombs)                                           |
++| 5               | coin                                                      |
++| 1, 2            | start 1 player, 2 players                                 |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)                  |
++| JXADC 7         | sw12 down (CX40): fire = zapper, fire with the stick held |
++|                 | down = blaster only. sw12 up (CX78+): button supply       |
++| JXADC 8, 9      | sw12 up (CX78+): right button blaster, left button zapper |
++| btnU            | coin                                                      |
++| btnD            | service (held)                                            |
++| btnL, btnR      | start 1 player, 2 players                                 |
++| btnC            | reset                                                     |
++| sw0-sw7         | DIP switch A (below)                                      |
++| sw8-sw9         | difficulty (below)                                        |
++| sw10 up         | flip screen                                               |
++| sw11 up         | self test                                                 |
++| sw12            | joystick: down CX40, up CX78+ two buttons                 |
++| sw13 down       | 31 kHz VGA                                                |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)              |
++| sw14 up         | scanlines off (down: on, 31 kHz only)                     |
++| sw15 up         | audio off (PmodAMP2 shutdown)                             |
++
++With the CX40 (sw12 down), fire fires the zapper. Fire with the stick held down drops
++bombs only. The ship still moves down. Both players play on the same controls
++(as on MiSTer).
++
++DIP switches: a switch up inverts the default bit of the set's MRA:
++
++| Switches | Bits              | Default (`xevious`)                           |
++|----------|-------------------|-----------------------------------------------|
++| sw0-sw1  | A coin A          | 1 coin 1 credit                               |
++| sw2-sw4  | A bonus           | 20k, 60k, every 60k                           |
++| sw5-sw6  | A lives           | 3                                             |
++| sw7      | A cabinet         | upright                                       |
++| sw8-sw9  | B difficulty      | normal                                        |
++
++Coin B, flags award bonus life and freeze are fixed at the MRA default.
++
++The picture is shown sideways (vertical game).
++
++## Clock
++
++The core runs on one clock with clock enables, as on MiSTer. The board's 18.432 MHz
++cannot be made from the Basys 3's 100 MHz, so one MMCM (VCO 885 MHz) makes 18.4375
++MHz (0.03 % fast) and, for the scan doubler, 24.583 MHz: exactly 4 x the pixel rate
++(18.4375 MHz / 3).
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new generic `ROM_INIT` selects this: true on the
++  Basys 3, default false on MiSTer (`xevious.vhd`). `dpram.vhd` gets a generic
++  `init_file` for the ROM file names, unused on MiSTer.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset,
++audio DAC) is the shared Basys 3 shell in
++`basys3/xevious_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `xevious_basys3.vhd`
++holds the clocks, the core, the CX78+ pad and the input and DIP switch mapping.
++
++`basys3/xevious_basys3.srcs/sources_1/new/` also holds:
++
++- `dpram_vivado.vhd`: the Basys 3 copy of `rtl/dpram.vhd`. The original is a Quartus
++  `altsyncram`, which Vivado does not have. The copy is an inferable dual-port RAM,
++  or, with a ROM file name, a ROM read from that file (`rom_mem.v`) at the length
++  `make roms` writes into `xevious_roms_pkg.vhd` (the shared program and graphics
++  ROM: 68 KB of a 128 KB range). That ROM is split in a 64 KB Xilinx memory macro
++  and a 4 KB inferred ROM: inferred as one, its synthesis takes about an hour.
++- `rom_mem.v`: dual-port ROM with contents from a `$readmemh` file.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`basys3/LICENSE`).
++- Core files (`rtl/*`): no license file upstream. They keep the terms stated in their
++  headers (`rtl/xevious.vhd`: educational use only, no redistribution of synthesized
++  files with roms). The T80 CPU keeps the terms stated in its headers.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

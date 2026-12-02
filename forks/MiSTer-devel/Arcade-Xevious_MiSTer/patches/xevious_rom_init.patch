@@ -1,0 +1,110 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on xevious, the ROM contents names (rom_file) as dpram generic init_file
+# on the seven ROM instances, with the entity keyword (Vivado VRFC 10-2945). dpram.vhd
+# declares init_file (unused, read by the Basys 3 copy dpram_vivado.vhd). As Galaga.
+--- a/rtl/xevious.vhd
++++ b/rtl/xevious.vhd
+@@ -129,6 +129,11 @@
+ use ieee.numeric_std.all;
+ 
+ entity xevious is
++generic (
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++);
+ port(
+  clock_18       : in std_logic;
+  reset          : in std_logic;
+@@ -191,6 +196,14 @@
+ end xevious;
+ 
+ architecture struct of xevious is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
++
+ 
+  signal reset_n: std_logic;
+  signal clock_18n : std_logic;
+@@ -1338,7 +1351,7 @@
+ );
+ 
+ -- cs51xx program ROM
+-cs51xx_prog : work.dpram generic map (10,8)
++cs51xx_prog : entity work.dpram generic map (10,8, rom_file("xevious_51xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1385,7 +1398,7 @@
+ );
+ 
+ -- cs54xx program ROM
+-cs54xx_prog : work.dpram generic map (10,8)
++cs54xx_prog : entity work.dpram generic map (10,8, rom_file("xevious_54xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1487,7 +1500,7 @@
+ rom51_cs <= '1' when dn_addr(16 downto 10) = "1010110" else '0';
+ rom54_cs <= '1' when dn_addr(16 downto 10) = "1010111" else '0';
+ 
+-sram : work.dpram generic map (17,8)
++sram : entity work.dpram generic map (17,8, rom_file("xevious_sram"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1502,7 +1515,7 @@
+ 
+ 
+ -- cs50xx program ROM
+-cs50xx_prog : work.dpram generic map (11,8)
++cs50xx_prog : entity work.dpram generic map (11,8, rom_file("xevious_50xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1516,7 +1529,7 @@
+ );
+ 
+ -- terrain map 2a ROM
+-terrain_2a : work.dpram generic map (12,8)
++terrain_2a : entity work.dpram generic map (12,8, rom_file("xevious_ta"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1530,7 +1543,7 @@
+ );
+ 
+ -- terrain map 2b ROM
+-terrain_2b : work.dpram generic map (13,8)
++terrain_2b : entity work.dpram generic map (13,8, rom_file("xevious_tb"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1544,7 +1557,7 @@
+ );
+ 
+ -- terrain map 2c ROM
+-terrain_2c : work.dpram generic map (12,8)
++terrain_2c : entity work.dpram generic map (12,8, rom_file("xevious_tc"))
+ port map
+ (
+ 	clock_a   => clock_18,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in xevious.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(

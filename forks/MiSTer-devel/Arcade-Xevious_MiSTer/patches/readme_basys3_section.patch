@@ -1,0 +1,20 @@
+# Upstream README.txt: Basys 3 port section (branch Port-to-Basys-3, pointer to
+# basys3/README.md, the shared core changes).
+--- a/README.txt
++++ b/README.txt
+@@ -65,3 +65,15 @@
+ /_Arcade/cores/<game rbf>.rbf
+ /_Arcade/mame/<mame rom>.zip
+ /_Arcade/hbmame/<hbmame rom>.zip
++
++---------------------------------------------------------------------------------
++Basys 3 port
++---------------------------------------------------------------------------------
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++Games: Xevious and Super Xevious, with a USB keyboard on the Basys 3 USB-HID port, a
++CX40 joystick or a CX78+ two-button pad.
++
++The Basys 3 version changes core files shared with the MiSTer project
++(rtl/xevious.vhd, rtl/dpram.vhd): ROMs built into the bitstream, selected by a new
++generic ROM_INIT. The default false keeps the MiSTer ROM download at start-up.
