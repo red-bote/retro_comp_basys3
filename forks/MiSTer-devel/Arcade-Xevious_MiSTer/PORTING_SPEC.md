@@ -208,8 +208,8 @@ combination works on the merged controls (keyboard Left Ctrl with Down too). D a
   driven by `jxadc4_buf/IBUF/O`. `make elab`, `make check` passed.
 - `synth.tcl` (tools/dev): options `opt` (opt_design after synthesis, for Opt
   messages) and `dcp=<file>` (checkpoint for `net_drivers.tcl`).
-- Scramble, Defender, Robotron: same wrapper pattern and warning. Finding for user
-  confirmation, not changed.
+- Scramble, Defender, Robotron: same wrapper pattern and warning. Same IOBUF fix
+  applied (user, 2026-12-02), their `PORTING_SPEC.md` files.
 - Process note: the first `dpram_vivado.vhd` split edit and the `synth.tcl` edit
   were made through shell here-docs (python), contrary to the no here-doc rule.
   Results equal direct edits.
