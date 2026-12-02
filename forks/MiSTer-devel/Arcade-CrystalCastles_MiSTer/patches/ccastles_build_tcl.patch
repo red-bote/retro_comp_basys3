@@ -1,7 +1,7 @@
 # Creates basys3/build.tcl, Vivado batch build of the Basys 3 project (make bitstream).
 diff --git a/basys3/build.tcl b/basys3/build.tcl
 new file mode 100644
-index 0000000..a5a39d4
+index 0000000..10f991d
 --- /dev/null
 +++ b/basys3/build.tcl
 @@ -0,0 +1,57 @@
@@ -39,9 +39,9 @@ index 0000000..a5a39d4
 +set progress ""
 +set rc [catch {
 +    open_project $xpr
-+    if { $generics ne "" } {
-+        set_property generic $generics [current_fileset]
-+    }
++    # Always set: an empty list clears generics left in the .xpr (e.g. FRAME=true
++    # after an interrupted build or a GUI session).
++    set_property generic $generics [current_fileset]
 +    reset_run synth_1
 +    launch_runs impl_1 -to_step write_bitstream -jobs 4
 +    wait_on_run impl_1

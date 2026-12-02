@@ -397,15 +397,16 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   `/tmp` work directory and sets it as `TCL.PRE` of synthesis and each implementation
   step (the `launch_runs` processes ignore a parameter set in `build.tcl`). Default 2,
   `BUILD_THREADS` to override. No memory cap.
-- Stale top-level generics in the `.xpr` (user, 2026-12-02, TODO): `build.tcl` sets
+- Stale top-level generics in the `.xpr` (user, 2026-12-02, done): `build.tcl` sets
   the generic property only when generics are given. A build interrupted before the
   `.xpr` restore, or a GUI session, leaves e.g. `FRAME=true` in the tracked `.xpr`,
   and later builds without `FRAME=1` keep the outline. Fix: always
-  `set_property generic $generics` (empty clears). Done in Xevious. TODO in the 23
+  `set_property generic $generics` (empty clears). Done in Xevious, then in the 23
   other copies: Bagman, Berzerk, BurgerTime, Centipede, CongoBongo, CrystalCastles,
   Defender, DigDug, DonkeyKong, DonkeyKongJunior, Druaga, Galaga, Kangaroo,
   MissileCommand, MoonPatrol, NaughtyBoy, Pacman, Pengo, Pooyan, Robotron, Scramble,
-  TimePilot, Zaxxon. Related: the thread limit item above (same file).
+  TimePilot, Zaxxon (2026-12-02: patches regenerated, round trip and Bagman `make
+  check` passed). Related: the thread limit item above (same file).
 - Safe clock startup (user, 2026-12-02, Xevious hardware test passed, TODO others):
   `machine.conf` `CLK_SAFE=1` makes `clk_wiz.tcl` set `USE_SAFE_CLOCK_STARTUP`
   (BUFGCE per output, enabled 8 clocks after LOCKED). Without it the logic is
