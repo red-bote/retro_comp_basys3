@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/galaga_basys3.srcs/sources_1/new/galaga_basys3.vhd
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,259 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Galaga
 +-- Core: Galaga by Dar (darfpga), MiSTer port by Sorgelig and others
@@ -40,6 +40,7 @@
 +--  Picture sideways (vertical game)
 +--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 18.4375 MHz (core, the board 18.432 MHz), 24.583 MHz (scandoubler)
++--   with safe clock startup, core reset held 1 ms after lock or btnC
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
 +-- Other details: see basys3/README.md
@@ -81,6 +82,8 @@
 +    signal pll_lock        : std_logic;
 +    signal mmcm_reset      : std_logic := '0';
 +    signal reset           : std_logic;
++    signal rst_cnt         : unsigned(14 downto 0) := (others => '0');
++    signal core_reset      : std_logic := '1';
 +    --
 +    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
 +    signal fn_pulse        : std_logic_vector(7 downto 0);
@@ -124,6 +127,24 @@
 +        locked   => pll_lock
 +    );
 +
++    -- Core reset: asserted with the shell reset (btnC or MMCM not locked), released
++    -- synchronously 1 ms (18438 clocks) after it. clk_wiz_0 has the safe clock startup
++    -- (BUFGCE after LOCKED): no clock_18 edges before lock, so registers the reset
++    -- does not clear keep their initial values (as Xevious, its double POST).
++    process(reset, clock_18)
++    begin
++        if reset = '1' then
++            rst_cnt    <= (others => '0');
++            core_reset <= '1';
++        elsif rising_edge(clock_18) then
++            if rst_cnt = 18438 then
++                core_reset <= '0';
++            else
++                rst_cnt <= rst_cnt + 1;
++            end if;
++        end if;
++    end process;
++
 +---------------------------------------------------------------------------
 +    -- Service on btnD (held): the shell maps btnD to coin, so the top reads it.
 +    process(clock_18)
@@ -147,7 +168,7 @@
 +    )
 +    port map (
 +        clock_18     => clock_18,
-+        reset        => reset,
++        reset        => core_reset,
 +        video_r      => video_r,
 +        video_g      => video_g,
 +        video_b      => video_b,

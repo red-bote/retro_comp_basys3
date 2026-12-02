@@ -183,6 +183,30 @@ agent, base port go ahead (no bitstream). D, E as proposed (not objected).
   `sound_lpf.vhd:71` (asynchronous reset, Synth 8-614), `scandoubler_new.v` use
   before declaration. No change made for them.
 
+## 3c. Sync polarity (agent finding, 2026-12-01, to confirm with the user)
+
+- `gen_video.vhd`: `hsync` active low (`hsync0` low in the pulse), `vsync` active high
+  (high in the pulse). The wrapper passes both with `SYNC_HIGH` false (active low), so
+  the scan doubler and the 15 kHz output get `vsync` inverted. The hardware test
+  passed (31 kHz). Found while porting Xevious (both syncs active high there).
+- Option: invert `vsync` in the wrapper (or a per-sync polarity in the shell). Not
+  changed: user decision.
+
+## 3d. Safe clock startup trial (user, 2026-12-02)
+
+- Reason: the Xevious double POST (Xevious `PORTING_SPEC.md` section 3d). The logic
+  was clocked by the MMCM output before lock. Registers the reset does not clear
+  started in a random state, and the Namco 50xx check failed. Galaga has the same 06xx
+  logic and the same MMCM settings. Trial port before `CLK_SAFE` becomes the default
+  (`forks/SPEC.md` section 7).
+- Changes: `machine.conf` `CLK_SAFE=1`. `clk_wiz_0` with BUFGCE outputs (identical
+  to the Xevious files, same settings). Wrapper: core reset asserted with the shell
+  reset, released synchronously 1 ms (18438 clocks) after it. Without the hold, the
+  shell reset ends before the first clock edge.
+- `make elab`, `make diffs`, `make check` passed (the check regenerates the same
+  `clk_wiz_0`). Build and hardware test by the user, also in the second
+  environment (`shell/SPEC.md` section 12, btnC after JTAG load).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -193,3 +217,7 @@ agent, base port go ahead (no bitstream). D, E as proposed (not objected).
 | 2026-12-01 | first build: Synth 8-509     | patch, check passed, rebuild |
 | 2026-12-01 | synthesis check (agent)      | passed, rebuild by user      |
 | 2026-12-01 | build, hardware test (user)  | pass                         |
+| 2026-12-02 | safe clock startup (3d)      | elab, check passed, build by |
+|            |                              | user                         |
+| 2026-12-02 | safe clock startup, hardware | pass (user). macOS box test  |
+|            | test (3d)                    | without btnC open            |
