@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/robotron_basys3.srcs/sources_1/new/robotron_basys3.vhd
-@@ -0,0 +1,477 @@
+@@ -0,0 +1,490 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for the Williams 2nd generation games (Robotron core)
 +-- Core: williams_soc by Slingshot and others, MiSTer port
@@ -51,6 +51,8 @@
 +library ieee;
 +use ieee.std_logic_1164.all;
 +use ieee.numeric_std.all;
++library unisim;
++use unisim.vcomponents.all;
 +use work.robotron_roms_pkg.all;
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
@@ -160,6 +162,8 @@
 +    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
 +    signal fn_pulse        : std_logic_vector(7 downto 0);
 +    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal jxadc4_in       : std_logic;
++    signal stick_in        : std_logic_vector(4 downto 0);
 +    signal pad_meta        : std_logic_vector(2 downto 0);
 +    signal pad_s           : std_logic_vector(2 downto 0);
 +    signal pad_a           : std_logic;
@@ -401,14 +405,23 @@
 +---------------------------------------------------------------------------
 +    -- CX78 pad on JXADC as the Defender port: sw12 up powers pin 4 (JXADC(4)), the
 +    -- buttons are read on JXADC(6 downto 5). sw12 down: Atari stick fire on JXADC(4).
++    -- JXADC(4) through an explicit IOBUF: with the inferred tristate ('1' or 'Z')
++    -- Vivado left the shell's pin 7 register without a driver (Opt 31-430).
 +    JXADC(3 downto 0) <= (others => 'Z');
-+    JXADC(4)          <= '1' when sw(12) = '1' else 'Z';
 +    JXADC(6 downto 5) <= (others => 'Z');
++    jxadc4_buf : IOBUF
++    port map (
++        I  => '1',
++        T  => not sw(12),
++        O  => jxadc4_in,
++        IO => JXADC(4)
++    );
++    stick_in <= jxadc4_in & JXADC(3 downto 0);
 +
 +    process(clock_24)
 +    begin
 +        if rising_edge(clock_24) then
-+            pad_meta <= JXADC(6 downto 4);
++            pad_meta <= JXADC(6 downto 5) & jxadc4_in;
 +            pad_s    <= pad_meta;
 +            -- btnD: advance (the shell gets '0', no coin on btnD).
 +            btnd_meta <= btnD;
@@ -456,7 +469,7 @@
 +        ps2_clk => ps2_clk,
 +        ps2_dat => ps2_dat,
 +        JA => JA,
-+        JXADC => JXADC(4 downto 0),
++        JXADC => stick_in,
 +        led => led,
 +        clk_sys => clock_12,
 +        clk_vid => clock_24,

@@ -205,6 +205,18 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
   writes there during the frame, and the two runs read the position at different
   times. Hardware: Sinistar, Playball pass, top on the left (user, 2026-11-30).
 
+## 3d. CX40 fire pin 7 IOBUF (user, 2026-12-02)
+
+- Finding (Xevious `PORTING_SPEC.md` section 3c): JXADC 4 as an inferred tristate
+  ('1' with sw12 up, else 'Z'), read by the wrapper (`pad_meta`) and by the shell,
+  left the shell's `stick_meta_reg[4]` without a driver (critical warning Opt
+  31-430). The wrapper reads pin 7 itself (`pad_s(0)`), so the fire worked. The
+  shell's pin 7 input was undriven.
+- Fix as Xevious: explicit IOBUF (`jxadc4_buf`, unisim), `jxadc4_in` feeds the shell
+  (`stick_in`) and `pad_meta`.
+- `make elab`, `make diffs`, `make check` passed. Build and hardware test by the user
+  (CX40 fire with sw12 down, CX78 buttons with sw12 up).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -235,3 +247,6 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
 |            | README                       | check, elab passed, build by |
 |            |                              | user                         |
 | 2026-11-30 | Sinistar, Playball hardware  | pass (user), top on the left |
+| 2026-12-02 | CX40 fire pin 7 IOBUF        | elab, check passed, build by |
+|            |                              | user                         |
+| 2026-12-02 | IOBUF build, hardware        | pass (user)                  |
