@@ -10,6 +10,8 @@
 #   top=<entity>                 another top, e.g. the core alone
 #   generic=<NAME=value>         a top-level generic (repeatable)
 #   ooc                          out-of-context mode (no I/O buffers)
+#   opt                          opt_design after synthesis (e.g. Opt 31-430 checks)
+#   dcp=<file>                   write a checkpoint at the end (net_drivers.tcl)
 
 if { [llength $argv] < 1 } {
     puts "ERROR: usage: -tclargs <xpr> \[<threads>\] \[<option> ...\]"
@@ -19,6 +21,8 @@ set xpr [file normalize [lindex $argv 0]]
 set threads [lindex $argv 1]
 set opts {}
 set top ""
+set opt 0
+set dcp ""
 foreach o [lrange $argv 2 end] {
     if { [regexp {^flatten=(.+)$} $o -> v] } {
         lappend opts -flatten_hierarchy $v
@@ -28,12 +32,16 @@ foreach o [lrange $argv 2 end] {
         lappend opts -generic $v
     } elseif { $o eq "ooc" } {
         lappend opts -mode out_of_context
+    } elseif { $o eq "opt" } {
+        set opt 1
+    } elseif { [regexp {^dcp=(.+)$} $o -> v] } {
+        set dcp [file normalize $v]
     } else {
         puts "ERROR: unknown option $o"
         exit 2
     }
 }
-if { [llength $opts] > 0 || $top ne "" } {
+if { [llength $opts] > 0 || $top ne "" || $opt || $dcp ne "" } {
     if { $threads eq "" } {
         puts "ERROR: options need <threads>"
         exit 2
@@ -66,6 +74,13 @@ if { $threads ne "" } {
     set_property top $fileset_top [current_fileset]
     report_utilization -file [file dirname $xpr]/synth_utilization.rpt
     puts "synth_design done, wall [expr {[clock seconds] - $t0}] s"
+    if { $opt } {
+        opt_design
+        puts "opt_design done, wall [expr {[clock seconds] - $t0}] s"
+    }
+    if { $dcp ne "" } {
+        write_checkpoint -force $dcp
+    }
 } else {
     reset_run synth_1
     launch_runs synth_1 -jobs 4

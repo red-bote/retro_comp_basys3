@@ -11,7 +11,15 @@
 # exact ratios (e.g. a video clock locked to the system clock). Only output 1
 # (CLKOUT0) takes a fractional divide. The settings are checked against the requested
 # frequencies.
+# A last argument "safe" (machine.conf CLK_SAFE=1) enables the safe clock startup:
+# each output goes through a BUFGCE, enabled a few clocks after LOCKED, so the logic
+# sees no clock edges before the MMCM locks.
 
+set safe 0
+if { [lindex $argv end] eq "safe" } {
+    set safe 1
+    set argv [lrange $argv 0 end-1]
+}
 set n [llength $argv]
 if { $n != 3 && $n != 8 && $n != 10 && $n != 12 } {
     puts "ERROR: usage: -tclargs <work_dir> <part> <out_mhz>\
@@ -70,7 +78,15 @@ if { $n >= 8 } {
             CONFIG.MMCM_CLKOUT3_DIVIDE $o3
     }
 }
+if { $safe } {
+    lappend cfg CONFIG.USE_SAFE_CLOCK_STARTUP {true}
+}
 set_property -dict $cfg [get_ips clk_wiz_0]
+if { $safe &&
+     [get_property CONFIG.USE_SAFE_CLOCK_STARTUP [get_ips clk_wiz_0]] ne "true" } {
+    puts "ERROR: clk_wiz USE_SAFE_CLOCK_STARTUP not set"
+    exit 1
+}
 if { $n >= 8 } {
     set want_cfg [list MMCM_DIVCLK_DIVIDE $div MMCM_CLKFBOUT_MULT_F $mult \
                       MMCM_CLKOUT0_DIVIDE_F $o0 MMCM_CLKOUT1_DIVIDE $o1]

@@ -290,6 +290,8 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   - `CLK3_MHZ`, `MMCM_O2`, `CLK4_MHZ`, `MMCM_O3`: third and fourth MMCM outputs from the
     same VCO (with `CLK2_MHZ`), for a core that needs several related clocks. Only the
     first output (`CLK_MHZ`, CLKOUT0) takes a fractional divide.
+  - `CLK_SAFE=1`: `clk_wiz_0` with the safe clock startup (BUFGCE per output,
+    enabled after LOCKED), no clock edges before the MMCM locks (section 7).
   - `DERIVED="<upstream path>:<name> ..."`: a modified copy of an upstream file,
     generated as `sources_1/new/<name>` by `make project`, like the wrapper. Its patch
     `basys3/<upstream stem>_to_<name stem>.patch` is written by `make diffs`.
@@ -395,6 +397,25 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   `/tmp` work directory and sets it as `TCL.PRE` of synthesis and each implementation
   step (the `launch_runs` processes ignore a parameter set in `build.tcl`). Default 2,
   `BUILD_THREADS` to override. No memory cap.
+- Stale top-level generics in the `.xpr` (user, 2026-12-02, TODO): `build.tcl` sets
+  the generic property only when generics are given. A build interrupted before the
+  `.xpr` restore, or a GUI session, leaves e.g. `FRAME=true` in the tracked `.xpr`,
+  and later builds without `FRAME=1` keep the outline. Fix: always
+  `set_property generic $generics` (empty clears). Done in Xevious. TODO in the 23
+  other copies: Bagman, Berzerk, BurgerTime, Centipede, CongoBongo, CrystalCastles,
+  Defender, DigDug, DonkeyKong, DonkeyKongJunior, Druaga, Galaga, Kangaroo,
+  MissileCommand, MoonPatrol, NaughtyBoy, Pacman, Pengo, Pooyan, Robotron, Scramble,
+  TimePilot, Zaxxon. Related: the thread limit item above (same file).
+- Safe clock startup (user, 2026-12-02, Xevious hardware test passed, TODO others):
+  `machine.conf` `CLK_SAFE=1` makes `clk_wiz.tcl` set `USE_SAFE_CLOCK_STARTUP`
+  (BUFGCE per output, enabled 8 clocks after LOCKED). Without it the logic is
+  clocked by the MMCM output before lock, and registers without reset can start in
+  a random state (Xevious double POST,
+  `MiSTer-devel/Arcade-Xevious_MiSTer/PORTING_SPEC.md` section 3d). Galaga trial
+  (2026-12-02, user test open): `CLK_SAFE=1` plus a 1 ms core reset hold in the
+  wrapper, needed because the shell reset ends before the first clock edge. Next: make it
+  the default for all forks (refactoring, regenerate `clk_wiz_0` per fork with
+  `make project`).
 - High score saving in the configuration flash, timer auto-save (user, 2026-11-16,
   Pac-Man works on hardware, user 2026-11-20. On hold, user 2026-11-23: Donkey Kong
   save not reliable, DK Jr reverted):

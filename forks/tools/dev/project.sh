@@ -86,6 +86,8 @@ if [ -n "${CLK2_MHZ:-}" ]; then
     [ -n "${CLK4_MHZ:-}" ] && : "${CLK3_MHZ:?CLK4_MHZ needs CLK3_MHZ}" &&
         clk2_args+=("$CLK4_MHZ" "${MMCM_O3:?}")
 fi
+# machine.conf CLK_SAFE=1 (optional): safe clock startup (BUFGCE after LOCKED).
+[ "${CLK_SAFE:-}" = 1 ] && clk2_args+=(safe)
 clks="$CLK_MHZ${CLK2_MHZ:+, $CLK2_MHZ}${CLK3_MHZ:+, $CLK3_MHZ}${CLK4_MHZ:+, $CLK4_MHZ}"
 step "5/6 clk_wiz_0 ($clks MHz)"
 (cd "$work" && "$VIVADO" -mode batch -nolog -nojournal \
