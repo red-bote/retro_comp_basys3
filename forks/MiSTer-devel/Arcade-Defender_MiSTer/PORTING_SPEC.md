@@ -198,6 +198,18 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
   as the cw ports (section 3d, shell SPEC section 17).
 - `basys3/README.md`: set table, controls, sw0-sw2 for Jin.
 
+### 3f. CX40 fire pin 7 IOBUF (user, 2026-12-02)
+
+- Finding (Xevious `PORTING_SPEC.md` section 3c): JXADC 4 as an inferred tristate
+  ('1' with sw12 up, else 'Z'), read by the wrapper (`pad_meta`) and by the shell,
+  left the shell's `stick_meta_reg[4]` without a driver (critical warning Opt
+  31-430). The wrapper reads pin 7 itself (`pad_s(0)`), so the fire worked. The
+  shell's pin 7 input was undriven.
+- Fix as Xevious: explicit IOBUF (`jxadc4_buf`, unisim), `jxadc4_in` feeds the shell
+  (`stick_in`) and `pad_meta`.
+- `make elab`, `make diffs`, `make check` passed. Build and hardware test by the user
+  (CX40 fire with sw12 down, CX78+ buttons with sw12 up).
+
 ## 4. Open items
 
 - Jin (3e): hardware pass (user, 2026-11-30). Closed.
@@ -243,3 +255,6 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 |            |                              | CMOS zero), elab, check      |
 |            |                              | passed                       |
 | 2026-11-30 | Jin build, hardware          | pass (user)                  |
+| 2026-12-02 | CX40 fire pin 7 IOBUF        | elab, check passed, build by |
+|            |                              | user                         |
+| 2026-12-02 | IOBUF build, hardware        | pass (user)                  |
