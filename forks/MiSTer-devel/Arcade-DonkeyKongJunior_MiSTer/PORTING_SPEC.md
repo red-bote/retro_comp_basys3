@@ -346,6 +346,42 @@ Attempt (as Donkey Kong):
   `make check` passed. Hardware: first test pass, then the faults above on a longer
   run (user, 2026-11-20).
 
+## 3m. Synthesis time: program ROM on xpm_memory_sprom (user, 2026-12-02)
+
+- Problem: synthesis 12:55 (user build 2026-12-02), Cross Boundary and Area
+  Optimization to 12:27. Two inferred ROMs in block RAM: `dkongjr_rom` 65536 x 8 (16
+  RAMB36) and `dkongjr_wav` 49152 x 8 (12 RAMB36). In use: 34 RAMB36, 10 RAMB18, 39
+  of 50 tiles.
+- Cause of the 3h crash: `xpm_memory_dprom` with port A unused. Both ROMs are read on
+  dpram port B only (port A is the MiSTer download, `q_a` open). Missile Command
+  (its section 3f) reads the same kind of ROM through `xpm_memory_sprom`: synthesis
+  24:00 to 1:04, hardware pass.
+- Change in `dpram_vivado.vhd`: a ROM whose depth fills the address range
+  (`depth_rom = 2**addr_width_g`) is an `xpm_memory_sprom` (`rom_mem.v` `XPM = 1`,
+  `PORT_B = 0`) on the dpram port B address and enable. `q_a` is 0. Only
+  `dkongjr_rom` qualifies: same 16 RAMB36, no rounding. `dkongjr_wav` (49152 words
+  would round to 65536: 4 more RAMB36) stays inferred.
+- Same timing: read latency 1 clock on `enable_b`, as the inferred ROM.
+- Checks: `make check`, `make elab` passed (2026-12-02). Synthesis-only run (2
+  threads, nice 19, copy in `~/tmp/dkjr_xpm`): 17:32, Cross Boundary and Area
+  Optimization 16:31. The program ROM is an `xpm_memory_sprom` (log), block RAM 34
+  RAMB36 and 10 RAMB18 as before, LUTs 3135 (3203). No gain: the inferred wave ROM
+  (`wav_rom/gen_inferred`, 65536 x 8 address range) holds the time. The run is not
+  comparable in absolute terms with the user build (12:55, more threads, no nice).
+- Options to the user: the wave ROM on XPM whole (65536 words, 4 more RAMB36, 43 of
+  50 tiles), or split as Xevious into a 32 K and a 16 K XPM part (8 + 4 RAMB36, as
+  now).
+- Change (user, 2026-12-02: whole). Principle (user): on the xc7a35t the build only
+  has to fit. Build time wins over block RAM or LUT savings. Resource minimization
+  is for a design that does not fit, or a smaller part. All `dpram` ROMs are an
+  `xpm_memory_sprom` on port B (`full_rom` condition and the inferred ROM branch
+  removed from the copy). Reads beyond 49152 give 0 (`rom_mem.v`), as before.
+- Synthesis-only run (same conditions): 1:18 (first run 17:32, user build 12:55),
+  Cross Boundary and Area Optimization 32 s. Both ROMs `xpm_memory_sprom` (log).
+  Block RAM 34 RAMB36 and 10 RAMB18, 39 of 50 tiles as before: no rounding of the
+  49152-word ROM in this case (`MEMORY_SIZE` 49152 x 8). LUTs 3143 (3203).
+- Checks: `make check`, `make elab` passed. Build and hardware test by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -370,3 +406,6 @@ Attempt (as Donkey Kong):
 | 2026-11-20 | high scores (3l)             | elab, check passed           |
 | 2026-11-20 | high scores build, hardware  | pass, then faults (user)     |
 | 2026-11-20 | high scores reverted (3l)    | fork at 0c6f8cd, check       |
+| 2026-12-02 | ROMs on XPM sprom (3m)       | check, elab passed, synth    |
+|            |                              | 1:18 (was 12:55), BRAM 39/50 |
+| 2026-12-02 | XPM build, hardware (user)   | pass, build about 5 min      |

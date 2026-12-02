@@ -3,10 +3,10 @@
 # additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..9b92e5c
+index 0000000..c4d9111
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,138 @@
 +# Donkey Kong Junior - Digilent Basys 3
 +
 +Donkey Kong Junior (1982 Nintendo), FPGA core by gaz68, based on the MiSTer core
@@ -135,6 +135,8 @@ index 0000000..9b92e5c
 +  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
 +- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado (the
 +  original uses the Quartus `altsyncram`), ROM contents from the files of `make roms`.
++  The ROMs use a Xilinx XPM block RAM macro, so Vivado does not analyse their
++  contents (shorter synthesis).
 +
 +## License
 +
