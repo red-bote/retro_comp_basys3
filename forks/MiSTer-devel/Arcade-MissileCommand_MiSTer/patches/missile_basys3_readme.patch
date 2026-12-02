@@ -3,10 +3,10 @@
 # port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..93de1e6
+index 0000000..c2e4d31
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,134 @@
 +# Missile Command - Digilent Basys 3
 +
 +Missile Command (1980 Atari), FPGA core by JimmyStones, based on the MiSTer core
@@ -129,6 +129,9 @@ index 0000000..93de1e6
 +  scan doubler and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
 +- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
 +  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_vivado.v`: copy of `rtl/dpram.v`, used by the Basys 3 project in its place.
++  The ROMs read their contents through `rom_mem.v`. The program ROMs use a Xilinx XPM
++  block RAM macro, so Vivado does not analyse their contents (shorter synthesis).
 +
 +## License
 +

@@ -1,0 +1,76 @@
+--- a/rtl/dpram.v
++++ b/basys3/missile_basys3.srcs/sources_1/new/dpram_vivado.v
+@@ -17,6 +17,20 @@
+ 	with this program. If not, see <http://www.gnu.org/licenses/>.
+ ===========================================================================*/
+ 
++/*============================================================================
++	Copy of rtl/dpram.v for the Basys 3 build. The MiSTer build uses the original.
++
++	Problem: with init_file set (the program ROMs, port A unused), Vivado built the
++	three 4 KB program ROMs as LUT ROMs and spent about 18 of 24 synthesis minutes
++	analysing their contents.
++
++	Fix: with init_file set, the instance is a ROM through rom_mem.v. Port B reads
++	(read latency 1, as the RAM), port A is not used and q_a is 0. From an
++	address_width of 12, rom_mem.v uses the XPM macro: block RAM loaded from the
++	file without the content analysis. Smaller ROMs stay inferred (LUTs). Without
++	init_file the module is the upstream RAM.
++===========================================================================*/
++
+ `timescale 1 ps / 1 ps
+ `default_nettype none
+ 
+@@ -41,13 +55,38 @@
+ );
+ 
+ 	localparam ramLength = (2**address_width);
+-	reg [data_width-1:0] mem [ramLength-1:0];
+ 
+ 	generate
+-		if (init_file != "") begin : init
+-			initial $readmemh(init_file, mem);
++	if (init_file != "") begin : g_rom
++
++		wire [data_width-1:0] q;
++
++		rom_mem #(
++			.AW(address_width),
++			.DW(data_width),
++			.DEPTH(ramLength),
++			.MEM_FILE(init_file),
++			.XPM(address_width >= 12),
++			.PORT_B(0)
++		) rom (
++			.clk_a(clock),
++			.en_a(enable_b),
++			.addr_a(address_b),
++			.q_a(q),
++			.clk_b(clock),
++			.en_b(1'b0),
++			.addr_b({address_width{1'b0}}),
++			.q_b()
++		);
++
++		always @(*) begin
++			q_a = {data_width{1'b0}};
++			q_b = q;
+ 		end
+-	endgenerate
++
++	end else begin : g_ram
++
++	reg [data_width-1:0] mem [ramLength-1:0];
+ 
+ 	always @(posedge clock) begin
+ 		if(enable_a)
+@@ -69,6 +108,9 @@
+ 		end
+ 	end
+ 
++	end
++	endgenerate
++
+ endmodule
+ 
+ `default_nettype wire

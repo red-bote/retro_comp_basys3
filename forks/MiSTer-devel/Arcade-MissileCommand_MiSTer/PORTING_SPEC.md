@@ -264,6 +264,37 @@ test passed (user, 2026-11-24), mouse speed defaults set (section 4).
   result bus", `missile_basys3_readme.patch` regenerated.
 - Checks: `make check`, `make elab` passed (2026-11-24).
 
+### 3f. Synthesis time: program ROMs on XPM (user, 2026-12-02)
+
+- Problem: synthesis 24:00 of a 27-min build (user build 2026-11-25), the longest of
+  the MiSTer-devel ports. Log (`synth_1/*.vds`): RTL Optimization Phase 2 5:59, Cross
+  Boundary and Area Optimization 12:23. The three 4 KB program ROMs (`pgrom0..2`,
+  `rtl/dpram.v` with `init_file`) are not in the block RAM report: Vivado built them
+  as LUT ROMs (LUT2 8365, MUXF7 5215, about 18600 LUTs in all). Block RAM in use: 8
+  RAMB18 (video RAM) and 1 RAMB36 (scan doubler).
+- Method, as Zaxxon (section 3l) and Xevious: the shared `rom_mem.v` with `XPM = 1`
+  (`xpm_memory_sprom`, `MEMORY_OPTIMIZATION = "false"`): block RAM from the `.mem`
+  file without the content analysis. 4 K depth is a power of two: no rounding, one
+  RAMB36 per ROM, 3 more tiles.
+- Refactor (maintainability, as Zaxxon and Robotron): derived copy
+  `sources_1/new/dpram_vivado.v` of `rtl/dpram.v` (`DERIVED=dpram.v:dpram_vivado.v`),
+  in the project in place of `rtl/dpram.v`. With `init_file` set, the instance is a
+  ROM through `rom_mem.v` (`NEW_SRCS`, identical copy): port B reads (the CPU side),
+  port A (the MiSTer download) unused, `q_a` 0. `XPM = 1` for `address_width` 12 and
+  more (`pgrom0..2`), inferred for smaller ROMs (`L6`, 32 bytes, LUTs as before).
+  Without `init_file` the copy keeps the upstream RAM. No core change: `missile.v`
+  and `rtl/dpram.v` as before (MiSTer unchanged).
+- Same timing: read latency 1 clock, registered when `enable_b` is high, as
+  `dpram.v`. The XPM output register starts at 0 (upstream: X in simulation).
+- Checks: `make check`, `make elab` passed (2026-12-02). Synthesis-only run
+  (`tools/dev/synth.tcl`, 2 threads, nice 19, copy in `~/tmp/mc_xpm`): 1:04 (was
+  24:00), Cross Boundary and Area Optimization 22 s. LUTs 1571 (was about 18600),
+  MUXF7 3 (was 5215), RAMB36 4 (was 1), RAMB18 8. No init file messages: the XPM
+  macros read `missile_pgrom0..2.mem`.
+- Registers 957 (was 1119): FDRE 532 (611), FDSE 77 (159), FDCE and FDPE unchanged.
+  Not traced: the old LUT ROMs had their own output registers, possibly replicated.
+  Build and hardware test by the user.
+
 ## 4. Open items
 
 - Flash (3e): fixed, hardware test passed (user, 2026-11-24).
@@ -333,3 +364,6 @@ test passed (user, 2026-11-24), mouse speed defaults set (section 4).
 | 2026-11-26 | FRAME build (user)           | outline complete (Sylvania,  |
 |            |                              | manual H position), right    |
 |            |                              | edge closed                  |
+| 2026-12-02 | program ROMs on XPM (3f)     | check, elab passed, synth    |
+|            |                              | 1:04 (was 24:00), LUTs 1571  |
+| 2026-12-02 | XPM build, hardware (user)   | pass                         |
