@@ -44,7 +44,7 @@ bits, u unsigned, s signed. `AUDIO_BITS` = the width passed to the shell.
 | Pacman         | 10       | MSB xor MOD_VAN      | {audio, 6'd0}       | 0 dB      |
 | Pengo          | 8 u      | as is                | {audio, audio}      | 0 dB      |
 | Pooyan         | 11 u     | as is                | {audio, 5'b0}       | 0 dB      |
-| Robotron       | 8 u (+16 | audio & '0', 9 bit   | {audio, 8'd0} + sp, | ~+18 dB   |
+| Robotron       | 8 u (+16 | '0' & audio, 9 bit   | {audio, 8'd0} + sp, | ~+12 dB   |
 |                | speech)  | (+ speech[15:8])     | HPF, >> 3, mixer    | (check)   |
 | Scramble       | 10 u     | x 2^AUDIO_SHIFT (1)  | {audio, 6'd0}       | +6 dB     |
 | TimePilot      | 16 s     | as is                | audio               | 0 dB      |
@@ -69,6 +69,9 @@ three 14-bit Namco channels and the 10-bit sound effects into 16 bits
   at a consistent, expected level. Robotron louder than those (volume turned down).
   Robotron without speech: `audio & '0'` doubles the 8-bit DAC value, the speech
   games add `'0' & audio` and the speech, so the DAC part is 6 dB lower there.
+- Robotron -6 dB (user, 2026-12-03): the games without speech now use `'0' & audio`
+  as the speech games (Robotron `PORTING_SPEC.md` section 3e). About +12 dB over
+  MiSTer remains (estimate). Hardware check by the user.
 
 ## 4. Proposed next steps (for user decision)
 

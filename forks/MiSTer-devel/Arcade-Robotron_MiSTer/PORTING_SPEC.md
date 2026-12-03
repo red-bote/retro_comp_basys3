@@ -217,6 +217,16 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
 - `make elab`, `make diffs`, `make check` passed. Build and hardware test by the user
   (CX40 fire with sw12 down, CX78 buttons with sw12 up).
 
+## 3e. Audio level -6 dB (user, 2026-12-03)
+
+- Finding (`docs/audio-levels.md`): the games without speech sent `audio & '0'`, the
+  8-bit sound board DAC doubled, to the 9-bit shell DAC. Louder than the other ports
+  on hardware (user). The speech games (Sinistar, Playball) send `'0' & audio` plus
+  the speech.
+- Change: `'0' & audio` in all games without speech, the same sound board level as
+  the speech games. `make elab`, `make diffs`, `make check` passed. Build and
+  listening test by the user.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -250,3 +260,5 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
 | 2026-12-02 | CX40 fire pin 7 IOBUF        | elab, check passed, build by |
 |            |                              | user                         |
 | 2026-12-02 | IOBUF build, hardware        | pass (user)                  |
+| 2026-12-03 | audio -6 dB without speech   | elab, check passed, build by |
+|            | (3e)                         | user                         |

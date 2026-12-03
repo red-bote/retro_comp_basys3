@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/robotron_basys3.srcs/sources_1/new/robotron_basys3.vhd
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,492 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for the Williams 2nd generation games (Robotron core)
 +-- Core: williams_soc by Slingshot and others, MiSTer port
@@ -439,9 +439,11 @@
 +    -- clk_vid / 4 = 6 MHz, the pixel rate), keyboard, joystick and buttons, reset,
 +    -- audio at 12 MHz. Core syncs active low. Audio: the 8-bit sound board DAC, with the
 +    -- speech added in the games with speech (Sinistar, Playball), unfiltered, upper 8
-+    -- bits.
++    -- bits. The sound board DAC has the same level in all games (bits 7-0 of the
++    -- 9-bit mix). It was doubled in the games without speech (audio & '0'), louder
++    -- than the other ports (docs/audio-levels.md).
 +    audio_mix <= unsigned('0' & audio) + unsigned('0' & speech(15 downto 8))
-+                 when HAS_SPEECH else unsigned(audio & '0');
++                 when HAS_SPEECH else unsigned('0' & audio);
 +    audio9    <= std_logic_vector(audio_mix);
 +
 +    video_r6 <= expand6(video_r);
