@@ -314,3 +314,4 @@ combination works on the merged controls (keyboard Left Ctrl with Down too). D a
 | 2026-12-02 | debug build removed (3d)     | elab, check passed           |
 | 2026-12-02 | first commit (user)          | base port and fixes          |
 |            |                              | committed together           |
+| 2026-12-03 | Super Xevious hardware (user)| pass                         |

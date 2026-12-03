@@ -1,7 +1,7 @@
 # Creates basys3/README.md: hardware, build, IO, clock, core changes, board side, license.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..adb86b1
+index 0000000..5a7830e
 --- /dev/null
 +++ b/basys3/README.md
 @@ -0,0 +1,135 @@
@@ -34,7 +34,7 @@ index 0000000..adb86b1
 +make clean          # remove ROM files, bitstreams and Vivado outputs
 +```
 +
-+- `SET=xevious` (default) or `SET=sxevious` (Super Xevious, not tested) selects the
++- `SET=xevious` (default) or `SET=sxevious` (Super Xevious) selects the
 +  game. One game per bitstream.
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>,<zip>` selects the romsets. The ROMs are found by
 +  CRC, so the file names of other MAME versions work.

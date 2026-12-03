@@ -206,3 +206,5 @@ CX78+ (`retro_comp_basys3/docs/cx78-two-button.md`).
 | 2026-12-02 | CX40 fire pin 7 IOBUF        | elab, check passed, build by |
 |            |                              | user                         |
 | 2026-12-02 | IOBUF build, hardware        | pass (user)                  |
+| 2026-12-03 | shared rom_mem.v (forks     | pass (user)                  |
+|            | SPEC.md), hardware           |                              |
