@@ -90,6 +90,19 @@ third_party_imports() {
         echo "$src $B3/$PRJ.srcs/sources_1/imports/$party/$f $META/basys3/${party}_${f%.*}.patch"
     done
     shell_imports
+    common_imports
+}
+
+# Shared Basys 3 sources (machine.conf B3_COMMON="<name> ...", SPEC.md section 5):
+# $FORKS/common/<name> is copied to sources_1/imports/basys3_common/<name>,
+# byte-identical (no patch, as the shell copies). Same line format as
+# third_party_imports.
+common_imports() {
+    local name
+    for name in ${B3_COMMON:-}; do
+        echo "$FORKS/common/$name $B3/$PRJ.srcs/sources_1/imports/basys3_common/$name" \
+            "/dev/null"
+    done
 }
 
 # Shared Basys 3 shell (machine.conf B3_SHELL=1, forks/shell/SPEC.md): every HDL file in

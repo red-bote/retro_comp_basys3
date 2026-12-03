@@ -68,6 +68,7 @@ in those repositories).
 | `third_party/digilent/`         | `Basys-3-Master.xdc`, patch base of project XDC |
 | `third_party/<party>/`          | shared third-party HDL of the shell ports       |
 | `shell/`                        | shared Basys 3 shell (MiSTer-devel), its spec   |
+| `common/`                       | shared Basys 3 HDL (`B3_COMMON`, section 5)     |
 | `<user>/<repo>/machine.conf`    | per-machine values (all keys), dev tools        |
 | `<user>/<repo>/PORTING_SPEC.md` | machine-specific design intent and status       |
 | `<user>/<repo>/patches/`        | core patches (`a/<SRC_DIR>/...`, `-p1`)         |
@@ -311,6 +312,16 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
     the same party and name in `<user>/<repo>/third_party/` takes precedence.
     Refactoring (2026-11-19, `shell/SPEC.md` step 4): the shell ports carried ten
     per-fork copies.
+  - `B3_COMMON="<name> ..."`: shared HDL written for the Basys 3 builds, master in
+    `common/<name>`. `make project` copies it to
+    `sources_1/imports/basys3_common/<name>`, without a patch. `make diffs` stops when
+    a copy differs from the master, `make check` compares it (as the shell copies).
+    Refactoring (user, 2026-12-03): `rom_mem.v` was a `NEW_SRCS` copy with its own
+    creation patch in 16 ports (15 identical, Scramble an earlier version, same
+    behaviour with the default `XPM = 0`). Candidates not moved: `ram_mem.v` (3
+    ports, 2 variants), `hiscore_flash.vhd` (2 ports). Migration (2026-12-03): 16
+    forks moved, `rom_mem_new.patch` removed, `.xpr` patches regenerated. `make elab`
+    and `make check` passed for all 16.
 - Step 4 creates the empty project, the board top copy as wrapper, the master XDC and
   the clk_wiz sources in the fork.
 - Step 5: the `.xpr` imports the upstream sources in place; each core change is written
@@ -422,10 +433,17 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   save not reliable, DK Jr reverted):
   `docs/hiscore-flash.md`.
   Not for the Zaxxon flash sample build.
-- Crystal Castles NVRAM (user, 2026-12-01, backlog): the game issues no store, the
-  NVRAM is lost on btnC (`PORTING_SPEC.md` section 3c). Options: A store on reset,
-  B A plus recall as a copy (`nvram` rewrite, recommended), C B plus flash backing
-  (`docs/hiscore-flash.md`).
+- Crystal Castles NVRAM (user, 2026-12-01): dropped (user, 2026-12-03). The NVRAM is
+  lost on btnC (`PORTING_SPEC.md` section 3c).
+- Galaga sync polarity (Galaga `PORTING_SPEC.md` 3c): `vsync` inverted at the shell.
+  31 kHz works (monitors detect the polarity), 15 kHz composite sync most likely
+  broken. Not changed until a 15 kHz display is available (user, 2026-12-03).
+- Audio level normalization (user, 2026-12-03, backlog): inventory the audio path of
+  every machine (core output width and level, wrapper gain, shell `AUDIO_BITS`), audit
+  the relative loudness on hardware, and check whether a common gain stage can match
+  them (e.g. a per-machine gain generic, as Scramble's `AUDIO_SHIFT`, in the shell).
+  Scramble: `AUDIO_SHIFT` default 1 (x2), Scramble `PORTING_SPEC.md` section 3a.
+  Inventory draft (2026-12-03): `docs/audio-levels.md`.
 - Save state by configuration readback, experiment (user, 2026-11-19, after the high
   scores): one small core first (e.g. Pac-Man), no core changes. Save: stop the core
   clocks (`BUFGCE` in the wrapper), capture the flip-flops (`CAPTUREE2`), read back

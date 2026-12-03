@@ -243,7 +243,7 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PSRCDIR/sources_1/new/rom_mem.v">
++      <File Path="$PSRCDIR/sources_1/imports/basys3_common/rom_mem.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
