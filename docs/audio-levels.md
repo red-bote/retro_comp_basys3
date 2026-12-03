@@ -71,14 +71,13 @@ three 14-bit Namco channels and the 10-bit sound effects into 16 bits
   games add `'0' & audio` and the speech, so the DAC part is 6 dB lower there.
 - Robotron -6 dB (user, 2026-12-03): the games without speech now use `'0' & audio`
   as the speech games (Robotron `PORTING_SPEC.md` section 3e). About +12 dB over
-  MiSTer remains (estimate). Hardware check by the user.
+  MiSTer remains (estimate). Hardware: pass, level as expected (user, 2026-12-03).
 
 ## 4. Proposed next steps (for user decision)
 
-1. Measurement build option: a level meter in the shell (peak and mean absolute
-   deviation from the midpoint of `dac_in` over a few seconds, on the 7-segment
-   display), set with a build generic. Run each game's attract mode and record
-   the values in a table here.
+1. Level meter in the shell (implemented 2026-12-03, `forks/shell/SPEC.md`
+   section 18): F8 cycles off, peak, average. LED bar, about 3 dB per LED. Run
+   each game's attract mode and record the LED counts in a table here.
 2. From the table: a gain per port, as a shell generic (a shift or a small
    multiplier, saturated), set in each wrapper or `machine.conf`. Replaces the
    Scramble `AUDIO_SHIFT` and the Naughty Boy and Robotron wrapper gains.

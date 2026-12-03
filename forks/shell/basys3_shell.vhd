@@ -14,6 +14,9 @@
 --  Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
 --  PmodAMP2 with speaker on Pmod JA, pins 1/2/4, sw15 up: audio off
 --  Buttons: btnU, btnD coin, btnL start 1, btnR start 2, btnC reset
+--  F8: audio level meter on the LEDs, off, peak, average (SPEC.md section 18)
+--  F6/F7: volume down/up, 3 dB steps, -24 to +12 dB, power-on AUDIO_GAIN (SPEC.md
+--   section 19.1)
 -- Core side:
 --  clk_sys: core clock (input registers, keyboard, synchronizers, DAC)
 --  clk_vid: scandoubler and VGA output clock, 4 x pixel rate (the scandoubler samples
@@ -277,6 +280,7 @@ entity basys3_shell is
 generic (
     AUDIO_BITS : natural := 16;
     AUDIO_SIGNED : boolean := false;
+    AUDIO_GAIN : integer := 0; -- dB, multiple of 3, -24 to +12.
     SYNC_HIGH : boolean := false;
     LED_EXT : boolean := false;
     PS2_MOUSE : boolean := false;
@@ -346,6 +350,28 @@ architecture struct of basys3_shell is
     --
     signal dac_in : std_logic_vector(AUDIO_BITS - 1 downto 0);
     signal audio_pwm : std_logic;
+    -- Gain stage (SPEC.md section 19.1).
+    type gain_table_t is array (0 to 12) of natural range 0 to 255;
+    constant GAIN_M : gain_table_t :=
+        (4, 6, 8, 11, 16, 23, 32, 45, 64, 90, 128, 181, 255);
+    signal gain_idx : natural range 0 to 12 := 8 + AUDIO_GAIN / 3;
+    signal gain_key_r : std_logic_vector(1 downto 0) := "00";
+    signal gain_show : natural range 0 to SYS_MHZ * 1000000 := 0;
+    signal gain_prod : signed(25 downto 0) := (others => '0');
+    signal gain_dc : unsigned(15 downto 0) := x"8000";
+    signal gain_y : unsigned(15 downto 0) := x"8000";
+    signal gain_led : std_logic_vector(15 downto 0);
+    -- Audio level meter (SPEC.md section 18).
+    signal mtr_x16 : unsigned(15 downto 0);
+    signal mtr_mode : unsigned(1 downto 0) := "00";
+    signal mtr_key_r : std_logic := '0';
+    signal mtr_div : unsigned(8 downto 0) := (others => '0');
+    signal mtr_dc : unsigned(29 downto 0) := "10" & x"0000000";
+    signal mtr_peak : unsigned(14 downto 0) := (others => '0');
+    signal mtr_acc : unsigned(30 downto 0) := (others => '0');
+    signal mtr_cnt : unsigned(15 downto 0) := (others => '0');
+    signal mtr_avg : unsigned(14 downto 0) := (others => '0');
+    signal mtr_led : std_logic_vector(15 downto 0) := (others => '0');
     --
     signal kbd_intr : std_logic;
     signal kbd_scancode : std_logic_vector(7 downto 0);
@@ -587,18 +613,23 @@ begin
     joy(8) <= kbd_joy(8); -- fire 2: X
 
     ---------------------------------------------------------------------------
-    -- Audio: 1-bit delta-sigma DAC to the PmodAMP2. Signed input to offset binary.
+    -- Audio: 1-bit delta-sigma DAC to the PmodAMP2. Signed input to offset binary,
+    -- left-justified to 16 bits, then the gain stage (SPEC.md section 19.1). The DAC
+    -- is 16 bits wide for all ports.
+    assert AUDIO_GAIN >= -24 and AUDIO_GAIN <= 12 and AUDIO_GAIN mod 3 = 0
+        report "AUDIO_GAIN: multiple of 3, -24 to +12" severity failure;
+
     dac_in <= (not audio(AUDIO_BITS - 1)) & audio(AUDIO_BITS - 2 downto 0)
         when AUDIO_SIGNED else audio;
 
     u_dac : entity work.dac
     generic map (
-        msbi_g => AUDIO_BITS - 1
+        msbi_g => 15
     )
     port map (
         clk_i => clk_sys,
         res_n_i => '1',
-        dac_i => dac_in,
+        dac_i => std_logic_vector(gain_y),
         dac_o => audio_pwm
     );
 
@@ -607,6 +638,144 @@ begin
     JA(2) <= '0';
     JA(3) <= not sw(15); -- PmodAMP2 SHUTD (JA4), active low: sw15 up = audio off
 
-    led <= led_in when LED_EXT else (others => '0');
+    ---------------------------------------------------------------------------
+    -- Audio level meter (SPEC.md section 18). F8 cycles off, peak, average. Level:
+    -- the gain stage output, distance from the DC level (15 bits, saturated). DC
+    -- level: running mean of the input left-justified to 16 bits, time constant 16384
+    -- samples, loaded with the input at reset. One sample every 512 clk_sys cycles. Peak: held, cleared
+    -- by F8 and reset.
+    -- Average: mean over 65536 samples. LEDs: a bar, about 3 dB per LED, 16 LEDs at
+    -- -2.5 dBFS and above, 1 LED at -48 dBFS. Without a keyboard (PS2_MOUSE) it
+    -- stays off.
+    mtr_wide : if AUDIO_BITS >= 16 generate
+        mtr_x16 <= unsigned(dac_in(AUDIO_BITS - 1 downto AUDIO_BITS - 16));
+    end generate;
+    mtr_narrow : if AUDIO_BITS < 16 generate
+        mtr_x16 <= shift_left(resize(unsigned(dac_in), 16), 16 - AUDIO_BITS);
+    end generate;
+
+    process(clk_sys)
+        variable d : signed(16 downto 0);
+        variable q : signed(19 downto 0);
+        variable y : signed(19 downto 0);
+        variable yd : signed(16 downto 0);
+        variable mag : unsigned(16 downto 0);
+        variable lvl : unsigned(14 downto 0);
+        variable sum : unsigned(30 downto 0);
+        variable val : unsigned(14 downto 0);
+        variable idx : integer range 0 to 29;
+        variable n : integer range 0 to 16;
+    begin
+        if rising_edge(clk_sys) then
+            mtr_key_r <= kbd_fn_pulse(7);
+            -- Distance of the input from the DC level, mtr_dc = DC level x 2^14.
+            d := signed('0' & mtr_x16) - signed('0' & mtr_dc(29 downto 14));
+            -- Gain stage, 2 stages: y = DC + m x d / 64, saturated to 16 bits. At
+            -- m = 64, y = x.
+            gain_prod <= d * signed('0' & to_unsigned(GAIN_M(gain_idx), 8));
+            gain_dc <= mtr_dc(29 downto 14);
+            q := resize(shift_right(gain_prod, 6), 20);
+            y := signed(resize(gain_dc, 20)) + q;
+            if y < 0 then
+                gain_y <= (others => '0');
+            elsif y > 65535 then
+                gain_y <= (others => '1');
+            else
+                gain_y <= unsigned(y(15 downto 0));
+            end if;
+            -- Volume keys F6/F7: one step per press, kept over reset.
+            gain_key_r <= kbd_fn_pulse(6 downto 5);
+            if kbd_fn_pulse(5) = '1' and gain_key_r(0) = '0' then
+                if gain_idx > 0 then
+                    gain_idx <= gain_idx - 1;
+                end if;
+                gain_show <= SYS_MHZ * 1000000;
+            elsif kbd_fn_pulse(6) = '1' and gain_key_r(1) = '0' then
+                if gain_idx < 12 then
+                    gain_idx <= gain_idx + 1;
+                end if;
+                gain_show <= SYS_MHZ * 1000000;
+            elsif gain_show /= 0 then
+                gain_show <= gain_show - 1;
+            end if;
+            for i in 0 to 15 loop
+                if i <= gain_idx then
+                    gain_led(i) <= '1';
+                else
+                    gain_led(i) <= '0';
+                end if;
+            end loop;
+            -- Meter level: the output distance from the DC level (after the gain).
+            yd := signed('0' & gain_y) - signed('0' & gain_dc);
+            mag := unsigned(abs yd);
+            if mag(16 downto 15) /= "00" then
+                lvl := (others => '1');
+            else
+                lvl := mag(14 downto 0);
+            end if;
+            mtr_div <= mtr_div + 1;
+            if mtr_div = 0 then
+                mtr_dc <= unsigned(signed(mtr_dc) + resize(d, 30));
+                if lvl > mtr_peak then
+                    mtr_peak <= lvl;
+                end if;
+                sum := mtr_acc + lvl;
+                mtr_cnt <= mtr_cnt + 1;
+                if mtr_cnt = x"FFFF" then
+                    mtr_avg <= sum(30 downto 16);
+                    mtr_acc <= (others => '0');
+                else
+                    mtr_acc <= sum;
+                end if;
+            end if;
+            if kbd_fn_pulse(7) = '1' and mtr_key_r = '0' then
+                if mtr_mode = 2 then
+                    mtr_mode <= "00";
+                else
+                    mtr_mode <= mtr_mode + 1;
+                end if;
+                mtr_peak <= (others => '0');
+            end if;
+            if rst = '1' then
+                mtr_dc <= mtr_x16 & "00000000000000";
+                mtr_peak <= (others => '0');
+                mtr_acc <= (others => '0');
+                mtr_cnt <= (others => '0');
+            end if;
+            -- Bar: idx = 2 x (MSB position) + the next bit, about 3 dB per step.
+            if mtr_mode = 1 then
+                val := mtr_peak;
+            else
+                val := mtr_avg;
+            end if;
+            idx := 0;
+            for i in 1 to 14 loop
+                if val(i) = '1' then
+                    if val(i - 1) = '1' then
+                        idx := 2 * i + 1;
+                    else
+                        idx := 2 * i;
+                    end if;
+                end if;
+            end loop;
+            if idx > 13 then
+                n := idx - 13;
+            else
+                n := 0;
+            end if;
+            for i in 0 to 15 loop
+                if i < n then
+                    mtr_led(i) <= '1';
+                else
+                    mtr_led(i) <= '0';
+                end if;
+            end loop;
+        end if;
+    end process;
+
+    -- After F6/F7 for 1 s: the volume setting, index + 1 LEDs (0 dB: 9 LEDs).
+    led <= gain_led when gain_show /= 0 else
+           mtr_led when mtr_mode /= 0 else
+           led_in when LED_EXT else (others => '0');
 
 end struct;

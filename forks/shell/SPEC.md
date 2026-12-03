@@ -504,3 +504,124 @@ Decision (user, 2026-11-26):
 - Sinistar, Playball: no change at first (2026-11-26). Core patch applied
   (user, 2026-11-30): Robotron PORTING_SPEC section 3c. Hardware: top on the left
   (user, 2026-11-30).
+
+## 18. Audio level meter (user, 2026-12-03)
+
+Purpose: measure each game's audio level on hardware for the normalization in
+`docs/audio-levels.md` section 4.
+
+- Input: the DAC input `dac_in` (offset binary, `AUDIO_BITS` wide), left-justified to
+  16 bits. Level = |x - DC|, saturated to 15 bits, relative to the DAC full scale.
+- DC level (user, 2026-12-03): running mean of x, DC += (x - DC) / 16384 per sample
+  (time constant 0.3 to 0.7 s), loaded with x at reset. It replaces the range
+  midpoint 0x8000 of the first version: cores whose silence is not at mid-range
+  read too high there (Robotron 9-bit `'0' & audio`: all 16 LEDs in attract mode).
+  The amplifier input blocks DC, so the level is the AC part the speaker plays.
+  Hardware, Robotron: bar follows the sound (user, 2026-12-03).
+- Peak: maximum level, held until reset or the next F8 press.
+- Average: mean level over 65536 samples, updated continuously.
+- Display: the 16 LEDs as a bar, about 3 dB per LED (48 dB range). The meter
+  replaces the normal LED use (`LED_EXT`) while on.
+- Activation (user, 2026-12-03): F8 (`fn_pulse(7)`), always built in, cycles off,
+  peak, average. A press clears the peak. Mode kept over btnC.
+- Mouse ports (Centipede, Crystal Castles, Missile Command): no keyboard, no meter.
+- Sampling: one sample every 512 `clk_sys` cycles (12 to 30 MHz: 23 to 59 kHz), the
+  average over 65536 samples (1.1 to 2.8 s).
+- Bar: n LEDs at about -48 + 3n dBFS (n = 16: -2.5 dBFS and above). Steps
+  alternate 2.5 and 3.5 dB (MSB position and the next bit).
+
+## 19. Developer keyboard controls (user, 2026-12-03)
+
+Purpose: developer and test functions on F keys instead of switches or build
+options. Volume for speakers without a volume control, and a way to find each
+port's default gain (`docs/audio-levels.md` section 4). FRAME without a separate
+build. Keyboard ports only. The mouse ports (Centipede, Crystal Castles, Missile
+Command) have no keyboard and keep the switches and build options.
+
+Keys (user, 2026-12-03). `kbd_joystick` holds `fn_pulse(n)` high while the key is
+down, so one press is one step (rising edge, typematic repeat ignored). Wrappers use
+F1 (`fn_toggle(0)`) and F2 (`fn_pulse(1)`) only: Defender and Robotron Auto-Up (as
+sw11) and Advance (as btnD).
+
+| Key | Signal      | Function                            |
+|-----|-------------|-------------------------------------|
+| F5  | fn_pulse(4) | FRAME outline on or off             |
+| F6  | fn_pulse(5) | volume down 3 dB                    |
+| F7  | fn_pulse(6) | volume up 3 dB                      |
+| F8  | fn_pulse(7) | level meter off, peak, average (18) |
+
+### 19.1 Volume (gain)
+
+- Range (user, 2026-12-03): -24 to +12 dB in 3 dB steps, 13 settings. Index 0 to 12,
+  0 dB = index 8.
+- Gain stage: y = DC + m x (x - DC) / 64, saturated to 0 to 65535. x: the DAC input
+  left-justified to 16 bits (as the meter). DC: the meter's DC level (section 18).
+  Scaling around DC changes only the AC part, so unsigned cores with silence away
+  from mid-range (Robotron) keep their DC level. 0 dB (m = 64): y = x, bit-exact.
+- Multiplier m = round(64 x 10^(dB / 20)), 255 for +12 dB:
+
+| dB  | -24 | -21 | -18 | -15 | -12 | -9 | -6 | -3 | 0  | +3 | +6  | +9  | +12 |
+|-----|-----|-----|-----|-----|-----|----|----|----|----|----|-----|-----|-----|
+| m   | 4   | 6   | 8   | 11  | 16  | 23 | 32 | 45 | 64 | 90 | 128 | 181 | 255 |
+
+- DAC: driven by y, 16 bits wide for all ports (now `AUDIO_BITS` wide). Ports with
+  `AUDIO_BITS` < 16 get the extra low bits from the gain, `AUDIO_BITS` > 16 does not
+  occur (`docs/audio-levels.md` section 2).
+- Meter (section 18): measures y - DC, the level after the gain. Peak at 16 LEDs:
+  clipping possible above 0 dB.
+- Default: shell generic `AUDIO_GAIN : integer := 0` (dB, multiple of 3, -24 to
+  +12), the power-on setting. Set per port in the wrapper (later, per user decision
+  from the measurements). It would replace the Scramble `AUDIO_SHIFT` and the Naughty
+  Boy and Robotron wrapper gains.
+- Setting kept over btnC, lost on reconfiguration (no NVRAM).
+- Display: after F6 or F7 the LEDs show the setting for about 1 s, a bar of index + 1
+  LEDs (0 dB: 9 LEDs). It overrides the meter and `LED_EXT` for that time.
+- Mouse ports: no keys, the gain is `AUDIO_GAIN`.
+- Cost: one 17 x 8 bit multiply (DSP48 or LUTs) and the m table, in `clk_sys`.
+- Implementation (2026-12-03): in the meter process. Stage 1 registers d x m and the
+  DC level, stage 2 adds and saturates into `gain_y` (DAC input, 2 `clk_sys` cycles
+  latency). The 1 s display counts `SYS_MHZ` x 10^6 cycles. `assert` on
+  `AUDIO_GAIN` (failure outside the range or not a multiple of 3).
+- xsim (2026-12-03, `~/tmp/gain_tb/tb_gain.vhd`, 9-bit unsigned triangle 128 +/- 100,
+  200000 cycles): 0 dB: y = x, all samples. -6 dB: peak |y - DC| 6400 of 12801.
+  +12 dB: y 0 to 65535, clipped. Pass.
+- Fork elab: the 22 other shell forks passed with the DC-level meter version
+  (before the gain stage). With the gain stage: elab Robotron and Xevious passed,
+  check passed for all 24 shell forks.
+- Hardware, Robotron (user, 2026-12-03): F6/F7 change the volume, the LEDs show the
+  setting. Pass.
+
+### 19.2 FRAME on F5
+
+- Keyboard ports (`PS2_MOUSE` false): FRAME logic (section 15) always built. F5
+  toggles the outline. Off at power-on, the state kept over btnC.
+- Mouse ports (user, 2026-12-03): unchanged, `make bitstream FRAME=1` as now.
+- Shell generic `FRAME` stays (mouse ports): logic built when `FRAME` or not
+  `PS2_MOUSE`. Outline on at power-on when `FRAME`.
+- Refactoring (org rule, user, 2026-12-03): keyboard ports drop the `FRAME=1`
+  build path. Per fork: Makefile `FRAME=1` and the `_frame` bitstream names
+  (including the Scramble and Zaxxon forms), the top generic `FRAME`, the README
+  bullet (now F5), patches regenerated. `build.tcl` stays byte-identical (generic
+  list argument, used by other generics). Fewer bitstream variants and Makefile
+  cases, at a cost of about 100 LUTs and 60 flip-flops per port.
+- Timing: the white mux is one logic level in `clk_vid` before the scan doubler.
+  Checked on the first build of the fullest ports (Xevious, Galaga).
+
+### 19.3 Switch survey (candidates, no decision)
+
+| Switch | Use                               | Keyboard candidate            |
+|--------|-----------------------------------|-------------------------------|
+| sw15   | PmodAMP2 off                      | no, needed without keyboard   |
+| sw14   | scanlines                         | possible                      |
+| sw13   | 31 kHz or 15 kHz                  | no, picture without keyboard  |
+| sw12   | JXADC pin 4 output (3 ports)      | no, hardware setup            |
+| sw10   | Naughty Boy gain, others per port | Naughty Boy: replaced by 19.1 |
+| sw11   | flip (17), Williams Auto-Up       | possible, Williams: F1 exists |
+
+### 19.4 Order
+
+1. Gain stage and F6/F7 in the shell, the meter after the gain. Elab and check on
+   all shell forks, hardware test on one port.
+2. F5 FRAME in the shell, then the per-fork refactoring, one `forks:` commit for
+   the tools side and one commit per fork.
+3. Default gains from the measurements, `AUDIO_GAIN` per port (user decision).

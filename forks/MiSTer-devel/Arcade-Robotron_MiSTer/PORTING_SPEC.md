@@ -262,3 +262,4 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
 | 2026-12-02 | IOBUF build, hardware        | pass (user)                  |
 | 2026-12-03 | audio -6 dB without speech   | elab, check passed, build by |
 |            | (3e)                         | user                         |
+| 2026-12-03 | audio -6 dB, hardware        | pass (user)                  |
