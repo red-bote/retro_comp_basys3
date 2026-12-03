@@ -438,6 +438,12 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
 - Galaga sync polarity (Galaga `PORTING_SPEC.md` 3c): `vsync` inverted at the shell.
   31 kHz works (monitors detect the polarity), 15 kHz composite sync most likely
   broken. Not changed until a 15 kHz display is available (user, 2026-12-03).
+- Playball flip (user, 2026-12-03, backlog): the core flip of the display fetch made
+  objects drop out (the beam scans video RAM backwards and catches them between
+  erase and redraw). Flip removed for Playball, top on the right. Open: a frame
+  buffer (candidate B, about 5 BRAM36 for a half frame, 9 or more for a whole frame,
+  40 of 50 tiles in use) to restore the top on the left. Sinistar keeps the flip,
+  not checked with a trace. Robotron `PORTING_SPEC.md` section 3f.
 - Audio level normalization (user, 2026-12-03, backlog): inventory the audio path of
   every machine (core output width and level, wrapper gain, shell `AUDIO_BITS`), audit
   the relative loudness on hardware, and check whether a common gain stage can match

@@ -204,6 +204,7 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
   only, one side 00 in each case (98 and 95). Probable cause, not confirmed: the game
   writes there during the frame, and the two runs read the position at different
   times. Hardware: Sinistar, Playball pass, top on the left (user, 2026-11-30).
+  Playball flip removed on 2026-12-03 (object dropout, section 3f).
 
 ## 3d. CX40 fire pin 7 IOBUF (user, 2026-12-02)
 
@@ -226,6 +227,48 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
 - Change: `'0' & audio` in all games without speech, the same sound board level as
   the speech games. `make elab`, `make diffs`, `make check` passed. Build and
   listening test by the user.
+
+## 3f. Playball ball dropout, flip removed (user, 2026-12-03)
+
+- Symptom (user, hardware, 2026-12-03 build): the big ball disappears and reappears
+  as it crosses some screen areas. Sinistar: not seen. Not seen in the 2026-11-30
+  Playball test (user, "pretty sure").
+- Timing: the last project run (Sinistar) meets timing, WNS 26.4 ns. No core
+  change after 2026-11-30 in the video or blitter path (IOBUF, `rom_mem`, audio,
+  shell only).
+- `robotron_basys3_playball_frame.bit` (2026-11-25, before the flip): no dropout
+  (user). Playball with flip forced 0: no dropout (user). Cause: the flip of
+  section 3c.
+- Mechanism: with flip the display reads line 254 - i while the beam is at line i.
+  The video counter ($CB00) and the interrupts (`irq_4ms` = line bit 5,
+  `count_240` = line >= 240) still report line i. Williams games erase and redraw
+  objects in video RAM away from the beam, so the reversed scan catches objects
+  between erase and redraw. The 193 differing positions of the section 3c xsim fit
+  this.
+- MAME trace (0.242, Lua taps, `~/tmp/playball_trace/trace.lua`, 60 s attract,
+  92018 blits after start-up): blit start (`$CA00`) beam line against the
+  destination top line y. Per 16-line bin of (y - beam) mod 256: 0-15: 249, 240-255:
+  54, 224-239: 1801, the others 3400 to 11800. The game draws ahead of and behind
+  the beam (beam 0-63: lines 96-255, beam 128-159: lines 0-127) and keeps the top
+  line about 16 lines clear of it.
+- Candidates:
+  - A, half-frame shift of the CPU line: dropped before a build. The game times its
+    redraws per 64-line band, so the band order stays reversed inside each half.
+  - A', CPU line = 238 - line for $CB00, `irq_4ms`, `count_240` (core input
+    `beam_rev`, Playball only, worktree build): elab passed. Hardware (user,
+    2026-12-03): blinking and artifacts, in other places. Removed.
+  - B, frame buffer (core fetch unflipped, read mirrored): about 5 BRAM36 for a
+    half frame (objects crossing the middle line can show twice or not at all for
+    one frame), about 9 or more for a whole frame. BRAM in use: 40 of 50 tiles
+    (Sinistar run). Not done.
+  - C, no flip for Playball: chosen (user, 2026-12-03).
+- Change: top `flip` = 1 for Sinistar only. Playball shows the top on the right, as
+  MiSTer with rotation off ("Horz" or direct video: `screen_rotate` not used, the
+  core has no flip option). Core patch `williams_flip` unchanged (Sinistar).
+  README: core change bullet, flip for Sinistar only. "Video and audio" bullet:
+  Playball top on the right. `make diffs`, `make check`, `make elab` passed.
+- Open: Sinistar keeps the flip. A redraw race there was not seen in play (user),
+  and was not checked with a trace.
 
 ## 4. Status
 
@@ -263,3 +306,7 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
 | 2026-12-03 | audio -6 dB without speech   | elab, check passed, build by |
 |            | (3e)                         | user                         |
 | 2026-12-03 | audio -6 dB, hardware        | pass (user)                  |
+| 2026-12-03 | Playball dropout (user)      | cause: flip (3f), fix A'     |
+|            |                              | failed, flip removed (C)     |
+| 2026-12-03 | Playball no flip, F5 FRAME,  | pass (user), top on the      |
+|            | F6/F7 volume, hardware       | right                        |
