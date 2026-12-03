@@ -3,10 +3,10 @@
 # additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..c4d9111
+index 0000000..277bacb
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,137 @@
 +# Donkey Kong Junior - Digilent Basys 3
 +
 +Donkey Kong Junior (1982 Nintendo), FPGA core by gaz68, based on the MiSTer core
@@ -55,10 +55,6 @@ index 0000000..c4d9111
 +  the block RAM. `SAMPLE_BITS=16` keeps all bits. Run `make roms` after a change.
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/dkongjr_basys3_<SET>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +## IO
 +
@@ -68,6 +64,9 @@ index 0000000..c4d9111
 +| Left Ctrl       | jump                                                |
 +| 1 / 2           | start 1 player / 2 players                          |
 +| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
 +| btnU, btnD      | coin                                                |
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |

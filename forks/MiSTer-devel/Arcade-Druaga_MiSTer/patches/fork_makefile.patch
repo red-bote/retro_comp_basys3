@@ -1,13 +1,12 @@
 # Creates the Makefile of the Basys 3 build: make roms, bitstream (one per set,
 # basys3/druaga_basys3_<SET>.bit, with its timing summary
 # basys3/druaga_basys3_<SET>_timing.rpt), load, clean, help. See basys3/README.md.
-# FRAME=1: window outline test variant (top-level generic FRAME), _frame.
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..d3ad817
+index 0000000..f6a3ec9
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,82 @@
 +# Basys 3 build, see basys3/README.md.
 +
 +PRJ_DIR   := basys3
@@ -17,10 +16,7 @@ index 0000000..d3ad817
 +WORK      := /tmp/$(PRJ)_bitstream
 +PROMS     := basys3/roms/.done
 +RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
-+# FRAME=1: white outline of the displayed window (top-level generic FRAME).
-+FRAME     ?=
-+GENERICS  := $(if $(FRAME),FRAME=true)
-+BIT       := $(PRJ_DIR)/$(PRJ)_$(SET)$(if $(FRAME),_frame).bit
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SET).bit
 +RUN_TIM   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ)_timing_summary_routed.rpt
 +# Timing summary of the set's route (each build overwrites the run directory).
 +TIM       := $(PRJ_DIR)/$(PRJ)_$(SET)_timing.rpt
@@ -36,7 +32,7 @@ index 0000000..d3ad817
 +	mkdir -p $(WORK)
 +	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
 +	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl \
-+	    -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr "$(GENERICS)"
++	    -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
 +	rm -rf $(WORK)
 +	cp $(RUN_BIT) $(BIT)
 +	cp $(RUN_TIM) $(TIM)
@@ -64,8 +60,6 @@ index 0000000..d3ad817
 +	@echo "                   grobda, superpac, todruaga."
 +	@echo "  ROMDIR=<dir>     Directory with the romsets (default ~/roms)."
 +	@echo "  ROMZIP=<zips>    Romset files, comma-separated, in place of ROMDIR."
-+	@echo "  FRAME=1          White outline of the displayed window (monitor test)."
-+	@echo "                   Bitstream name gets _frame."
 +	@echo "  VIVADO=<path>    Vivado binary (default $(VIVADO))."
 +
 +ifneq ($(ROMS_SET),$(SET))
@@ -85,7 +79,7 @@ index 0000000..d3ad817
 +else
 +# The ROM files are of another set: an existing bitstream of SET is loaded as it is.
 +$(BIT):
-+	$(MAKE) bitstream SET=$(SET) FRAME=$(FRAME)
++	$(MAKE) bitstream SET=$(SET)
 +endif
 +
 +load: $(BIT)

@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/druaga_basys3.srcs/sources_1/new/druaga_basys3.vhd
-@@ -0,0 +1,281 @@
+@@ -0,0 +1,276 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Mappy, Dig Dug II, Motos, Pac & Pal, Grobda, Super Pac-Man and
 +-- The Tower of Druaga
@@ -37,7 +37,6 @@
 +--   sw13      15 kHz RGB
 +--   sw11      flip screen
 +--   sw0-sw7   DIP switch bank 0, down = default, up inverts the default bit
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 49.125 MHz (core), 24.5625 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -50,9 +49,6 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity druaga_basys3 is
-+generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
-+);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -243,8 +239,7 @@
 +
 +    shell : entity work.basys3_shell
 +    generic map (
-+        AUDIO_BITS => 8,
-+        FRAME => FRAME
++        AUDIO_BITS => 8
 +    )
 +    port map (
 +        btnC => btnC,

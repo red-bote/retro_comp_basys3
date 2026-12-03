@@ -2,7 +2,7 @@
 # version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..82da955
+index 0000000..332d45b
 --- /dev/null
 +++ b/basys3/README.md
 @@ -0,0 +1,165 @@
@@ -48,10 +48,6 @@ index 0000000..82da955
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
 +  (comma-separated).
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/robotron_basys3_<SET>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +Not supported: Robotron 2084 and Splat! (a second joystick for the fire direction),
 +Blaster (its ROMs do not fit the block RAM of the xc7a35t).
@@ -67,6 +63,9 @@ index 0000000..82da955
 +| 5               | coin                                                      |
 +| F1              | auto up on/off (toggle), as sw11                          |
 +| F2              | advance (held), as btnD                                   |
++| F5              | window outline on/off (monitor test)                      |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it                |
++| F8              | audio level meter on the LEDs: off, peak, average         |
 +| btnU            | coin                                                      |
 +| btnD            | advance (held): test mode, next test step                 |
 +| btnL / btnR     | start 1 player / 2 players                                |
@@ -123,9 +122,10 @@ index 0000000..82da955
 +
 +## Video and audio
 +
-+- Sinistar and Playball are vertical games and show sideways. The core reads their
-+  picture in mirrored order (rotated by 180 degrees), so the top is on the left as in
-+  the other vertical games on the Basys 3.
++- Sinistar and Playball are vertical games and show sideways. For Sinistar the core
++  reads the picture in mirrored order (rotated by 180 degrees), so the top is on the
++  left as in the other vertical games on the Basys 3. Playball shows the top on the
++  right: with the mirrored order its objects dropped out.
 +- Audio: the 8-bit sound board DAC. Sinistar and Playball add the speech (CVSD) output,
 +  unfiltered. The MiSTer filters (boxcar, high-pass, speech low-pass) are not used.
 +
@@ -140,7 +140,7 @@ index 0000000..82da955
 +  default false on MiSTer (`williams_soc.vhd`, `williams_cpu.vhd`, `sc1.vhd`,
 +  `williams_rom.vhd`, `williams_ram.vhd`, `dpram.vhd`).
 +- Display flip: a new input `flip` (default off, MiSTer unchanged) mirrors the video
-+  memory reads of the display, for Sinistar and Playball (`williams_cpu.vhd`,
++  memory reads of the display, for Sinistar (`williams_cpu.vhd`,
 +  `williams_soc.vhd`).
 +- Vivado synthesis error, accepted by Quartus: an index on the result of a type
 +  conversion (`hc55564.vhd`).

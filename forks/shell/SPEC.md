@@ -606,6 +606,24 @@ sw11) and Advance (as btnD).
   cases, at a cost of about 100 LUTs and 60 flip-flops per port.
 - Timing: the white mux is one logic level in `clk_vid` before the scan doubler.
   Checked on the first build of the fullest ports (Xevious, Galaga).
+- Implementation (2026-12-03): `fr_on` (clk_sys, init `FRAME`, F5 rising edge
+  toggles, not reset by btnC), 2-FF synchronizer to `clk_vid` (`ASYNC_REG`), gates
+  `fr_mark`. `frame_gen` built when `FRAME or not PS2_MOUSE`.
+- Fork refactoring done for the 21 keyboard forks (script, 2026-12-03): Makefile
+  (ports with only FRAME: `GENERICS` removed, `build.tcl` called with the `.xpr`
+  only, so the empty generic list clears the `.xpr` generics as before), top
+  header line, generic and map entry (ports with FRAME as the only generic: the
+  `generic` clause removed), `basys3/README.md`: FRAME bullet removed, IO table
+  rows F5, F6 / F7, F8 added (F6 to F8 were not documented in step 1). Kangaroo and
+  Naughty Boy IO tables widened by 3 columns for the F8 row.
+- Patches: `make diffs` for the 21, plus `creation_patch.py` for
+  `fork_makefile.patch` (FRAME lines removed from the headers) and the
+  `*_basys3_readme.patch` files (creation patches, not covered by `make diffs`).
+  Check passed for all 24 shell forks. Elab passed: Robotron, Scramble, Zaxxon
+  (keyboard, other generics kept), Centipede (mouse). Hardware, Robotron Playball
+  (user, 2026-12-03): F5 outline on/off, pass. Xevious or Galaga timing not built.
+- Not changed: the `*_build_tcl.patch` headers "Optional top-level generics for the
+  run (FRAME)" in 14 keyboard forks (header text only, `build.tcl` unchanged).
 
 ### 19.3 Switch survey (candidates, no decision)
 

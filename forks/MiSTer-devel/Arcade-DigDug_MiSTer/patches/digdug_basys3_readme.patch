@@ -1,10 +1,10 @@
 # Creates basys3/README.md: hardware, build, IO, clock, core changes, board side, license.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..e0597c6
+index 0000000..f179e7c
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,116 @@
 +# Dig Dug - Digilent Basys 3
 +
 +Dig Dug (1982 Namco), FPGA core by MiSTer-X, based on the MiSTer core
@@ -35,10 +35,6 @@ index 0000000..e0597c6
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset. The ROMs are found by CRC, so
 +  the file names of other MAME versions work.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/digdug_basys3_<SET>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +## IO
 +
@@ -50,6 +46,9 @@ index 0000000..e0597c6
 +| 1, 2            | start 1 player, 2 players                                 |
 +| JXADC 1/2/3/4   | joystick right/left/down/up (active low)                  |
 +| JXADC 7         | joystick fire: pump                                       |
++| F5              | window outline on/off (monitor test)                      |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it                |
++| F8              | audio level meter on the LEDs: off, peak, average         |
 +| btnU, btnD      | coin                                                      |
 +| btnL, btnR      | start 1 player, 2 players                                 |
 +| btnC            | reset                                                     |

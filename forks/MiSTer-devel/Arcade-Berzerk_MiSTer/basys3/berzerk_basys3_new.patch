@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/berzerk_basys3.srcs/sources_1/new/berzerk_basys3.vhd
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,240 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Berzerk
 +-- Core: berzerk by Dar (darfpga), MiSTer port
@@ -33,7 +33,6 @@
 +--   sw13      15 kHz RGB
 +--   sw12      dark colours (MiSTer colour mode Dark)
 +--   sw0-sw6   DIP switches, down = MiSTer menu default
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 10 MHz (core), 20 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -46,9 +45,6 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity berzerk_basys3 is
-+generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
-+);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -207,8 +203,7 @@
 +
 +    shell : entity work.basys3_shell
 +    generic map (
-+        AUDIO_BITS => 16,
-+        FRAME => FRAME
++        AUDIO_BITS => 16
 +    )
 +    port map (
 +        btnC => btnC,

@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/moonpatrol_basys3.srcs/sources_1/new/moonpatrol_basys3.vhd
-@@ -0,0 +1,227 @@
+@@ -0,0 +1,222 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Moon Patrol
 +-- Core: PACE framework (pacedev.net) Irem M52 platform, sound board by Dar (darfpga),
@@ -35,7 +35,6 @@
 +--   sw14      scanlines off
 +--   sw13      15 kHz RGB
 +--   sw8-sw11  vertical sync offset, signed (sw11 = -8), all down = 0
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 30 MHz (core), 6 MHz (video), 24 MHz (scandoubler), 14.328 MHz
 +--   (sound, 3.582 MHz after a divider)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
@@ -48,9 +47,6 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity moonpatrol_basys3 is
-+generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
-+);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -189,8 +185,7 @@
 +    generic map (
 +        AUDIO_BITS => 13,
 +        AUDIO_SIGNED => true,
-+        SYNC_HIGH => true,
-+        FRAME => FRAME
++        SYNC_HIGH => true
 +    )
 +    port map (
 +        btnC => btnC,

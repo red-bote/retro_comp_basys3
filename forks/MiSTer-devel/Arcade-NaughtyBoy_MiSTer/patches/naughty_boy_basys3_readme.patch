@@ -2,10 +2,10 @@
 # changes, board side, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..b8aa1d8
+index 0000000..9765255
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,121 @@
 +# Naughty Boy - Digilent Basys 3
 +
 +Naughty Boy (1982 Jaleco) and Pop Flamer (bootleg conversion), FPGA core by darfpga,
@@ -46,30 +46,29 @@ index 0000000..b8aa1d8
 +  name, in the MRA) is accepted for `popflamen`.
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/naughty_boy_basys3_<SET>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +## IO
 +
-+| Input           | Function                                       |
-+|-----------------|------------------------------------------------|
-+| Arrow keys      | move                                           |
-+| Left Ctrl       | fire                                           |
-+| 1 / 2           | start 1 player / 2 players                     |
-+| 5               | coin                                           |
-+| btnU, btnD      | coin                                           |
-+| btnL / btnR     | start 1 player / 2 players                     |
-+| btnC            | reset                                          |
-+| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)  |
-+| sw0-sw5         | DIP switches (down = default, see below)       |
-+| sw10 up         | audio at the core's level (default: x8)        |
-+| sw11 up         | flip screen                                    |
-+| sw13 down       | 31 kHz VGA                                     |
-+| sw13 up         | 15 kHz TV, composite sync on HS (not tested)   |
-+| sw14 up         | scanlines off (down: on, 31 kHz only)          |
-+| sw15 up         | audio off (PmodAMP2 shutdown)                  |
++| Input           | Function                                          |
++|-----------------|---------------------------------------------------|
++| Arrow keys      | move                                              |
++| Left Ctrl       | fire                                              |
++| 1 / 2           | start 1 player / 2 players                        |
++| 5               | coin                                              |
++| F5              | window outline on/off (monitor test)              |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it        |
++| F8              | audio level meter on the LEDs: off, peak, average |
++| btnU, btnD      | coin                                              |
++| btnL / btnR     | start 1 player / 2 players                        |
++| btnC            | reset                                             |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)     |
++| sw0-sw5         | DIP switches (down = default, see below)          |
++| sw10 up         | audio at the core's level (default: x8)           |
++| sw11 up         | flip screen                                       |
++| sw13 down       | 31 kHz VGA                                        |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)      |
++| sw14 up         | scanlines off (down: on, 31 kHz only)             |
++| sw15 up         | audio off (PmodAMP2 shutdown)                     |
 +
 +DIP switches (switch up sets the bit, as the MiSTer OSD options):
 +

@@ -2,10 +2,10 @@
 # changes, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..9460db6
+index 0000000..3de4bd8
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,261 @@
+@@ -0,0 +1,260 @@
 +# Zaxxon - Digilent Basys 3
 +
 +Zaxxon (1982 Sega), Super Zaxxon (1982 Sega) and Future Spy (1984 Sega), FPGA core by
@@ -55,10 +55,6 @@ index 0000000..9460db6
 +  three sets, and it stays in the flash until overwritten.
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/zaxxon_basys3_<SAMPLES>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +## IO
 +
@@ -69,6 +65,9 @@ index 0000000..9460db6
 +| X               | fire 2 (Future Spy)                                 |
 +| 1 / 2           | start 1 player / 2 players                          |
 +| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
 +| btnU, btnD      | coin                                                |
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |

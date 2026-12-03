@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/zaxxon_basys3.srcs/sources_1/new/zaxxon_basys3.vhd
-@@ -0,0 +1,320 @@
+@@ -0,0 +1,317 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Zaxxon, Super Zaxxon and Future Spy
 +-- Core: zaxxon by darfpga (https://github.com/MiSTer-devel/Arcade-Zaxxon_MiSTer)
@@ -39,7 +39,6 @@
 +--   sw10      test mode (core input test_nmi: CPU NMI)
 +--   sw0-sw7   DIP switch bank 1, down = default, up inverts the default bit
 +--             (MRA default 7F, Future Spy 00). Bank 2 (coinage) fixed at 33.
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 24 MHz (core and scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--  Sound: the samples (SDRAM on MiSTer), generic FLASH_SAMPLES:
@@ -58,8 +57,7 @@
 +---------------------------------------------------------------------------------
 +entity zaxxon_basys3 is
 +generic(
-+    FLASH_SAMPLES : boolean := false;
-+    FRAME : boolean := false -- Window outline, build test of the monitor.
++    FLASH_SAMPLES : boolean := false
 +);
 +port(
 +    clk         : in  std_logic;
@@ -281,8 +279,7 @@
 +    generic map (
 +        AUDIO_BITS => 16,
 +        AUDIO_SIGNED => true,
-+        LED_EXT => true,
-+        FRAME => FRAME
++        LED_EXT => true
 +    )
 +    port map (
 +        btnC => btnC,

@@ -2,10 +2,10 @@
 # DIP switches, high scores, clock, core changes, third-party additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..f3ba2de
+index 0000000..b1e384a
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,171 @@
 +# Pac-Man - Digilent Basys 3
 +
 +Pac-Man (1980 Namco), Ms. Pac-Man (1981 Midway), Pac-Man Plus (1982 Namco) and other
@@ -65,10 +65,6 @@ index 0000000..f3ba2de
 +  MAME dump (`pm1_prg1.6e` ...).
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/pacman_basys3_<SET>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +## IO
 +
@@ -79,6 +75,9 @@ index 0000000..f3ba2de
 +| X               | button 2                                            |
 +| 1 / 2           | start 1 player / 2 players                          |
 +| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
 +| btnU, btnD      | coin                                                |
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |

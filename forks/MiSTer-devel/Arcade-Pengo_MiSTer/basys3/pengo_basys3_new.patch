@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/pengo_basys3.srcs/sources_1/new/pengo_basys3.vhd
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,228 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Pengo
 +-- Core: pengo by MikeJ and Sorgelig
@@ -38,7 +38,6 @@
 +--   sw3-sw4   lives: 2 + value (sw3 = 1, sw4 = 2)
 +--   sw5       rack test
 +--   sw6-sw7   difficulty: easy + value (sw6 = 1, sw7 = 2)
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 24.576 MHz (core and scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -50,9 +49,6 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity pengo_basys3 is
-+generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
-+);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -195,8 +191,7 @@
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 8,
-+        SYNC_HIGH => true,
-+        FRAME => FRAME
++        SYNC_HIGH => true
 +    )
 +    port map (
 +        btnC => btnC,

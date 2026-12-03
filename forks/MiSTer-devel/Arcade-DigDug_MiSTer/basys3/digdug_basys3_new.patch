@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/digdug_basys3.srcs/sources_1/new/digdug_basys3.vhd
-@@ -0,0 +1,285 @@
+@@ -0,0 +1,280 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Dig Dug
 +-- Core: FPGA DigDug by MiSTer-X
@@ -37,7 +37,6 @@
 +--   sw8-sw9   difficulty (up inverts the default bit: medium)
 +--   sw0-sw7   DIP switches DSW0 (coin B, bonus, lives), up inverts the default bit
 +--  Picture sideways (vertical game)
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 48 MHz (core master clock), 24 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -49,9 +48,6 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity digdug_basys3 is
-+generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
-+);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -247,8 +243,7 @@
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 8,
-+        SYS_MHZ => 48,
-+        FRAME => FRAME
++        SYS_MHZ => 48
 +    )
 +    port map (
 +        btnC => btnC,

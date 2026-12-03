@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/dkong_basys3.srcs/sources_1/new/dkong_basys3.vhd
-@@ -0,0 +1,519 @@
+@@ -0,0 +1,514 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Donkey Kong, Radar Scope, Donkey Kong 3 (bootleg) and
 +-- Pest Place
@@ -41,7 +41,6 @@
 +--   at 0x3E2000, checked every 20 s, restored at start-up (sets with a high score
 +--   config in the MRA)
 +--  LEDs: led15 high score flash write, led14 high scores restored at start-up
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 24.576 MHz (core and scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -54,9 +53,6 @@
 +use work.dkong_roms_pkg.all;
 +---------------------------------------------------------------------------------
 +entity dkong_basys3 is
-+generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
-+);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -480,8 +476,7 @@
 +    generic map (
 +        AUDIO_BITS => 16,
 +        AUDIO_SIGNED => true,
-+        LED_EXT => true,
-+        FRAME => FRAME
++        LED_EXT => true
 +    )
 +    port map (
 +        btnC => btnC,

@@ -26,7 +26,8 @@
 --  mouse (PS2_MOUSE): MiSTer ps2_mouse format, bit 24 toggles per packet, 23-16 Y,
 --   15-8 X, 7-0 status byte (buttons, signs). SYS_MHZ: clk_sys rate for its timing
 --  FRAME: white outline on the first and last displayed line and pixel (SPEC.md
---   section 15, build test of the monitor window)
+--   sections 15 and 19.2, test of the monitor window). Keyboard: F5 on/off. FRAME:
+--   on at power-on (mouse ports: the only way)
 ---------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -391,6 +392,21 @@ architecture struct of basys3_shell is
     attribute ASYNC_REG of btn_meta, btn_s, stick_meta, stick_s : signal is "TRUE";
     attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s : signal is "TRUE";
     attribute ASYNC_REG of ps2_dat_meta, ps2_dat_s : signal is "TRUE";
+    -- FRAME outline on/off (SPEC.md section 19.2): F5 in clk_sys, synchronized to
+    -- clk_vid.
+    function to_sl(b : boolean) return std_logic is
+    begin
+        if b then
+            return '1';
+        else
+            return '0';
+        end if;
+    end function;
+    signal fr_on : std_logic := to_sl(FRAME);
+    signal fr_key_r : std_logic := '0';
+    signal fr_on_meta : std_logic := to_sl(FRAME);
+    signal fr_on_s : std_logic := to_sl(FRAME);
+    attribute ASYNC_REG of fr_on_meta, fr_on_s : signal is "TRUE";
 
 begin
 
@@ -427,8 +443,28 @@ begin
     -- FRAME (SPEC.md section 15): white on the first and last displayed line and on
     -- the first and last displayed pixel. Pixels are the samples the scan doubler
     -- stores: a replica of its ce_x1 divider counts them. The last pixel and line
-    -- come from the counts of the previous line and frame.
-    frame_gen : if FRAME generate
+    -- come from the counts of the previous line and frame. Built with FRAME or a
+    -- keyboard (not PS2_MOUSE). On at power-on with FRAME, F5 toggles, kept over
+    -- reset.
+    process(clk_sys)
+    begin
+        if rising_edge(clk_sys) then
+            fr_key_r <= kbd_fn_pulse(4);
+            if kbd_fn_pulse(4) = '1' and fr_key_r = '0' then
+                fr_on <= not fr_on;
+            end if;
+        end if;
+    end process;
+
+    process(clk_vid)
+    begin
+        if rising_edge(clk_vid) then
+            fr_on_meta <= fr_on;
+            fr_on_s <= fr_on_meta;
+        end if;
+    end process;
+
+    frame_gen : if FRAME or not PS2_MOUSE generate
         signal fr_hs_d : std_logic := '1';
         signal fr_div : unsigned(1 downto 0) := (others => '0');
         signal fr_lit : std_logic := '0'; -- Displayed samples in this line.
@@ -476,14 +512,14 @@ begin
             end if;
         end process;
 
-        fr_mark <= '1' when sd_blank = '0' and (fr_pix = 0 or fr_pix + 1 = fr_pix_n or
-            fr_line = 0 or fr_line + 1 = fr_line_n) else '0';
+        fr_mark <= '1' when fr_on_s = '1' and sd_blank = '0' and (fr_pix = 0 or
+            fr_pix + 1 = fr_pix_n or fr_line = 0 or fr_line + 1 = fr_line_n) else '0';
         fr_r <= (others => '1') when fr_mark = '1' else sd_r;
         fr_g <= (others => '1') when fr_mark = '1' else sd_g;
         fr_b <= (others => '1') when fr_mark = '1' else sd_b;
     end generate;
 
-    frame_off : if not FRAME generate
+    frame_off : if not FRAME and PS2_MOUSE generate
         fr_r <= sd_r;
         fr_g <= sd_g;
         fr_b <= sd_b;

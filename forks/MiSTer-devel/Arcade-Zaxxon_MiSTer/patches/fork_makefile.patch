@@ -4,13 +4,12 @@
 #   SAMPLES=bram|flash, copied to basys3/zaxxon_basys3_<SAMPLES>.bit
 # - load: openFPGALoader, builds first when the bitstream is outdated
 # - flash-samples: sample image to the QSPI flash at 0x300000 (flash variant)
-# FRAME=1: window outline test variant (top-level generic FRAME), _frame.
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..c604a30
+index 0000000..689f6d8
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,87 @@
 +# Basys 3 build, see basys3/README.md.
 +
 +PRJ_DIR   := basys3
@@ -28,12 +27,9 @@ index 0000000..c604a30
 +ifeq ($(filter bram flash,$(SAMPLES)),)
 +$(error SAMPLES must be bram or flash, not $(SAMPLES))
 +endif
-+# FRAME=1: white outline of the displayed window (top-level generic FRAME).
-+FRAME     ?=
-+# Top-level generics for build.tcl: FLASH_SAMPLES for SAMPLES=flash, FRAME.
-+GENERICS  := $(strip $(if $(filter flash,$(SAMPLES)),FLASH_SAMPLES=true) \
-+             $(if $(FRAME),FRAME=true))
-+BIT       := $(PRJ_DIR)/$(PRJ)_$(SAMPLES)$(if $(FRAME),_frame).bit
++# Top-level generics for build.tcl: FLASH_SAMPLES for SAMPLES=flash.
++GENERICS  := $(if $(filter flash,$(SAMPLES)),FLASH_SAMPLES=true)
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SAMPLES).bit
 +# Bitstream inputs: project, build script, project sources, core sources, ROM files.
 +DEPS      := $(PRJ_DIR)/$(PRJ).xpr $(PRJ_DIR)/build.tcl $(PROMS) \
 +             $(shell find $(PRJ_DIR)/$(PRJ).srcs rtl/T80 -type f) \
@@ -72,8 +68,6 @@ index 0000000..c604a30
 +	@echo "                 Run make roms after a change."
 +	@echo "  SAMPLES=<b>    bram (default): reduced sound samples in block RAM."
 +	@echo "                 flash: full sound samples from the configuration flash."
-+	@echo "  FRAME=1        White outline of the displayed window (monitor test)."
-+	@echo "                 Bitstream name gets _frame."
 +	@echo "  ROMDIR=<dir>   Directory with <SET>.zip (default ~/roms)."
 +	@echo "  ROMZIP=<zip>   Romset file, in place of ROMDIR/<SET>.zip."
 +	@echo "  VIVADO=<path>  Vivado binary (default $(VIVADO))."

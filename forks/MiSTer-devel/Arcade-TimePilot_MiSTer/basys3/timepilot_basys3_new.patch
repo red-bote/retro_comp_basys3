@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/timepilot_basys3.srcs/sources_1/new/timepilot_basys3.vhd
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,281 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Time Pilot
 +-- Core: TimePilot by Ace, MiSTer port
@@ -33,7 +33,6 @@
 +--   sw14      scanlines off
 +--   sw13      15 kHz RGB
 +--   sw0-sw7   DIP switches (bank 2), down = MRA default
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 49.167 MHz (core), 24.583 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -45,9 +44,6 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity timepilot_basys3 is
-+generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
-+);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -248,8 +244,7 @@
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 16,
-+        AUDIO_SIGNED => true,
-+        FRAME => FRAME
++        AUDIO_SIGNED => true
 +    )
 +    port map (
 +        btnC => btnC,

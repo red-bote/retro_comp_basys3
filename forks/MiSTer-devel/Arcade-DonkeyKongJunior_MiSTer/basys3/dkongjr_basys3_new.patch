@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/dkongjr_basys3.srcs/sources_1/new/dkongjr_basys3.vhd
-@@ -0,0 +1,271 @@
+@@ -0,0 +1,266 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Donkey Kong Junior
 +-- Core: dkongjr_top by gaz68
@@ -34,7 +34,6 @@
 +--   sw13      15 kHz RGB
 +--   sw11      flip screen
 +--   sw0-sw7   DIP switches, down = default, up inverts the default bit (MRA default 80)
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 24.576 MHz (core and scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--  Sound: filter on, analog volume 70 % (MiSTer OSD defaults)
@@ -47,9 +46,6 @@
 +use work.basys3_shell_pkg.all;
 +---------------------------------------------------------------------------------
 +entity dkongjr_basys3 is
-+generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
-+);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -233,8 +229,7 @@
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 16,
-+        AUDIO_SIGNED => true,
-+        FRAME => FRAME
++        AUDIO_SIGNED => true
 +    )
 +    port map (
 +        btnC => btnC,

@@ -2,10 +2,10 @@
 # side, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..13bed7f
+index 0000000..0648886
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,138 @@
 +# Kangaroo - Digilent Basys 3
 +
 +Kangaroo (1982 Sun Electronics) and Funky Fish (1981 Sun Electronics), FPGA core by
@@ -62,29 +62,28 @@ index 0000000..13bed7f
 +  have none), as the MiSTer mod byte does, and the DIP switch default of the game.
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/kangaroo_basys3_<SET>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +## IO
 +
-+| Input           | Function                                       |
-+|-----------------|------------------------------------------------|
-+| Arrow keys      | move, up = jump                                |
-+| Left Ctrl       | punch (Funky Fish: bubbles)                    |
-+| 1 / 2           | start 1 player / 2 players                     |
-+| 5               | coin                                           |
-+| btnU, btnD      | coin                                           |
-+| btnL / btnR     | start 1 player / 2 players                     |
-+| btnC            | reset                                          |
-+| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)  |
-+| sw0-sw7         | DIP switches (down = default, see below)       |
-+| sw12 up         | service                                        |
-+| sw13 down       | 31 kHz VGA                                     |
-+| sw13 up         | 15 kHz TV, composite sync on HS (not tested)   |
-+| sw14 up         | scanlines off (down: on, 31 kHz only)          |
-+| sw15 up         | audio off (PmodAMP2 shutdown)                  |
++| Input           | Function                                          |
++|-----------------|---------------------------------------------------|
++| Arrow keys      | move, up = jump                                   |
++| Left Ctrl       | punch (Funky Fish: bubbles)                       |
++| 1 / 2           | start 1 player / 2 players                        |
++| 5               | coin                                              |
++| F5              | window outline on/off (monitor test)              |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it        |
++| F8              | audio level meter on the LEDs: off, peak, average |
++| btnU, btnD      | coin                                              |
++| btnL / btnR     | start 1 player / 2 players                        |
++| btnC            | reset                                             |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)     |
++| sw0-sw7         | DIP switches (down = default, see below)          |
++| sw12 up         | service                                           |
++| sw13 down       | 31 kHz VGA                                        |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)      |
++| sw14 up         | scanlines off (down: on, 31 kHz only)             |
++| sw15 up         | audio off (PmodAMP2 shutdown)                     |
 +
 +DIP switches (switch up sets the bit, layout of `releases/Kangaroo.mra`):
 +

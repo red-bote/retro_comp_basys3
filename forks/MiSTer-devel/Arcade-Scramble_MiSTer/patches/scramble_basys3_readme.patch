@@ -2,10 +2,10 @@
 # gain, core changes, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..3648ad6
+index 0000000..8042d2d
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,135 @@
 +# Scramble - Digilent Basys 3
 +
 +Scramble (1981 Konami) and Super Cobra (1981 Konami), FPGA core by MikeJ, based on the
@@ -41,10 +41,6 @@ index 0000000..3648ad6
 +  `make bitstream AUDIO_SHIFT=2` writes `basys3/scramble_basys3_scrambles_a2.bit`.
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/scramble_basys3_<SET>_frame.bit` (after `_a<n>`): a white outline on the
-+  first and last displayed line and pixel. All four sides visible: the monitor shows
-+  the whole picture.
 +
 +Scramble: the MiSTer MRA is for the Stern set `scrambles`, a MAME clone set that takes
 +its sound ROMs and colour PROM from `scramble.zip`. `SET=scramble` builds the MAME
@@ -59,6 +55,9 @@ index 0000000..3648ad6
 +| X               | bomb                                                |
 +| 1 / 2           | start 1 player / 2 players                          |
 +| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
 +| btnU, btnD      | coin                                                |
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset                                               |

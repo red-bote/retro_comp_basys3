@@ -1,13 +1,12 @@
 # Creates the Makefile of the Basys 3 build: make roms, bitstream
 # (basys3/bagman_basys3_<SET>.bit), load, clean, help. SET selects the game. See
 # basys3/README.md.
-# FRAME=1: window outline test variant (top-level generic FRAME), _frame.
 diff --git a/Makefile b/Makefile
 new file mode 100644
-index 0000000..29f669b
+index 0000000..4209e6d
 --- /dev/null
 +++ b/Makefile
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,74 @@
 +# Basys 3 build, see basys3/README.md.
 +
 +PRJ_DIR   := basys3
@@ -17,10 +16,7 @@ index 0000000..29f669b
 +WORK      := /tmp/$(PRJ)_bitstream
 +PROMS     := basys3/roms/.done
 +RUN_BIT   := $(PRJ_DIR)/$(PRJ).runs/impl_1/$(PRJ).bit
-+# FRAME=1: white outline of the displayed window (top-level generic FRAME).
-+FRAME     ?=
-+GENERICS  := $(if $(FRAME),FRAME=true)
-+BIT       := $(PRJ_DIR)/$(PRJ)_$(SET)$(if $(FRAME),_frame).bit
++BIT       := $(PRJ_DIR)/$(PRJ)_$(SET).bit
 +# Set of the current ROM files (make_bagman_roms.sh writes it into .done).
 +ROMS_SET  := $(shell cat $(PROMS) 2>/dev/null)
 +# Bitstream inputs: project, build script, project sources, core sources, ROM files.
@@ -33,7 +29,7 @@ index 0000000..29f669b
 +	mkdir -p $(WORK)
 +	cd $(WORK) && $(VIVADO) -mode batch -nolog -nojournal \
 +	    -source $(CURDIR)/$(PRJ_DIR)/build.tcl \
-+	    -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr "$(GENERICS)"
++	    -tclargs $(CURDIR)/$(PRJ_DIR)/$(PRJ).xpr
 +	rm -rf $(WORK)
 +	cp $(RUN_BIT) $(BIT)
 +	@echo "Bitstream: $(BIT)"
@@ -56,8 +52,6 @@ index 0000000..29f669b
 +	@echo "  SET=<game>       bagman (default), sbagman, pickin or botanic."
 +	@echo "  ROMDIR=<dir>     Directory with the romsets (default ~/roms)."
 +	@echo "  ROMZIP=<zips>    Romset files, comma-separated, in place of ROMDIR."
-+	@echo "  FRAME=1          White outline of the displayed window (monitor test)."
-+	@echo "                   Bitstream name gets _frame."
 +	@echo "  VIVADO=<path>    Vivado binary (default $(VIVADO))."
 +
 +ifneq ($(ROMS_SET),$(SET))
@@ -77,7 +71,7 @@ index 0000000..29f669b
 +else
 +# The ROM files are of another set: an existing bitstream of SET is loaded as it is.
 +$(BIT):
-+	$(MAKE) bitstream SET=$(SET) FRAME=$(FRAME)
++	$(MAKE) bitstream SET=$(SET)
 +endif
 +
 +load: $(BIT)
