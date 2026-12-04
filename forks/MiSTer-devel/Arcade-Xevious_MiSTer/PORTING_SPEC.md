@@ -327,3 +327,5 @@ combination works on the merged controls (keyboard Left Ctrl with Down too). D a
 |            | (shell SPEC 20)              |                              |
 | 2026-12-04 | reset hold in the shell,     | about 10 loads, no double    |
 |            | hardware (user)              | POST, pass                   |
+| 2026-12-04 | btnC reset, shell hold       | single POST, pass            |
+|            | (user)                       |                              |

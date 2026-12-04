@@ -688,4 +688,5 @@ shell, not wrapper). Safe clock startup (`CLK_SAFE`) is removed from all forks.
 - Done (2026-12-04): `make project` for all 24 (0 BUFGCE, the 22 `clk_wiz_0` equal
   to the committed files), check passed for all 24, Xevious and Galaga diffs, Xevious
   elab passed.
-- Hardware (user, 2026-12-04): Xevious, about 10 loads, no double POST.
+- Hardware (user, 2026-12-04): Xevious, about 10 loads, no double POST. btnC reset:
+  single POST, game restarts.
