@@ -203,7 +203,8 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
   swapped: 35040 visible positions, 34847 match. The 193 others: memory columns 3-4
   only, one side 00 in each case (98 and 95). Probable cause, not confirmed: the game
   writes there during the frame, and the two runs read the position at different
-  times. Hardware: Sinistar, Playball pass, top on the left (user, 2026-11-30).
+  times. Confirmation (simulation with video RAM writes logged): backlog (user,
+  2026-12-04). Hardware: Sinistar, Playball pass, top on the left (user, 2026-11-30).
   Playball flip removed on 2026-12-03 (object dropout, section 3f).
 
 ## 3d. CX40 fire pin 7 IOBUF (user, 2026-12-02)
