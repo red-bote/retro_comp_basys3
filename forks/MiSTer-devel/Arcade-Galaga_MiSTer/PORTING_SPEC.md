@@ -206,6 +206,8 @@ agent, base port go ahead (no bitstream). D, E as proposed (not objected).
 - `make elab`, `make diffs`, `make check` passed (the check regenerates the same
   `clk_wiz_0`). Build and hardware test by the user, also in the second
   environment (`shell/SPEC.md` section 12, btnC after JTAG load).
+- Superseded (user, 2026-12-04): reset hold in the shell only, `CLK_SAFE` removed,
+  `clk_wiz_0` plain BUFG again (shell `SPEC.md` section 20).
 
 ## 4. Status
 
@@ -221,3 +223,8 @@ agent, base port go ahead (no bitstream). D, E as proposed (not objected).
 |            |                              | user                         |
 | 2026-12-02 | safe clock startup, hardware | pass (user). macOS box test  |
 |            | test (3d)                    | without btnC open            |
+| 2026-12-04 | macOS box, VirtualBox xHCI   | starts without btnC (user),  |
+|            | (safe startup in the build)  | pass                         |
+| 2026-12-04 | reset hold moved to the      | diffs, check passed, build   |
+|            | shell, `CLK_SAFE` removed    | by user                      |
+|            | (shell SPEC 20)              |                              |

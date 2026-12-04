@@ -424,10 +424,9 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   clocked by the MMCM output before lock, and registers without reset can start in
   a random state (Xevious double POST,
   `MiSTer-devel/Arcade-Xevious_MiSTer/PORTING_SPEC.md` section 3d). Galaga trial
-  (2026-12-02, user test open): `CLK_SAFE=1` plus a 1 ms core reset hold in the
-  wrapper, needed because the shell reset ends before the first clock edge. Next: make it
-  the default for all forks (refactoring, regenerate `clk_wiz_0` per fork with
-  `make project`).
+  (2026-12-02, hardware pass, macOS box without btnC pass 2026-12-04, user):
+  `CLK_SAFE=1` plus a 1 ms core reset hold in the wrapper, needed because the shell
+  reset ends before the first clock edge.
   - Two issues, kept apart (user, 2026-12-04): (1) btnC needed after every JTAG load,
     all machines, white screen or frozen picture (`shell/SPEC.md` section 12): gone
     with the VirtualBox USB 3.0 (xHCI) controller, also for Naughty Boy and Centipede
@@ -456,6 +455,10 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
     15-bit counter, no `clk_wiz_0` change). Xevious and Galaga keep both (user
     decision open). One JTAG load of B failed (`unable to open ftdi device`, board
     re-enumerated, retry passed): first USB event since xHCI.
+  - Done (user decision, 2026-12-04): one measure for all 24 shell forks, the reset
+    hold, moved from the Xevious and Galaga wrappers into the shell. `CLK_SAFE`
+    removed from Xevious and Galaga (`CLK_SAFE` alone releases the reset before the
+    first clock edge). The option stays in the tools. Shell `SPEC.md` section 20.
 - High score saving in the configuration flash, timer auto-save (user, 2026-11-16,
   Pac-Man works on hardware, user 2026-11-20. On hold, user 2026-11-23: Donkey Kong
   save not reliable, DK Jr reverted):

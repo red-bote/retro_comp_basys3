@@ -629,7 +629,8 @@ sw11) and Advance (as btnD).
   `*_basys3_readme.patch` files (creation patches, not covered by `make diffs`).
   Check passed for all 24 shell forks. Elab passed: Robotron, Scramble, Zaxxon
   (keyboard, other generics kept), Centipede (mouse). Hardware, Robotron Playball
-  (user, 2026-12-03): F5 outline on/off, pass. Xevious or Galaga timing not built.
+  (user, 2026-12-03): F5 outline on/off, pass. Xevious build (2026-12-04,
+  `xevious`): WNS 8.438 ns, WHS 0.062 ns, all constraints met.
 - Not changed: the `*_build_tcl.patch` headers "Optional top-level generics for the
   run (FRAME)" in 14 keyboard forks (header text only, `build.tcl` unchanged).
 
@@ -651,3 +652,40 @@ sw11) and Advance (as btnD).
 2. F5 FRAME in the shell, then the per-fork refactoring, one `forks:` commit for
    the tools side and one commit per fork.
 3. Default gains from the measurements, `AUDIO_GAIN` per port (user decision).
+
+## 20. Core reset hold in the shell (user, 2026-12-04)
+
+Purpose: one start-up measure for all shell forks against state left by clock edges
+before MMCM lock (Xevious double POST, `forks/SPEC.md` section 7). The 1 ms core
+reset hold of the Xevious and Galaga wrappers moves into the shell (user decision:
+shell, not wrapper). Safe clock startup (`CLK_SAFE`) is removed from all forks.
+
+- Finding (Xevious split test, `forks/SPEC.md` section 7): `CLK_SAFE` alone or the
+  reset hold alone prevents the double POST.
+- Choice (user, 2026-12-04): reset hold only, one measure, not both.
+  - With `CLK_SAFE` the `clk_sys` BUFGCE opens 8 clocks after `locked`.
+    `rst <= btnC or not locked` ends before the first clock edge, so registers reset
+    synchronously never see it. `CLK_SAFE` alone leaves that gap.
+  - The hold gives synchronous and asynchronous resets 16384 stable clock edges. It
+    lives in one file, `clk_wiz_0` stays plain BUFG, `machine.conf` needs no flag.
+  - Accepted: registers without reset (core and shell) are clocked by the unlocked
+    MMCM output before lock. The core reset covers state with a reset value.
+- Shell change: `reset` (output) asserted asynchronously by `btnC or not locked`,
+  released synchronously after 16384 `clk_sys` cycles (0.33 ms at 49 MHz, 1.6 ms at
+  10 MHz). A fixed count: `SYS_MHZ` is set in 6 of 24 wrappers only (default 24).
+  The internal `rst` (meter, keyboard) unchanged.
+- Wrappers: Xevious and Galaga hold removed, the core takes the shell `reset` again.
+  Other wrappers unchanged (they already pass the shell `reset` to the core, Donkey
+  Kong and Pac-Man ORed with the high score reset).
+- Refactoring: `CLK_SAFE=1` removed from the Xevious and Galaga `machine.conf`, their
+  `clk_wiz_0` regenerated with `make project` (plain BUFG). The `CLK_SAFE` option in
+  `project.sh` and `clk_wiz.tcl` stays for a core that needs it.
+- Superseded (2026-12-04, same day): `CLK_SAFE=1` in all 24 plus the shell hold
+  (diffs and check passed for all 24), reverted before commit for the choice above.
+- Finding, not changed: `SYS_MHZ` default 24 in 18 wrappers that run `clk_sys` at 10
+  to 49 MHz. The volume display (section 19.1, `SYS_MHZ` x 10^6 cycles) lasts 0.5 to
+  2.4 s there.
+- Done (2026-12-04): `make project` for all 24 (0 BUFGCE, the 22 `clk_wiz_0` equal
+  to the committed files), check passed for all 24, Xevious and Galaga diffs, Xevious
+  elab passed.
+- Hardware (user, 2026-12-04): Xevious, about 10 loads, no double POST.

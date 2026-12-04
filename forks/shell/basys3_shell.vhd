@@ -384,6 +384,8 @@ architecture struct of basys3_shell is
     signal ps2_dat_meta : std_logic;
     signal ps2_dat_s : std_logic;
     signal rst : std_logic;
+    signal rst_cnt : unsigned(14 downto 0) := (others => '0');
+    signal core_rst : std_logic := '1';
     signal btn_meta : std_logic_vector(3 downto 0);
     signal btn_s : std_logic_vector(3 downto 0);
     signal stick_meta : std_logic_vector(4 downto 0);
@@ -412,7 +414,24 @@ begin
 
     -- Reset: btnC, held until the MMCM locks.
     rst <= btnC or not locked;
-    reset <= rst;
+
+    -- Core reset (SPEC.md section 20): asserted with rst, released 16384 clk_sys
+    -- cycles later. Clears core state that clk_sys edges before the MMCM lock left
+    -- (Xevious double POST).
+    process(rst, clk_sys)
+    begin
+        if rst = '1' then
+            rst_cnt <= (others => '0');
+            core_rst <= '1';
+        elsif rising_edge(clk_sys) then
+            if rst_cnt(14) = '1' then
+                core_rst <= '0';
+            else
+                rst_cnt <= rst_cnt + 1;
+            end if;
+        end if;
+    end process;
+    reset <= core_rst;
 
     ---------------------------------------------------------------------------
     -- Video. Scandoubler input: active low syncs, black during blanking.

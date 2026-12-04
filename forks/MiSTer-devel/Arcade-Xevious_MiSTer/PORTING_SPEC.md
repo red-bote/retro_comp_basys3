@@ -278,6 +278,9 @@ combination works on the merged controls (keyboard Left Ctrl with Down too). D a
   Synthesis plus opt_design passed, no critical warnings. 2 BUFGCE (Netlist 29-345:
   the wizard's SIM_DEVICE is changed to 7SERIES, Xilinx-generated). Debug build kept
   until the hardware test passes.
+- Superseded (user, 2026-12-04): split test, either measure alone prevents the double
+  POST. Reset hold in the shell only, `CLK_SAFE` removed, `clk_wiz_0` plain BUFG
+  again (shell `SPEC.md` section 20).
 - User test: at least 10 loads, no restart. Ready to ship (user). Debug build
   removed: core patch `xevious_scope_cpu1` reversed and deleted, wrapper JB,
   7-segment, history and pulse detector logic and ports removed, XDC lines commented
@@ -317,3 +320,10 @@ combination works on the merged controls (keyboard Left Ctrl with Down too). D a
 | 2026-12-03 | Super Xevious hardware (user)| pass                         |
 | 2026-12-04 | fresh clone, port, build     | hardware pass (user), macOS  |
 |            | (`xevious`)                  | VirtualBox, xHCI             |
+| 2026-12-04 | build with FRAME built in    | WNS 8.438, WHS 0.062, met,   |
+|            | (F5, shell 19.2), `xevious`  | 6412 LUT, 28.5 BRAM tiles    |
+| 2026-12-04 | reset hold moved to the      | diffs, check passed, build   |
+|            | shell, `CLK_SAFE` removed    | by user                      |
+|            | (shell SPEC 20)              |                              |
+| 2026-12-04 | reset hold in the shell,     | about 10 loads, no double    |
+|            | hardware (user)              | POST, pass                   |
