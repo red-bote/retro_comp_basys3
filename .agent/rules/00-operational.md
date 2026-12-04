@@ -18,6 +18,17 @@ done, not what the hardware does (see `30-hdl-conventions.md`).
 - Inspect git only when asked, once, read-only.
 - Deleting or overwriting anything outside a clean rebuildable state (build outputs, local
   caches) needs the user's confirmation; list the targets first.
+- MiSTer-devel fork working trees (`MiSTer-devel/Arcade-*_MiSTer`) have `origin` set to
+  the MiSTer-devel upstream. They are committed locally only, never pushed (no personal
+  forks yet). Give commit commands for them, push commands only for `retro_comp_basys3`.
+- Commit messages: about one line, imperative, 72 columns max. What the change is
+  (feature, fix with the issue named), then a brief how. Bullets only when one line
+  cannot hold it. No rationale, measurements, test logs or attribution trailers
+  (no Co-Authored-By).
+- `retro_comp_basys3` commits start with the machine or project name
+  (`Robotron: ...`) and cover one machine each. Shared changes (tooling, specs, rules)
+  go in their own commit. The same mechanical change across many forks goes in one
+  `forks: ...` commit.
 
 ## Builds
 
@@ -30,6 +41,12 @@ done, not what the hardware does (see `30-hdl-conventions.md`).
 - Tool resolution: environment variable, then project default, then ask. `VIVADO`
   (default `/tools/Xilinx/Vivado/2020.2/bin/vivado`), `ROMDIR` (default `~/roms`),
   `ROMZIP` (explicit zip list).
+- Long runs (xsim, agent synthesis checks, batches of `make` targets over many forks):
+  one at a time, under `nice -n 19`. State the estimated run time and ask before a run
+  over about 15 minutes. Reason: parallel or large runs stalled the VM (2026-11-19,
+  2026-12-01).
+- On the xc7a35t, resource use only has to fit. Prefer the shorter build time over
+  saving block RAM or LUTs while the part has room.
 
 ## Static scripts and sources
 
@@ -42,12 +59,19 @@ done, not what the hardware does (see `30-hdl-conventions.md`).
   `git diff`, and duplicates content between the generator and its output.
 - One-off agent helper scripts in a scratch directory are outside this rule; nothing they
   write is tracked unless reviewed as a file.
+- New or edited comments in HDL, Tcl, scripts and Makefiles start with a capital letter
+  and end with a period. A short end-of-line fragment is exempt. Upstream comments stay
+  as they are.
 
 ## Filesystem scope
 
 - Read and write only inside the working repository and approved locations: `/tmp`
-  scratch, `ROMDIR` / `ROMZIP` (romsets, read only), the Vivado install, the Quartus install `/tools/intelFPGA_lite/17.0` (MiSTer build checks).
+  scratch, `ROMDIR` / `ROMZIP` (romsets, read only), the Vivado install, the Quartus
+  install `/tools/intelFPGA_lite/17.0` (MiSTer build checks).
 - Anything else needs the user's explicit permission.
+- Experiment copies of forks and their builds go in `~/tmp/<name>` (approved). `/tmp`
+  is cleared when the VM restarts. Vivado batch runs for normal builds still run from
+  `/tmp` (logs only).
 
 ## Method
 
