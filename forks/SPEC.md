@@ -428,6 +428,34 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   wrapper, needed because the shell reset ends before the first clock edge. Next: make it
   the default for all forks (refactoring, regenerate `clk_wiz_0` per fork with
   `make project`).
+  - Two issues, kept apart (user, 2026-12-04): (1) btnC needed after every JTAG load,
+    all machines, white screen or frozen picture (`shell/SPEC.md` section 12): gone
+    with the VirtualBox USB 3.0 (xHCI) controller, also for Naughty Boy and Centipede
+    without `CLK_SAFE`. (2) Xevious double POST, Xevious only, intermittent: fixed with
+    `CLK_SAFE=1` plus the 1 ms core reset hold. Not recorded: the VM USB controller at
+    the time of the Xevious failure and fix (2026-12-02); if it was USB 1.1 (OHCI), (1)
+    may also have caused (2).
+  - Default for all forks on hold (user, 2026-12-04) until a test decides it: Xevious
+    without `CLK_SAFE` and without the reset hold (scratch build, `clk_wiz_0` without
+    `safe`, core reset = shell reset), with xHCI, 10+ loads. Double POST again:
+    `CLK_SAFE` needed for Xevious; add it to forks with similar cores (state without
+    reset: Namco custom chips, MB88), not as a default. No double POST: the cause was
+    the environment; `CLK_SAFE` stays in Xevious and Galaga as low-cost insurance (2
+    BUFGCE, 1 ms reset counter) or is removed (user), and the default item is dropped.
+  - Result (user, 2026-12-04, xHCI, test build: 3 BUFG, no BUFGCE, core reset = shell
+    reset, timing met): POST, reset on its own, then running: the double POST is back.
+    Not the environment: Xevious needs the fix. The test removed both measures, so
+    which one is needed (BUFGCE startup, reset hold, or both) is open. `CLK_SAFE` with
+    the reset hold stays in Xevious (and Galaga); for other forks per core (state
+    without reset), not as a default.
+  - Split test (user, 2026-12-04, xHCI, scratch builds, one change each from the
+    Xevious build, timing met): A, `CLK_SAFE` without the reset hold: 10 loads, no
+    double POST. B, plain BUFG (no `CLK_SAFE`) with the 1 ms reset hold: 10 loads, no
+    double POST. Either measure alone prevents it; only the build without both failed
+    (first load). The cheaper one for other forks is the reset hold in the top (a
+    15-bit counter, no `clk_wiz_0` change). Xevious and Galaga keep both (user
+    decision open). One JTAG load of B failed (`unable to open ftdi device`, board
+    re-enumerated, retry passed): first USB event since xHCI.
 - High score saving in the configuration flash, timer auto-save (user, 2026-11-16,
   Pac-Man works on hardware, user 2026-11-20. On hold, user 2026-11-23: Donkey Kong
   save not reliable, DK Jr reverted):
