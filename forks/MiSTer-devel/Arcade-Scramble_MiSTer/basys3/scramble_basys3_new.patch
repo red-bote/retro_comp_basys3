@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/scramble_basys3.srcs/sources_1/new/scramble_basys3.vhd
-@@ -0,0 +1,335 @@
+@@ -0,0 +1,336 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Scramble and Super Cobra
 +-- Core: scramble by MikeJ (https://github.com/MiSTer-devel/Arcade-Scramble_MiSTer)
@@ -297,7 +297,8 @@
 +    generic map (
 +        AUDIO_BITS => 10,
 +        SYNC_HIGH => true,
-+        LED_EXT => true
++        LED_EXT => true,
++        SYS_MHZ => 24
 +    )
 +    port map (
 +        btnC => btnC,

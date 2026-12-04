@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/pacman_basys3.srcs/sources_1/new/pacman_basys3.vhd
-@@ -0,0 +1,471 @@
+@@ -0,0 +1,472 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Pac-Man, Ms. Pac-Man, Pac-Man Plus and the other Pac-Man
 +-- hardware games of the core
@@ -433,7 +433,8 @@
 +    generic map (
 +        AUDIO_BITS => 10,
 +        SYNC_HIGH => true,
-+        LED_EXT => true
++        LED_EXT => true,
++        SYS_MHZ => 24
 +    )
 +    port map (
 +        btnC => btnC,

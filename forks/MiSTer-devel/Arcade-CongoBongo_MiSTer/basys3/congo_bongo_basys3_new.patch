@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/congo_bongo_basys3.srcs/sources_1/new/congo_bongo_basys3.vhd
-@@ -0,0 +1,225 @@
+@@ -0,0 +1,226 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Congo Bongo
 +-- Core: congo_bongo by darfpga (https://github.com/MiSTer-devel/Arcade-CongoBongo_MiSTer)
@@ -188,7 +188,8 @@
 +
 +    shell : entity work.basys3_shell
 +    generic map (
-+        AUDIO_BITS => 16
++        AUDIO_BITS => 16,
++        SYS_MHZ => 24
 +    )
 +    port map (
 +        btnC => btnC,

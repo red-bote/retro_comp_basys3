@@ -682,9 +682,16 @@ shell, not wrapper). Safe clock startup (`CLK_SAFE`) is removed from all forks.
   `project.sh` and `clk_wiz.tcl` stays for a core that needs it.
 - Superseded (2026-12-04, same day): `CLK_SAFE=1` in all 24 plus the shell hold
   (diffs and check passed for all 24), reverted before commit for the choice above.
-- Finding, not changed: `SYS_MHZ` default 24 in 18 wrappers that run `clk_sys` at 10
-  to 49 MHz. The volume display (section 19.1, `SYS_MHZ` x 10^6 cycles) lasts 0.5 to
-  2.4 s there.
+- Finding: `SYS_MHZ` default 24 in 18 wrappers that run `clk_sys` at 10 to 49 MHz.
+  The volume display (section 19.1, `SYS_MHZ` x 10^6 cycles) lasts 0.5 to 2.4 s
+  there. PS/2 mouse timing also uses it (the 3 mouse ports set it).
+- Change (user, 2026-12-04): `SYS_MHZ` set in the 18 wrappers, the `clk_sys` rate
+  rounded down (as DigDug 48, Galaga 18): Berzerk, Kangaroo 10. Bagman, BurgerTime,
+  NaughtyBoy, Pooyan, Robotron 12. CongoBongo, Defender, DonkeyKong,
+  DonkeyKongJunior, Druaga, Pacman, Pengo, Scramble, Zaxxon 24 (no effect, stated).
+  MoonPatrol 30. TimePilot 49. All 24 shell wrappers now set it.
+  Diffs and check passed for the 18, elab passed for Robotron, MoonPatrol, TimePilot.
+  Hardware (user, 2026-12-04): volume display time on F6/F7 as intended, pass.
 - Done (2026-12-04): `make project` for all 24 (0 BUFGCE, the 22 `clk_wiz_0` equal
   to the committed files), check passed for all 24, Xevious and Galaga diffs, Xevious
   elab passed.

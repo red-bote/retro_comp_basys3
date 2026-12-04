@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/bagman_basys3.srcs/sources_1/new/bagman_basys3.vhd
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,238 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Bagman
 +-- Core: bagman by Dar (darfpga), MiSTer port by Sorgelig
@@ -200,7 +200,8 @@
 +
 +    shell : entity work.basys3_shell
 +    generic map (
-+        AUDIO_BITS => 13
++        AUDIO_BITS => 13,
++        SYS_MHZ => 12
 +    )
 +    port map (
 +        btnC => btnC,

@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/dkongjr_basys3.srcs/sources_1/new/dkongjr_basys3.vhd
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,267 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Donkey Kong Junior
 +-- Core: dkongjr_top by gaz68
@@ -229,7 +229,8 @@
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 16,
-+        AUDIO_SIGNED => true
++        AUDIO_SIGNED => true,
++        SYS_MHZ => 24
 +    )
 +    port map (
 +        btnC => btnC,

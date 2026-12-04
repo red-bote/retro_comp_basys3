@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/moonpatrol_basys3.srcs/sources_1/new/moonpatrol_basys3.vhd
-@@ -0,0 +1,222 @@
+@@ -0,0 +1,223 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Moon Patrol
 +-- Core: PACE framework (pacedev.net) Irem M52 platform, sound board by Dar (darfpga),
@@ -185,7 +185,8 @@
 +    generic map (
 +        AUDIO_BITS => 13,
 +        AUDIO_SIGNED => true,
-+        SYNC_HIGH => true
++        SYNC_HIGH => true,
++        SYS_MHZ => 30
 +    )
 +    port map (
 +        btnC => btnC,

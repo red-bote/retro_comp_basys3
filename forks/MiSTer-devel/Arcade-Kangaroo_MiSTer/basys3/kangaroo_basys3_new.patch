@@ -2,7 +2,7 @@
 # top in the MiSTer core to derive it from): MMCM, inputs, DIPs, scan doubler, audio.
 --- /dev/null
 +++ b/basys3/kangaroo_basys3.srcs/sources_1/new/kangaroo_basys3.vhd
-@@ -0,0 +1,256 @@
+@@ -0,0 +1,257 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Kangaroo and Funky Fish (make roms SET=kangaroo|fnkyfish)
 +-- Core: kangaroo_dispatcher by Rodimus
@@ -221,7 +221,8 @@
 +    generic map (
 +        AUDIO_BITS => 16,
 +        AUDIO_SIGNED => true,
-+        SYNC_HIGH => true
++        SYNC_HIGH => true,
++        SYS_MHZ => 10
 +    )
 +    port map (
 +        btnC => btnC,

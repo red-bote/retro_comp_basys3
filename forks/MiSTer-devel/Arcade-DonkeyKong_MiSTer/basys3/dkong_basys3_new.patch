@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/dkong_basys3.srcs/sources_1/new/dkong_basys3.vhd
-@@ -0,0 +1,514 @@
+@@ -0,0 +1,515 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Donkey Kong, Radar Scope, Donkey Kong 3 (bootleg) and
 +-- Pest Place
@@ -476,7 +476,8 @@
 +    generic map (
 +        AUDIO_BITS => 16,
 +        AUDIO_SIGNED => true,
-+        LED_EXT => true
++        LED_EXT => true,
++        SYS_MHZ => 24
 +    )
 +    port map (
 +        btnC => btnC,
