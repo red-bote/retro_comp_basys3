@@ -56,8 +56,14 @@ Development prerequisites:
 USB-JTAG connection (`make load`):
 - JTAG loading into SRAM works with the mode jumper JP1 in any position. JP1 only
   selects the configuration source at power-on.
-- In a Linux guest under VirtualBox, the Basys 3 can drop from the guest. Two settings
-  may reduce this:
+- In a Linux guest under VirtualBox, the Basys 3 can drop from the guest. These
+  settings may reduce this:
+  - VM USB controller USB 3.0 (xHCI) (VM powered off, Settings, USB). With the
+    USB 1.1 (OHCI) controller the FT2232H runs at 12 Mbit/s; the board dropped
+    repeatedly and openFPGALoader failed with `unable to configure bitbang mode`.
+    With xHCI it runs at 480 Mbit/s (`lsusb -t`: `xhci_hcd`, `480M`) and these stopped
+    (macOS host, VirtualBox 7.2, 2026-12-04). Depending on the VirtualBox version, xHCI
+    needs the Extension Pack of the same version.
   - USB autosuspend off in the guest: add `usbcore.autosuspend=-1` to
     `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`, run `sudo update-grub`,
     reboot.

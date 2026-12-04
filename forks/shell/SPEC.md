@@ -288,6 +288,14 @@ Status: approved (user, 2026-11-20), implemented. First user: Centipede
   MMCM locks.
 - Parked (user) until the difference between the two environments is understood
   (host, VirtualBox USB controller OHCI vs xHCI, cable, board, JP1 position).
+- 2026-12-04 (user): Naughty Boy, Centipede and Galaga start without btnC in the
+  macOS / VirtualBox environment. The VM now has the USB 3.0 (xHCI) controller, the
+  Basys 3 FTDI at 480 Mbit/s; on 2026-11-23 it had only the USB 1.1 (OHCI) controller
+  (12 Mbit/s), with repeated disconnects and failed JTAG inits. `usbcore.autosuspend=-1`
+  in both. Correlation with the USB controller, cause not established. Candidate fix
+  not needed for now; reopen if btnC is needed again.
+- 2026-12-04 (user): VirtualBox USB device filter 0403:6010 added, VM rebooted: the
+  board attached to the VM at boot, a bitstream loaded and started without btnC.
 
 ## 13. Service and test inputs (user, 2026-11-24)
 
