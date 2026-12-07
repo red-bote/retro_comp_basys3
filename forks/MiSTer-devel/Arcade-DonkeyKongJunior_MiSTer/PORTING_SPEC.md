@@ -382,6 +382,109 @@ Attempt (as Donkey Kong):
   49152-word ROM in this case (`MEMORY_SIZE` 49152 x 8). LUTs 3143 (3203).
 - Checks: `make check`, `make elab` passed. Build and hardware test by the user.
 
+## 3n. Sprite faults, build dependent (user, 2026-12-07)
+
+- Symptom (user, hardware): sprites wrong ("screwy again") with
+  `dkongjr_basys3_dkongjr.bit` (2026-12-07 14:52: shell reset hold, F5-F8, gain
+  stage, `AUDIO_GAIN`).
+- `dkongjr_basys3_dkongjr_frame.bit` (2026-12-02, XPM ROMs, `FRAME=1`): sprites
+  correct (user, 2026-12-07). No core change between the two builds, the shell and
+  the wrapper only.
+- Assessment (not confirmed): placement-dependent failure in the unconstrained
+  logic-made clocks of the object circuit (3i: `obj/CLK_3E`, `CLK_4L`, `W_4L_Q`,
+  `W_5F2_Q[2:0]`, the `W_6H_Q` latch, about 918 `no_clock` endpoints). Same
+  candidate as the 3l faults (stray characters, timing met).
+- Candidate fix: clock-enable conversion (3i option C, 3j), after the pinballwizz
+  port of the same core. Removes the unchecked paths for good. Chosen (user,
+  2026-12-07): plan in section 3o.
+- Supporting evidence: the header of the pinballwizz `dkongjr_obj_clock_enables`
+  patch describes the same fault there: "garbled or blinking sprites, segments at a
+  wrong X, returning after unrelated changes", fixed by the conversion.
+
+## 3o. Clock-enable conversion, plan (user, 2026-12-07)
+
+Goal: one clock domain in the core on the Basys 3. Every register on
+`I_CLK_24576M` (MMCM, `clk_sys`) with clock enables, no logic-made clock, no local
+clock, `no_clock` 0 in the timing report. Refactoring for long-term maintainability
+(org rule): chosen over XDC exceptions (3i option A) or another placement.
+
+Reference: pinballwizz `TangNano20K-DonkeyKongJr` `PORTING_SPEC.md` section 2.8
+(same gaz68 core, done 2026-11-02: no_clock 0, WNS 14.012, impl 42 s, hardware
+pass). Its patches: `dkongjr_obj_clock_enables`, `dkongjr_colour_clock_enables`,
+`dkongjr_sync_clocks`, `t48_xtal_enable`.
+
+Method (as pinballwizz 2.8):
+
+- Each derived-clock process moves to `posedge I_CLK_24576M` with an enable true in
+  the cycle before the original edge. Enables decode `H_CNT_r[3:0]` (rising edge of
+  bit n: bits n-1..0 all 1, bit n 0. Falling edge: bits n..0 all 1). The captured
+  value is the value before the edge, as in hardware.
+- Data-derived clocks (`V_CLK`, T48 `ALE`, `W_VBLK`, `W_1C_Q[0]`, `I_H_CNT[9]` in
+  `obj`) become edge detects, one 40.7 ns cycle later, or a decode in the setting
+  cycle where pinballwizz has one (V counter).
+- Parameter `CLK_CE` in `dkongjr_top` and the converted modules, default 0: every
+  enable 1 and the original clocks, MiSTer build unchanged. The Basys 3 wrapper sets
+  `CLK_CE = 1`.
+- RAM wrappers (`dkongjr_bram.v`): enable port ANDed into the RAM `ce`, not into the
+  output gate.
+
+Differences to pinballwizz (survey 3j and 2026-12-07):
+
+- Same: `T80as` via `z80ip_t.v` (`Z80IP`, `CLK2X` = `W_H_CNT[0]`, `CLK` =
+  `W_H_CNT[1]`), T48 files, `dkongjr_adec.v`, `dkongjr_dma.v` (2 lines): pinballwizz
+  hunks apply.
+- Ported by hand: `dkongjr_obj.v` (23 lines upstream diff, 2 of 7 hunks fail),
+  `dkongjr_col_pal.v`, `dkongjr_hv_count.v`, `dkongjr_vram.v`, `dkongjr_bram.v`,
+  `dkongjr_sound.v`, `i8035ip.v`, `dkongjr_top.v` (pinballwizz `dkongjr_main.v`,
+  479 lines diff: clock nets rewritten after it).
+- MiSTer only, to survey in stage 3: `dkongjr_wav_sound.v`, `dkongjr_dac.sv`,
+  `dkongjr_iir_filter.v`, `dkongjr_logic.v`, `dkongjr_rom.v` (`I_CLKA` =
+  `~W_CLK_12288M`), the 12.288 MHz processes in `dkongjr_top.v` (lines 234, 804, 856).
+- XDC: no generated clocks in the Basys 3 XDC (the 3i draft was never added), no
+  XDC change.
+
+Stages (each: `make elab`, `make diffs`, `make check`, build, timing report, hardware
+by the user):
+
+| Stage | Scope                                          | Core patch (meta)            |
+|-------|------------------------------------------------|------------------------------|
+| 1     | sprite engine: 8H, 6J, 8N, 6H latch, 3E, 4L,   | `dkongjr_obj_clock_enables`  |
+|       | 5L, 6N, 6M, 7H, 6K, 8CD/8EF, VFC (`obj.v`)     |                              |
+| 2     | tile colour and palette: 2N, 1EF, 2E/2F, 4P/4N | `dkongjr_colour_clock_       |
+|       | (`col_pal.v`, `vram.v`, `top.v`)               | enables`                     |
+| 3     | 12, 6, 3, 1.5 MHz and data clocks: top, bram,  | `dkongjr_sync_clocks`,       |
+|       | adec, sound, hv, vram, dma, `T80as`, T48 XTAL  | `t48_xtal_enable`            |
+|       | enable, MiSTer-only sound modules              |                              |
+
+- Stage 1 first: it addresses the observed fault and can be tested alone.
+- Done when: clock utilization report shows the MMCM clocks only (no BUFG from
+  fabric, no local clocks), `no_clock` 0, unconstrained endpoints 0, WNS and WHS
+  positive, hardware pass for dkongjr and dkongjrj, including a long run (3l).
+- Optional xsim check per stage: not done (user, 2026-12-07).
+- Patch headers: problem and fix, as the pinballwizz headers, no author or date.
+- Open: the stage 3 MiSTer-only modules, analysed in their stage. Build time:
+  expected unchanged (synthesis about 1:18 since 3m).
+
+Stage 1 (2026-12-07):
+
+- `dkongjr_obj.v`: pinballwizz hunks 1, 3, 5-7 applied (fuzz, offset 1). Hunks 2
+  (7H, 4L, 5L, 6M) and 4 (8N, 6H) failed on cosmetic upstream differences
+  (`&W_78P_Q[7:4]` style reductions) and were applied by hand with the same logic.
+  Result compared with the pinballwizz patched file: only the upstream differences
+  remain (`flip_screen`, reduction operators, whitespace).
+- No `CLK_CE` parameter in this stage (deviation from the method above): the
+  pinballwizz `obj` change is unconditional as well (its Tang build included). Every
+  converted register was already in the 24.576 MHz domain on MiSTer (`CLK_12M` =
+  `H_CNT_r[0]`, a `CLK_24M` register in `dkongjr_hv_count.v`), so one code path
+  serves both. `CLK_CE` stays planned for stage 3 (Z80, T48, derived 12, 6, 3 MHz
+  clocks in `dkongjr_top.v`).
+- `logic_74xx109` (`dkongjr_logic.v`) no longer instantiated in `obj`, file kept.
+- Asynchronous clears from `I_H_CNT[9]` kept (4L, 5L, 8N), as pinballwizz.
+- Core patch `dkongjr_obj_clock_enables` (78 changed lines, as pinballwizz).
+  `make elab`, `make check` passed. Build (user, 15:16): WNS 15.164, WHS 0.062,
+  `no_clock` 798 (was about 918), unconstrained internal endpoints 2603. Hardware:
+  sprites correct (user, 2026-12-07).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -409,3 +512,10 @@ Attempt (as Donkey Kong):
 | 2026-12-02 | ROMs on XPM sprom (3m)       | check, elab passed, synth    |
 |            |                              | 1:18 (was 12:55), BRAM 39/50 |
 | 2026-12-02 | XPM build, hardware (user)   | pass, build about 5 min      |
+| 2026-12-07 | sprite faults (3n), 12-07    | 12-07 build faulty, 12-02    |
+|            | and 12-02 builds (user)      | build correct, build         |
+|            |                              | dependent                    |
+| 2026-12-07 | clock enables stage 1 (3o):  | elab, check passed, build by |
+|            | sprite engine                | user                         |
+| 2026-12-07 | stage 1 build, hardware      | pass (user), WNS 15.164, WHS |
+|            |                              | 0.062, no_clock 798          |
