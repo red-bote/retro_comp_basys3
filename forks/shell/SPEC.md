@@ -470,26 +470,26 @@ only. cw, ccw: MiSTer native rotation. fw flip: MiSTer framework flip when rotat
 
 | Port         | Games             | Native      | Basys 3              | Top          |
 |--------------|-------------------|-------------|----------------------|--------------|
-| Bagman       | all               | cw          | native               | left (pred.) |
-| BurgerTime   | all               | cw          | native               | left (pred.) |
+| Bagman       | all               | cw          | native               | left (seen)  |
+| BurgerTime   | all               | cw          | native               | left (seen)  |
 | Centipede    | all               | ccw         | core flip (default)  | left (seen)  |
-| CongoBongo   | all               | cw          | native               | left (pred.) |
-| DonkeyKong   | all               | cw          | native               | left (pred.) |
-| DonkeyKongJr | all               | cw          | native               | left (pred.) |
-| Druaga       | all               | cw          | native               | left (pred.) |
+| CongoBongo   | all               | cw          | native               | left (seen)  |
+| DonkeyKong   | all               | cw          | native               | left (seen)  |
+| DonkeyKongJr | all               | cw          | native               | left (seen)  |
+| Druaga       | all               | cw          | native               | left (seen)  |
 | NaughtyBoy   | all               | cw          | native               | left (seen)  |
 | Pacman       | puckman, mspacman | cw          | native               | left (seen)  |
 |              | and others        |             |                      |              |
 |              | dremshpr, vanvan  | ccw         | not built            | -            |
-| Pengo        | all               | cw          | native               | left (pred.) |
-| Pooyan       | all               | cw          | native               | left (pred.) |
-| Scramble     | all sets          | cw          | native               | left (pred.) |
-| Zaxxon       | all               | cw          | native               | left (pred.) |
+| Pengo        | all               | cw          | native               | left (seen)  |
+| Pooyan       | all               | cw          | native               | left (seen)  |
+| Scramble     | all sets          | cw          | native               | left (seen)  |
+| Zaxxon       | all               | cw          | native               | left (seen)  |
 | Kangaroo     | all               | cw, fw flip | native               | left (seen)  |
 | TimePilot    | all               | cw, fw flip | native               | left (seen)  |
-| Galaga       | all               | cw          | native, sw11 flip    | not recorded |
-| Xevious      | all               | cw          | native, sw10 flip    | not recorded |
-| DigDug       | all               | cw          | native, sw11 V_FLIP  | not recorded |
+| Galaga       | all               | cw          | native, sw11 flip    | left (seen)  |
+| Xevious      | all               | cw          | native, sw10 flip    | left (seen)  |
+| DigDug       | all               | cw          | native, sw11 V_FLIP  | left (seen)  |
 | Defender     | Colony 7          | ccw         | core flip = 1        | left (seen)  |
 | Robotron     | Sinistar          | ccw         | core flip (patch)    | left (seen)  |
 |              | Playball          | ccw         | native, flip removed | right (seen) |
@@ -499,11 +499,14 @@ the horizontal Defender and Robotron sets.
 
 - All ports show the core raster without rotation. Core flip in the ccw ports
   Centipede, Colony 7, Sinistar only.
-- cw = top on the left: seen for Naughty Boy, Pac-Man, Kangaroo, Time Pilot.
-  Predicted for the other cw ports.
+- cw = top on the left: seen for all cw ports. Naughty Boy, Pac-Man, Kangaroo,
+  Time Pilot (2026-11-26). Bagman, BurgerTime, CongoBongo, DigDug, DonkeyKong,
+  DonkeyKongJr, Druaga, Galaga, Pengo, Pooyan, Scramble, Xevious, Zaxxon
+  (2026-12-07). No predicted entries left.
 - fw flip (Kangaroo, Time Pilot) does not mean the opposite orientation.
-- Galaga, Xevious, Dig Dug: ported after the survey. Expected top on the left (cw),
-  not recorded. The flip screen switch rotates the picture by 180 degrees.
+- Galaga, Xevious, Dig Dug: ported after the survey. Expected top on the left (cw).
+  Dig Dug, Galaga, Xevious seen left (2026-12-07). The flip screen switch rotates the
+  picture by 180 degrees.
 - Playball: accepted exception, top on the right (user, 2026-12-04), as MiSTer with
   rotation off. Core flip caused object dropout (Robotron PORTING_SPEC section 3f).
   Candidate if revisited: frame buffer.
@@ -635,6 +638,50 @@ sw11) and Advance (as btnD).
   cases, at a cost of about 100 LUTs and 60 flip-flops per port.
 - Timing: the white mux is one logic level in `clk_vid` before the scan doubler.
   Checked on the first build of the fullest ports (Xevious, Galaga).
+- Hardware, F5 outline after monitor auto adjust (user, 2026-12-07, Sylvania SF150,
+  keyboard ports, rechecked where marked). Left, top and right outline edges visible
+  in all ports. Result: the bottom edge.
+
+  | Port         | Bottom edge | How                                       |
+  |--------------|-------------|-------------------------------------------|
+  | Bagman       | yes         | auto adjust, 1st attempt (recheck)        |
+  | Berzerk      | yes         | auto adjust, 1st attempt (recheck)        |
+  | BurgerTime   | yes         | auto adjust, several attempts (1)         |
+  | CongoBongo   | yes         | auto adjust, 1st attempt (recheck)        |
+  | Defender     | yes         | auto adjust, 2 to 3 attempts              |
+  | DigDug       | yes         | manual V position, about +8 steps (2)     |
+  | DonkeyKong   | yes         | auto adjust, 1st attempt                  |
+  | DonkeyKongJr | yes         | auto adjust, 1st attempt                  |
+  | Druaga       | yes         | auto adjust, 2nd attempt                  |
+  | Galaga       | no          | about 8 lines lost at V position max (3)  |
+  | Kangaroo     | yes         | auto adjust                               |
+  | MoonPatrol   | no          | lost at V position max (3)                |
+  | NaughtyBoy   | yes         | auto adjust                               |
+  | Pacman       | yes         | auto adjust                               |
+  | Pengo        | yes         | auto adjust                               |
+  | Pooyan       | yes         | auto adjust                               |
+  | Robotron     | yes         | auto adjust, several attempts, btnC reset |
+  | Scramble     | yes         | auto adjust                               |
+  | TimePilot    | yes         | auto adjust                               |
+  | Xevious      | yes         | auto adjust, several attempts             |
+  | Zaxxon       | yes         | auto adjust, 1st attempt (recheck) (4)    |
+
+  (1) About 8 bottom lines lost after the first auto adjust. Manual V position moved
+  the loss between top and bottom (about 8 lines either way), both edges never
+  visible together. Full outline after several auto adjust attempts with btnC
+  resets, V position then at about 90 % of maximum.
+  (2) Auto adjust never gave the full outline.
+  (3) Galaga: auto adjust sets V position to about 25 %, about 16 lines lost; at V
+  position maximum about 8 lines still lost. Before auto adjust the left edge was
+  cropped (at least 8 lines). MoonPatrol: several rows lost after auto adjust, bottom
+  edge not visible at V position maximum. Both confirmed on recheck.
+  (4) First pass: bottom edge visible only after V position raised several steps by
+  hand.
+- Observation: the result for one port varies between auto adjust attempts
+  (BurgerTime, Zaxxon). Candidate cause, not verified: the vertical active window of
+  some cores near the limit of the SF150 mode detection. Next step proposed: vertical
+  timing per core in xsim (vsync to first and last active line), compared with VGA
+  640x480, as the horizontal table of section 15.
 - Implementation (2026-12-03): `fr_on` (clk_sys, init `FRAME`, F5 rising edge
   toggles, not reset by btnC), 2-FF synchronizer to `clk_vid` (`ASYNC_REG`), gates
   `fr_mark`. `frame_gen` built when `FRAME or not PS2_MOUSE`.
@@ -722,3 +769,8 @@ shell, not wrapper). Safe clock startup (`CLK_SAFE`) is removed from all forks.
   elab passed.
 - Hardware (user, 2026-12-04): Xevious, about 10 loads, no double POST. btnC reset:
   single POST, game restarts.
+- Hardware (user, 2026-12-07), rebuilt forks, one JTAG load each: single POST, no
+  btnC: Bagman, Berzerk, BurgerTime, Centipede, CongoBongo, CrystalCastles,
+  Defender, DigDug, DonkeyKongJr, DonkeyKong, Druaga,
+  Galaga, Kangaroo, MissileCommand, MoonPatrol, NaughtyBoy, Pacman,
+  Pengo, Pooyan, Robotron (joust), Scramble, TimePilot, Xevious, Zaxxon.
