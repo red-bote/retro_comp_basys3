@@ -231,6 +231,21 @@ User test of all seven sets: `grobda` and `superpac` work. `mappy` sound wrong,
 - `basys3/README.md`: section "Board side".
 - Checks: `make elab`, `make check` passed. Build and hardware test by the user.
 
+## 3d. Blanking to the shell for F5 FRAME (user, 2026-12-07)
+
+- Problem (user, hardware, `mappy`): F5 shows grey scanlines over the whole picture,
+  no outline.
+- Cause: `hblank`, `vblank` tied to 0 (3c). The shell FRAME outline (shell `SPEC.md`
+  section 15) ends a line on the first blank sample and a frame on `vblank`. With
+  both 0, every line is line 0: every displayed sample is marked white.
+- Change: `HBLK`, `VBLK` of `HVGEN` delayed 1 `pclk` (`hv_hblank_d`, `hv_vblank_d`)
+  to the shell `hblank`, `vblank`. `HVGEN` registers `oRGB` from the previous
+  `HBLK | VBLK`, so `oRGB` lags the blanks by 1 `pclk`. The delay aligns them.
+  Picture unchanged: `oRGB` is already black where the delayed blanks are 1.
+- Checks: `make diffs`, `make check` passed. Build (mappy): WNS 4.284 ns, WHS
+  0.068 ns. Hardware (user, 2026-12-07): F5 outline on the picture edges, picture
+  unchanged with F5 off. Monitor sync "on second try" (user).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -251,3 +266,5 @@ User test of all seven sets: `grobda` and `superpac` work. `mappy` sound wrong,
 | 2026-11-19 | shared shell (3c)            | elab, check, build by user   |
 | 2026-11-19 | shell build, hardware        | pass (user), setup/hold met  |
 | 2026-11-19 | shared third-party (step 4)  | check passed, no HDL change  |
+| 2026-12-07 | blanks to the shell (3d)     | build, timing met            |
+| 2026-12-07 | mappy hardware, F5           | pass (user), picture same    |

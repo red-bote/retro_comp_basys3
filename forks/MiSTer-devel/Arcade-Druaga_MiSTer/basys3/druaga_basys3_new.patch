@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/druaga_basys3.srcs/sources_1/new/druaga_basys3.vhd
-@@ -0,0 +1,277 @@
+@@ -0,0 +1,289 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Mappy, Dig Dug II, Motos, Pac & Pal, Grobda, Super Pac-Man and
 +-- The Tower of Druaga
@@ -149,6 +149,8 @@
 +    signal rgb_out         : std_logic_vector(11 downto 0);
 +    signal hv_hblank       : std_logic;
 +    signal hv_vblank       : std_logic;
++    signal hv_hblank_d     : std_logic := '1';
++    signal hv_vblank_d     : std_logic := '1';
 +    signal hv_hs_n         : std_logic;
 +    signal hv_vs_n         : std_logic;
 +    signal video_r6        : std_logic_vector(5 downto 0);
@@ -228,11 +230,21 @@
 +        VSYN => hv_vs_n
 +    );
 +
++    -- Blanks to the shell (PORTING_SPEC 3d): HVGEN registers oRGB from the previous
++    -- HBLK | VBLK, a 1 pclk delay aligns the blanks with oRGB.
++    process(pclk)
++    begin
++        if rising_edge(pclk) then
++            hv_hblank_d <= hv_hblank;
++            hv_vblank_d <= hv_vblank;
++        end if;
++    end process;
++
 +------------------------------------------------------------------------------
 +    -- Board side at 24.5625 MHz: scan doubler (clk_sys / 4 = 6.14 MHz, the pixel rate,
 +    -- both clocks from the same VCO), keyboard, joystick and buttons, reset, 8-bit
-+    -- unsigned audio. Syncs active low, as from HVGEN. HVGEN blanks oRGB, so no
-+    -- blanking in the shell.
++    -- unsigned audio. Syncs active low, as from HVGEN. HVGEN blanks oRGB, the
++    -- delayed blanks drive the shell blanking and FRAME.
 +    video_r6 <= expand6(rgb_out(3 downto 0));
 +    video_g6 <= expand6(rgb_out(7 downto 4));
 +    video_b6 <= expand6(rgb_out(11 downto 8));
@@ -268,8 +280,8 @@
 +        b => video_b6,
 +        hs => hv_hs_n,
 +        vs => hv_vs_n,
-+        hblank => '0',
-+        vblank => '0',
++        hblank => hv_hblank_d,
++        vblank => hv_vblank_d,
 +        audio => audio,
 +        joy => joy_BBBBFRLDU,
 +        fn_pulse => fn_pulse,
