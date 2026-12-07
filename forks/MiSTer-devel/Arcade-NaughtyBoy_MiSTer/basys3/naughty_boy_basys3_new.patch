@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/naughty_boy_basys3.srcs/sources_1/new/naughty_boy_basys3.vhd
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,225 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Naughty Boy and Pop Flamer (bootleg conversion)
 +-- Core: naughty_boy by darfpga (https://github.com/MiSTer-devel/Arcade-NaughtyBoy_MiSTer)
@@ -32,8 +32,6 @@
 +--   sw14      scanlines off
 +--   sw13      15 kHz RGB
 +--   sw11      flip screen
-+--   sw10      audio gain x1 (default x8: the core output spans about 2 % of the 12-bit
-+--             range)
 +--   sw0-sw5   DIP switches, down = default (MiSTer OSD default):
 +--    sw0-sw1   lives (2, 3, 4, 5)
 +--    sw2-sw3   bonus life (10k, 30k, 50k, 70k)
@@ -155,20 +153,16 @@
 +    );
 +
 +------------------------------------------------------------------------------
-+    -- Audio: unsigned 12-bit, centred at 512 by the core. sw10 down (default): gain x8
-+    -- around 512, clipped, re-centred at 2048. sw10 up: the core output unchanged.
++    -- Audio: unsigned 12-bit, centred at 512 by the core, spans about 2 % of the range.
++    -- Gain x8 around 512, clipped, re-centred at 2048.
 +
 +    process(clock_12)
 +        variable a : integer range -4096 to 28664;
 +    begin
 +        if rising_edge(clock_12) then
-+            if sw(10) = '0' then
-+                a := (to_integer(unsigned(audio)) - 512) * 8;
-+                if a > 2047 then a := 2047; elsif a < -2048 then a := -2048; end if;
-+                audio_dac <= std_logic_vector(to_unsigned(a + 2048, 12));
-+            else
-+                audio_dac <= audio;
-+            end if;
++            a := (to_integer(unsigned(audio)) - 512) * 8;
++            if a > 2047 then a := 2047; elsif a < -2048 then a := -2048; end if;
++            audio_dac <= std_logic_vector(to_unsigned(a + 2048, 12));
 +        end if;
 +    end process;
 +

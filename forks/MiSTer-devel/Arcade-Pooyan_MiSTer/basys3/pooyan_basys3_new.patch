@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/pooyan_basys3.srcs/sources_1/new/pooyan_basys3.vhd
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,232 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Pooyan
 +-- Core: pooyan by Dar (darfpga), MiSTer port
@@ -194,6 +194,7 @@
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 11,
++        AUDIO_GAIN => 12,
 +        SYS_MHZ => 12
 +    )
 +    port map (

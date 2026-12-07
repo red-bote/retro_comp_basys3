@@ -137,3 +137,72 @@ wrapper gains (shell SPEC 19.1).
 Reminder (user, 2026-12-07): decide Naughty Boy sw10 together with the `AUDIO_GAIN`
 choice. The sw10 gain (x8, +18 dB, down) would be replaced by `AUDIO_GAIN` plus
 F6/F7, which frees sw10 (shell SPEC 19.3). Measured with sw10 down.
+
+### 5.1 `AUDIO_GAIN` per port (2026-12-07, table accepted by the user)
+
+Target (user, 2026-12-07): peak 15 LEDs (about -3 dBFS). Rule: `AUDIO_GAIN` =
+3 x (15 - peak) dB, within -24 to +12. Where two sessions differ, the higher
+peak counts (no clipping on the louder reading).
+
+| Port           | Peak | AUDIO_GAIN | Expected | Note              |
+|----------------|------|------------|----------|-------------------|
+| Bagman         | 15   | 0          | 15       |                   |
+| Berzerk        | 13   | +6         | 15       |                   |
+| BurgerTime     | 15   | 0          | 15       |                   |
+| CongoBongo     | 12   | +9         | 15       | first reading 13  |
+| Defender       | 16   | -3         | 15?      | 16 is open-ended  |
+| DigDug         | 16   | -3         | 15?      | 16 is open-ended  |
+| DonkeyKong     | 13   | 0          | 13-15    | first reading 15  |
+| DonkeyKongJr   | 16   | -3         | 15?      | first reading 15  |
+| Druaga         | 15   | 0          | 15       |                   |
+| Galaga         | 14   | +3         | 15       |                   |
+| Kangaroo       | 12   | +9         | 15       |                   |
+| MoonPatrol     | 12   | +9         | 15       |                   |
+| NaughtyBoy     | 15   | 0          | 15       | see below         |
+| Pacman         | 16   | -3         | 15?      | 16 is open-ended  |
+| Pengo          | 16   | -3         | 15?      | 16 is open-ended  |
+| Pooyan         | 10   | +12        | 14       | +15 out of range  |
+| Robotron       | 16   | -3         | 15?      | 16 is open-ended  |
+| Scramble       | 16   | +3         | 15?      | see below         |
+| TimePilot      | 15   | 0          | 15       |                   |
+| Xevious        | 14   | +3         | 15       |                   |
+| Zaxxon         | 10   | +12        | 14       | +15 out of range  |
+
+- Peak 16: the meter reads -2.5 dBFS and above, so the true peak is unknown (it can
+  be clipped in the core or the 8-bit DAC range). -3 dB is the minimum. Verify on
+  hardware (below), -6 dB if it still reads 16.
+- Pooyan, Zaxxon: +12 is the range limit, they stay 1 LED below the target.
+- Boost (+6 to +12): based on about 1 minute of play. A louder event later in the
+  game is clipped by the gain stage (saturated, no wrap).
+- Scramble: `AUDIO_SHIFT` (x2, saturated at the 10-bit top, not around the DC
+  level) removed, `AUDIO_GAIN` +3 instead (net -3 dB from the measured state).
+  Without the shift the peak is 14 or more, so +3 is provisional.
+- Naughty Boy: the wrapper x8 (+18 dB, sw10 down) exceeds the +12 limit. Options:
+  (a) x8 fixed in the wrapper, sw10 removed, `AUDIO_GAIN` 0 (peak 15).
+  (b) x8 removed, sw10 removed, `AUDIO_GAIN` +12 (peak about 9 + 4 = 13).
+  (c) as now, sw10 kept, `AUDIO_GAIN` 0.
+  Decision (user, 2026-12-07): (a).
+- Robotron: the 9-bit `'0' & audio` path stays, `AUDIO_GAIN` -3 on top.
+- Mouse ports (Centipede, Crystal Castles, Missile Command): not measured (no
+  meter), `AUDIO_GAIN` 0.
+
+Hardware verification before any rebuild (current bitstreams): set the proposed
+gain with F6/F7 (each press 3 dB, the LED bar shows the setting, 9 LEDs = 0 dB),
+then F8 peak over about 1 minute of play. Expected: 15 LEDs (14 for Pooyan and
+Zaxxon). Not possible for Scramble and Naughty Boy (the wrapper gain is built in).
+
+Implementation (2026-12-07):
+- `AUDIO_GAIN => <dB>` in the shell generic map of the 15 wrappers with a gain
+  other than 0. The 0 dB ports keep the shell default.
+- Scramble: `AUDIO_SHIFT` generic and the shift logic removed from the wrapper, the
+  core output goes to the shell as is. Makefile: `AUDIO_SHIFT`, `GENERICS` and the
+  `_a<n>` bitstream variant removed (bitstream `scramble_basys3_<SET>.bit`).
+  README: the build option and the x2 sound note replaced by the gain. `build.tcl`
+  keeps its optional generics argument (shared form).
+- Naughty Boy: the x8 gain without the sw10 condition, sw10 unused. Header, README
+  IO table and sound section updated.
+- `make diffs`, `creation_patch.py` for the Scramble Makefile and README patches,
+  `make check` for the 15, `make elab` for Scramble, Naughty Boy and one boosted
+  port. Hardware: peaks at about 15 LEDs (user).
+- Done (2026-12-07): diffs and check passed for the 16 forks, elab passed for
+  Scramble, Naughty Boy and Zaxxon. Hardware pending.

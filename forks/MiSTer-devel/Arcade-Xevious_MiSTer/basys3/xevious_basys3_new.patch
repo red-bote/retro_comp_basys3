@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/xevious_basys3.srcs/sources_1/new/xevious_basys3.vhd
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,287 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Xevious and Super Xevious
 +-- Core: Xevious by Dar (darfpga), MiSTer port by Sorgelig and others
@@ -248,6 +248,7 @@
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 16,
++        AUDIO_GAIN => 3,
 +        SYNC_HIGH => true,
 +        SYS_MHZ => 18
 +    )

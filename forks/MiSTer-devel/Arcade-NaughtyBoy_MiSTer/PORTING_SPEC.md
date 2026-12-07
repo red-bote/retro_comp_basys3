@@ -1,6 +1,6 @@
 # Naughty Boy Basys 3 port: porting specification
 
-Status: base port (section 3a), audio gain x8 by default, x1 with sw10 up (section 3b).
+Status: base port (section 3a), audio gain x8 fixed (section 3b, sw10 unused).
 Sound on hardware at about the level of the other machines (user, 2026-11-10).
 
 ## 1. Upstream
@@ -120,6 +120,8 @@ Sound on hardware at about the level of the other machines (user, 2026-11-10).
   (sw10 down: the core output unchanged). No core change. Hardware (user): x8 gives
   about the level of the other machines, PmodAMP2 GAIN stays low.
 - Then (user, 2026-11-10): x8 the default, sw10 up = x1 (switches down = default).
+- Then (user, 2026-12-07): x8 fixed, sw10 unused. F6/F7 (shell) set the volume,
+  `AUDIO_GAIN` 0 (`docs/audio-levels.md` section 5.1).
   Build: timing met (WNS +33.588 ns, WHS +0.073 ns), `make check` passed.
 - Build (agent): timing met (WNS +33.490 ns, WHS +0.059 ns). `make elab`, `make diffs`,
   `make check` passed.
@@ -260,3 +262,5 @@ User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` sectio
 | 2026-11-26 | FRAME build, Pop Flamer      | outline complete (Sylvania,  |
 |            | (user)                       | manual H position), right    |
 |            |                              | edge closed                  |
+| 2026-12-07 | x8 fixed, sw10 freed         | diffs, check, elab,          |
+|            |                              | build by user                |

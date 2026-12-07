@@ -120,6 +120,9 @@ CX78+ (`retro_comp_basys3/docs/cx78-two-button.md`).
   bitstream `<PRJ>_<SET>_a<n>.bit`. Refactoring: a build option instead of edited
   copies, reusable by the other ports. The core level is as on MiSTer
   (`{audio, 6'd0}`, MiSTer volume control), the sum of two AY chips with headroom.
+- Superseded (user, 2026-12-07): `AUDIO_SHIFT` removed from the wrapper, Makefile
+  and README, the shell `AUDIO_GAIN` +3 dB instead (`docs/audio-levels.md` section
+  5.1). Bitstream `scramble_basys3_<SET>.bit`, no `_a<n>` variant.
 - Gain x2 default (user, 2026-11-17, after the hardware comparison of x1, x2, x4: x4
   first, then x2).
 - Video: upper 6 bits per channel into the scan doubler, upper 4 to the VGA. Core
@@ -208,3 +211,5 @@ CX78+ (`retro_comp_basys3/docs/cx78-two-button.md`).
 | 2026-12-02 | IOBUF build, hardware        | pass (user)                  |
 | 2026-12-03 | shared rom_mem.v (forks     | pass (user)                  |
 |            | SPEC.md), hardware           |                              |
+| 2026-12-07 | AUDIO_SHIFT removed,         | diffs, check, elab,          |
+|            | AUDIO_GAIN +3 (shell)        | build by user                |

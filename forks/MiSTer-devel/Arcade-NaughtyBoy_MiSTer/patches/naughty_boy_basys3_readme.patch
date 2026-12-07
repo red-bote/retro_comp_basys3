@@ -2,10 +2,10 @@
 # changes, board side, third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..9765255
+index 0000000..9a92df8
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,120 @@
 +# Naughty Boy - Digilent Basys 3
 +
 +Naughty Boy (1982 Jaleco) and Pop Flamer (bootleg conversion), FPGA core by darfpga,
@@ -63,7 +63,6 @@ index 0000000..9765255
 +| btnC            | reset                                             |
 +| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)     |
 +| sw0-sw5         | DIP switches (down = default, see below)          |
-+| sw10 up         | audio at the core's level (default: x8)           |
 +| sw11 up         | flip screen                                       |
 +| sw13 down       | 31 kHz VGA                                        |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)      |
@@ -90,7 +89,7 @@ index 0000000..9765255
 +
 +The core's sound output spans about 2 % of its 12-bit range, about 30 dB below the
 +other Basys 3 ports on the same PmodAMP2. The top level amplifies it by 8, clipped,
-+which gives about the same level. sw10 up passes the core's output unchanged.
++which gives about the same level. F6 and F7 change the volume in 3 dB steps.
 +
 +## Core changes for the Basys 3 port
 +
@@ -108,7 +107,7 @@ index 0000000..9765255
 +`basys3/naughty_boy_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
 +`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. The scan doubler and the
 +VGA output run at 24 MHz, the rest at 12 MHz. `naughty_boy_basys3.vhd` holds the
-+clocks, the core, the input and DIP switch mapping and the sw10 audio gain. It delays
++clocks, the core, the input and DIP switch mapping and the x8 audio gain. It delays
 +the core's blanking by 3 clocks (1.5 pixels) to the timing of its RGB output, which
 +comes through a pixel register and the registered palette PROMs. Without the delay the
 +last picture column on the right was blanked.

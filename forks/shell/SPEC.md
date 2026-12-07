@@ -491,15 +491,15 @@ only. cw, ccw: MiSTer native rotation. fw flip: MiSTer framework flip when rotat
 | Galaga       | all               | cw          | native, sw11 flip    | left (seen)  |
 | Xevious      | all               | cw          | native, sw10 flip    | left (seen)  |
 | DigDug       | all               | cw          | native, sw11 V_FLIP  | left (seen)  |
-| Defender     | Colony 7          | ccw         | core flip = 1        | left (seen)  |
-| Robotron     | Sinistar          | ccw         | core flip (patch)    | left (seen)  |
+| Defender     | Colony 7          | ccw         | native, flip removed | right        |
+| Robotron     | Sinistar          | ccw         | native, flip removed | right (seen) |
 |              | Playball          | ccw         | native, flip removed | right (seen) |
 
 Horizontal, not affected: Berzerk, Moon Patrol, Missile Command, Crystal Castles,
 the horizontal Defender and Robotron sets.
 
-- All ports show the core raster without rotation. Core flip in the ccw ports
-  Centipede, Colony 7, Sinistar only.
+- All ports show the core raster without rotation. Core flip in Centipede only (ccw,
+  the board's own flip).
 - cw = top on the left: seen for all cw ports. Naughty Boy, Pac-Man, Kangaroo,
   Time Pilot (2026-11-26). Bagman, BurgerTime, CongoBongo, DigDug, DonkeyKong,
   DonkeyKongJr, Druaga, Galaga, Pengo, Pooyan, Scramble, Xevious, Zaxxon
@@ -508,9 +508,14 @@ the horizontal Defender and Robotron sets.
 - Galaga, Xevious, Dig Dug: ported after the survey. Expected top on the left (cw).
   Dig Dug, Galaga, Xevious seen left (2026-12-07). The flip screen switch rotates the
   picture by 180 degrees.
-- Playball: accepted exception, top on the right (user, 2026-12-04), as MiSTer with
-  rotation off. Core flip caused object dropout (Robotron PORTING_SPEC section 3f).
-  Candidate if revisited: frame buffer.
+- Williams bitmap games (Colony 7, Sinistar, Playball): accepted exception, top on
+  the right (user, 2026-12-04 Playball, 2026-12-07 Sinistar and Colony 7), as MiSTer
+  with rotation off. A scan-only flip reverses the display order against the game's
+  drawing, which follows the beam: object dropout in Playball, artifacts in Sinistar
+  (Robotron PORTING_SPEC sections 3f, 3g). Colony 7: same flip type, removed without
+  a test (Defender PORTING_SPEC section 3g). The tile and sprite ports use the board's
+  own cocktail flip, which the games take into account. Candidate if revisited: frame
+  buffer.
 
 ### 17.2 History (2026-11-26 to 2026-11-30)
 
@@ -536,7 +541,8 @@ Decision (user, 2026-11-26):
   top on the left (user, 2026-11-26).
 - Sinistar, Playball: no change at first (2026-11-26). Core patch applied
   (user, 2026-11-30): Robotron PORTING_SPEC section 3c. Hardware: top on the left
-  (user, 2026-11-30). Playball flip removed (2026-12-03, section 17.1).
+  (user, 2026-11-30). Playball flip removed (2026-12-03), Sinistar and Colony 7
+  flips removed (2026-12-07), section 17.1.
 
 ## 18. Audio level meter (user, 2026-12-03)
 
@@ -751,8 +757,8 @@ sw11) and Advance (as btnD).
 | sw10   | Naughty Boy gain, others per port | Naughty Boy: replaced by 19.1 |
 | sw11   | flip (17), Williams Auto-Up       | possible, Williams: F1 exists |
 
-Naughty Boy sw10: decided with the `AUDIO_GAIN` defaults (user, 2026-12-07,
-`docs/audio-levels.md` section 5).
+Naughty Boy sw10 (user, 2026-12-07): freed, the x8 gain is fixed in the wrapper
+(`docs/audio-levels.md` section 5.1).
 
 ### 19.4 Order
 
@@ -765,6 +771,9 @@ Naughty Boy sw10: decided with the `AUDIO_GAIN` defaults (user, 2026-12-07,
 Status (2026-12-04): steps 1 and 2 done (hardware pass, commit state in git). Next:
 step 3, F8 peak and average per game into `docs/audio-levels.md`, then the
 `AUDIO_GAIN` defaults.
+
+Status (2026-12-07): step 3 measured (21 ports), `AUDIO_GAIN` per port accepted,
+implementation in `docs/audio-levels.md` section 5.1.
 
 ## 20. Core reset hold in the shell (user, 2026-12-04)
 

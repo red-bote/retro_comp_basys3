@@ -1,6 +1,6 @@
 # Creates basys3/build.tcl, Vivado batch build of the Basys 3 project (make bitstream).
 # It sets the real .xpr Path for the run and writes the tracked .xpr back. Optional
-# top-level generics for one build (make AUDIO_SHIFT).
+# top-level generics for one build (none set by the Makefile).
 diff --git a/basys3/build.tcl b/basys3/build.tcl
 new file mode 100644
 index 0000000..10f991d
