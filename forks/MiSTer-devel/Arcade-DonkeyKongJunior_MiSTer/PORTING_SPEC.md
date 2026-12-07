@@ -485,6 +485,28 @@ Stage 1 (2026-12-07):
   `no_clock` 798 (was about 918), unconstrained internal endpoints 2603. Hardware:
   sprites correct (user, 2026-12-07).
 
+Stage 2 (2026-12-07):
+
+- `dkongjr_col_pal.v`: 1EF on `CLK_24M`, enable at the `CLK_6M` rising edge
+  (`H_CNT_r[1:0]` = 01), self-reset as synchronous clear while `CMPBLKn` is low
+  (as pinballwizz). Palette `ram_2EF`, both ports, on `CLK_24M` (was `~CLK_12M`).
+- `dkongjr_vram.v`: `ram_2N` on `CLK_24M`, 2M (`CLK_2M`) and the colour output
+  register (`O_COL`, `I_H_CNT[0]` falling) with `CLK_24M` enables, 4P/4N shift
+  registers with `CLK_4PN_EN` (`H_CNT_r[1:0]` = 01).
+- `dkongjr_top.v`: `CLK_24M` (`W_CLK_24576M`) to `vram` and `cpal`.
+- MiSTer difference: pinballwizz has palette and 2N PROMs, MiSTer has RAMs filled at
+  start-up from the ROM image (`W_CNF_EN`, `R_AD`, `W_W2_WE`, `W_W3_WE`,
+  `W_W4_WE`). `R_AD` steps once per 16-phase fetch cycle and the data (`VID_ROM2_DO`)
+  follows at phase 5, so each address is written repeatedly, the last time with its
+  own data. With `CLK_24M` the RAM writes more often within the same window, the
+  final value is the same.
+- Not in this stage (stage 3, as pinballwizz `dkongjr_sync_clocks`): `vram` 2PR RAM
+  (`~CLK_12M`), 2K1 and 2K2 (`I_H_CNT[2]`, `I_H_CNT[6]`).
+- Core patch `dkongjr_colour_clock_enables` (32 changed lines). `make elab`,
+  `make check` passed. Build (user, 15:59): WNS 14.663, WHS 0.118, `no_clock` 764
+  (798), unconstrained internal endpoints 2517 (2603). Hardware: colours and sprites
+  correct (user, 2026-12-07).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -519,3 +541,7 @@ Stage 1 (2026-12-07):
 |            | sprite engine                | user                         |
 | 2026-12-07 | stage 1 build, hardware      | pass (user), WNS 15.164, WHS |
 |            |                              | 0.062, no_clock 798          |
+| 2026-12-07 | clock enables stage 2 (3o):  | elab, check passed, build by |
+|            | tile colour, palette         | user                         |
+| 2026-12-07 | stage 2 build, hardware      | pass (user), WNS 14.663, WHS |
+|            |                              | 0.118, no_clock 764          |
