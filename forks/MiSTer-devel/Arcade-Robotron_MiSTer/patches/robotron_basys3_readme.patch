@@ -2,10 +2,10 @@
 # version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..332d45b
+index 0000000..4793a16
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,165 @@
+@@ -0,0 +1,162 @@
 +# Williams games (Robotron core) - Digilent Basys 3
 +
 +Joust, Bubbles, Stargate, Alien Arena, Sinistar and Playball (Williams Electronics,
@@ -122,10 +122,10 @@ index 0000000..332d45b
 +
 +## Video and audio
 +
-+- Sinistar and Playball are vertical games and show sideways. For Sinistar the core
-+  reads the picture in mirrored order (rotated by 180 degrees), so the top is on the
-+  left as in the other vertical games on the Basys 3. Playball shows the top on the
-+  right: with the mirrored order its objects dropped out.
++- Sinistar and Playball are vertical games and show sideways, the top of the picture
++  on the right, as on MiSTer with rotation off. A mirrored display order (top on the
++  left, as the other vertical games on the Basys 3) made objects drop out: the games
++  draw in step with the beam.
 +- Audio: the 8-bit sound board DAC. Sinistar and Playball add the speech (CVSD) output,
 +  unfiltered. The MiSTer filters (boxcar, high-pass, speech low-pass) are not used.
 +
@@ -139,9 +139,6 @@ index 0000000..332d45b
 +  that `make roms` writes. A new generic `ROM_INIT` selects this: true on the Basys 3,
 +  default false on MiSTer (`williams_soc.vhd`, `williams_cpu.vhd`, `sc1.vhd`,
 +  `williams_rom.vhd`, `williams_ram.vhd`, `dpram.vhd`).
-+- Display flip: a new input `flip` (default off, MiSTer unchanged) mirrors the video
-+  memory reads of the display, for Sinistar (`williams_cpu.vhd`,
-+  `williams_soc.vhd`).
 +- Vivado synthesis error, accepted by Quartus: an index on the result of a type
 +  conversion (`hc55564.vhd`).
 +

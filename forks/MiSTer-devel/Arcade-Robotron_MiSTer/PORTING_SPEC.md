@@ -269,7 +269,23 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
   README: core change bullet, flip for Sinistar only. "Video and audio" bullet:
   Playball top on the right. `make diffs`, `make check`, `make elab` passed.
 - Open: Sinistar keeps the flip. A redraw race there was not seen in play (user),
-  and was not checked with a trace.
+  and was not checked with a trace. Closed by section 3g.
+
+## 3g. Sinistar artifacts, display flip removed (user, 2026-12-07)
+
+- Symptom (user, hardware): artifacts in Sinistar with the flip of section 3c.
+- Test build, flip forced 0 for all games: no artifacts (user, 2026-12-07). Cause:
+  the flip, the same mechanism as section 3f.
+- Decision (user, 2026-12-07): no display flip in the Robotron fork. Sinistar and
+  Playball show the top on the right, as MiSTer with rotation off. Same decision
+  for Colony 7 (Defender `PORTING_SPEC.md` section 3g).
+- Refactoring (org rule, user choice 2026-12-07): the flip has no user, so it is
+  removed rather than tied to 0. Core patch `williams_flip` deleted,
+  `williams_cpu.vhd` and `williams_soc.vhd` back to upstream (patch reversed).
+  Top: signal `flip`, its assignment and port map entry removed, header and comment
+  updated. README: core change bullet and the vertical game text updated. A later
+  frame buffer (section 3f, option B) mirrors the unflipped core output and does
+  not need the core flip.
 
 ## 4. Status
 
@@ -311,3 +327,6 @@ Change (core patch `williams_flip`, new input `flip`, default 0: MiSTer unchange
 |            |                              | failed, flip removed (C)     |
 | 2026-12-03 | Playball no flip, F5 FRAME,  | pass (user), top on the      |
 |            | F6/F7 volume, hardware       | right                        |
+| 2026-12-07 | Sinistar artifacts (user),   | cause: flip (3g), flip and   |
+|            | no-flip test build           | core patch removed, diffs,   |
+|            |                              | check passed                 |
