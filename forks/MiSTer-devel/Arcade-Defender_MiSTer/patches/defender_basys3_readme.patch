@@ -2,10 +2,10 @@
 # third-party additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..b7b4df9
+index 0000000..fd6167c
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,153 @@
+@@ -0,0 +1,152 @@
 +# Defender - Digilent Basys 3
 +
 +Defender (1980 Williams), Colony 7 (1981 Taito), Mayday (1980 Hoei) and Jin (1982
@@ -99,9 +99,8 @@ index 0000000..b7b4df9
 +  the MiSTer control Mode 2. Pushing the opposite way reverses the ship, then thrusts.
 +- Defender and Mayday: the ship does not move vertically while button B (or X) is
 +  held.
-+- Colony 7 is a vertical game: the picture is not rotated (monitor on its side). The
-+  core flip is set, so the top of the picture is on the left, as in the other vertical
-+  games on the Basys 3.
++- Colony 7 is a vertical game (ccw): the picture is not rotated (monitor on its side),
++  the top of the picture is on the right, as on MiSTer with rotation off.
 +- Jin is a vertical game (cw): not rotated, no flip, the top of the picture is on the
 +  left.
 +

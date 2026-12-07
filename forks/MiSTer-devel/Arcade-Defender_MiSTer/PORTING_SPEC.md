@@ -210,6 +210,20 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 - `make elab`, `make diffs`, `make check` passed. Build and hardware test by the user
   (CX40 fire with sw12 down, CX78+ buttons with sw12 up).
 
+### 3g. Colony 7 display flip removed (user, 2026-12-07)
+
+- Finding: the core input `flip` mirrors the scan only (`vid_flip <= screen_ctrl xor
+  flip`). The game still sees `screen_ctrl` = 0 and draws for the upright scan. The
+  board's own cocktail flip (`screen_ctrl`) also switches the CPU address decoder
+  PROM, the game takes it into account. Same scan mismatch as the Robotron fork
+  flip, which caused object dropout in Playball and artifacts in Sinistar (Robotron
+  `PORTING_SPEC.md` sections 3f, 3g).
+- Colony 7: no artifacts reported, no test without flip.
+- Decision (user, 2026-12-07): no flip for Colony 7, top on the right, as MiSTer with
+  rotation off and OSD Flip Screen off.
+- Change: top `flip` signal removed, core input `flip` mapped to '0' (upstream
+  input, not a fork patch). Header, comment, README updated.
+
 ## 4. Open items
 
 - Jin (3e): hardware pass (user, 2026-11-30). Closed.
@@ -258,3 +272,5 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 | 2026-12-02 | CX40 fire pin 7 IOBUF        | elab, check passed, build by |
 |            |                              | user                         |
 | 2026-12-02 | IOBUF build, hardware        | pass (user)                  |
+| 2026-12-07 | Colony 7 flip removed (3g)   | diffs done, check pending    |
+|            |                              | (concurrent build)           |

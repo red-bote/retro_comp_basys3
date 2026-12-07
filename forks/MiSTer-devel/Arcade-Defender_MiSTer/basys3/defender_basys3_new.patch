@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/defender_basys3.srcs/sources_1/new/defender_basys3.vhd
-@@ -0,0 +1,371 @@
+@@ -0,0 +1,369 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Defender, Colony 7, Mayday and Jin (one game per build, make
 +-- roms SET=defender, colony7, mayday, jin)
@@ -10,6 +10,7 @@
 +-- 11/16/2026: initial Basys 3 release by Red~Bote
 +-- 11/20/2026: Colony 7 and Mayday
 +-- 11/30/2026: Jin
++-- 12/07/2026: Colony 7: no flip, top on the right
 +--
 +---------------------------------------------------------------------------------
 +-- License:
@@ -63,7 +64,7 @@
 +--   sw11      auto up (up = on)
 +--   sw1-0     Colony 7: bonus, lives (DIP switches)
 +--   sw2-0     Jin: level complete (sw2-1), lives (sw0) (DIP switches)
-+--  Colony 7 (vertical, ccw): core flip set, top on the left as the cw games
++--  Colony 7 (vertical, ccw): no flip, top on the right
 +--  Jin (vertical, cw): no flip, top on the left
 +--  Clock: 1 MMCM, 6 MHz (core, both edges) and 24 MHz (scandoubler), exact 1:4
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
@@ -128,7 +129,6 @@
 +    signal m_hyperspace    : std_logic;
 +    signal m_smart_bomb    : std_logic;
 +    signal mayday          : std_logic;
-+    signal flip            : std_logic;
 +    signal extvbl          : std_logic;
 +    --
 +    signal video_r         : std_logic_vector(2 downto 0);
@@ -228,10 +228,6 @@
 +        end if;
 +    end process;
 +
-+    -- Colony 7 is ccw: the core flip (cocktail mirror, both axes) turns the picture
-+    -- top to the left, the side of the cw ports on the shell.
-+    flip <= '1' when DEFENDER_GAME = x"01" else '0';
-+
 +    -- Jin: vblank from line 495 (MiSTer extvbl).
 +    extvbl <= '1' when DEFENDER_GAME = x"03" else '0';
 +
@@ -265,7 +261,8 @@
 +        input0         => input0,
 +        input1         => input1,
 +        input2         => input2,
-+        flip           => flip
++        -- Scan mirror only, the game draws for the upright scan (PORTING_SPEC 3g).
++        flip           => '0'
 +    );
 +
 +------------------------------------------------------------------------------
@@ -332,6 +329,7 @@
 +    shell : entity work.basys3_shell
 +    generic map (
 +        AUDIO_BITS => 8,
++        AUDIO_GAIN => -3,
 +        LED_EXT => true,
 +        SYS_MHZ => 24
 +    )
