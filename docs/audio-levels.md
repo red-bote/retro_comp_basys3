@@ -76,10 +76,55 @@ three 14-bit Namco channels and the 10-bit sound effects into 16 bits
 ## 4. Proposed next steps (for user decision)
 
 1. Level meter in the shell (implemented 2026-12-03, `forks/shell/SPEC.md`
-   section 18): F8 cycles off, peak, average. LED bar, about 3 dB per LED. Run
-   each game's attract mode and record the LED counts in a table here.
+   section 18): F8 cycles off, peak, average. LED bar, about 3 dB per LED. Record
+   the LED counts per game in section 5 (during play, attract mode can be silent
+   on some boards).
 2. From the table: a gain per port, as a shell generic (a shift or a small
    multiplier, saturated), set in each wrapper or `machine.conf`. Replaces the
    Scramble `AUDIO_SHIFT` and the Naughty Boy and Robotron wrapper gains.
 3. Target: a common peak level below full scale (e.g. -3 dB), so loud games do
    not clip.
+
+## 5. Measurement (shell SPEC 19.4 step 3, user, 2026-12-07)
+
+Procedure, per keyboard port (21, the mouse ports have no meter). Build with the
+current shell, volume untouched (0 dB, the power-on setting).
+
+1. Load, insert a coin, start a game.
+2. F8 once (peak, cleared by the press). Play about 1 minute, then read the LED
+   count.
+3. F8 again (average, about 1 to 3 s window). Read the typical LED count during
+   play. F8 a third time turns the meter off.
+4. Notes: any LED 16 (possible clipping), switch settings that change the level
+   (Naughty Boy sw10, Scramble `AUDIO_SHIFT` is built in), quiet or loud passages.
+
+Bar: n LEDs at about -48 + 3n dBFS. 16 LEDs: -2.5 dBFS and above.
+
+| Port           | Peak LEDs | Average LEDs | Notes                        |
+|----------------|-----------|--------------|------------------------------|
+| Bagman         |           |              |                              |
+| Berzerk        |           |              |                              |
+| BurgerTime     |           |              |                              |
+| CongoBongo     |           |              |                              |
+| Defender       |           |              |                              |
+| DigDug         |           |              |                              |
+| DonkeyKong     |           |              |                              |
+| DonkeyKongJr   |           |              |                              |
+| Druaga         |           |              |                              |
+| Galaga         |           |              |                              |
+| Kangaroo       |           |              |                              |
+| MoonPatrol     |           |              |                              |
+| NaughtyBoy     |           |              |                              |
+| Pacman         |           |              |                              |
+| Pengo          |           |              |                              |
+| Pooyan         |           |              |                              |
+| Robotron       |           |              |                              |
+| Scramble       |           |              |                              |
+| TimePilot      |           |              |                              |
+| Xevious        |           |              |                              |
+| Zaxxon         |           |              |                              |
+
+Next: from the table, one `AUDIO_GAIN` per port (multiple of 3 dB) to bring the
+peaks to a common level below full scale (section 4 item 3, target per user
+decision). It replaces the Scramble `AUDIO_SHIFT` and the Naughty Boy and Robotron
+wrapper gains (shell SPEC 19.1).

@@ -456,38 +456,59 @@ cycles, Robotron 16 at 24 MHz: picture 6.08 to 30.79 us).
 Problem (user, 2026-11-24): Naughty Boy appeared rotated the other way than "the
 others". Goal: the same orientation for all vertical games with sw11 down.
 
-Method: static. The ports show the native raster (no rotation). Upstream MiSTer
-rotation (`screen_rotate`, `rotate_ccw`, framework `flip`) and the MRA `<rotation>`
-give the native direction. Assumed: cw native raster = game top at the left of a
-landscape monitor, ccw = top at the right. Not verified on hardware. Upstream games
-the port does not build (Pac-Man core: Dream Shopper, Van-Van Car, ccw) left out.
+Method (2026-11-26): static. The ports show the native raster (no rotation).
+Upstream MiSTer rotation (`screen_rotate`, `rotate_ccw`, framework `flip`) and the
+MRA `<rotation>` give the native direction. The survey table predicted the top from
+these. Its predictions were withdrawn after the hardware check below. The table is
+replaced by the summary in section 17.1.
 
-| Port            | Upstream rotation          | Port sw11 down     | Predicted top |
-|-----------------|----------------------------|--------------------|---------------|
-| Bagman          | cw                         | native             | left          |
-| BurgerTime      | cw (ccw when core flipped) | native             | left          |
-| Centipede       | ccw                        | flipped (default)  | left          |
-| Congo Bongo     | cw                         | native             | left          |
-| Donkey Kong     | cw                         | native             | left          |
-| DK Jr           | cw                         | native             | left          |
-| Druaga          | cw                         | native             | left          |
-| Naughty Boy     | cw                         | native             | left          |
-| Pac-Man         | cw (puckman, mspacman,     | native             | left          |
-|                 | pacplus, others)           |                    |               |
-|                 | dremshpr, vanvan: ccw      | core flip default  | left          |
-| Pengo           | cw                         | native             | left          |
-| Pooyan          | cw                         | native             | left          |
-| Scramble sets   | cw (OSD option ccw)        | native             | left          |
-| Zaxxon          | cw                         | native             | left          |
-| Kangaroo        | cw, framework flip when    | native, no flip    | right, seen   |
-|                 | rotated                    |                    | left (user)   |
-| Time Pilot      | cw, framework flip when    | native, no flip    | right, seen   |
-|                 | rotated (`video_rotated`)  |                    | left (user)   |
-| Defender        | Colony 7: ccw              | core flip 1        | left          |
-| Robotron        | Sinistar, Playball: ccw    | core flip (patch)  | left          |
+### 17.1 Summary (2026-12-04)
 
-Horizontal games (Berzerk, Moon Patrol, Missile Command, Defender, Robotron
-horizontal sets): not affected.
+Top: side of a landscape monitor that shows the top of the game picture, sw11 down
+(Xevious: sw10 off). seen: observed on hardware (user). pred.: from the sources
+only. cw, ccw: MiSTer native rotation. fw flip: MiSTer framework flip when rotated.
+
+| Port         | Games             | Native      | Basys 3              | Top          |
+|--------------|-------------------|-------------|----------------------|--------------|
+| Bagman       | all               | cw          | native               | left (pred.) |
+| BurgerTime   | all               | cw          | native               | left (pred.) |
+| Centipede    | all               | ccw         | core flip (default)  | left (seen)  |
+| CongoBongo   | all               | cw          | native               | left (pred.) |
+| DonkeyKong   | all               | cw          | native               | left (pred.) |
+| DonkeyKongJr | all               | cw          | native               | left (pred.) |
+| Druaga       | all               | cw          | native               | left (pred.) |
+| NaughtyBoy   | all               | cw          | native               | left (seen)  |
+| Pacman       | puckman, mspacman | cw          | native               | left (seen)  |
+|              | and others        |             |                      |              |
+|              | dremshpr, vanvan  | ccw         | not built            | -            |
+| Pengo        | all               | cw          | native               | left (pred.) |
+| Pooyan       | all               | cw          | native               | left (pred.) |
+| Scramble     | all sets          | cw          | native               | left (pred.) |
+| Zaxxon       | all               | cw          | native               | left (pred.) |
+| Kangaroo     | all               | cw, fw flip | native               | left (seen)  |
+| TimePilot    | all               | cw, fw flip | native               | left (seen)  |
+| Galaga       | all               | cw          | native, sw11 flip    | not recorded |
+| Xevious      | all               | cw          | native, sw10 flip    | not recorded |
+| DigDug       | all               | cw          | native, sw11 V_FLIP  | not recorded |
+| Defender     | Colony 7          | ccw         | core flip = 1        | left (seen)  |
+| Robotron     | Sinistar          | ccw         | core flip (patch)    | left (seen)  |
+|              | Playball          | ccw         | native, flip removed | right (seen) |
+
+Horizontal, not affected: Berzerk, Moon Patrol, Missile Command, Crystal Castles,
+the horizontal Defender and Robotron sets.
+
+- All ports show the core raster without rotation. Core flip in the ccw ports
+  Centipede, Colony 7, Sinistar only.
+- cw = top on the left: seen for Naughty Boy, Pac-Man, Kangaroo, Time Pilot.
+  Predicted for the other cw ports.
+- fw flip (Kangaroo, Time Pilot) does not mean the opposite orientation.
+- Galaga, Xevious, Dig Dug: ported after the survey. Expected top on the left (cw),
+  not recorded. The flip screen switch rotates the picture by 180 degrees.
+- Playball: accepted exception, top on the right (user, 2026-12-04), as MiSTer with
+  rotation off. Core flip caused object dropout (Robotron PORTING_SPEC section 3f).
+  Candidate if revisited: frame buffer.
+
+### 17.2 History (2026-11-26 to 2026-11-30)
 
 Hardware (user, 2026-11-26), sw11 down: top at the left for Naughty Boy, Pac-Man,
 Kangaroo, Time Pilot, Centipede. Top at the right for Playball, Sinistar, Colony 7.
@@ -511,7 +532,7 @@ Decision (user, 2026-11-26):
   top on the left (user, 2026-11-26).
 - Sinistar, Playball: no change at first (2026-11-26). Core patch applied
   (user, 2026-11-30): Robotron PORTING_SPEC section 3c. Hardware: top on the left
-  (user, 2026-11-30).
+  (user, 2026-11-30). Playball flip removed (2026-12-03, section 17.1).
 
 ## 18. Audio level meter (user, 2026-12-03)
 
@@ -652,6 +673,10 @@ sw11) and Advance (as btnD).
 2. F5 FRAME in the shell, then the per-fork refactoring, one `forks:` commit for
    the tools side and one commit per fork.
 3. Default gains from the measurements, `AUDIO_GAIN` per port (user decision).
+
+Status (2026-12-04): steps 1 and 2 done (hardware pass, commit state in git). Next:
+step 3, F8 peak and average per game into `docs/audio-levels.md`, then the
+`AUDIO_GAIN` defaults.
 
 ## 20. Core reset hold in the shell (user, 2026-12-04)
 
