@@ -158,8 +158,9 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   of `SET`; ROM files of another set: an existing bitstream counts as up to date). A
   changed romset zip in `ROMDIR` is not an input. `FORCE=1` builds all. Otherwise
   `make roms bitstream` runs in each tree in sequence, log `<DEST>/<repo>.build.log`
-  (overwrites the ROM files, the Vivado run and the `$(BIT)` copy of `SET`); `SETS="<repo>=<set> ..."` passes `SET` to
-  a fork (e.g. `Arcade-Pacman_MiSTer=mspacman`). `ROMDIR`, `ROMZIP`, `VIVADO` pass
+  (overwrites the ROM files, the Vivado run and the `$(BIT)` copy of `SET`).
+  `SETS="<repo>=<set> ..."` passes `SET` to a fork (e.g.
+  `Arcade-Pacman_MiSTer=mspacman`). `ROMDIR`, `ROMZIP`, `VIVADO` pass
   through the environment. Prints a summary (OK/FAIL/SKIP/UP2D, minutes per fork), exit 1
   on any failure. No `metrics` rows (tracked file; run `metrics` per fork). The
   pinballwizz forks (different clone source and branch) are not covered.

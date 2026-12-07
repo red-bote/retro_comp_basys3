@@ -105,29 +105,37 @@ to 0 in quiet passages, so it carries little information. The high end is the ty
 loud-play level. Peak and average high end are the values for the gain choice.
 Readings vary between sessions by up to 2 to 3 LEDs (DonkeyKong 15 then 13).
 
-| Port           | Peak LEDs | Average LEDs | Notes                        |
-|----------------|-----------|--------------|------------------------------|
-| Bagman         | 15        | 1-9            | No LED 16. Boot single POST. Rechecked. |
-| Berzerk        | 13        | 1-7            | No LED 16. Boot single POST. Rechecked. |
-| BurgerTime     | 15        | 6-10           | No LED 16. Boot single POST. Rechecked. |
-| CongoBongo     | 12        | 3-9            | No LED 16. Boot single POST. Rechecked (first: 13). |
-| Defender       | 16        | 5-15           | LED 16 (full-scale 8-bit DAC). Very loud. Boot single POST. Rechecked. |
-| DigDug         | 16        | 3-13           | LED 16. Loud. Boot single POST. Rechecked. |
-| DonkeyKong     | 13        | 1-9            | No LED 16. Boot single POST. led14 (save restored) on. Rechecked (first: 15, 4-13). |
-| DonkeyKongJr   | 16        | up to 13       | LED 16. Boot single POST. Rechecked (first: 15, 4-13). |
-| Druaga         | 15        | up to 10       | Set mappy. No LED 16. Boot single POST. Rechecked. |
-| Galaga         | 14        | 4-9, no dominant value | Set galagamw. No LED 16. Boot single POST. |
-| Kangaroo       | 12        | 5-10           | No LED 16. Boot single POST. |
-| MoonPatrol     | 12        | 2-9            | No LED 16. Boot single POST. |
-| NaughtyBoy     | 15        | 2-11           | No LED 16. Boot single POST. sw10 down (x8). |
-| Pacman         | 16        | 3-11           | Set mspacman. LED 16. Boot single POST. |
-| Pengo          | 16        | 3-14           | LED 16. Boot single POST. |
-| Pooyan         | 10        | 3-7            | No LED 16. Boot single POST. |
-| Robotron       | 16        | 3-13           | Set joust. LED 16. Boot single POST. |
-| Scramble       | 16        | 7-13           | Default set (scrambles). LED 16. Boot single POST. |
-| TimePilot      | 15        | 2-11           | No LED 16. Boot single POST. |
-| Xevious        | 14        | 8-10           | No LED 16. Boot single POST. |
-| Zaxxon         | 10        | 5-10           | No LED 16. Boot single POST. |
+| Port           | Peak LEDs | Average LEDs | Notes                                      |
+|----------------|-----------|--------------|--------------------------------------------|
+| Bagman         | 15        | 1-9          | No LED 16. Boot single POST. Rechecked.    |
+| Berzerk        | 13        | 1-7          | No LED 16. Boot single POST. Rechecked.    |
+| BurgerTime     | 15        | 6-10         | No LED 16. Boot single POST. Rechecked.    |
+| CongoBongo     | 12        | 3-9          | No LED 16. Boot single POST. Rechecked     |
+|                |           |              | (first: 13).                               |
+| Defender       | 16        | 5-15         | LED 16 (full-scale 8-bit DAC). Very loud.  |
+|                |           |              | Boot single POST. Rechecked.               |
+| DigDug         | 16        | 3-13         | LED 16. Loud. Boot single POST. Rechecked. |
+| DonkeyKong     | 13        | 1-9          | No LED 16. Boot single POST. led14 (save   |
+|                |           |              | restored) on. Rechecked (first: 15, 4-13). |
+| DonkeyKongJr   | 16        | up to 13     | LED 16. Boot single POST. Rechecked        |
+|                |           |              | (first: 15, 4-13).                         |
+| Druaga         | 15        | up to 10     | Set mappy. No LED 16. Boot single POST.    |
+|                |           |              | Rechecked.                                 |
+| Galaga         | 14        | 4-9          | No dominant value. Set galagamw. No LED    |
+|                |           |              | 16. Boot single POST.                      |
+| Kangaroo       | 12        | 5-10         | No LED 16. Boot single POST.               |
+| MoonPatrol     | 12        | 2-9          | No LED 16. Boot single POST.               |
+| NaughtyBoy     | 15        | 2-11         | No LED 16. Boot single POST. sw10 down     |
+|                |           |              | (x8).                                      |
+| Pacman         | 16        | 3-11         | Set mspacman. LED 16. Boot single POST.    |
+| Pengo          | 16        | 3-14         | LED 16. Boot single POST.                  |
+| Pooyan         | 10        | 3-7          | No LED 16. Boot single POST.               |
+| Robotron       | 16        | 3-13         | Set joust. LED 16. Boot single POST.       |
+| Scramble       | 16        | 7-13         | Default set (scrambles). LED 16. Boot      |
+|                |           |              | single POST.                               |
+| TimePilot      | 15        | 2-11         | No LED 16. Boot single POST.               |
+| Xevious        | 14        | 8-10         | No LED 16. Boot single POST.               |
+| Zaxxon         | 10        | 5-10         | No LED 16. Boot single POST.               |
 
 Next: from the table, one `AUDIO_GAIN` per port (multiple of 3 dB) to bring the
 peaks to a common level below full scale (section 4 item 3, target per user
