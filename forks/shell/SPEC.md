@@ -751,6 +751,9 @@ sw11) and Advance (as btnD).
 | sw10   | Naughty Boy gain, others per port | Naughty Boy: replaced by 19.1 |
 | sw11   | flip (17), Williams Auto-Up       | possible, Williams: F1 exists |
 
+Naughty Boy sw10: decided with the `AUDIO_GAIN` defaults (user, 2026-12-07,
+`docs/audio-levels.md` section 5).
+
 ### 19.4 Order
 
 1. Gain stage and F6/F7 in the shell, the meter after the gain. Elab and check on

@@ -133,3 +133,7 @@ Next: from the table, one `AUDIO_GAIN` per port (multiple of 3 dB) to bring the
 peaks to a common level below full scale (section 4 item 3, target per user
 decision). It replaces the Scramble `AUDIO_SHIFT` and the Naughty Boy and Robotron
 wrapper gains (shell SPEC 19.1).
+
+Reminder (user, 2026-12-07): decide Naughty Boy sw10 together with the `AUDIO_GAIN`
+choice. The sw10 gain (x8, +18 dB, down) would be replaced by `AUDIO_GAIN` plus
+F6/F7, which frees sw10 (shell SPEC 19.3). Measured with sw10 down.
