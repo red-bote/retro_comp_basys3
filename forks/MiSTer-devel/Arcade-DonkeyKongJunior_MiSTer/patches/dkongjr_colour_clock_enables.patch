@@ -1,0 +1,139 @@
+# Tile colour (2N) and palette (1EF, 2E/2F) paths clocked by CLK_24M with enables
+# instead of by H_CNT[0] and ~12 MHz, and the 2N and palette RAMs read every CLK_24M
+# cycle. With the logic-made clocks, 1EF and the palette RAM, and the 2N address and
+# RAM, change and sample on the same CLK_24M edge, on paths that are not timed. The 1EF
+# self-reset (CMPBLKn | Q[0]) becomes a synchronous clear while CMPBLKn is low. The
+# 4P/4N tile shift registers (CLK_4PN = H_CNT[0], 6.144 MHz), 2M and the colour output
+# register use CLK_24M enables. The start-up copy into the 2N and palette RAMs holds
+# each address for several cycles, so the faster RAM clock writes the same value.
+# Ported from the pinballwizz TangNano20K-DonkeyKongJr port of the same core.
+--- a/rtl/dkongjr_col_pal.v
++++ b/rtl/dkongjr_col_pal.v
+@@ -19,6 +19,7 @@
+ 
+ module dkongjr_col_pal
+ (
++	input  CLK_24M,
+ 	input  CLK_6M,
+ 	input  CLK_12M,
+ 	input  [5:0]I_VRAM_D,
+@@ -44,12 +45,10 @@
+ //-------  PARTS 1EF ------------------------------------
+ wire   [9:0]W_1EF_D = {I_5H_Q7,I_5H_Q6,W_3ML_Y[5:0],W_3ML_Y[0]|W_3ML_Y[1],I_CMPBLKn};
+ reg    [9:0]W_1EF_Q;
+-wire   W_1EF_RST  =  I_CMPBLKn|W_1EF_Q[0];
+-
+-always@(posedge CLK_6M or negedge W_1EF_RST)
++// CLK_6M rising edge as CLK_24M enable, synchronous self-reset (CMPBLKn | Q[0])
++always@(posedge CLK_24M)
+ begin
+-   if(W_1EF_RST == 1'b0) W_1EF_Q <= 1'b0;
+-   else                  W_1EF_Q <= W_1EF_D;
++   if(~CLK_6M & CLK_12M) W_1EF_Q <= I_CMPBLKn ? W_1EF_D : 10'h000;
+ end   
+ 
+ //-------  PARTS 2EF ------------------------------------
+@@ -60,16 +59,18 @@
+ wire   [7:0]PAL_AD = I_CNF_EN ? I_CNF_A : W_PAL_AB[7:0];
+ wire   [7:0]PAL_DI = I_CNF_EN ? I_CNF_D : 8'h00 ;
+ 
++// Palette RAM read every CLK_24M cycle (was ~CLK_12M, same edge as CLK_6M). The
++// start-up copy rewrites each address until the copy address advances.
+ ram_2EF U2EF
+ (
+-	.I_CLKA(~CLK_12M),
++	.I_CLKA(CLK_24M),
+ 	.I_ADDRA(PAL_AD[7:0]),
+ 	.I_DA(PAL_DI),
+ 	.I_CEA(ROM_CE),
+ 	.I_WEA(I_WE2),
+ 	.O_DA(W_2E_DO),
+ 
+-	.I_CLKB(~CLK_12M),
++	.I_CLKB(CLK_24M),
+ 	.I_ADDRB(PAL_AD[7:0]),
+ 	.I_DB(PAL_DI),
+ 	.I_CEB(ROM_CE),
+--- a/rtl/dkongjr_vram.v
++++ b/rtl/dkongjr_vram.v
+@@ -31,6 +31,7 @@
+ //-----------------------------------------------------------------------------------------
+ 
+ module dkongjr_vram(
++    input         CLK_24M,
+     input         CLK_12M,
+     input   [9:0] I_AB,
+     input   [7:0] I_DB,
+@@ -100,8 +101,9 @@
+ wire   [7:0]W_2N_AD = I_CNF_EN ? I_CNF_A : {W_vram_AB[9:7],W_vram_AB[4:0]};
+ wire   [3:0]W_2N_DI = I_CNF_EN ? I_CNF_D[3:0] : 4'h0 ;
+ 
++// 2N read every CLK_24M cycle: no sampling on the edge where its address changes
+ ram_2N U_2N(
+-    .I_CLK(CLK_12M),
++    .I_CLK(CLK_24M),
+     .I_ADDR(W_2N_AD),
+     .I_D(W_2N_DI),
+     .I_CE(1'b1),
+@@ -111,12 +113,14 @@
+ 
+ //    Parts  2M
+ reg    CLK_2M;
+-always@(negedge CLK_12M) CLK_2M <= ~(&I_H_CNT[3:1]);
++// CLK_12M (inverted 12 MHz) falling edge as CLK_24M enable
++always@(posedge CLK_24M) if(CLK_12M) CLK_2M <= ~(&I_H_CNT[3:1]);
+ 
+ // Delay added to colour output. Temporary fix for colour timing issue.
+ // Further investigation needed.
+ //always@(negedge CLK_2M) O_COL[3:0] <= W_2N_DO[3:0];
+-always@(negedge I_H_CNT[0]) begin
++// I_H_CNT[0] falling edge as CLK_24M enable
++always@(posedge CLK_24M) if(I_H_CNT[0] & ~CLK_12M) begin
+ 
+ 	reg prev;
+ 
+@@ -141,6 +145,8 @@
+ wire   W_4P_Qa,W_4P_Qh,W_4N_Qa,W_4N_Qh;
+ 
+ wire   CLK_4PN = I_H_CNT[0];
++// CLK_4PN rising edge as CLK_24M enable (CLK_12M is inverted here): H_CNT_r[1:0] = 01
++wire   CLK_4PN_EN = ~I_H_CNT[0] & ~CLK_12M;
+ 
+ //------  PARTS 4P  ---------------------------------------------- 
+ wire   [1:0]C_4P = W_4M_Y[1:0];
+@@ -149,7 +155,7 @@
+ 
+ assign W_4P_Qa = reg_4P[7];
+ assign W_4P_Qh = reg_4P[0];
+-always@(posedge CLK_4PN)
++always@(posedge CLK_24M) if(CLK_4PN_EN)
+ begin
+    case(C_4P)
+       2'b00: reg_4P <= reg_4P;
+@@ -165,7 +171,7 @@
+ 
+ assign W_4N_Qa = reg_4N[7];
+ assign W_4N_Qh = reg_4N[0];
+-always@(posedge CLK_4PN)
++always@(posedge CLK_24M) if(CLK_4PN_EN)
+ begin
+    case(C_4N)
+       2'b00: reg_4N <= reg_4N;
+--- a/rtl/dkongjr_top.v
++++ b/rtl/dkongjr_top.v
+@@ -547,6 +547,7 @@
+ dkongjr_vram vram
+ (
+ 	// input
++	.CLK_24M(W_CLK_24576M),
+ 	.CLK_12M(~W_CLK_12288M),
+ 	.I_AB(W_CPU_A[9:0]),
+ 	.I_DB(WI_D),
+@@ -590,6 +591,7 @@
+ dkongjr_col_pal cpal
+ (
+ 	// input
++	.CLK_24M(W_CLK_24576M),
+ 	.CLK_6M(W_H_CNT[0]),
+ 	.CLK_12M(W_CLK_12288M),
+ 	.I_VRAM_D(W_VRAM_DAT),
