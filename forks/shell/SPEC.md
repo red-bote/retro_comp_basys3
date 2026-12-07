@@ -350,7 +350,8 @@ scripts in `~/tmp/blank_skew/`, not tracked).
 |                 | upstream), RGB and blank on opposite edges  |                     |
 | DK Jr.          | aligned for both outcomes of a clock race   | not reviewed        |
 | Time Pilot      | aligned, 1-clock PROM lag not sampled       | not reviewed        |
-| Druaga          | aligned, shell blank tied '0'               | aligned             |
+| Druaga          | aligned, shell blank tied '0' (blanks to    | aligned             |
+|                 | the shell 2026-12-07, Druaga spec 3d)       |                     |
 | Bagman, Berzerk, Congo Bongo, Defender, DK, Kangaroo, Moon Patrol, Pooyan,  |
 | Scramble, Zaxxon: aligned                                                     |
 
@@ -682,6 +683,43 @@ sw11) and Advance (as btnD).
   some cores near the limit of the SF150 mode detection. Next step proposed: vertical
   timing per core in xsim (vsync to first and last active line), compared with VGA
   640x480, as the horizontal table of section 15.
+- Static analysis (2026-12-07, sources only, wrapper ties applied, switches down).
+  VGA output lines (core lines x 2), active window from the vsync leading edge. The
+  shell passes core sync and blank through the scandoubler, syncs active low. Its
+  line latency not analysed (same shift for all ports). Sync edges inside a line:
+  +/- 1 line (DigDug, BurgerTime, Kangaroo).
+
+  | Port         | Total | Vsync | Back porch | Active | Front porch | Active    | Bottom |
+  |--------------|-------|-------|------------|--------|-------------|-----------|--------|
+  | VGA 640x480  | 525   | 2     | 33         | 480    | 10          | 35..514   |        |
+  | DigDug       | 526   | 14    | 58         | 448    | 6           | 72..519   | manual |
+  | MoonPatrol   | 564   | 6     | 24         | 496    | 38          | 30..525   | no     |
+  | Zaxxon       | 528   | 4     | 58         | 448    | 18          | 62..509   | varies |
+  | BurgerTime   | 544   | 6     | 30         | 480    | 28          | 36..515   | varies |
+  | Galaga       | 528   | 16    | 24         | 448    | 40          | 40..487   | no     |
+  | Xevious      | 528   | 16    | 28         | 448    | 36          | 44..491   | yes    |
+  | Pacman       | 528   | 16    | 32         | 448    | 32          | 48..495   | yes    |
+  | Pengo        | 528   | 16    | 32         | 448    | 32          | 48..495   | yes    |
+  | Kangaroo     | 520   | 8     | 24         | 480    | 8           | 32..511   | yes    |
+  | NaughtyBoy   | 512   | 14    | 32         | 448    | 18          | 46..493   | yes    |
+  | Robotron     | 520   | 8     | 30         | 480    | 2           | 38..517   | yes    |
+
+  Sources: DigDug `HVGEN.v`, MoonPatrol `iremm52_video_controller.vhd` (`vs_offset`
+  on sw11-sw8 in the wrapper), Zaxxon `zaxxon.vhd`, BurgerTime `burger_time.vhd`
+  (`orig_vtiming` 1), Galaga and Xevious `gen_video.vhd` (`v_offset` 0, 18.4375 MHz
+  / 3, 384 pixels, 60.6 Hz), Pacman `pacman.vhd`, Pengo `pengo.vhd`, Kangaroo
+  `Kangaroo_CPU.sv`, NaughtyBoy `naughty_boy_video.vhd`, Robotron wrapper vblank
+  (`lcnt` 14/254).
+  - Explained by the numbers: MoonPatrol, 496 active lines, more than 480.
+  - Not explained: Galaga and Xevious differ only in vblank (Galaga 4 output lines
+    earlier, the same sync and line rate). Galaga fails, Xevious passes. Galaga ends
+    before Xevious, so a window that is too low does not cover it. Zaxxon ends
+    inside the VGA window, Robotron ends 3 lines past it and passes.
+  - Long back porch (58 lines, DigDug, Zaxxon): fits the two ports that need manual V
+    position. Unconfirmed.
+  - Result: the static timing does not explain the Galaga loss. Candidates, not
+    verified: content-dependent auto adjust (edge detection on the picture), or a
+    difference outside the vertical timing.
 - Implementation (2026-12-03): `fr_on` (clk_sys, init `FRAME`, F5 rising edge
   toggles, not reset by btnC), 2-FF synchronizer to `clk_vid` (`ASYNC_REG`), gates
   `fr_mark`. `frame_gen` built when `FRAME or not PS2_MOUSE`.
