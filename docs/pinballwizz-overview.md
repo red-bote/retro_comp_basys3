@@ -54,4 +54,6 @@ firmware policies, and engineering best practices are documented in
 - Upstream fork: `https://github.com/red-bote/DonkeyKongJr-Basys3` (or equivalent).
 - The fork carries only the user build; dev tools, specs and patches are in
   [`forks/`](../forks/SPEC.md) (user decision 2026-10-28). Donkey Kong Jr.:
-  [`forks/pinballwizz/TangNano20K-DonkeyKongJr/`](../forks/pinballwizz/TangNano20K-DonkeyKongJr/PORTING_SPEC.md).
+  [`forks/pinballwizz/TangNano20K-DonkeyKongJr/`][dkjr-spec].
+
+[dkjr-spec]: ../forks/pinballwizz/TangNano20K-DonkeyKongJr/PORTING_SPEC.md

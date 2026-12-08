@@ -162,8 +162,9 @@ installation and the 22.04 to 26.04 upgrade are not recorded). Order as recorded
 
 Not found in history:
 - `libncurses5` installation.
-- History also records a run of
-  `/media/sf_gneidermeier/Downloads/FPGAs_AdaptiveSoCs_Unified_SDI_2025.1_0530_0145_Lin64.bin`.
+- History also records a run of the installer
+  `FPGAs_AdaptiveSoCs_Unified_SDI_2025.1_0530_0145_Lin64.bin` from
+  `/media/sf_gneidermeier/Downloads/`.
   No 2025.1 tree exists under `/tools/Xilinx`.
 
 ## 5. Open items
