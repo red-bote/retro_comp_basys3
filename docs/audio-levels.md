@@ -214,3 +214,5 @@ Implementation (2026-12-07):
   port. Hardware: peaks at about 15 LEDs (user).
 - Done (2026-12-07): diffs and check passed for the 16 forks, elab passed for
   Scramble, Naughty Boy and Zaxxon. Hardware pending.
+- Hardware verification (2026-12-08 decision): case by case, when a core is built
+  and loaded for other work. F8 peak and port recorded in the table above.

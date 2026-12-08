@@ -695,20 +695,20 @@ sw11) and Advance (as btnD).
   line latency not analysed (same shift for all ports). Sync edges inside a line:
   +/- 1 line (DigDug, BurgerTime, Kangaroo).
 
-  | Port         | Total | Vsync | Back porch | Active | Front porch | Active    | Bottom |
-  |--------------|-------|-------|------------|--------|-------------|-----------|--------|
-  | VGA 640x480  | 525   | 2     | 33         | 480    | 10          | 35..514   |        |
-  | DigDug       | 526   | 14    | 58         | 448    | 6           | 72..519   | manual |
-  | MoonPatrol   | 564   | 6     | 24         | 496    | 38          | 30..525   | no     |
-  | Zaxxon       | 528   | 4     | 58         | 448    | 18          | 62..509   | varies |
-  | BurgerTime   | 544   | 6     | 30         | 480    | 28          | 36..515   | varies |
-  | Galaga       | 528   | 16    | 24         | 448    | 40          | 40..487   | no     |
-  | Xevious      | 528   | 16    | 28         | 448    | 36          | 44..491   | yes    |
-  | Pacman       | 528   | 16    | 32         | 448    | 32          | 48..495   | yes    |
-  | Pengo        | 528   | 16    | 32         | 448    | 32          | 48..495   | yes    |
-  | Kangaroo     | 520   | 8     | 24         | 480    | 8           | 32..511   | yes    |
-  | NaughtyBoy   | 512   | 14    | 32         | 448    | 18          | 46..493   | yes    |
-  | Robotron     | 520   | 8     | 30         | 480    | 2           | 38..517   | yes    |
+  | Port        | Total | Vsync | Back porch | Active | Front porch | Active    | Bottom |
+  |-------------|-------|-------|------------|--------|-------------|-----------|--------|
+  | VGA 640x480 | 525   | 2     | 33         | 480    | 10          | 35..514   |        |
+  | DigDug      | 526   | 14    | 58         | 448    | 6           | 72..519   | manual |
+  | MoonPatrol  | 564   | 6     | 24         | 496    | 38          | 30..525   | no     |
+  | Zaxxon      | 528   | 4     | 58         | 448    | 18          | 62..509   | varies |
+  | BurgerTime  | 544   | 6     | 30         | 480    | 28          | 36..515   | varies |
+  | Galaga      | 528   | 16    | 24         | 448    | 40          | 40..487   | no     |
+  | Xevious     | 528   | 16    | 28         | 448    | 36          | 44..491   | yes    |
+  | Pacman      | 528   | 16    | 32         | 448    | 32          | 48..495   | yes    |
+  | Pengo       | 528   | 16    | 32         | 448    | 32          | 48..495   | yes    |
+  | Kangaroo    | 520   | 8     | 24         | 480    | 8           | 32..511   | yes    |
+  | NaughtyBoy  | 512   | 14    | 32         | 448    | 18          | 46..493   | yes    |
+  | Robotron    | 520   | 8     | 30         | 480    | 2           | 38..517   | yes    |
 
   Sources: DigDug `HVGEN.v`, MoonPatrol `iremm52_video_controller.vhd` (`vs_offset`
   on sw11-sw8 in the wrapper), Zaxxon `zaxxon.vhd`, BurgerTime `burger_time.vhd`
@@ -746,7 +746,7 @@ sw11) and Advance (as btnD).
 - Not changed: the `*_build_tcl.patch` headers "Optional top-level generics for the
   run (FRAME)" in 14 keyboard forks (header text only, `build.tcl` unchanged).
 
-### 19.3 Switch survey (candidates, no decision)
+### 19.3 Switch survey (closed, user, 2026-12-08)
 
 | Switch | Use                               | Keyboard candidate            |
 |--------|-----------------------------------|-------------------------------|
@@ -759,6 +759,10 @@ sw11) and Advance (as btnD).
 
 Naughty Boy sw10 (user, 2026-12-07): freed, the x8 gain is fixed in the wrapper
 (`docs/audio-levels.md` section 5.1).
+
+Decision (user, 2026-12-08): closed, no switch moves to a key. sw14 and sw11 stay
+switches (setting kept over power cycles, mouse ports without keyboard). Reopen
+when a port needs more switches.
 
 ### 19.4 Order
 
