@@ -508,6 +508,57 @@ Stage 2 (2026-12-07):
   (798), unconstrained internal endpoints 2517 (2603). Hardware: colours and sprites
   correct (user, 2026-12-07).
 
+Stage 3 survey (2026-12-08, read only, upstream `162b087` plus the stage 1 and 2
+patches; pinballwizz comparison of the shared files in 3j):
+
+Clock sinks left after stages 1 and 2 (`dkongjr_top.v` nets, upstream line numbers):
+
+| Net                                 | Sinks                                                      |
+|-------------------------------------|------------------------------------------------------------|
+| `W_CLK_12288M` (`hv` `O_CLK` = `H_CNT_r[0]`, a register) | top processes 229 (ROM fetch sequencer: `phase`, `ROM_A`, ROM data registers), 799 (`multsample`, `WAVROM_ADDR`), 851 (`dac_di` limiter); `adec` `I_CLK12M` (243, 267, 290); `sound` `I_CLK1` (101, 129); `hv` 67 (`H_BLANK`, `V_CLK`); port B of `U_3A4A` (DMA read) and `U_6PR` (object read) |
+| `~W_CLK_12288M`                     | `romdata` port B (`roms`: CPU, video, sound ROM; `wav_rom`: samples); port A of `U_3C4C`, `U_3B4B`, `U_3A4A` (CPU RAM), `U_6PR` (DMA write); `vram` 2PR RAM |
+| `W_H_CNT[0]` (6.144 MHz)            | `Z80IP` `CLK2X`; `sprite_dma` `I_CLK` (comment says 3.072 MHz); `SOUND_CPU` `I_CLK` (`I8035_CLK`) |
+| `W_CPU_CLK` = `W_H_CNT[1]` (3.072 MHz) | `Z80IP` `CLK`; `adec` `I_CLK` (109, 117 falling)       |
+| data clocks                         | `hv` `V_CLK` (82, 91); `adec` `W_VBLK` (125), `W_1C_Q[0]` (308), `I_VBLK_n` asynchronous clear (109); `sound` `I8035_ALE` falling (96); `vram` `I_H_CNT[2]`, `I_H_CNT[6]` with `I_H_CNT[9]` asynchronous clear (189, 200) |
+
+MiSTer-only modules (no pinballwizz counterpart in 3j):
+
+- `dkongjr_wav_sound.v` (4 instances), `dkongjr_dac.sv`, `dkongjr_iir_filter.v`: every
+  register already on `W_CLK_24576M`; sample rates come from counters (`I_DIV` 2229,
+  `div` 512). No conversion. Their inputs come from domains stage 3 converts
+  (`W_6H_Q` from `obj`, `W_5H_Q` from `adec`, `W_D_S_DAT` and `I8035_PBI` from the
+  sound CPU, `WAVROM_D` from `wav_rom` port B); these crossings stay untimed until
+  stage 3 is complete. Out of scope: their multiplies (`I_DMA_DATA * W_VOL` in each
+  `wav_sound`, `I_SND_DAT * expval`, the IIR products) map to DSP48; the pinballwizz
+  copies set `use_dsp = "no"`.
+- `dkongjr_logic.v`: the only clocked cell, `logic_74xx109`, was used only by `obj`
+  U_8N, removed in stage 1. `adec` uses the combinational 138 and 139. No change.
+- `dkongjr_rom.v`: port B of `roms` and `wav_rom` on `~W_CLK_12288M`; to `CLK_24M`
+  with an enable at the falling edge of `W_CLK_12288M` (`dpram_vivado` `enable_b`, tied
+  to 1 by `vivado_rom_enables`). Port A (download, `W_CLK_24576M`) is unused with
+  `ROM_INIT = 1`.
+- 12.288 MHz processes in `dkongjr_top.v` (229, 799, 851): to `CLK_24M` with an
+  enable at the rising edge of `W_CLK_12288M` (`W_CLK_12288M` low in the cycle before).
+  The ROM fetch sequencer (229) drives the ROM address that the falling-edge port B
+  read samples; that phase relation (one `CLK_24M` cycle) stays the same with enables.
+- Not in the Basys 3 build: `hiscore.v`, `pause.v` (instantiated in the MiSTer top
+  `Arcade-DonkeyKongJunior.sv` only), `z80ip_f.v`. The `U_3C4C` port B (high-score
+  access) is already on `I_CLK_24576M`.
+
+Stage 3 scope, as a result: the 3j files (pinballwizz `dkongjr_sync_clocks`,
+`t48_xtal_enable`), plus `dkongjr_rom.v` port B and the three 12.288 MHz processes in
+`dkongjr_top.v`. No change to `dkongjr_wav_sound.v`, `dkongjr_dac.sv`,
+`dkongjr_iir_filter.v` or `dkongjr_logic.v`.
+
+Open before stage 3 edits:
+
+- Tree: `~/Documents/retro_comp_fpga/MiSTer-devel/Arcade-DonkeyKongJunior_MiSTer`,
+  upstream `master` at `162b087`. Branch `Port-to-Basys-3` created and ported
+  (2026-12-08, user pass for the download, Vivado and `/tmp`): `make port` 38 s,
+  all patches applied (stages 1 and 2 included), `make check` passed. Not committed.
+- `CLK_CE` (default 0, MiSTer unchanged): stage 3 needs it for the Z80, T48 and
+  derived-clock changes (method above); stages 1 and 2 stay unconditional.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -546,3 +597,6 @@ Stage 2 (2026-12-07):
 |            | tile colour, palette         | user                         |
 | 2026-12-07 | stage 2 build, hardware      | pass (user), WNS 14.663, WHS |
 |            |                              | 0.118, no_clock 764          |
+| 2026-12-08 | stage 3 survey (3o)          | scope fixed, no MiSTer-only  |
+|            |                              | module change                |
+| 2026-12-08 | tree ported (`make port`)    | check passed                 |
