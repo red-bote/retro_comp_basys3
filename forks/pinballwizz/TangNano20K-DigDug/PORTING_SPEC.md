@@ -94,9 +94,9 @@ Status: base port tested on hardware with the pump, edge-column and DIP checks (
   (keyboard and JA fire) does nothing.
 - Cause (analysis, confirmed by the fix on hardware, user 2026-11-09):
   `DIGDUG_CUSIO.v` samples the inputs on `posedge VBLK` and makes the pump impulse from
-  the change between two samples (`iINP`). `VBLK` is a combinational decode of the pixel counters
-  (`DIGDUG_VIDEO.v`, `(PH<64)&(PV==224)`) used as a clock. A glitch gives extra edges,
-  the impulse is cleared before the game reads it. Directions are levels and work.
+  the change between two samples (`iINP`). `VBLK` is a combinational decode of the pixel
+  counters (`DIGDUG_VIDEO.v`, `(PH<64)&(PV==224)`) used as a clock. A glitch gives extra
+  edges, the impulse is cleared before the game reads it. Directions are levels and work.
 - Core patch `digdug_vblk_register`: `VBLK` registered on `VCLK` (one pixel later).
   Build: timing met, WNS +2.381 ns, WHS +0.050 ns. The 39 CUSIO registers now have one
   register as clock root (`video/VBLKr_reg`), not declared as a clock.

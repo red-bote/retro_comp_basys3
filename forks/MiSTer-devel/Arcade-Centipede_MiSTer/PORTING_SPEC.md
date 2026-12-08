@@ -252,17 +252,19 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
   synthesis `check_timing` (`no_clock` 1262 pins to 0, `unconstrained_internal_endpoints`
   0):
 
-| Clock    | Pin (Q)                       | Relation                                 |
-|----------|-------------------------------|------------------------------------------|
-| `s_6mhz` | `centipede/h_counter_reg[0]`  | 12 MHz / 2                               |
-| `s_1h`   | `h_counter_reg[1]`            | / 4                                      |
-| `s_2h`   | `h_counter_reg[2]`            | / 8                                      |
-| `s_4h`   | `h_counter_reg[3]`            | / 16                                     |
-| `s_8h`   | `h_counter_reg[4]`            | / 32 (`hsync_reg`)                       |
-| `s_32h`  | `h_counter_reg[6]`            | / 128 (`hs_reg`)                         |
-| `s_256h` | `h_counter_reg[9]`            | 768-clock line, high 512: edges 1 1025 1537 |
-| `s_16v`  | `v_counter_reg[4]`            | / 32 of the vertical counter clock (`irq_reg`) |
-| `phi0a`  | `centipede/phi0a_reg`         | / 2 of its clock (falling `s_1h`), CPU   |
+| Clock    | Pin (Q)                      | Relation                                    |
+|----------|------------------------------|---------------------------------------------|
+| `s_6mhz` | `centipede/h_counter_reg[0]` | 12 MHz / 2                                  |
+| `s_1h`   | `h_counter_reg[1]`           | / 4                                         |
+| `s_2h`   | `h_counter_reg[2]`           | / 8                                         |
+| `s_4h`   | `h_counter_reg[3]`           | / 16                                        |
+| `s_8h`   | `h_counter_reg[4]`           | / 32 (`hsync_reg`)                          |
+| `s_32h`  | `h_counter_reg[6]`           | / 128 (`hs_reg`)                            |
+| `s_256h` | `h_counter_reg[9]`           | 768-clock line, high 512: edges 1 1025 1537 |
+| `s_16v`  | `v_counter_reg[4]`           | / 32 of the vertical counter clock (1)      |
+| `phi0a`  | `centipede/phi0a_reg`        | / 2 of its clock (falling `s_1h`), CPU      |
+
+(1) `irq_reg`.
 
 - Synthesis (agent, `tools/dev/synth.tcl` on a /tmp copy): passed, 61 s, no critical
   warnings. Estimated timing on the synthesized netlist: WNS +36.8 ns, WHS -3.1 ns

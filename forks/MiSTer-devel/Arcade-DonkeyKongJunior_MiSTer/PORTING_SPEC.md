@@ -178,7 +178,8 @@ patches.
 - `machine.conf`: `B3_DIR=basys3`, `UNZIP_DIR=basys3/tools/unzip`.
 - `.xpr`: core sources `$PPRDIR/../rtl/...`, ROM files `$PPRDIR/roms/...`. Stale Vivado
   outputs (`.cache`, `.gen`, `.hw`, `.ip_user_files`, `.sim`) removed, `.runs` kept.
-- Makefile, `.gitignore`, READMEs, ROM scripts (make_dkongjr_roms.sh, make_dkongjr_roms.py): new paths.
+- Makefile, `.gitignore`, READMEs, ROM scripts (make_dkongjr_roms.sh,
+  make_dkongjr_roms.py): new paths.
 - `rom_mem.v` (written for this port) moved to `sources_1/new/`: `machine.conf`
   `NEW_SRCS`, patch `basys3/rom_mem_new.patch` replaces `patches/dkongjr_rom_mem.patch`
   (`forks/SPEC.md` section 5). Comment header as Zaxxon's `rom_mem.v`.

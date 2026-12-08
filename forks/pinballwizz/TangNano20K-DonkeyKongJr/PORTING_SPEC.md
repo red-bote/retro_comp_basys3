@@ -435,11 +435,21 @@ option for the previous map).
 Log: `TN20K-DonkeyKongJR/basys3/dkongjr_basys3.runs/synth_1/runme.log`, run of
 2026-10-27 09:14, 3 errors.
 
-| # | Location | Error | Cause | Resolution |
-|---|---|---|---|---|
-| E1 | wrapper `I_DIP_SW` | Synth 8-2784 / 8-2398, 8 visible types | aggregate as actual of a Verilog port | fixed: signal `dip_sw` |
-| E2 | wrapper `scanlines` | Synth 8-2398 near `"00"` | literal actual on a Verilog port | fixed: signal `scanlines` |
-| E3 | wrapper (earlier runs) | Synth 8-1031 `o_hsync` | resolved before 09:14 | none |
+- E1
+  - Location: wrapper `I_DIP_SW`
+  - Error: Synth 8-2784 / 8-2398, 8 visible types
+  - Cause: aggregate as actual of a Verilog port
+  - Resolution: fixed: signal `dip_sw`
+- E2
+  - Location: wrapper `scanlines`
+  - Error: Synth 8-2398 near `"00"`
+  - Cause: literal actual on a Verilog port
+  - Resolution: fixed: signal `scanlines`
+- E3
+  - Location: wrapper (earlier runs)
+  - Error: Synth 8-1031 `o_hsync`
+  - Cause: resolved before 09:14
+  - Resolution: none
 
 Defects found by inspection:
 
@@ -494,16 +504,14 @@ Details:
 
 Synthesis warnings of note (upstream core, no change; review if hardware test fails):
 
-| Warning | Location |
-|---|---|
-| Synth 8-7071/8-7023 `I_RSTn` of `dkongjr_dma` unconnected | `dkongjr_main.v:429` |
-| Synth 8-689 width 4 to 5 `O_3D_Q` | `dkongjr_main.v:519` |
-| Synth 8-689 width 4 to 8 `col_rom` `data` | `dkongjr_vram.v:134` |
-| Synth 8-689 width 32 to 3 `I_MSAMPLE` | `dkongjr_main.v:958` |
-| Synth 8-327 latch `W_6H_Q_reg` | `dkongjr_obj.v:241` |
-| Synth 8-5640 `stack_high_o` missing in component declaration | `t48_comp_pack-p.vhd:131` |
-| Synth 8-689 width 12 to 11, ROM7C-7F (W1) | `dkongjr_main.v:238-256` |
-| Synth 8-6901 identifier used before declaration (19) | `dkongjr_main.v`, `scandoubler.v` |
+- Synth 8-7071/8-7023 `I_RSTn` of `dkongjr_dma` unconnected: `dkongjr_main.v:429`
+- Synth 8-689 width 4 to 5 `O_3D_Q`: `dkongjr_main.v:519`
+- Synth 8-689 width 4 to 8 `col_rom` `data`: `dkongjr_vram.v:134`
+- Synth 8-689 width 32 to 3 `I_MSAMPLE`: `dkongjr_main.v:958`
+- Synth 8-327 latch `W_6H_Q_reg`: `dkongjr_obj.v:241`
+- Synth 8-5640 `stack_high_o` missing in component declaration: `t48_comp_pack-p.vhd:131`
+- Synth 8-689 width 12 to 11, ROM7C-7F (W1): `dkongjr_main.v:238-256`
+- Synth 8-6901 identifier used before declaration (19): `dkongjr_main.v`, `scandoubler.v`
 
 ## 3a. Backlog: scanline levels (user, 2026-11-11)
 

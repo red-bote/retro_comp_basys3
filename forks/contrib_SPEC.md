@@ -32,7 +32,8 @@ contrib/
   basys3/               <board_top>_to_basys3.patch, <PRJ>_xdc.patch, <PRJ>_xpr.patch,
                         <party>_<stem>.patch (third-party import fixes, optional)
 dloads/                 zip cache (gitignored)
-<SRC_DIR>/              upstream as shipped; patched files normalized and patched (tracked)
+<SRC_DIR>/              upstream as shipped; patched files normalized and patched
+                        (tracked)
   <UNZIP_DIR>/<PROM_SCRIPT>    .sh port of the .bat (tracked; created by make patch)
   <PRJ_DIR>/<PRJ>.xpr          tracked
   <PRJ_DIR>/<PRJ>.srcs/sources_1/new/<TOP>.vhd                       wrapper (tracked)
@@ -49,8 +50,8 @@ with `<stem>` from the board top (`<stem>_de10_lite.vhd` for DarFPGA sources; fo
 upstreams the core's machine short name, e.g. `dkongjr`).
 
 `README.md` sections, in order: title paragraph (game, upstream link and zip), Hardware,
-Build, IO, Resource use, Core changes (one line per patch), Third-party additions (only when
-`contrib/third_party/` holds HDL), License. `LICENSE` is identical across repos: MIT,
+Build, IO, Resource use, Core changes (one line per patch), Third-party additions (only
+when `contrib/third_party/` holds HDL), License. `LICENSE` is identical across repos: MIT,
 scoped to the port's own files and changes; vendor templates (Digilent XDC, Vivado
 project, clk_wiz output) are not named.
 
@@ -81,9 +82,9 @@ Every file belongs to one of four classes:
 3. **Vendor templates**: Digilent `Basys-3-Master.xdc` (`digilent-xdc`, commit
    69d35015), the Vivado empty project, the clk_wiz output. Patch bases or generated
    files; not named in the README or `LICENSE`.
-4. **Port work**: `Makefile`, `machine.conf`, `contrib/tools/`, patch content, wrapper code
-   and comments, docs. Authored for this repo. Each patch's `#` header states what changes
-   and why, self-contained: no references to other repos or ports. README Issues
+4. **Port work**: `Makefile`, `machine.conf`, `contrib/tools/`, patch content, wrapper
+   code and comments, docs. Authored for this repo. Each patch's `#` header states what
+   changes and why, self-contained: no references to other repos or ports. README Issues
    Addressed carries one line per patch, problem first.
 
 ## 3. Lifecycle (dev)
@@ -105,11 +106,12 @@ Every file belongs to one of four classes:
 5. Commit the normalized baseline (`make baseline` = steps 2-4).
 6. Author patches; `make patch` applies `contrib/patches/*.patch` (skips applied ones).
 7. `make project`:
-   1. `empty_project.tcl` creates `<PRJ>.xpr` in `<PRJ_DIR>` (part, Basys3 board part, VHDL);
-      `normalize_xpr.sh` sets the `Path` attribute and the `Id` option to fixed
+   1. `empty_project.tcl` creates `<PRJ>.xpr` in `<PRJ_DIR>` (part, Basys3 board part,
+      VHDL); `normalize_xpr.sh` sets the `Path` attribute and the `Id` option to fixed
       placeholders (Vivado writes an absolute path and a random GUID on every run);
    2. board top `<BOARD_TOP>` copied to `/tmp` and normalized there (the tracked board
-      top stays as shipped), wrapper patch applied, result written to the wrapper location;
+      top stays as shipped), wrapper patch applied, result written to the wrapper
+      location;
    3. Digilent XDC copied to `constrs_1/imports/digilent-xdc-master/`, XDC patch applied;
    4. each HDL file (`.v`, `.sv`, `.vhd`, `.vhdl`) directly in
       `contrib/third_party/<party>/` (party other than `digilent`) copied to
@@ -130,10 +132,10 @@ Every file belongs to one of four classes:
 9. `make check`: steps 1-7, then `git diff --exit-code`.
 
 Authoring the `.xpr` patch (first time per machine): `make project` (empty `.xpr`), then
-`localize_xpr.sh`, add sources and set the top in Vivado (GUI via `make open`, or a scratch
-batch TCL run from `/tmp`), `normalize_xpr.sh`, `make diffs`. The patch carries the
-source/constraint entries, the top, and Vivado's own rewrite of the empty project on save
-(collapsed `StratHandle`, `sim_1` filter).
+`localize_xpr.sh`, add sources and set the top in Vivado (GUI via `make open`, or a
+scratch batch TCL run from `/tmp`), `normalize_xpr.sh`, `make diffs`. The patch carries
+the source/constraint entries, the top, and Vivado's own rewrite of the empty project on
+save (collapsed `StratHandle`, `sim_1` filter).
 
 `<Project Path>` handling: the tracked placeholder (`<PRJ>.xpr`) makes Vivado treat the
 project as moved from its working directory (`/tmp`) and re-express non-existent paths
@@ -161,7 +163,8 @@ Vivado unchanged.
 
 - Static scripts; Vivado driven by `.tcl` files with `-tclargs` (no generated TCL).
 - Vivado runs from `/tmp` so `vivado.log` / `vivado.jou` stay out of the repo.
-- `VIVADO` (default `/tools/Xilinx/Vivado/2020.2/bin/vivado`), `ROMDIR` and `ROMZIP` override.
+- `VIVADO` (default `/tools/Xilinx/Vivado/2020.2/bin/vivado`), `ROMDIR` and `ROMZIP`
+  override.
 - Keyboard: MAME default keys (arrows, Left Ctrl button 1, Left Alt button 2, Space
   button 3, 1/2 start, 5 coin), decoded in the wrapper from `io_ps2_keyboard` scancodes
   with F0 release tracking; E0 ignored, as in the upstream `kbd_joystick` (requiring E0
@@ -204,6 +207,6 @@ Vivado unchanged.
    `contrib/patches/`.
 5. Third-party HDL: pristine file in `contrib/third_party/<party>/`.
 6. `make patch project`; edit the wrapper (from the board top, minimal diff, MAME keys),
-   the XDC (uncomment/rename template lines) and third-party imports in place; `make roms`;
-   add sources and the top to the `.xpr` (see section 3); `make diffs`.
+   the XDC (uncomment/rename template lines) and third-party imports in place;
+   `make roms`; add sources and the top to the `.xpr` (see section 3); `make diffs`.
 7. `make check`, then `make bitstream` and hardware test.

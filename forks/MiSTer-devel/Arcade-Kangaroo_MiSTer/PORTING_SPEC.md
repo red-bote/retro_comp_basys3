@@ -49,8 +49,9 @@ hardware), scan doubler clock fix (3d). Hardware test passed (user).
    `rtl/basys3/`.
 2. Wrapper `kangaroo_basys3.vhd` around `kangaroo_dispatcher`: MMCM 10 MHz and 40 MHz
    (MiST scan doubler at 4x the 10 MHz output pixel rate, section 3d), keyboard,
-   buttons, JA joystick, PmodAMP2 (16-bit sound to a 1-bit DAC), DIPs on switches, constants for `pause`,
-   `crt_flip`, `mcu_present` (Kangaroo with MCU), hiscore and centring inputs.
+   buttons, JA joystick, PmodAMP2 (16-bit sound to a 1-bit DAC), DIPs on switches,
+   constants for `pause`, `crt_flip`, `mcu_present` (Kangaroo with MCU), hiscore and
+   centring inputs.
 3. ROMs at build time: core patch so the ROM RAMs load their contents from files
    (`init_file`, `$readmemh`), behind a dispatcher parameter that keeps the MiSTer
    build unchanged. `make roms` writes the `.mem` files from `kangaroo.zip` in the MRA
@@ -215,11 +216,17 @@ User: reverse the Pmod headers of the MiSTer-devel ports (`forks/SPEC.md` sectio
 User: the three clone romsets are now in `~/roms`. Sets per
 `releases/_alternatives/_Kangaroo/`:
 
-| SET         | MRA                        | Zips (clone first)              | MCU | Differs from kangaroo |
-|-------------|----------------------------|---------------------------------|-----|-----------------------|
-| `kangarooa` | Kangaroo (Atari)           | `kangarooa.zip`, `kangaroo.zip` | yes | main4, main5          |
-| `kangarool` | Kangaroo (Löwen-Automaten) | `kangarool.zip`, `kangaroo.zip` | yes | main5                 |
-| `kangaroob` | Kangaroo (Bootleg)         | `kangaroob.zip`, `kangaroo.zip` | no  | main5, mod byte 00    |
+| SET         | MRA                        | Zips (clone first)              |
+|-------------|----------------------------|---------------------------------|
+| `kangarooa` | Kangaroo (Atari)           | `kangarooa.zip`, `kangaroo.zip` |
+| `kangarool` | Kangaroo (Löwen-Automaten) | `kangarool.zip`, `kangaroo.zip` |
+| `kangaroob` | Kangaroo (Bootleg)         | `kangaroob.zip`, `kangaroo.zip` |
+
+| SET         | MCU | Differs from kangaroo |
+|-------------|-----|-----------------------|
+| `kangarooa` | yes | main4, main5          |
+| `kangarool` | yes | main5                 |
+| `kangaroob` | no  | main5, mod byte 00    |
 
 - The clone MRAs name the ROMs by board position (e.g. `136008-101.ic7`), the parent
   zip by MAME name (`tvg_75.0`). As the MiSTer MRA loader, parts are found by CRC in
