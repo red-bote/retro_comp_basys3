@@ -25,32 +25,59 @@ historical machine resides strictly in on-chip Block RAM (BRAM). This keeps desi
 from external SDRAM controllers and complex bus arbitration. The Artix-7 35T provides
 50 tiles (1,800 Kbit) of BRAM, accommodating machines that fit within this capacity.
 
-| Platform | Architecture & Memory | Configuration Model | Notes |
-|---|---|---|---|
-| Basys 3 (these ports) | Pure FPGA (Artix-7 35T); BRAM only | Host PC tethered via USB-JTAG | Onboard VGA, USB keyboard host, switches, Pmods |
-| DE10-Lite (Dar source board) | Pure FPGA (MAX 10); on-chip memory & SDRAM | USB-Blaster from host PC | Upstream Dar cores target it |
-| MiSTer (DE10-Nano) | Cyclone V SoC (Dual ARM Cortex-A9); DDR3 & SDRAM | Self-hosted Linux OS & SD card OSD | Large core library; dynamic loading |
-| Tang Nano 20K | Gowin GW2AR-18; embedded SDRAM | USB-JTAG from host PC | Low cost; Gowin toolchain |
+| Platform                     | Architecture & Memory                            |
+|------------------------------|--------------------------------------------------|
+| Basys 3 (these ports)        | Pure FPGA (Artix-7 35T); BRAM only               |
+| DE10-Lite (Dar source board) | Pure FPGA (MAX 10); on-chip memory & SDRAM       |
+| MiSTer (DE10-Nano)           | Cyclone V SoC (Dual ARM Cortex-A9); DDR3 & SDRAM |
+| Tang Nano 20K                | Gowin GW2AR-18; embedded SDRAM                   |
+
+| Platform                     | Configuration Model                |
+|------------------------------|------------------------------------|
+| Basys 3 (these ports)        | Host PC tethered via USB-JTAG      |
+| DE10-Lite (Dar source board) | USB-Blaster from host PC           |
+| MiSTer (DE10-Nano)           | Self-hosted Linux OS & SD card OSD |
+| Tang Nano 20K                | USB-JTAG from host PC              |
+
+Notes:
+- Basys 3: Onboard VGA, USB keyboard host, switches, Pmods.
+- DE10-Lite: Upstream Dar cores target it.
+- MiSTer: Large core library; dynamic loading.
+- Tang Nano 20K: Low cost; Gowin toolchain.
 
 ## 2. Basys 3 Hardware and Resource Budget
 
 Digilent Basys 3 specification (AMD Artix-7 `xc7a35tcpg236-1`):
 
-| Resource | Basys 3 Hardware | Allocation for Machine Ports |
-|---|---|---|
-| Logic Cells | 20,800 LUT6, 41,600 Flip-Flops | 9-23 % LUT typical |
-| Block RAM | 50 x 36 Kbit tiles (1,800 Kbit total) | 8.5-35.5 tiles (17-71 %); all roms and RAM |
-| Clocking | 100 MHz oscillator; MMCM / PLL | One MMCM output per machine; clock enables |
-| Video | VGA, 4 bits per color (12-bit RGB) | 31 kHz progressive VGA; 15 kHz TV option |
-| Keyboard | USB-HID host (PIC24 MCU presenting PS/2) | MAME scancode decoding in wrapper |
-| Pmods | JA, JB, JC, JXADC (12-pin headers) | JA joystick dongle, JXADC PmodAMP2 audio (ports not yet migrated: JXADC joystick, JA audio) |
-| User IO | 16 slide switches, 5 buttons, 16 LEDs | Switches and buttons for controls and DIPs |
-| Configuration | USB-JTAG; 32 Mbit Quad-SPI flash | SRAM loading (`make load`) or Quad-SPI boot |
+| Resource      | Basys 3 Hardware                         |
+|---------------|------------------------------------------|
+| Logic Cells   | 20,800 LUT6, 41,600 Flip-Flops           |
+| Block RAM     | 50 x 36 Kbit tiles (1,800 Kbit total)    |
+| Clocking      | 100 MHz oscillator; MMCM / PLL           |
+| Video         | VGA, 4 bits per color (12-bit RGB)       |
+| Keyboard      | USB-HID host (PIC24 MCU presenting PS/2) |
+| Pmods         | JA, JB, JC, JXADC (12-pin headers)       |
+| User IO       | 16 slide switches, 5 buttons, 16 LEDs    |
+| Configuration | USB-JTAG; 32 Mbit Quad-SPI flash         |
+
+| Resource      | Allocation for Machine Ports                |
+|---------------|---------------------------------------------|
+| Logic Cells   | 9-23 % LUT typical                          |
+| Block RAM     | 8.5-35.5 tiles (17-71 %); all roms and RAM  |
+| Clocking      | One MMCM output per machine; clock enables  |
+| Video         | 31 kHz progressive VGA; 15 kHz TV option    |
+| Keyboard      | MAME scancode decoding in wrapper           |
+| Pmods         | JA joystick dongle, JXADC PmodAMP2 audio    |
+| User IO       | Switches and buttons for controls and DIPs  |
+| Configuration | SRAM loading (`make load`) or Quad-SPI boot |
+
+Pmods: ports not yet migrated keep the joystick on JXADC and the audio on JA.
 
 Development prerequisites:
 - Linux host workstation.
 - AMD/Xilinx Vivado 2020.2 (no-cost standard edition).
-- Tools: gcc, unzip, make, git, and `openFPGALoader` (<https://github.com/trabucayre/openFPGALoader>).
+- Tools: gcc, unzip, make, git, and `openFPGALoader`
+  (<https://github.com/trabucayre/openFPGALoader>).
 - Machine firmware romsets supplied by the user (section 4).
 
 USB-JTAG connection (`make load`):
@@ -76,14 +103,29 @@ USB-JTAG connection (`make load`):
 
 ## 3. Standard Peripherals and IO Interface
 
-| Peripheral | Board Connection | Interface Details |
-|---|---|---|
-| Video | Onboard VGA connector | 31 kHz progressive VGA (scandoubler or native core path). Slide switch sw13 selects 15 kHz TV output (composite sync on HS), sw14 scanlines (revised scheme) |
-| Audio | Digilent PmodAMP2 on Pmod JXADC | Single-bit first-order delta-sigma PWM on JXADC1 (`AIN`). Slide switch sw15 selects shutdown (`SHUTD`), `GAIN` fixed at low gain (revised scheme, older ports: sw14 gain) |
-| Keyboard | USB-HID port (PS/2 emulation) | Decoded in wrapper using standard MAME keys (arrows, Left Ctrl button 1, Left Alt button 2, Space button 3, 1/2 start, 5/6 coin; E0 prefix ignored) |
-| Joystick | Pmod JA header | Custom Pmod-to-Atari DB9 adapter (pins 1/2/3/4/7 = right/left/down/up/fire, active low, internal FPGA pull-ups; CX40 compatible) |
-| Buttons | Pushbuttons btnC, btnU, btnD, btnL, btnR | btnC = reset (and MMCM lock hold); btnU/btnD = coin; btnL = start 1; btnR = start 2 |
-| DIP Switches | Slide switches sw0 to sw12 | `dip <= DEFAULT xor sw` (switch down = upstream default); mapped to machine DIP settings |
+| Peripheral   | Board Connection                         |
+|--------------|------------------------------------------|
+| Video        | Onboard VGA connector                    |
+| Audio        | Digilent PmodAMP2 on Pmod JXADC          |
+| Keyboard     | USB-HID port (PS/2 emulation)            |
+| Joystick     | Pmod JA header                           |
+| Buttons      | Pushbuttons btnC, btnU, btnD, btnL, btnR |
+| DIP Switches | Slide switches sw0 to sw12               |
+
+Interface Details:
+- Video: 31 kHz progressive VGA (scandoubler or native core path). Slide switch sw13
+  selects 15 kHz TV output (composite sync on HS), sw14 scanlines (revised scheme).
+- Audio: Single-bit first-order delta-sigma PWM on JXADC1 (`AIN`). Slide switch sw15
+  selects shutdown (`SHUTD`), `GAIN` fixed at low gain (revised scheme, older ports: sw14
+  gain).
+- Keyboard: Decoded in wrapper using standard MAME keys (arrows, Left Ctrl button 1, Left
+  Alt button 2, Space button 3, 1/2 start, 5/6 coin; E0 prefix ignored).
+- Joystick: Custom Pmod-to-Atari DB9 adapter (pins 1/2/3/4/7 = right/left/down/up/fire,
+  active low, internal FPGA pull-ups; CX40 compatible).
+- Buttons: btnC = reset (and MMCM lock hold); btnU/btnD = coin; btnL = start 1; btnR =
+  start 2.
+- DIP Switches: `dip <= DEFAULT xor sw` (switch down = upstream default); mapped to
+  machine DIP settings.
 
 USB keyboards:
 - The onboard PIC24 host translates the keyboard to PS/2. It supports HID boot
