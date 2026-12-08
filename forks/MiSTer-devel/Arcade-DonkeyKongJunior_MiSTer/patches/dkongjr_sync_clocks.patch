@@ -1,0 +1,776 @@
+# One clock domain with the new dkongjr_top parameter CLK_CE = 1 (Basys 3): the logic
+# clocked by H counter bits (12.288 to 1.536 MHz) and by data signals (V_CLK, ALE, VBLK,
+# 1C) runs on I_CLK_24576M with clock enables, so every path is timed. T80as, the RAM
+# wrappers, sprite DMA, adec, hv_count, sound and vram get enable inputs. ROM port B is
+# read every cycle. CLK_CE = 0 (MiSTer): the original clocks, every enable 1.
+--- a/rtl/dkongjr_top.v
++++ b/rtl/dkongjr_top.v
+@@ -34,7 +34,10 @@
+ #(
+ 	// 1 (Basys 3): ROM and sample contents from the build (generated package
+ 	// dkongjr_roms_pkg). 0 (MiSTer): loaded at start-up through dn_addr / dn_wr.
+-	parameter ROM_INIT = 0
++	parameter ROM_INIT = 0,
++	// 1 (Basys 3): logic on I_CLK_24576M with clock enables at the derived clock edges.
++	// 0 (MiSTer): logic clocked by the derived clocks (W_CLK_12288M, W_H_CNT[n]).
++	parameter CLK_CE = 0
+ )
+ (
+ 	//    FPGA_USE
+@@ -157,10 +160,29 @@
+ assign WB_CLK_12288M = W_CLK_12288M; // 12.288MHz
+ assign W_CPU_CLK = W_H_CNT[1];       //  3.072MHz
+ 
++// Derived clock edges: clock and enable pairs selected by CLK_CE. With CLK_CE = 1 the
++// enable is true in the I_CLK_24576M cycle before the edge (H_CNT_r = {W_H_CNT,
++// W_CLK_12288M}), with CLK_CE = 0 the enable is 1.
++wire   W_CLK12P = CLK_CE ? I_CLK_24576M : W_CLK_12288M;   // 12.288 MHz rising
++wire   W_CLK12N = CLK_CE ? I_CLK_24576M : ~W_CLK_12288M;  // 12.288 MHz falling
++wire   W_CLK6P  = CLK_CE ? I_CLK_24576M : W_H_CNT[0];     //  6.144 MHz rising
++wire   W_CLK3P  = CLK_CE ? I_CLK_24576M : W_H_CNT[1];     //  3.072 MHz rising
++wire   W_CLK3N  = CLK_CE ? I_CLK_24576M : ~W_H_CNT[1];    //  3.072 MHz falling
++wire   W_CLK15P = CLK_CE ? I_CLK_24576M : W_H_CNT[2];     //  1.536 MHz rising
++wire   W_CE12P  = CLK_CE ? ~W_CLK_12288M : 1'b1;
++wire   W_CE12N  = CLK_CE ? W_CLK_12288M : 1'b1;
++wire   W_CE6P   = CLK_CE ? (W_CLK_12288M & ~W_H_CNT[0]) : 1'b1;
++wire   W_CE3P   = CLK_CE ? (W_CLK_12288M & W_H_CNT[0] & ~W_H_CNT[1]) : 1'b1;
++wire   W_CE3N   = CLK_CE ? (W_CLK_12288M & W_H_CNT[0] & W_H_CNT[1]) : 1'b1;
++wire   W_CE15P  = CLK_CE ? (W_CLK_12288M & W_H_CNT[0] & W_H_CNT[1] & ~W_H_CNT[2]) : 1'b1;
++
+ Z80IP CPU
+ (
+ 	.CLK2X(W_H_CNT[0]),	
+-	.CLK(W_CPU_CLK),
++	.CLK(W_CLK3P),
++	.CLK_F(W_CLK3N),
++	.CEN_p(W_CE3P),
++	.CEN_n(W_CE3N),
+ 	.RESET_N(W_CPU_RESETn),
+ 	.INT_N(1'b1),
+ 	.NMI_N(W_CPU_NMIn),
+@@ -220,7 +242,10 @@
+ dkongjr_rom #(.ROM_INIT(ROM_INIT)) romdata
+ (
+ 	.I_CLKA(W_CLK_24576M),
+-	.I_CLKB(~W_CLK_12288M),
++	// Port B with CLK_CE = 1: read every I_CLK_24576M cycle (no enable). ROM_A and
++	// WAVROM_ADDR change only at the 12.288 MHz rising edge, so the data at the
++	// 12.288 MHz falling edge and at the sampling edges is the same.
++	.I_CLKB(W_CLK12N),
+ 	.I_ADDRA(dn_addr[17:0]),
+ 	.I_ADDRB(ROM_A[16:0]),
+ 	.I_ADDRC(WAVROM_ADDR),
+@@ -231,7 +256,7 @@
+ );
+ 
+ 
+-always @(posedge W_CLK_12288M or negedge W_RESETn)
++always @(posedge W_CLK12P or negedge W_RESETn)
+ begin
+   if(! W_RESETn)begin
+     R_AD  <= 0;
+@@ -242,7 +267,7 @@
+     OBJ_ROM1_DO <= 0 ;OBJ_ROM2_DO <= 0;
+     OBJ_ROM3_DO <= 0 ;OBJ_ROM4_DO <= 0;
+     WB_ROM_DO <= 0;
+-  end else begin
++  end else if(W_CE12P) begin
+     clk_d[0] <= W_H_CNT[1] & W_H_CNT[2] & W_H_CNT[3];
+     clk_d[1] <= clk_d[0];
+     phase <= (~clk_d[1] & clk_d[0]) ? 0 : phase+1'd1;
+@@ -319,7 +344,8 @@
+ 
+ ram_1024_8_8 U_3C4C
+ (
+-	.I_CLKA(~W_CLK_12288M),
++	.I_CLKA(W_CLK12N),
++	.I_CLKA_EN(W_CE12N),
+ 	.I_ADDRA(W_CPU_A[9:0]),
+ 	.I_DA(WI_D),
+ 	.I_CEA(~W_RAM1_CSn),
+@@ -327,6 +353,7 @@
+ 	.O_DA(W_RAM1_DO),
+ 
+ 	.I_CLKB(I_CLK_24576M),
++	.I_CLKB_EN(1'b1),
+ 	.I_ADDRB(hs_address[9:0]),
+ 	.I_DB(hs_data_in),
+ 	.I_CEB(hs_access & hs_cs_ram1),
+@@ -336,7 +363,8 @@
+ 
+ ram_1024_8 U_3B4B
+ (
+-	.I_CLK(~W_CLK_12288M),
++	.I_CLK(W_CLK12N),
++	.I_CLK_EN(W_CE12N),
+ 	.I_ADDR(W_CPU_A[9:0]),
+ 	.I_D(WI_D),
+ 	.I_CE(~W_RAM2_CSn),
+@@ -359,14 +387,16 @@
+ ram_1024_8_8 U_3A4A
+ (
+ 	//   A Port
+-	.I_CLKA(~W_CLK_12288M),
++	.I_CLKA(W_CLK12N),
++	.I_CLKA_EN(W_CE12N),
+ 	.I_ADDRA(W_CPU_A[9:0]),
+ 	.I_DA(WI_D),
+ 	.I_CEA(~W_RAM3_CSn),
+ 	.I_WEA(~W_CPU_WRn),
+ 	.O_DA(W_RAM3_DO),
+ 	//   B Port
+-	.I_CLKB(W_CLK_12288M),
++	.I_CLKB(W_CLK12P),
++	.I_CLKB_EN(W_CE12P),
+ 	.I_ADDRB(W_DMA_A),
+ 	.I_DB(8'h00),
+ 	.I_CEB(W_DMA_CE),
+@@ -377,7 +407,8 @@
+ 
+ dkongjr_dma sprite_dma
+ (
+-	.I_CLK(W_H_CNT[0]), // 3.072 Mhz
++	.I_CLK(W_CLK6P), // 6.144 MHz
++	.I_CLK_EN(W_CE6P),
+ 	.I_DMA_TRIG(W_DREQ),
+ 	.I_DMA_DS(W_DMA_D),
+ 
+@@ -392,14 +423,16 @@
+ ram_1024_8_8 U_6PR
+ (
+ 	//   A Port
+-	.I_CLKA(~W_CLK_12288M),
++	.I_CLKA(W_CLK12N),
++	.I_CLKA_EN(W_CE12N),
+ 	.I_ADDRA(W_DMA_AB),
+ 	.I_DA(W_DMA_DB),
+ 	.I_CEA(W_DMA_CEB),
+ 	.I_WEA(1'b1),
+ 	.O_DA(),
+ 	//   B Port
+-	.I_CLKB(W_CLK_12288M),
++	.I_CLKB(W_CLK12P),
++	.I_CLKB_EN(W_CE12P),
+ 	.I_ADDRB(W_OBJ_AB[9:0]),
+ 	.I_DB(8'h00),
+ 	.I_CEB(1'b1),
+@@ -434,10 +467,15 @@
+ //========   Address Decoder  =====================================================
+ wire   W_VRAMBUSYn;
+ 
+-dkongjr_adec adec
++dkongjr_adec #(.CLK_CE(CLK_CE)) adec
+ (
+-	.I_CLK12M(W_CLK_12288M),
+-	.I_CLK(W_CPU_CLK),
++	.I_CLK12M(W_CLK12P),
++	.I_CLK12M_EN(W_CE12P),
++	.I_CLK(W_CLK3P),
++	.I_CLK_EN(W_CE3P),
++	.I_CLKF(W_CLK3N),
++	.I_CLKF_EN(W_CE3N),
++	.I_CLK24M(I_CLK_24576M),
+ 	.I_RESET_n(W_RESETn),
+ 	.I_AB(W_CPU_A),
+ 	.I_DB(WI_D), 
+@@ -488,7 +526,7 @@
+ 
+ //========   H & V Counter   =====================================================
+ 
+-dkongjr_hv_count hv
++dkongjr_hv_count #(.CLK_CE(CLK_CE)) hv
+ (
+ 	// input
+ 	.I_CLK(W_CLK_24576M),
+@@ -549,6 +587,10 @@
+ 	// input
+ 	.CLK_24M(W_CLK_24576M),
+ 	.CLK_12M(~W_CLK_12288M),
++	.I_CLK12P(W_CLK12P),
++	.I_CE12P(W_CE12P),
++	.I_CLK15P(W_CLK15P),
++	.I_CE15P(W_CE15P),
+ 	.I_AB(W_CPU_A[9:0]),
+ 	.I_DB(WI_D),
+ 	.I_VRAM_WRn(W_VRAM_WRn),
+@@ -633,7 +675,8 @@
+ wire    I8035_ALE;
+ wire    I8035_RDn;
+ wire    I8035_PSENn;
+-wire    I8035_CLK = WB_CLK_06144M;
++wire    I8035_CLK = W_CLK6P;
++wire    I8035_CLK_EN = W_CE6P;
+ wire    I8035_INTn;
+ wire    I8035_T0;
+ wire    I8035_T1;
+@@ -642,6 +685,7 @@
+ I8035IP SOUND_CPU
+ (
+ 	.I_CLK(I8035_CLK),
++	.I_CLK_EN(I8035_CLK_EN),
+ 	.I_RSTn(I8035_RSTn),
+ 	.I_INTn(I8035_INTn),
+ 	.I_EA(1'b1),
+@@ -661,9 +705,10 @@
+ 	.O_P2(I8035_PBI)
+ );
+ 
+-dkongjr_sound Digtal_sound
++dkongjr_sound #(.CLK_CE(CLK_CE)) Digtal_sound
+ (
+-	.I_CLK1(W_CLK_12288M),
++	.I_CLK1(W_CLK12P),
++	.I_CLK1_EN(W_CE12P),
+ 	.I_CLK2(W_CLK_24576M),
+ 	.I_RST(W_RESETn),
+ 	.I8035_DBI(I8035_DBI),
+@@ -803,7 +848,7 @@
+ reg	[2:0]multsample;
+ reg	walk_trig_d;
+ 
+-always @(posedge W_CLK_12288M or negedge W_RESETn)
++always @(posedge W_CLK12P or negedge W_RESETn)
+ begin
+ 	if(! W_RESETn)begin
+ 
+@@ -811,7 +856,7 @@
+ 		multsample		<= 0;
+ 		WAVROM_ADDR 	<= 0;
+ 
+-	end else begin
++	end else if(W_CE12P) begin
+ 	
+ 		// Walking/climbing multi-sample selection.
+ 		walk_trig_d <= ~W_6H_Q[0];
+@@ -855,7 +900,8 @@
+ 
+ reg signed	[15:0]dac_di;
+ 
+-always@(posedge W_CLK_12288M)
++always@(posedge W_CLK12P)
++if(W_CE12P)
+ begin
+    if(sound_mix >= 19'sh07FFF)     // POS Limiter
+       dac_di <= 16'sh7FFF;
+--- a/rtl/dkongjr_bram.v
++++ b/rtl/dkongjr_bram.v
+@@ -2,6 +2,7 @@
+ module  ram_1024_8_8
+ (
+ 	input  I_CLKA,I_CLKB,
++	input  I_CLKA_EN,I_CLKB_EN, // clock enables (1 with the derived clocks)
+ 	input  [9:0]I_ADDRA,I_ADDRB,
+ 	input  [7:0]I_DA,I_DB,
+ 	input  I_CEA,I_CEB,
+@@ -18,14 +19,14 @@
+ 	.clock_a(I_CLKA),
+ 	.address_a(I_ADDRA),
+ 	.data_a(I_DA),
+-	.enable_a(I_CEA),	
++	.enable_a(I_CEA & I_CLKA_EN),
+ 	.wren_a(I_WEA),
+ 	.q_a(W_DOA),
+ 
+ 	.clock_b(I_CLKB),
+ 	.address_b(I_ADDRB),
+ 	.data_b(I_DB),
+-	.enable_b(I_CEB),
++	.enable_b(I_CEB & I_CLKB_EN),
+ 	.wren_b(I_WEB),
+ 	.q_b(W_DOB)
+ );
+@@ -37,6 +38,7 @@
+ module  ram_1024_8
+ (
+ 	input  I_CLK,
++	input  I_CLK_EN, // clock enable (1 with the derived clock)
+ 	input  [9:0]I_ADDR,
+ 	input  [7:0]I_D,
+ 	input  I_CE,
+@@ -53,7 +55,7 @@
+ 	.address_a(I_ADDR),
+ 	.data_a(I_D),
+ 	.wren_a(I_WE),
+-	.enable_a(I_CE),
++	.enable_a(I_CE & I_CLK_EN),
+ 	.q_a(W_DO),
+ 
+ 	.clock_b(I_CLK)
+--- a/rtl/dkongjr_adec.v
++++ b/rtl/dkongjr_adec.v
+@@ -19,10 +19,17 @@
+ //================================================================================
+ 
+ 
+-module dkongjr_adec(
++// CLK_CE: 1 = NMI and 3D latch on I_CLK24M with edge detects, 0 = clocked by
++// W_VBLK and W_1C_Q[0]
++module dkongjr_adec #(parameter CLK_CE = 0)(
+ 
+ I_CLK12M,
++I_CLK12M_EN,
+ I_CLK,
++I_CLK_EN,
++I_CLKF,
++I_CLKF_EN,
++I_CLK24M,
+ I_RESET_n,
+ I_AB,
+ I_DB,
+@@ -58,7 +65,12 @@
+ );
+ 
+ input  I_CLK12M;
++input  I_CLK12M_EN;    //   I_CLK12M enable (1 with the derived clock)
+ input  I_CLK;          //   H_CNT[1]    3.072MHz
++input  I_CLK_EN;       //   I_CLK enable (1 with the derived clock)
++input  I_CLKF;         //   rising edge = I_CLK falling edge
++input  I_CLKF_EN;      //   I_CLKF enable (1 with the derived clock)
++input  I_CLK24M;
+ input  I_RESET_n;
+ input  [15:0]I_AB;
+ input  [3:0]I_DB;
+@@ -110,23 +122,29 @@
+ begin
+    if(I_VBLK_n == 1'b0)
+       W_7F1_Qn <= 1'b1;
+-   else
++   else if(I_CLK_EN)
+       W_7F1_Qn <= I_VRAMBUSY_n | W_2A2_Q[1];
+ end
+ 
+-always@(negedge I_CLK)
++always@(posedge I_CLKF)
+ begin
+-   W_7F2_Q <= W_7F1_Qn;
++   if(I_CLKF_EN)
++      W_7F2_Q <= W_7F1_Qn;
+ end
+ 
+ //  CPU NMI
+ wire  W_VBLK = ~I_VBLK_n;
+ reg   O_NMI_n;
+-always@(posedge W_VBLK or negedge W_5H_Q[4])
++// CLK_CE = 1: W_VBLK rising edge detected on I_CLK24M (one cycle later)
++reg   W_VBLK_d;
++always@(posedge I_CLK24M) W_VBLK_d <= W_VBLK;
++wire  W_NMI_CLK = CLK_CE ? I_CLK24M : W_VBLK;
++wire  W_NMI_EN  = CLK_CE ? (W_VBLK & ~W_VBLK_d) : 1'b1;
++always@(posedge W_NMI_CLK or negedge W_5H_Q[4])
+ begin
+    if(~W_5H_Q[4])
+       O_NMI_n <= 1'b1;
+-   else
++   else if(W_NMI_EN)
+       O_NMI_n <= 1'b0;
+ end
+ 
+@@ -245,7 +263,7 @@
+    if(I_RESET_n == 1'b0) begin
+       W_5H_Q <= 0;
+    end 
+-   else begin
++   else if(I_CLK12M_EN) begin
+       if(W_1C_Q[3] == 1'b0) begin
+          case(I_AB[2:0])
+             3'h0 : W_5H_Q[0] <= I_DB[0];
+@@ -269,7 +287,7 @@
+    if(I_RESET_n == 1'b0) begin
+       W_6H_Q <= 0;
+    end 
+-   else begin
++   else if(I_CLK12M_EN) begin
+       if(W_1C_Q[2] == 1'b0) begin
+          case(I_AB[2:0])
+             3'h0 : W_6H_Q[0] <= I_DB[0];
+@@ -292,7 +310,7 @@
+    if(I_RESET_n == 1'b0) begin
+       W_4H_Q <= 0;
+    end 
+-   else begin
++   else if(I_CLK12M_EN) begin
+       if(W_1C_Q[1] == 1'b0) begin
+          case(I_AB[0])
+             3'h0 : W_4H_Q[0] <= I_DB[0]; // VROM signal
+@@ -304,13 +322,18 @@
+ 
+ //  Parts 3D
+ reg   [4:0]O_3D_Q;
++// CLK_CE = 1: W_1C_Q[0] rising edge detected on I_CLK24M (one cycle later)
++reg   W_1C_Q0_d;
++always@(posedge I_CLK24M) W_1C_Q0_d <= W_1C_Q[0];
++wire  W_3D_CLK = CLK_CE ? I_CLK24M : W_1C_Q[0];
++wire  W_3D_EN  = CLK_CE ? (W_1C_Q[0] & ~W_1C_Q0_d) : 1'b1;
+ 
+-always@(posedge W_1C_Q[0] or negedge I_RESET_n)
++always@(posedge W_3D_CLK or negedge I_RESET_n)
+ begin
+    if(I_RESET_n == 1'b0) begin
+ 		O_3D_Q <= 0;
+ 	end
+-   else begin
++   else if(W_3D_EN) begin
+       O_3D_Q <= I_DB;      
+    end 
+ end
+--- a/rtl/dkongjr_sound.v
++++ b/rtl/dkongjr_sound.v
+@@ -20,9 +20,11 @@
+ //            Data on the ROM are initialized at the time of the start.   
+ //================================================================================
+  
+-module dkongjr_sound(
++// CLK_CE: 1 = 4F address latch on I_CLK2 with an ALE edge detect, 0 = clocked by ALE
++module dkongjr_sound #(parameter CLK_CE = 0)(
+ 
+ I_CLK1,
++I_CLK1_EN,
+ I_CLK2,
+ I_RST,
+ I8035_DBI,
+@@ -51,6 +53,7 @@
+ );
+ 
+ input   I_CLK1,I_CLK2;
++input   I_CLK1_EN; // I_CLK1 enable (1 with the derived clock)
+ input   I_RST;
+ 
+ input   [7:0]I8035_DBI;
+@@ -93,12 +96,17 @@
+ wire    [11:0]S_ROM_A;
+ reg     [7:0]L_ROM_A;
+ 
+-always@(negedge I8035_ALE) L_ROM_A <= I8035_DBI ;
++// CLK_CE = 1: ALE falling edge detected on I_CLK2 (one cycle later)
++reg     ALE_d;
++always@(posedge I_CLK2) ALE_d <= I8035_ALE;
++wire    W_ALE_CLK = CLK_CE ? I_CLK2 : ~I8035_ALE;
++wire    W_ALE_EN  = CLK_CE ? (ALE_d & ~I8035_ALE) : 1'b1;
++always@(posedge W_ALE_CLK) if(W_ALE_EN) L_ROM_A <= I8035_DBI ;
+ assign  S_ROM_A = {I8035_PBI[3:0],L_ROM_A[7:0]};
+ 
+ //----  Parts 4C ------------------------------
+ reg     S_D1_CS;
+-always@(posedge I_CLK1) S_D1_CS <= ~I8035_RDn;
++always@(posedge I_CLK1) if(I_CLK1_EN) S_D1_CS <= ~I8035_RDn;
+ 
+ wire    [7:0]S_D1 = S_D1_CS ? {3'h0,I_SOUND_DAT[4:0]}: 8'h00 ; 
+ 
+@@ -110,12 +118,14 @@
+ wire    [7:0]S_PROG_D  = I8035_PSENn ? 8'h00 : S_PROG_DB ;
+ 
+ 
++// One access per 12.288 MHz rising edge, as with the derived clock (start-up copy
++// through I_WE0 included).
+ ram_4096_8 sound_prog(
+ 
+ .I_CLK(I_CLK1),
+ .I_ADDR(ROM_A),
+ .I_D(ROM_D),
+-.I_CE(1'b1),
++.I_CE(I_CLK1_EN),
+ .I_WE(I_WE0),
+ .O_D(S_PROG_DB)
+ 
+@@ -126,7 +136,7 @@
+ wire    [7:0]I8035_DO = S_PROG_D | S_D1;
+ 
+ reg     [7:0]DO;
+-always@(posedge I_CLK1) DO <= I8035_DO;
++always@(posedge I_CLK1) if(I_CLK1_EN) DO <= I8035_DO;
+ assign  I8035_DBO = DO;
+ 
+ //----    DAC  I/F     ------------------------  
+--- a/rtl/dkongjr_hv_count.v
++++ b/rtl/dkongjr_hv_count.v
+@@ -24,7 +24,9 @@
+ //    1 VF     2 VF      4 VF      8 VF      16 VF     32 VF     64 VF    128 VF
+ 
+ 
+-module dkongjr_hv_count(
++// CLK_CE: 1 = H blank, H sync and V counter on I_CLK with enables at the O_CLK and
++// V_CLK rising edges, 0 = clocked by O_CLK and V_CLK
++module dkongjr_hv_count #(parameter CLK_CE = 0)(
+     // input
+     input        I_CLK,	// 24.576MHz
+     input        RST_n,
+@@ -64,7 +66,10 @@
+ assign H_CNT[9:0] = H_CNT_r[10:1];
+ assign O_CLK      = H_CNT_r[0];
+ 
+-always@(posedge O_CLK) begin
++wire   W_CLK12P = CLK_CE ? I_CLK : O_CLK;
++wire   W_CE12P  = CLK_CE ? ~H_CNT_r[0] : 1'b1;
++
++always@(posedge W_CLK12P) if(W_CE12P) begin
+     case(H_CNT[9:0])
+ 	H_BL_P: H_BLANK <= 1;
+         H_BL_W: H_BLANK <= 0;
+@@ -78,22 +83,29 @@
+ assign H_BLANKn = ~H_BLANK;
+ 
+ 
++// V_CLK rising edge: set in the same I_CLK cycle by the H process (its case item
++// V_CL_P + H_OFFSET*2, after the items that take precedence)
++wire   W_VCLK_SET = (H_CNT[9:0] == V_CL_P + H_OFFSET*2) && (H_CNT[9:0] != H_BL_P) &&
++                    (H_CNT[9:0] != H_BL_W) && (H_CNT[9:0] != V_CL_W + H_OFFSET*2);
++wire   W_VCLKP = CLK_CE ? I_CLK : V_CLK;
++wire   W_VCEP  = CLK_CE ? (W_CE12P & W_VCLK_SET & ~V_CLK) : 1'b1;
++
+ reg    [8:0]V_CNT_r;
+-always@(posedge V_CLK or negedge RST_n)
++always@(posedge W_VCLKP or negedge RST_n)
+ begin
+    if(RST_n == 1'b0)
+       V_CNT_r <= 0 ;
+-   else
++   else if(W_VCEP)
+       V_CNT_r <= (V_CNT_r == 255)? 504 : V_CNT_r+1 ;
+ end
+ 
+ reg    V_BLANK;
+-always@(posedge V_CLK or negedge RST_n)
++always@(posedge W_VCLKP or negedge RST_n)
+ begin
+    if(RST_n == 1'b0)begin
+       V_BLANK <= 0 ;
+    end
+-   else begin
++   else if(W_VCEP) begin
+       case(V_CNT_r[8:0])
+          V_BL_P: V_BLANK <= 1;
+          V_BL_W: V_BLANK <= 0;
+--- a/rtl/dkongjr_vram.v
++++ b/rtl/dkongjr_vram.v
+@@ -33,6 +33,10 @@
+ module dkongjr_vram(
+     input         CLK_24M,
+     input         CLK_12M,
++    input         I_CLK12P,   // 12 MHz rising edge clock and enable (CLK_CE)
++    input         I_CE12P,
++    input         I_CLK15P,   // I_H_CNT[2] rising edge clock and enable (CLK_CE)
++    input         I_CE15P,
+     input   [9:0] I_AB,
+     input   [7:0] I_DB,
+     input         I_VRAM_WRn,
+@@ -81,7 +85,8 @@
+ wire        W_2S4     = I_CMPBLK ? 1'b0     : 1'b1 ;
+ 
+ ram_1024_8_8 U_2PR(
+-    .I_CLKA(~CLK_12M),
++    .I_CLKA(I_CLK12P),
++    .I_CLKA_EN(I_CE12P),
+     .I_ADDRA(W_vram_AB),
+     .I_DA(WI_DB),
+     .I_CEA(~W_vram_CS),
+@@ -89,6 +94,7 @@
+     .O_DA(WO_DB),
+ 
+     .I_CLKB(hs_clock),
++    .I_CLKB_EN(1'b1),
+     .I_ADDRB(hs_address),
+     .I_DB(hs_data_in),
+     .I_CEB(hs_access),
+@@ -192,15 +198,16 @@
+ //------  PARTS 2K1 ----------------------------------------------
+ reg    W_VRAMBUSY;
+ assign O_VRAMBUSYn = ~W_VRAMBUSY;
+-always@(posedge I_H_CNT[2] or negedge I_H_CNT[9])
++always@(posedge I_CLK15P or negedge I_H_CNT[9])
+ begin
+    if(I_H_CNT[9] == 1'b0)
+       W_VRAMBUSY <= 1'b1;
+-   else
++   else if(I_CE15P)
+       W_VRAMBUSY <= &I_H_CNT[7:4];
+ end
+ 
+ //------  PARTS 2K2 ----------------------------------------------
++// O_ESBLKn is not connected in dkongjr_top: no clock enable, removed in synthesis.
+ reg    W_ESBLK;
+ assign O_ESBLKn = ~W_ESBLK;
+ always@(posedge I_H_CNT[6] or negedge I_H_CNT[9])
+--- a/rtl/dkongjr_dma.v
++++ b/rtl/dkongjr_dma.v
+@@ -10,6 +10,7 @@
+ module dkongjr_dma
+ (
+ 	input		I_CLK,
++	input		I_CLK_EN, // clock enable (1 with the derived clock)
+ 	input		I_RSTn,
+ 	input		I_DMA_TRIG,
+ 	input		[7:0]I_DMA_DS,
+@@ -32,6 +33,7 @@
+ reg DMA_CESr, DMA_CEDr;
+ 
+ always @(posedge I_CLK)
++if(I_CLK_EN)
+ begin
+ 	reg old_trig;
+ 
+--- a/rtl/t80asd_ip/T80as.vhd
++++ b/rtl/t80asd_ip/T80as.vhd
+@@ -1,6 +1,8 @@
+ ------------------------------------------------------------------------------
+ -- 2004.10.18 WR_n active was changed from T2 to T3.
+ --                modification by Katsumi Degawa
++-- 2026.11.02 CLK_F, CEN_p, CEN_n added: clock enables for both CLK_n edges
++--                (Basys 3 port, rising edge processes on CLK_n, falling on CLK_F)
+ ------------------------------------------------------------------------------
+ -- t80as.vhd : The non-tristate signal edition of t80a.vhd
+ --
+@@ -87,6 +89,9 @@
+ 	port(
+ 		RESET_n		: in std_logic;
+ 		CLK_n		: in std_logic;
++		CLK_F		: in std_logic; -- falling edge clock (not CLK_n with derived clocks)
++		CEN_p		: in std_logic; -- CLK_n enable ('1' with derived clocks)
++		CEN_n		: in std_logic; -- CLK_F enable ('1' with derived clocks)
+ 		WAIT_n		: in std_logic;
+ 		INT_n		: in std_logic;
+ 		NMI_n		: in std_logic;
+@@ -136,7 +141,7 @@
+ 
+ begin
+ 
+-	CEN <= '1';
++	CEN <= CEN_p;
+ 
+ 	BUSAK_n <= BUSAK_n_i;
+ 	MREQ_n_i <= not MREQ or (Req_Inhibit and MReq_Inhibit);
+@@ -163,8 +168,10 @@
+ 		if RESET_n = '0' then
+ 			Reset_s <= '0';
+ 		elsif CLK_n'event and CLK_n = '1' then
++		if CEN_p = '1' then
+ 			Reset_s <= '1';
+ 		end if;
++		end if;
+ 	end process;
+ 
+ 	u0 : T80
+@@ -195,9 +202,10 @@
+ 			TS => TState,
+ 			IntCycle_n => IntCycle_n);
+ 
+-	process (CLK_n)
++	process (CLK_F)
+ 	begin
+-		if CLK_n'event and CLK_n = '0' then
++		if CLK_F'event and CLK_F = '1' then
++		if CEN_n = '1' then
+ 			Wait_s <= WAIT_n;
+ 			if TState = "011" and BUSAK_n_i = '1' then
+ --AS--				DI_Reg <= to_x01(D);
+@@ -206,21 +214,24 @@
+ --<<AS
+ 			end if;
+ 		end if;
++		end if;
+ 	end process;
+ 
+-	process (Reset_s,CLK_n)
++	process (Reset_s,CLK_F)
+ 	begin
+ 		if Reset_s = '0' then
+ 			WR_n_i <= '1';
+ --      2004.10.18 modification  
+ --		elsif CLK_n'event and CLK_n = '1' then			
+-		elsif CLK_n'event and CLK_n = '0' then
++		elsif CLK_F'event and CLK_F = '1' then
++		if CEN_n = '1' then
+ 			WR_n_i <= '1';
+ --			if TState = "001" then	-- To short for IO writes !!!!!!!!!!!!!!!!!!!
+ 			if TState = "010" then				
+ 				WR_n_i <= not Write;
+ 			end if;
+ 		end if;
++		end if;
+ 	end process;
+ 
+ 	process (Reset_s,CLK_n)
+@@ -228,34 +239,39 @@
+ 		if Reset_s = '0' then
+ 			Req_Inhibit <= '0';
+ 		elsif CLK_n'event and CLK_n = '1' then
++		if CEN_p = '1' then
+ 			if MCycle = "001" and TState = "010" then
+ 				Req_Inhibit <= '1';
+ 			else
+ 				Req_Inhibit <= '0';
+ 			end if;
+ 		end if;
++		end if;
+ 	end process;
+ 
+-	process (Reset_s,CLK_n)
++	process (Reset_s,CLK_F)
+ 	begin
+ 		if Reset_s = '0' then
+ 			MReq_Inhibit <= '0';
+-		elsif CLK_n'event and CLK_n = '0' then
++		elsif CLK_F'event and CLK_F = '1' then
++		if CEN_n = '1' then
+ 			if MCycle = "001" and TState = "010" then
+ 				MReq_Inhibit <= '1';
+ 			else
+ 				MReq_Inhibit <= '0';
+ 			end if;
+ 		end if;
++		end if;
+ 	end process;
+ 
+-	process(Reset_s,CLK_n)
++	process(Reset_s,CLK_F)
+ 	begin
+ 		if Reset_s = '0' then
+ 			RD <= '0';
+ 			IORQ_n_i <= '1';
+ 			MREQ <= '0';
+-		elsif CLK_n'event and CLK_n = '0' then
++		elsif CLK_F'event and CLK_F = '1' then
++		if CEN_n = '1' then
+ 
+ 			if MCycle = "001" then
+ 				if TState = "001" then
+@@ -284,6 +300,7 @@
+ 				end if;
+ 			end if;
+ 		end if;
++		end if;
+ 	end process;
+ 
+ end;
+--- a/rtl/z80ip_t.v
++++ b/rtl/z80ip_t.v
+@@ -19,7 +19,10 @@
+ RFSH_N,
+ HALT_N,
+ CLK2X,
+-CLK
++CLK,
++CLK_F,
++CEN_p,
++CEN_n
+ 
+ );
+ 
+@@ -28,6 +31,8 @@
+ input  [7:0] DINP;
+ output [7:0] DOUT;
+ input  RESET_N,INT_N,NMI_N,WAIT_N,CLK2X,CLK;
++input  CLK_F;        // T80as falling edge clock (~CLK with derived clocks)
++input  CEN_p,CEN_n;  // CLK and CLK_F enables (1 with derived clocks)
+ output M1_N,MREQ_N,IORQ_N,RD_N,WR_N,RFSH_N,HALT_N,BUSWO;
+ 
+ // Z80IP interface
+@@ -35,6 +40,9 @@
+ 
+ .RESET_n(RESET_N),
+ .CLK_n(CLK),
++.CLK_F(CLK_F),
++.CEN_p(CEN_p),
++.CEN_n(CEN_n),
+ .WAIT_n(WAIT_N),
+ .INT_n(INT_N),
+ .NMI_n(NMI_N),

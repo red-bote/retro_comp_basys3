@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/dkongjr_basys3.srcs/sources_1/new/dkongjr_basys3.vhd
-@@ -0,0 +1,268 @@
+@@ -0,0 +1,271 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Donkey Kong Junior
 +-- Core: dkongjr_top by gaz68
@@ -102,7 +102,8 @@
 +    -- The core is Verilog: component declaration for the instance.
 +    component dkongjr_top is
 +        generic (
-+            ROM_INIT : integer := 0
++            ROM_INIT : integer := 0;
++            CLK_CE   : integer := 0
 +        );
 +        port (
 +            I_CLK_24576M  : in  std_logic;
@@ -161,7 +162,9 @@
 +
 +    dkongjr : dkongjr_top
 +    generic map (
-+        ROM_INIT => 1
++        ROM_INIT => 1,
++        -- Core logic on clock_24 with clock enables, no derived clocks.
++        CLK_CE   => 1
 +    )
 +    port map (
 +        I_CLK_24576M  => clock_24,

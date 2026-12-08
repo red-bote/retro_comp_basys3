@@ -559,6 +559,62 @@ Open before stage 3 edits:
 - `CLK_CE` (default 0, MiSTer unchanged): stage 3 needs it for the Z80, T48 and
   derived-clock changes (method above); stages 1 and 2 stay unconditional.
 
+Stage 3 (2026-12-08):
+
+- pinballwizz hunks applied as they are (`patch -l`): `T80as.vhd`, the four T48
+  files, `dkongjr_adec.v`, `dkongjr_dma.v` (fuzz 2); `i8035ip.v`, `dkongjr_sound.v`,
+  `dkongjr_hv_count.v` partly, rest by hand.
+- By hand:
+  - `dkongjr_bram.v`: `ram_1024_8_8` (`I_CLKA_EN`, `I_CLKB_EN`) and `ram_1024_8`
+    (`I_CLK_EN`) ANDed into the `dpram` `enable_a/b`; output gates on `I_CE*` as
+    before.
+  - `i8035ip.v`: `ram_64_8` `I_CE` = `I_CLK_EN`.
+  - `dkongjr_sound.v`: `sound_prog` (`ram_4096_8`, start-up copy through `I_WE0`)
+    `I_CE` = `I_CLK1_EN`, `DO` register enabled (pinballwizz reads a PROM every
+    cycle; the MiSTer RAM also writes, so one access per edge as before).
+  - `dkongjr_hv_count.v`: `CLK_CE` parameter, H process on `W_CLK12P`/`W_CE12P`.
+    V counter enable: exact copy of the H process case item `V_CL_P + H_OFFSET*2`
+    with the precedence of `H_BL_P`, `H_BL_W`, `V_CL_W + H_OFFSET*2` (pinballwizz
+    decodes `H_CNT == V_CL_P`, no `H_OFFSET` there).
+  - `dkongjr_vram.v`: `I_CLK12P`/`I_CE12P` (2PR port A, was `~CLK_12M` =
+    `W_CLK_12288M` rising), `I_CLK15P`/`I_CE15P` (2K1). 2K2 unchanged: `O_ESBLKn`
+    is unconnected in `dkongjr_top`, removed in synthesis.
+  - `z80ip_t.v`: `CLK_F`, `CEN_p`, `CEN_n` passed to T80as.
+  - `dkongjr_top.v`: `CLK_CE` parameter, clock/enable pairs as pinballwizz
+    (`W_CLK12P/N`, `W_CLK6P`, `W_CLK3P/N`, `W_CLK15P`, `W_CE*`); Z80, RAMs
+    (`U_3C4C` port B `hs_*` enable 1), DMA, adec, hv, vram, T48, sound; processes
+    229, 799, 851 on `W_CLK12P`/`W_CE12P`. `romdata` port B on `W_CLK12N` without
+    enable: read every cycle with `CLK_CE = 1`, `ROM_A` and `WAVROM_ADDR` change only
+    at the 12.288 MHz rising enable, so the data is the same (no overlap with the
+    `vivado_rom_enables` hunk on `enable_b`, `dkongjr_rom.v` unchanged).
+  - Wrapper: generic `CLK_CE => 1` (`basys3/dkongjr_basys3_new.patch`).
+- Core patches `dkongjr_sync_clocks` (242 changed lines) and `t48_xtal_enable`
+  (16), as pinballwizz. `make diffs`, `make check` passed. Parse compile of the
+  changed sources (`xvlog --relax`, `xvhdl`): passed, upstream warnings only.
+- `make roms ROMDIR=~/Documents/roms` (user pass; this host has no `~/roms`),
+  `make elab` passed (`hv_count` and `sound` with `CLK_CE=1`). Elab warnings besides
+  timescale: upstream only (`dkongjr_dma` `I_RSTn` open, adec `I_DB` 8 to 4, wave DMA
+  address and IIR `div` widths, unused `dpram` outputs). `make audit`: every CHECK is
+  `enable_b` on a single-port wrapper with port B unused; no `enable_a` open.
+- Build (agent, user request, 2026-12-08 12:00, 4 min 15 s, `metrics.csv`): synthesis
+  98 s, implementation 65 s. `check_timing`: `no_clock` 0 (764 after stage 2),
+  unconstrained internal endpoints 0 (2517), only `no_input_delay` 23 and
+  `no_output_delay` 31 (board ports). WNS 14.876 ns, WHS 0.050 ns (5350 endpoints),
+  all constraints met. Clock utilization: BUFGCTRL 2 (MMCM `clkout1`, 1701 clock
+  loads, and the feedback), MMCM 1, no BUFH/BUFR, no fabric clocks. LUT 3000, FF
+  1629, LUT as memory 33, BRAM tile 39/50, DSP 12. Bitstream
+  `basys3/dkongjr_basys3_dkongjr.bit`.
+- Build dkongjrj (agent, user request, 2026-12-08 12:16, 3 min 49 s, `metrics.csv`):
+  same figures as dkongjr (`no_clock` 0, unconstrained 0, WNS 14.876 ns, WHS
+  0.050 ns, LUT 3000, BRAM 39). Bitstream `basys3/dkongjr_basys3_dkongjrj.bit`.
+- Hardware dkongjr (user, 2026-12-08): graphics correct, no glitches.
+- Hardware dkongjrj (user, 2026-12-08): "looks good".
+- Open:
+  - Hardware: sound and controls not reported, long run (user).
+  - MiSTer build unchanged (`CLK_CE = 0`): optional `make quartus`.
+  - READMEs (`basys3/README.md` core changes, `README.txt` Basys 3 section): stages
+    1 to 3 not listed yet.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -600,3 +656,10 @@ Open before stage 3 edits:
 | 2026-12-08 | stage 3 survey (3o)          | scope fixed, no MiSTer-only  |
 |            |                              | module change                |
 | 2026-12-08 | tree ported (`make port`)    | check passed                 |
+| 2026-12-08 | clock enables stage 3 (3o)   | diffs, check, elab, audit    |
+|            |                              | passed                       |
+| 2026-12-08 | stage 3 build (agent)        | no_clock 0, unconstrained 0, |
+|            |                              | WNS 14.876, WHS 0.050        |
+| 2026-12-08 | stage 3 hardware, dkongjr    | graphics correct (user)      |
+| 2026-12-08 | stage 3 build dkongjrj       | same timing as dkongjr       |
+| 2026-12-08 | stage 3 hardware, dkongjrj   | looks good (user)            |
