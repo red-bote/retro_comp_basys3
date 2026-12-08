@@ -1,5 +1,5 @@
 ---
-description: Build the Vivado source list for a core by entity closure; classify the video path
+description: Build a core's Vivado source list by entity closure, classify the video path
 ---
 
 # Source list for a Vivado project

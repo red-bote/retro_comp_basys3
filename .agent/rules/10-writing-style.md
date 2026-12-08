@@ -15,24 +15,53 @@ messages, documentation, code comments.
 - Scope: retro-computing hardware. Avoid terms such as "arcade" or "game". Refer to
   targets as "machines" or "hardware platforms". Say "roms" / "romset".
 
+## Audience (user, 2026-12-08)
+
+Two classes of text. The Form rules below state which class they apply to.
+
+- Human-facing: read by people in a plain text editor or on the hosting site.
+  - `README.md` files (this repository, machine repositories, forks, `basys3/`).
+  - `docs/`, `LICENSE`.
+  - Patch `#` headers, code comments of port-authored code (HDL, Tcl, XDC, scripts).
+  - Commit messages.
+- Agent-facing: consumed mainly by agents, reviewed by the user.
+  - `AGENTS.md`, `CLAUDE.md`, `.agent/`.
+  - Specs: `SPEC.md`, `PORTING_SPEC.md`, `SURVEY.md`, `contrib_SPEC.md`, `machine.conf`
+    comments.
+
+The Register section and the dates, paths and names rules apply to both classes.
+
 ## Form
+
+Both classes:
+
+- Short bullets over paragraphs. One fact per line where practical.
+- Absolute dates (`2026-10-24`), never relative ("yesterday").
+- Paths and identifiers in backticks; clickable `file:line` references where supported.
+
+Human-facing:
 
 - Tables for structured comparisons (machines, pins, switches, options).
 - Tables use fixed-width columns: every cell padded with spaces to the column width,
-  so the `|` separators align in a plain text editor; the separator row uses dashes
-  to the same width (`|------|`). Applies to every table created or edited; a table
+  so the `|` separators align in a plain text editor. The separator row uses dashes
+  to the same width (`|------|`). Applies to every table created or edited. A table
   touched by an edit is re-aligned as a whole.
 - Keep aligned tables within the 90-column line width: shorten cell text, split the
   table, or move long explanations to a list or note below the table.
-- Short bullets over paragraphs. One fact per line where practical.
-- No semicolons joining clauses or list items in prose of user-facing docs (READMEs,
-  LICENSE, patch headers) or in code comments of port-authored code. Split joined
-  statements into separate sentences or a bullet list. Code and command syntax are not
-  affected. Upstream comments stay as shipped. Agent-facing docs (`.agent/`, specs,
-  `PORTING_SPEC.md`) are exempt (user, 2026-10-29).
-- Absolute dates (`2026-10-24`), never relative ("yesterday").
-- Paths and identifiers in backticks; clickable `file:line` references where supported.
-- Line width for docs and comments: 90 columns.
+- No semicolons joining clauses or list items in prose. Split joined statements into
+  separate sentences or a bullet list. Code and command syntax are not affected.
+  Upstream comments stay as shipped (user, 2026-10-29).
+- Line width: 90 columns. Exceptions: URLs and other unbreakable tokens.
+
+Agent-facing (relaxed):
+
+- Semicolons in prose allowed.
+- Tables optional. Unpadded Markdown tables or lists are acceptable. An existing
+  padded table edited by an agent may stay padded or be converted to a list.
+- Line width: 90 columns as a target. Unbreakable tokens (URLs, paths, commands,
+  front matter values) and table rows may exceed it.
+- No reformatting for style alone. Agent-facing files are reformatted only together
+  with a content change.
 
 ## Names
 
