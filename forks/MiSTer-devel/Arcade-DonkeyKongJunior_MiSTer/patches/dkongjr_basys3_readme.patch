@@ -3,10 +3,10 @@
 # additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..277bacb
+index 0000000..29556b8
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,153 @@
 +# Donkey Kong Junior - Digilent Basys 3
 +
 +Donkey Kong Junior (1982 Nintendo), FPGA core by gaz68, based on the MiSTer core
@@ -92,9 +92,10 @@ index 0000000..277bacb
 +
 +## Clock
 +
-+The core runs on one 24.576 MHz clock, the MiSTer clock, and derives further clocks
-+in logic as the original board: pixel counter bits, the object circuit and the sound
-+CPU. The scan doubler runs on 24.576 MHz too.
++The core runs on one 24.576 MHz clock, the MiSTer clock. The original board derives
++further clocks in logic: pixel counter bits, the object circuit, the CPU and the sound
++CPU. On the Basys 3 that logic runs on 24.576 MHz with clock enables at the edges of
++those clocks, so Vivado times every path. The scan doubler runs on 24.576 MHz too.
 +
 +## Sound
 +
@@ -115,6 +116,21 @@ index 0000000..277bacb
 +- ROM enables: the ROM instances leave their enable inputs open. Quartus applies the
 +  VHDL default '1', Vivado ties them to 0, so the ROMs never output data. They are now
 +  connected to 1 (`dkongjr_rom.v`).
++- Sprite clock enables: the sprite circuit registers were clocked by signals made in
++  logic, which change on the same clock edge as their data. Vivado does not time those
++  paths, so sprites could show garbled after unrelated changes. The registers now run
++  on 24.576 MHz with clock enables, on MiSTer too (`dkongjr_obj.v`).
++- Tile colour and palette clock enables: the same change for the tile colour, palette
++  and tile shift registers, on MiSTer too (`dkongjr_col_pal.v`, `dkongjr_vram.v`,
++  `dkongjr_top.v`).
++- One clock: a new parameter `CLK_CE` runs the rest of the core on 24.576 MHz with
++  clock enables: the CPU (T80), the sound CPU (T48), the RAMs, sprite DMA, address
++  decoder, H and V counters and sound logic. 1 on the Basys 3, default 0 on MiSTer,
++  which keeps the original clocks (`dkongjr_top.v`, `dkongjr_bram.v`,
++  `dkongjr_adec.v`, `dkongjr_dma.v`, `dkongjr_hv_count.v`, `dkongjr_sound.v`,
++  `dkongjr_vram.v`, `i8035ip.v`, `z80ip_t.v`, `t80asd_ip/T80as.vhd`, `t48_ip/`).
++- The clock enable changes follow the pinballwizz Tang Nano 20K port of the same core
++  (<https://github.com/pinballwizz/TangNano20K-DonkeyKongJr>).
 +
 +## Board side
 +

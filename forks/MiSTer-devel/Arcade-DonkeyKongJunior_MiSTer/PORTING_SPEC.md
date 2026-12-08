@@ -612,8 +612,12 @@ Stage 3 (2026-12-08):
 - Open:
   - Hardware: sound and controls not reported, long run (user).
   - MiSTer build unchanged (`CLK_CE = 0`): optional `make quartus`.
-  - READMEs (`basys3/README.md` core changes, `README.txt` Basys 3 section): stages
-    1 to 3 not listed yet.
+- READMEs (2026-12-08, draft for user review): `basys3/README.md` Clock section and
+  core changes (stages 1 to 3, pinballwizz credit), `README.txt` Basys 3 section.
+  `dkongjr_basys3_readme.patch` rebuilt with `git diff --no-index` (corepatch refuses
+  creation patches), `readme_basys3_section.patch` by corepatch. `make check` passed.
+  corepatch.sh line count skips added lines starting with `--` (reports 0 for
+  `README.txt`), patch content correct. Tool not changed.
 
 ## 4. Status
 
