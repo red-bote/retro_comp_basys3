@@ -210,6 +210,8 @@ Porting analysis, BRAM memory budgeting, and clock derivation notes are document
   domains, machine status).
 - `docs/pinballwizz-overview.md`: Pinballwizz ports (porting analysis, BRAM budget,
   clocks).
+- `docs/host-setup.md`: VirtualBox guest host setup (Vivado 2020.2 dependencies, USB-JTAG,
+  sizing, open items).
 - `forks/SPEC.md`: fork layout, metadata, dev lifecycle.
 - `forks/pinballwizz/TangNano20K-DonkeyKongJr/PORTING_SPEC.md`: Donkey Kong Jr. fork
   (design intent, patches, status).
