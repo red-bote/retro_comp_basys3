@@ -13,12 +13,23 @@ upstream + normalization + patches.
 
 ## Source classes
 
-| Class | Where | Recorded | Listed in README / LICENSE |
-|---|---|---|---|
-| Upstream archive (e.g. Dar SourceForge zip) | `<SRC_DIR>/` | `ZIP_URL`, `ZIP_SHA256` in `machine.conf` | title line; License lists its terms and each third-party core in it (T80, T65, YM2149 ...) |
-| Third-party HDL not in the archive (e.g. MiST `scandoubler.v`) | `contrib/third_party/<party>/`, pristine | name, author, license, origin URL pinned to a commit, local path | Third-party additions, License |
-| Vendor templates (board master XDC, empty Vivado project, clk_wiz output) | `contrib/third_party/digilent/`, generated | in `contrib/SPEC.md` only | not named |
-| Port work (Makefile, tools, patch content, wrapper, docs) | repo root, `contrib/` | authored here | LICENSE (MIT) |
+- Upstream archive (e.g. Dar SourceForge zip)
+  - Where: `<SRC_DIR>/`
+  - Recorded: `ZIP_URL`, `ZIP_SHA256` in `machine.conf`
+  - Listed in README / LICENSE: title line; License lists its terms and each third-party
+    core in it (T80, T65, YM2149 ...)
+- Third-party HDL not in the archive (e.g. MiST `scandoubler.v`)
+  - Where: `contrib/third_party/<party>/`, pristine
+  - Recorded: name, author, license, origin URL pinned to a commit, local path
+  - Listed in README / LICENSE: Third-party additions, License
+- Vendor templates (board master XDC, empty Vivado project, clk_wiz output)
+  - Where: `contrib/third_party/digilent/`, generated
+  - Recorded: in `contrib/SPEC.md` only
+  - Listed in README / LICENSE: not named
+- Port work (Makefile, tools, patch content, wrapper, docs)
+  - Where: repo root, `contrib/`
+  - Recorded: authored here
+  - Listed in README / LICENSE: LICENSE (MIT)
 
 ## Normalization
 

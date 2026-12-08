@@ -2,19 +2,31 @@
 
 ## Board IO (all machines)
 
-| Function | Resource | Notes |
-|---|---|---|
-| Keyboard | onboard USB-HID host (PS/2 emulation) | `io_ps2_keyboard` scancodes decoded in the wrapper |
-| Joystick | Pmod JA pins 1/2/3/4/7 = right/left/down/up/fire | wrapper port `JA(4 downto 0)`, active low, XDC pull-ups; a machine without a direction may use that pin for a button |
-| Audio | PmodAMP2 on Pmod JXADC pins 1/2/4 = AIN/GAIN/SHUTD | PWM from the wrapper, wrapper port `JXADC(3 downto 0)`; sw15 up = audio off (SHUTD); GAIN fixed at low gain (pin high) |
-| Video | onboard VGA | sw13 down 31 kHz, up 15 kHz TV; sw14 up = scanlines (31 kHz only), shell ports: sw14 down = scanlines (see below) |
-| Buttons | btnC reset, btnU/btnD coin, btnL start 1, btnR start 2 | |
-| DIP switches | slide switches from sw0 upward | `dip <= DEFAULT xor sw`: switch down = upstream default; whole settings only |
+| Function        | Resource                                               |
+|-----------------|--------------------------------------------------------|
+| Keyboard        | onboard USB-HID host (PS/2 emulation)                  |
+| Joystick        | Pmod JA pins 1/2/3/4/7 = right/left/down/up/fire       |
+| Audio           | PmodAMP2 on Pmod JXADC pins 1/2/4 = AIN/GAIN/SHUTD     |
+| Video           | onboard VGA                                            |
+| Buttons         | btnC reset, btnU/btnD coin, btnL start 1, btnR start 2 |
+| DIP switches    | slide switches from sw0 upward                         |
+| Machine options | slide switches from sw12 downward                      |
+
+Notes:
+- Keyboard: `io_ps2_keyboard` scancodes decoded in the wrapper
+- Joystick: wrapper port `JA(4 downto 0)`, active low, XDC pull-ups; a machine without a
+  direction may use that pin for a button
+- Audio: PWM from the wrapper, wrapper port `JXADC(3 downto 0)`; sw15 up = audio off
+  (SHUTD); GAIN fixed at low gain (pin high)
+- Video: sw13 down 31 kHz, up 15 kHz TV; sw14 up = scanlines (31 kHz only), shell ports:
+  sw14 down = scanlines (see below)
+- DIP switches: `dip <= DEFAULT xor sw`: switch down = upstream default; whole settings
+  only
+- Machine options: e.g. sound options; switch down = default
 
 Pmod assignment (user, 2026-11-05): all ports migrate to the joystick on JA and the
 PmodAMP2 on JXADC. Ports not yet migrated keep the joystick on JXADC and the PmodAMP2
 on JA.
-| Machine options | slide switches from sw12 downward | e.g. sound options; switch down = default |
 
 ## Slide switch scheme (revised 2026-11-04)
 

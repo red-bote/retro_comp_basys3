@@ -19,8 +19,13 @@ Agents prepare; the user reviews, commits and pushes.
    with dates.
 4. **Commit** (user). Prefer one commit per repository per change set; every commit must
    build. Multi-repo loop:
-   `for m in */; do git -C ${m%/} commit -qam "<message>" && echo "committed ${m%/}"; done`
-   (`-a` only when all changes are tracked files; otherwise `git add --pathspec-from-file`).
+
+   ```
+   for m in */; do git -C ${m%/} commit -qam "<message>" && echo "committed ${m%/}"; done
+   ```
+
+   (`-a` only when all changes are tracked files; otherwise
+   `git add --pathspec-from-file`).
    Commit message: a subject line (imperative, 72 columns at most) and, when needed, a
    few bullets naming what changed (areas or files), enough for a developer to locate
    the change. For a fix, the subject names the issue fixed in brief (e.g. "Fix jump,

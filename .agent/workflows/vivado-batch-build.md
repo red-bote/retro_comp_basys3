@@ -8,15 +8,27 @@ Builds (synthesis, implementation, bitstream) run only on the user's explicit re
 
 ## Targets (machine repository)
 
-| Target | Effect | Needs request |
-|---|---|---|
-| `make roms` | compile the PROM tool, unzip `ROMSET` from `ROMDIR`, generate PROM VHDL | no |
-| `make project` | regenerate the Vivado project from originals + `contrib/basys3` patches | no |
-| `make diffs` | regenerate `contrib/basys3` patches from the tracked project | no |
-| `make check` | pristine + baseline + patch + project, then `git diff --exit-code` | no |
-| `make bitstream` | Vivado batch build of the tracked `.xpr` (runs `make roms` if needed) | yes |
-| `make load` | openFPGALoader to Basys 3 SRAM (volatile) | user action |
-| `make open` | Vivado GUI on the tracked project | user action |
+- `make roms`
+  - Effect: compile the PROM tool, unzip `ROMSET` from `ROMDIR`, generate PROM VHDL
+  - Needs request: no
+- `make project`
+  - Effect: regenerate the Vivado project from originals + `contrib/basys3` patches
+  - Needs request: no
+- `make diffs`
+  - Effect: regenerate `contrib/basys3` patches from the tracked project
+  - Needs request: no
+- `make check`
+  - Effect: pristine + baseline + patch + project, then `git diff --exit-code`
+  - Needs request: no
+- `make bitstream`
+  - Effect: Vivado batch build of the tracked `.xpr` (runs `make roms` if needed)
+  - Needs request: yes
+- `make load`
+  - Effect: openFPGALoader to Basys 3 SRAM (volatile)
+  - Needs request: user action
+- `make open`
+  - Effect: Vivado GUI on the tracked project
+  - Needs request: user action
 
 ## Hygiene
 

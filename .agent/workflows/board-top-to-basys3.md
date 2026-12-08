@@ -10,7 +10,8 @@ Choose one path:
   particulars (no vendor PLL, no board pins in its ports). Instantiate it unchanged inside
   a Basys 3 top.
 - **Patched copy of the source top** (usual case): copy the board top, normalize the copy,
-  edit it into the Basys 3 top, record the result as `contrib/basys3/<stem>_<board>_to_basys3.patch`.
+  edit it into the Basys 3 top, record the result as
+  `contrib/basys3/<stem>_<board>_to_basys3.patch`.
 
 Steps for the patched copy:
 
