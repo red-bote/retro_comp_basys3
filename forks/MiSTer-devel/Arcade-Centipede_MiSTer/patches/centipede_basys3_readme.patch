@@ -2,7 +2,7 @@
 # IO, clock, core changes, board side, third-party additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..8e19bcd
+index 0000000..8ed025c
 --- /dev/null
 +++ b/basys3/README.md
 @@ -0,0 +1,134 @@
@@ -44,10 +44,6 @@ index 0000000..8e19bcd
 +  The ROMs are taken from the set's MRA in `releases/`.
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/centipede_basys3_<SET>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +## IO
 +
@@ -59,13 +55,17 @@ index 0000000..8e19bcd
 +| btnL / btnR     | start 1 player / 2 players                          |
 +| btnC            | reset (the mouse is set up again)                   |
 +| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
-+| sw10 down / up  | mouse speed 400 % (default) / 200 %                 |
++| sw10 up         | window outline (monitor test): white on the first   |
++|                 | and last displayed line and pixel                   |
 +| sw11 down / up  | screen flipped (default) / not flipped              |
 +| sw12 up         | self test                                           |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
 +| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Mouse speed: 400 %. Other values: top generic `MOUSE_SPEED` in `centipede_basys3.vhd`
++(25 %, 50 %, 100 %, 200 %, 400 %).
 +
 +Player 2 uses the player 1 controls. The picture is sideways (vertical game, not
 +rotated). The mouse may be plugged in after the bitstream is loaded.

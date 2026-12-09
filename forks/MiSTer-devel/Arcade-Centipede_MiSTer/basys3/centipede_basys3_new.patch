@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/centipede_basys3.srcs/sources_1/new/centipede_basys3.vhd
-@@ -0,0 +1,300 @@
+@@ -0,0 +1,307 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Centipede
 +-- Core: centipede by Brad Parker (lisper), MiSTer port by Alan Steremberg
@@ -36,8 +36,8 @@
 +--   sw13      15 kHz RGB
 +--   sw12      self test (up)
 +--   sw11      down: screen flipped, up: not flipped
-+--   sw10      down: mouse speed 400 %, up: 200 %
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
++--   sw10      window outline (up)
++--  Mouse speed: generic MOUSE_SPEED (default 400 %)
 +--  Clock: 1 MMCM, 12 MHz (core), 24 MHz (scandoubler)
 +--  Board side (video, mouse, joystick, buttons, audio): basys3_shell
 +--
@@ -53,7 +53,10 @@
 +---------------------------------------------------------------------------------
 +entity centipede_basys3 is
 +generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
++    -- Mouse speed, trackball_vivado.v codes (the MiSTer OSD order): "000" 100 %,
++    -- "001" 200 %, "010" 400 %, "011" 25 %, "100" 50 %. Default 400 % (user,
++    -- 2026-12-09).
++    MOUSE_SPEED : std_logic_vector(2 downto 0) := "010"
 +);
 +port(
 +    clk         : in  std_logic;
@@ -121,7 +124,6 @@
 +    signal core_led        : std_logic_vector(4 downto 1);
 +    signal clk_6mhz        : std_logic;
 +    -- Constant inputs of the Verilog modules (typed: no component declaration).
-+    signal mouse_speed     : std_logic_vector(2 downto 0);
 +    constant ZERO_1        : std_logic := '0';
 +    constant ZERO_6        : std_logic_vector(5 downto 0) := (others => '0');
 +    constant ZERO_8        : std_logic_vector(7 downto 0) := (others => '0');
@@ -163,15 +165,13 @@
 +        T  => ps2_dat_t
 +    );
 +
-+    -- Mouse packets to trackball clock and direction signals. Speed: sw10 down 400 %
-+    -- (trackball.v code 2), up 200 % (code 1).
-+    mouse_speed <= "001" when sw(10) = '1' else "010";
++    -- Mouse packets to trackball clock and direction signals. Speed: MOUSE_SPEED.
 +
 +    trackball : entity work.trackball
 +    port map (
 +        clk         => clock_12,
 +        flip        => control_flip,
-+        mouse_speed => mouse_speed,
++        mouse_speed => MOUSE_SPEED,
 +        ps2_mouse   => ps2_mouse,
 +        v_dir       => vtb_dir1,
 +        v_clk       => vtb_clk1,
@@ -246,11 +246,18 @@
 +    -- Blanking one 12 MHz cycle later: the core's colour register follows its blank by
 +    -- half a pixel. Undelayed, the shell blanks the second half of the last pixel of
 +    -- each line and the scan doubler can lose the right column.
++    -- vblank taken only during hblank: the core's vblank_o (vprom_reg, at the falling
++    -- 256H) changes about 8 pixels before the end of the displayed line; the core's
++    -- own display uses vblankd, 16 counts later. Undelayed, the last 8 pixels of the
++    -- last line were blanked and 8 pixels of the line above the first were shown
++    -- (window outline gaps, PORTING_SPEC 3g).
 +    process(clock_12)
 +    begin
 +        if rising_edge(clock_12) then
 +            video_hblank_d <= video_hblank;
-+            video_vblank_d <= video_vblank;
++            if video_hblank = '1' then
++                video_vblank_d <= video_vblank;
++            end if;
 +        end if;
 +    end process;
 +
@@ -259,8 +266,7 @@
 +        AUDIO_BITS => 8,
 +        SYNC_HIGH => true,
 +        PS2_MOUSE => true,
-+        SYS_MHZ => 12,
-+        FRAME => FRAME
++        SYS_MHZ => 12
 +    )
 +    port map (
 +        btnC => btnC,
@@ -294,6 +300,7 @@
 +        joy => joy_BBBBFRLDU,
 +        fn_pulse => fn_pulse,
 +        fn_toggle => fn_toggle,
++        frame_sw => sw(10),
 +        ps2_clk_oe => ps2_clk_oe,
 +        ps2_dat_oe => ps2_dat_oe,
 +        mouse => ps2_mouse

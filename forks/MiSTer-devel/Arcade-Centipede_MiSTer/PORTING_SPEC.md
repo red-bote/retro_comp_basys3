@@ -318,6 +318,42 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 - Build and hardware test passed (user, 2026-12-09). Open: `make quartus REF=709666e`
   in the Quartus batch (forks/SPEC.md section 7).
 
+## 3f. Mouse speed fixed, outline on sw10 (user, 2026-12-09)
+
+- Outline on sw10 as Missile Command (user, "why not same switch as missile
+  command?"): sw10 was the mouse speed (down 400 %, up 200 %). Speed fixed at 400 %
+  (user): top generic `MOUSE_SPEED : std_logic_vector(2 downto 0) := "010"`
+  (`trackball_vivado.v` codes: 0 100 %, 1 200 %, 2 400 %, 3 25 %, 4 50 %, the MiSTer
+  OSD order). The signal `mouse_speed` removed (VHDL names are case-insensitive: it
+  clashed with the generic); the trackball takes the generic.
+- sw10 up = outline: shell input `frame_sw` (shell SPEC section 19.5).
+- Refactoring (org rule): `FRAME=1` build path removed (top generic, Makefile
+  `FRAME`, `GENERICS`, `_frame`, help lines); `build.tcl` unchanged. README:
+  `FRAME=1` bullet removed, IO table sw10, mouse speed text. Patches:
+  `fork_makefile` and `centipede_build_tcl` (headers), `centipede_basys3_readme`,
+  `basys3/centipede_basys3_new.patch`.
+- Checks (2026-12-09): `make elab`, `make check` passed. Open: build and hardware
+  test (user): sw10 outline, mouse speed as sw10 down before.
+
+## 3g. Outline gaps: vblank inside the displayed line (2026-12-09)
+
+- Hardware (user, 3f build): left and right outline edges complete. Top edge: a short
+  piece at the left, a piece near the right, gaps between and at the right end.
+  Bottom edge: complete except the right end.
+- Cause (static analysis, sources): the core's `vblank_o` is `vprom_reg[3]`, loaded
+  at the falling `s_256h` (wrap of `h_counter`). The core's display blank uses
+  `s_256hd` and `vblankd`, loaded 16 counts (8 pixels) later, and `hblank_o` follows
+  `s_256hd`. So `vblank_o` changes about 8 pixels before the end of the displayed
+  line. Bottom: the last 8 pixels of the last line blanked. Top: an 8-pixel piece of
+  the line above counted as outline line 0 (right end), the first full line counted
+  as line 1 (only pixel 0 and the piece's last pixel marked). Not verified in xsim
+  (user: apply).
+- Fix (wrapper only, no core change): `video_vblank_d` loads `video_vblank` only
+  while `video_hblank` is '1', so the shell's vblank changes between lines, at the
+  same clock as `video_hblank_d` rises.
+- Checks (2026-12-09): `make elab`, `make check` passed. Build and hardware test
+  passed (user, 2026-12-09): outline complete.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -343,3 +379,10 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 |            | (3e)                         |                              |
 | 2026-12-09 | 3e build, hardware test      | pass                         |
 |            | (user)                       |                              |
+| 2026-12-09 | mouse speed fixed, outline   | elab, check passed, build by |
+|            | on sw10 (3f)                 | user                         |
+| 2026-12-09 | 3f build, hardware (user)     | sw10 outline: gaps in top    |
+|            |                              | and bottom edges             |
+| 2026-12-09 | vblank latched in hblank     | elab, check passed, build by |
+|            | (3g)                         | user                         |
+| 2026-12-09 | 3g build, hardware (user)    | pass, outline complete       |
