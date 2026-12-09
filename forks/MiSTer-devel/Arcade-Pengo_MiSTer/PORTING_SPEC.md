@@ -126,8 +126,8 @@ changed `O_HBLANK` for MiSTer as well (user decision 2026-11-27, before the rule
 - READMEs: `basys3/README.md` core changes and `README.txt` Basys 3 section.
 - Checks: `make elab` (wrapper, true) passed, `PENGO` alone (`xpr_elab.py`, defaults
   false) passed, `make diffs` (wrapper patch, 1 line), `make check` passed.
-- Basys 3 logic unchanged from 3b. Open: hardware (user, 288 pixels as 3b), Quartus
-  against upstream `c38566d` (batch, `forks/SPEC.md` section 7).
+- Basys 3 logic unchanged from 3b. Hardware test passed (user, 2026-12-09). Open:
+  Quartus against upstream `c38566d` (batch, `forks/SPEC.md` section 7).
 
 ## 4. Status
 
@@ -144,3 +144,5 @@ changed `O_HBLANK` for MiSTer as well (user decision 2026-11-27, before the rule
 |            |                              | passed, build by user        |
 | 2026-11-27 | FRAME build (user)           | outline complete, 288 pixels |
 | 2026-12-09 | HBLANK_288 generic (3c)      | elab both, check passed      |
+| 2026-12-09 | HBLANK_288 build, hardware   | pass                         |
+|            | test (user)                  |                              |

@@ -2,7 +2,7 @@
 
 Status: working on hardware (user, 2026-11-23): derived clock phase fix (section 3c),
 mouse, sound, sw11 flip. Backlog in section 3d. Core changes behind Verilog defines,
-trackball in a derived copy (3e, 2026-12-09): build and hardware test pending.
+trackball in a derived copy (3e, 2026-12-09): build and hardware test passed.
 
 ## 1. Upstream
 
@@ -315,8 +315,8 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
   `.xpr` without the defines (`ELAB_VERILOG=rtl/centipede.v`) passed; `make check`
   passed. `git diff 709666e`: `rtl/trackball.v` equal, every `` `else `` branch equals
   upstream. xvlog applies `-d` with `-prj` (test module).
-- Open: Basys 3 build and hardware test (user). `make quartus REF=709666e` in the
-  Quartus batch (forks/SPEC.md section 7).
+- Build and hardware test passed (user, 2026-12-09). Open: `make quartus REF=709666e`
+  in the Quartus batch (forks/SPEC.md section 7).
 
 ## 4. Status
 
@@ -341,3 +341,5 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 | 2026-12-09 | core files behind defines,   | elab (both), check passed,   |
 |            | derived `trackball_vivado.v` | build by user                |
 |            | (3e)                         |                              |
+| 2026-12-09 | 3e build, hardware test      | pass                         |
+|            | (user)                       |                              |
