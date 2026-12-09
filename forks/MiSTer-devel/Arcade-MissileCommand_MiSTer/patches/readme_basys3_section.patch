@@ -2,7 +2,7 @@
 # basys3/README.md, the shared core changes).
 --- a/README.MD
 +++ b/README.MD
-@@ -53,3 +53,16 @@
+@@ -53,3 +53,21 @@
  /_Arcade/cores/<game rbf>.rbf
  /games/mame/<mame rom>.zip
  /games/hbmame/<hbmame rom>.zip
@@ -13,9 +13,14 @@
 +
 +The Basys 3 version changes core files shared with the MiSTer project (rtl/missile.v,
 +rtl/dpram.v, rtl/micro.v, rtl/spram.v, rtl/trackball.v, rtl/dpvram.v, rtl/sync.v,
-+rtl/ls42.v):
++rtl/ls42.v, rtl/bc6502/bc6502.v):
 +
 +- ROMs built into the bitstream, selected by a new parameter ROM_INIT. The default 0
 +  keeps the MiSTer ROM download at start-up.
 +- Vivado synthesis errors fixed: net type `wire` on the ports, `default_nettype` reset
 +  to `wire` at the end of each file that sets it to `none`.
++- Clock enables instead of decoded clocks (CPU, POKEY, MADSEL, F9) and two Vivado
++  synthesis fixes in the CPU, selected by Verilog defines set in the Basys 3 Vivado
++  project only (MISSILE_CLK_CE, BC6502_CRES_RDY, BC6502_RES_ZERO,
++  BC6502_SC_NO_LATCH). Without them, as in the MiSTer build, the code is the upstream
++  code.

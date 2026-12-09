@@ -3,10 +3,10 @@
 # port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..c2e4d31
+index 0000000..aaaa7db
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,141 @@
 +# Missile Command - Digilent Basys 3
 +
 +Missile Command (1980 Atari), FPGA core by JimmyStones, based on the MiSTer core
@@ -101,17 +101,24 @@ index 0000000..c2e4d31
 +  `missile.v`, `micro.v`, `spram.v` and `trackball.v` (`default_nettype none`), and
 +  `default_nettype wire` at the end of each file that sets `none`, so that the CPU
 +  and POKEY files compiled after them keep the default.
-+- Clock enables: the 6502 CPU, the POKEY, the MADSEL counter and the F9 output latch
-+  ran on clocks decoded in logic, which glitch and race their data and which Vivado
-+  does not time. They now run on the 10 MHz clock with clock enables at the same
-+  edges (`micro.v`, `missile.v`). The CPU's critical reset sequencer steps with its
-+  enable (`bc6502.v`, modified from the Bird Computer original).
-+- CPU shift unit (`bc6502.v`): the shift carry is defined for every instruction, so
-+  Vivado infers no latch for it. It is used by shifts only, the values are the same.
-+- CPU result bus (`bc6502.v`): 0 instead of high impedance when no source drives it.
-+  Vivado's conversion of the high-impedance default gave wrong accumulator shift
-+  results. Registers load the bus only when a source drives it, the values are the
-+  same.
++
++The following changes are selected by Verilog defines set in the Basys 3 Vivado project
++(`missile_basys3.xpr`) only. Without them, as in the MiSTer (Quartus) build, the code
++is the upstream code.
++
++- Clock enables (`MISSILE_CLK_CE`, `BC6502_CRES_RDY`): the 6502 CPU, the POKEY, the
++  MADSEL counter and the F9 output latch run on clocks decoded in logic, which glitch
++  and race their data and which Vivado does not time. With the defines they run on the
++  10 MHz clock with clock enables at the same edges (`micro.v`, `missile.v`). The
++  CPU's critical reset sequencer steps with its enable (`bc6502.v`, modified from the
++  Bird Computer original).
++- CPU shift unit (`BC6502_SC_NO_LATCH`, `bc6502.v`): the shift carry is defined for
++  every instruction, so Vivado infers no latch for it. It is used by shifts only, the
++  values are the same.
++- CPU result bus (`BC6502_RES_ZERO`, `bc6502.v`): 0 instead of high impedance when no
++  source drives it. Vivado's conversion of the high-impedance default gave wrong
++  accumulator shift results. Registers load the bus only when a source drives it, the
++  values are the same.
 +
 +## Board side
 +

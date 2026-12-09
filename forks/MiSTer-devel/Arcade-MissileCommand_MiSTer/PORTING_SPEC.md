@@ -3,7 +3,8 @@
 Status: base port (3a, 3b) and clock enables (3c) built, hardware test failed (flash
 every 2 s, section 3c). Shared shell refactor (3d): built, flash remains. Cause found
 in the netlist simulation (3e): core patch `vivado_res_tristate`. Build and hardware
-test passed (user, 2026-11-24), mouse speed defaults set (section 4).
+test passed (user, 2026-11-24), mouse speed defaults set (section 4). Core changes
+behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
 
 ## 1. Upstream
 
@@ -295,6 +296,40 @@ test passed (user, 2026-11-24), mouse speed defaults set (section 4).
   Not traced: the old LUT ROMs had their own output registers, possibly replicated.
   Build and hardware test by the user.
 
+### 3g. Core files: upstream as the default path (user, 2026-12-09)
+
+- Rule (forks/SPEC.md section 1, core files of MiSTer forks): change core files only
+  where the Basys 3 needs it; the default path is the upstream code as written. User:
+  "so long as we're not changing mister files just because we think we know better
+  than them". Audit (2026-12-09): `missile_clock_enables`, `vivado_sc_latch` and
+  `vivado_res_tristate` changed the MiSTer path. Rework approved (user, "go for it").
+- Method: Verilog defines, set in the Basys 3 `.xpr` only (sources_1 `<Config>`,
+  `<Define Name=... Val="1"/>`, as TimePilot `MISTER_K503`). Quartus does not set them:
+  the `` `else `` branches hold the upstream text verbatim.
+
+  | Define               | Patch                   | Basys 3 path                     |
+  |----------------------|-------------------------|----------------------------------|
+  | `MISSILE_CLK_CE`     | `missile_clock_enables` | CPU, MADSEL, POKEY, F9 on        |
+  |                      |                         | clk_10M with enables (`micro.v`, |
+  |                      |                         | `missile.v`)                     |
+  | `BC6502_CRES_RDY`    | `missile_clock_enables` | `cres` steps with `rdy`          |
+  | `BC6502_RES_ZERO`    | `vivado_res_tristate`   | `res` default `8'h00`            |
+  | `BC6502_SC_NO_LATCH` | `vivado_sc_latch`       | `sc = 1'b0` before the case      |
+
+- Unconditional (additive, unused on MiSTer): `s_phi_0_ce` port and logic in
+  `micro.v`, its wire and connection in `missile.v`. Quartus may report it as unused.
+- `bc6502.v` header comment: names the three defines (in `missile_clock_enables`).
+- `sim/run.sh`: `DEFINES`, default the four Basys 3 defines; `DEFINES=""` simulates
+  the upstream paths.
+- Patches regenerated in order (res_tristate, sc_latch, clock_enables), each base with
+  the other two applied. `README.MD` section and `basys3/README.md` core changes
+  updated.
+- Checks (2026-12-09): `make elab` (defines set) passed; `xpr_elab.py` on a copy of
+  the `.xpr` without the defines passed; `make check` passed; RTL sim 1 frame with the
+  defines ran. `git diff 5c0e6d4`: every `` `else `` branch equals upstream.
+- Build and hardware test passed (user, 2026-12-09). Open: `make quartus REF=5c0e6d4`
+  in the Quartus batch (forks/SPEC.md section 7).
+
 ## 4. Open items
 
 - Flash (3e): fixed, hardware test passed (user, 2026-11-24).
@@ -316,6 +351,15 @@ test passed (user, 2026-11-24), mouse speed defaults set (section 4).
   `fork_makefile`, `missile_build_tcl`, `missile_basys3_readme`, `basys3/*.patch`
   regenerated. Check and elab (both) passed. xsim (`tb_frame.v`) not run: zero-delay
   oscillation at 100 ps (iteration limit), before any video. Not investigated.
+- Todo (user, 2026-12-09), after the 3g hardware test:
+  - Mouse speed: drop sw11-10, the 200 % response is right. Fixed by a top generic
+    (`MOUSE_SPEED`, default 200 %, the current all-down value), kept so the speed can
+    be changed in the code. README switch table and mouse speed text updated.
+  - FRAME outline (keyboard ports: F5) on sw10, up = on. Considered: a new shell
+    input (`frame_sw`, default '0'). On mouse ports it turns the outline on, with the
+    outline logic always built (about 100 LUTs). The shell is copied byte-identical to
+    the 24 shell forks. The Missile Command `FRAME=1` build path is dropped
+    (refactoring). Not decided: details to settle when the work starts.
 - Fork branch `Port-to-Basys-3`: created (user, 2026-11-23).
 - User: confirm `basys3/LICENSE` for the MIT terms (section 3a).
 - User: first build and hardware test (mouse, buttons, CX40, sound).
@@ -367,3 +411,7 @@ test passed (user, 2026-11-24), mouse speed defaults set (section 4).
 | 2026-12-02 | program ROMs on XPM (3f)     | check, elab passed, synth    |
 |            |                              | 1:04 (was 24:00), LUTs 1571  |
 | 2026-12-02 | XPM build, hardware (user)   | pass                         |
+| 2026-12-09 | core files behind defines    | elab (both), check passed,   |
+|            | (3g)                         | build by user                |
+| 2026-12-09 | 3g build, hardware test      | pass                         |
+|            | (user)                       |                              |

@@ -8,7 +8,7 @@
      <Option Name="IPDefaultOutputPath" Val="$PGENDIR/sources_1"/>
      <Option Name="IPCachePermission" Val="read"/>
      <Option Name="IPCachePermission" Val="write"/>
-@@ -74,21 +75,251 @@
+@@ -74,21 +75,255 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
        <Filter Type="Srcs"/>
@@ -239,6 +239,10 @@
          <Option Name="DesignMode" Val="RTL"/>
 -        <Option Name="TopAutoSet" Val="TRUE"/>
 +        <Option Name="TopModule" Val="missile_basys3"/>
++        <Define Name="BC6502_CRES_RDY" Val="1"/>
++        <Define Name="BC6502_RES_ZERO" Val="1"/>
++        <Define Name="BC6502_SC_NO_LATCH" Val="1"/>
++        <Define Name="MISSILE_CLK_CE" Val="1"/>
        </Config>
      </FileSet>
      <FileSet Name="constrs_1" Type="Constrs" RelSrcDir="$PSRCDIR/constrs_1" RelGenDir="$PGENDIR/constrs_1">
@@ -262,7 +266,7 @@
          <Option Name="TransportPathDelay" Val="0"/>
          <Option Name="TransportIntDelay" Val="0"/>
          <Option Name="SelectedSimModel" Val="rtl"/>
-@@ -131,22 +362,19 @@
+@@ -131,22 +366,19 @@
      </Simulator>
    </Simulators>
    <Runs Version="1" Minor="15">
@@ -290,7 +294,7 @@
          <Step Id="init_design"/>
          <Step Id="opt_design"/>
          <Step Id="power_opt_design"/>
-@@ -157,6 +385,7 @@
+@@ -157,6 +389,7 @@
          <Step Id="post_route_phys_opt_design"/>
          <Step Id="write_bitstream"/>
        </Strategy>

@@ -2,17 +2,22 @@
 # into tristate_oe registers (a, x, y, sp, flags). In the netlist the second of two
 # LSR A gave A=00, C=0 (RTL 3F, 1). That netlist drew no game screen and showed the
 # flash of the hardware (one lit frame about every 128). Registers load res only
-# when a source drives it: same values.
+# when a source drives it: same values. Selected by the Verilog define BC6502_RES_ZERO
+# (Basys 3 .xpr only); without it the upstream 8'bz.
 --- a/rtl/bc6502/bc6502.v
 +++ b/rtl/bc6502/bc6502.v
-@@ -466,7 +466,9 @@
+@@ -466,7 +466,14 @@
  		s_rti1 ? di :
  		s_update & (grp0|grp2) ? dil :
  		s_update & grp1 ? grp1_o :
--		8'bz;
-+		// Basys 3: 0 when no source drives res (was 8'bz). Registers load res only
-+		// in the cases above.
++`ifdef BC6502_RES_ZERO
++		// BC6502_RES_ZERO (Basys 3, Vivado): 0 when no source drives res. Vivado turns
++		// the 8'bz default into tristate_oe registers. Registers load res only in the
++		// cases above.
 +		8'h00;
++`else
+ 		8'bz;
++`endif
  
  	// control unit
  	sequencer seq0(
