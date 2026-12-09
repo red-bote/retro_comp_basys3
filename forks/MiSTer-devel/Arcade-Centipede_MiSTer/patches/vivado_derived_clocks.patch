@@ -3,27 +3,21 @@
 # (s_6mhz ... s_256h) come from h_clk, a copy on the falling 12 MHz edge: their edges
 # follow the 12 MHz registers by half a period, so the logic on them captures the new
 # values as in a zero-delay simulation (hardware with met hold timing took the old ones).
-# As data at the rising 12 MHz edge h_clk equals h_counter.
+# As data at the rising 12 MHz edge h_clk equals h_counter. Selected by the Verilog
+# define CENTIPEDE_DERIVED_CLOCKS, set in the Basys 3 .xpr only; without it (MiSTer,
+# Quartus) the upstream code (forks/SPEC.md section 1, core files).
 --- a/rtl/centipede.v
 +++ b/rtl/centipede.v
-@@ -215,16 +215,28 @@
+@@ -215,6 +215,31 @@
  			 else
  	 h_counter <= h_counter + 12'd1;
  
--	 assign s_6mhz = h_counter[0];
--	 assign s_1h   = h_counter[1];
--	 assign s_2h   = h_counter[2];
--	 assign s_4h   = h_counter[3];
--	 assign s_8h   = h_counter[4];
--	 assign s_16h  = h_counter[5];
--	 assign s_32h  = h_counter[6];
--	 assign s_64h  = h_counter[7];
--	 assign s_128h = h_counter[8];
--	 assign s_256h = h_counter[9];
-+	 // The h_counter bits clock logic. Taken from a copy on the falling 12 MHz edge: those
-+	 // clock edges then come half a 12 MHz period after the registers on the 12 MHz clock
-+	 // have changed, so they capture the new values, as in a zero-delay simulation. As data
-+	 // at the rising 12 MHz edge the copy equals h_counter.
++`ifdef CENTIPEDE_DERIVED_CLOCKS
++	 // CENTIPEDE_DERIVED_CLOCKS (Basys 3): the h_counter bits clock logic. Taken from a
++	 // copy on the falling 12 MHz edge: those clock edges then come half a 12 MHz period
++	 // after the registers on the 12 MHz clock have changed, so they capture the new
++	 // values, as in a zero-delay simulation. As data at the rising 12 MHz edge the copy
++	 // equals h_counter.
 +	 reg [9:0] h_clk;
 +
 +	 always @(negedge s_12mhz or posedge reset)
@@ -42,40 +36,64 @@
 +	 assign s_64h  = h_clk[7];
 +	 assign s_128h = h_clk[8];
 +	 assign s_256h = h_clk[9];
++`else
+ 	 assign s_6mhz = h_counter[0];
+ 	 assign s_1h   = h_counter[1];
+ 	 assign s_2h   = h_counter[2];
+@@ -225,6 +250,7 @@
+ 	 assign s_64h  = h_counter[7];
+ 	 assign s_128h = h_counter[8];
+ 	 assign s_256h = h_counter[9];
++`endif
  
  	 assign s_4h_n = ~s_4h;
  	 assign s_256h_n = ~s_256h;
-@@ -326,10 +338,12 @@
+@@ -326,11 +352,22 @@
  
  	 reg xxx1;
  
--	 always @(posedge s_6_12)
-+	 // Rising s_6_12 = falling 12 MHz edge with s_6mhz (h_counter[0]) high: clocked on the
-+	 // 12 MHz clock with an enable (a clock gated in logic can glitch in an FPGA).
++`ifdef CENTIPEDE_DERIVED_CLOCKS
++	 // CENTIPEDE_DERIVED_CLOCKS (Basys 3): rising s_6_12 = falling 12 MHz edge with s_6mhz
++	 // (h_counter[0]) high: clocked on the 12 MHz clock with an enable (a clock gated in
++	 // logic can glitch in an FPGA).
 +	 always @(negedge s_12mhz)
++		 if (reset)
++			 xxx1 <= 0;
++		 else if (h_counter[0])
++			 xxx1 <= coloren;
++`else
+ 	 always @(posedge s_6_12)
  		 if (reset)
  			 xxx1 <= 0;
--		 else
-+		 else if (h_counter[0])
+ 		 else
  			 xxx1 <= coloren;
++`endif
  
  	 assign hblank_n = ~(~xxx1 & ~coloren);
-@@ -530,14 +544,16 @@
+ 
+@@ -530,14 +567,25 @@
  
  	 assign blank_clk = ~s_12mhz & (h_counter[3:0] == 4'b1111);
  
--	 always @(posedge blank_clk or posedge reset)
-+	 // Rising blank_clk = falling 12 MHz edge with h_counter[3:0] = 1111: clocked on the
-+	 // 12 MHz clock with an enable (a clock gated in logic can glitch in an FPGA).
++`ifdef CENTIPEDE_DERIVED_CLOCKS
++	 // CENTIPEDE_DERIVED_CLOCKS (Basys 3): rising blank_clk = falling 12 MHz edge with
++	 // h_counter[3:0] = 1111: clocked on the 12 MHz clock with an enable (a clock gated
++	 // in logic can glitch in an FPGA).
 +	 always @(negedge s_12mhz or posedge reset)
++`else
+ 	 always @(posedge blank_clk or posedge reset)
++`endif
  		 if (reset)
  			 begin
  		s_256h2d <= 1'b0;
  		s_256hd <= 1'b0;
  		vblankd <= 1'b0;
  			 end
--		 else
++`ifdef CENTIPEDE_DERIVED_CLOCKS
 +		 else if (h_counter[3:0] == 4'b1111)
++`else
+ 		 else
++`endif
  			 begin
  		s_256h2d <= s_256hd;
  		s_256hd <= s_256h;

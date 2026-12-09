@@ -2,10 +2,10 @@
 # IO, clock, core changes, board side, third-party additions, license).
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..f2e394c
+index 0000000..8e19bcd
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,134 @@
 +# Centipede - Digilent Basys 3
 +
 +Centipede (1980 Atari), FPGA core by Brad Parker (lisper), MiSTer port by Alan
@@ -90,21 +90,29 @@ index 0000000..f2e394c
 +  Basys 3, default 0 on MiSTer (`centipede.v`).
 +- Vivado synthesis reads the Verilog files as Verilog 2001, where Quartus is lenient:
 +  an `always` block with declarations named (`centipede.v`).
-+- CPU result bus (`bc6502.v`): default 0 instead of high impedance. Vivado turned the
-+  high-impedance default into extra registers that changed CPU results (seen in the
-+  Missile Command port, same CPU). The registers load the bus only when a source
-+  drives it, so the values are the same.
-+- Trackball (`trackball.v`, rewritten): each mouse report adds its distance times the
-+  speed to a backlog of trackball counts, sent at up to 1667 counts/s (the most the
-+  game's 4-bit counter takes between reads). Cursor travel follows mouse travel.
-+  Before, a report set a decaying pulse rate, nearly the same for slow and fast moves,
-+  and fast moves at 400 % wrapped to small values.
-+- Clocks made in logic (`centipede.v`): the horizontal counter bits used as clocks
-+  (6 MHz ... 256H) come from a copy of the counter on the falling 12 MHz edge, so the
-+  logic on them sees the values the 12 MHz logic has just written, as the core
-+  expects (without it, sprites showed artifacts). Two clocks gated from the 12 MHz
-+  clock (`s_6_12`, `blank_clk`) are the 12 MHz clock with an enable: a gated clock can
-+  glitch in an FPGA.
++
++The following changes are selected by Verilog defines set in the Basys 3 Vivado project
++(`centipede_basys3.xpr`) only. Without them, as in the MiSTer (Quartus) build, the code
++is the upstream code.
++
++- CPU result bus (`BC6502_RES_ZERO`, `bc6502.v`): default 0 instead of high impedance.
++  Vivado turned the high-impedance default into extra registers that changed CPU
++  results (seen in the Missile Command port, same CPU). The registers load the bus only
++  when a source drives it, so the values are the same.
++- Clocks made in logic (`CENTIPEDE_DERIVED_CLOCKS`, `centipede.v`): the horizontal
++  counter bits used as clocks (6 MHz ... 256H) come from a copy of the counter on the
++  falling 12 MHz edge, so the logic on them sees the values the 12 MHz logic has just
++  written, as the core expects (without it, sprites showed artifacts). Two clocks
++  gated from the 12 MHz clock (`s_6_12`, `blank_clk`) are the 12 MHz clock with an
++  enable: a gated clock can glitch in an FPGA.
++
++Trackball: `rtl/trackball.v` is unchanged. The Vivado project uses the copy
++`centipede_basys3.srcs/sources_1/new/trackball_vivado.v` (module `trackball`) in its
++place: each mouse report adds its distance times the speed to a backlog of trackball
++counts, sent at up to 1667 counts/s (the most the game's 4-bit counter takes between
++reads). Cursor travel follows mouse travel. In the original, a report sets a decaying
++pulse rate, nearly the same for slow and fast moves, and fast moves at 400 % wrap to
++small values.
 +
 +`releases/Centipede (Rev 3).mra` is the Rev 3 MRA the upstream moved to its
 +alternatives, restored for `SET=centiped3`.
@@ -116,7 +124,7 @@ index 0000000..f2e394c
 +`basys3/centipede_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
 +`basys3_shell_pkg.vhd`), the same in the other MiSTer ports, here with its PS/2 mouse
 +option (`PS2_MOUSE`). `centipede_basys3.vhd` holds the clocks, the core, the trackball
-+(`rtl/trackball.v`) and the input mapping.
++(`trackball_vivado.v`) and the input mapping.
 +
 +## Third-party additions
 +

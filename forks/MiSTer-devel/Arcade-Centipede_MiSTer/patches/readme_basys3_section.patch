@@ -2,7 +2,7 @@
 # the core files the Basys 3 version changes.
 --- a/README.md
 +++ b/README.md
-@@ -3,6 +3,14 @@
+@@ -3,6 +3,17 @@
  FPGA implementation by lisper of [Centipede](https://github.com/lisper/arcade-centipede "Centipede") arcade game 
  Port to MiSTer by Alan Steremberg
  
@@ -10,9 +10,12 @@
 +
 +Digilent Basys 3 version on branch Port-to-Basys-3: see [basys3/README.md](basys3/README.md).
 +It changes core files shared with the MiSTer project (`rtl/centipede.v`,
-+`rtl/trackball.v`): ROMs built into the bitstream, selected by a new parameter
++`rtl/bc6502/bc6502.v`): ROMs built into the bitstream, selected by a new parameter
 +`ROM_INIT` (the default 0 keeps the MiSTer download at start-up), and Verilog 2001
-+fixes for Vivado.
++fixes for Vivado. The clock and CPU changes are selected by Verilog defines set in the
++Basys 3 Vivado project only (`CENTIPEDE_DERIVED_CLOCKS`, `BC6502_RES_ZERO`); without
++them, as in the MiSTer build, the code is the upstream code. `rtl/trackball.v` is
++unchanged; the Basys 3 build uses a modified copy.
 +
  # Controls
  ## Keyboard

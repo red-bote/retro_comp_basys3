@@ -1,6 +1,6 @@
 --- a/basys3/centipede_basys3.xpr
 +++ b/basys3/centipede_basys3.xpr
-@@ -74,13 +74,270 @@
+@@ -74,13 +74,272 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
        <Filter Type="Srcs"/>
@@ -242,7 +242,7 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../rtl/trackball.v">
++      <File Path="$PSRCDIR/sources_1/new/trackball_vivado.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
@@ -259,6 +259,8 @@
          <Option Name="DesignMode" Val="RTL"/>
 -        <Option Name="TopAutoSet" Val="TRUE"/>
 +        <Option Name="TopModule" Val="centipede_basys3"/>
++        <Define Name="BC6502_RES_ZERO" Val="1"/>
++        <Define Name="CENTIPEDE_DERIVED_CLOCKS" Val="1"/>
        </Config>
      </FileSet>
      <FileSet Name="constrs_1" Type="Constrs" RelSrcDir="$PSRCDIR/constrs_1" RelGenDir="$PGENDIR/constrs_1">
@@ -272,7 +274,7 @@
        <Config>
          <Option Name="ConstrsType" Val="XDC"/>
        </Config>
-@@ -88,7 +345,7 @@
+@@ -88,7 +347,7 @@
      <FileSet Name="sim_1" Type="SimulationSrcs" RelSrcDir="$PSRCDIR/sim_1" RelGenDir="$PGENDIR/sim_1">
        <Config>
          <Option Name="DesignMode" Val="RTL"/>

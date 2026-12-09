@@ -1,7 +1,8 @@
 # Centipede Basys 3 port: porting specification
 
 Status: working on hardware (user, 2026-11-23): derived clock phase fix (section 3c),
-mouse, sound, sw11 flip. Backlog in section 3d.
+mouse, sound, sw11 flip. Backlog in section 3d. Core changes behind Verilog defines,
+trackball in a derived copy (3e, 2026-12-09): build and hardware test pending.
 
 ## 1. Upstream
 
@@ -280,6 +281,43 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
   `FF` / `AA 00` / `F4` / `FA` sequence as documented for PS/2 mice, not yet seen on
   this board).
 
+## 3e. Core files: upstream as the default path (user, 2026-12-09)
+
+- Rule (forks/SPEC.md section 1, core files of MiSTer forks): change core files only
+  where the Basys 3 needs it; the default path is the upstream code as written. Audit
+  (2026-12-09): `trackball_distance` (user decision 2026-11-24), `vivado_derived_clocks`
+  and `vivado_res_tristate` changed the MiSTer path. Rework approved by the user.
+- `centipede.v`, `bc6502.v`: Verilog defines set in the Basys 3 `.xpr` only
+  (sources_1 `<Config>`, as Missile Command 3g). Quartus does not set them: the
+  `` `else `` branches hold the upstream text verbatim.
+
+  | Define                     | Patch                   | Basys 3 path               |
+  |----------------------------|-------------------------|----------------------------|
+  | `CENTIPEDE_DERIVED_CLOCKS` | `vivado_derived_clocks` | `h_clk` copy, `xxx1` and   |
+  |                            |                         | `blank_clk` registers on   |
+  |                            |                         | 12 MHz with enables        |
+  | `BC6502_RES_ZERO`          | `vivado_res_tristate`   | `res` default `8'h00`      |
+
+- `trackball.v`: derived copy `sources_1/new/trackball_vivado.v` (machine.conf
+  `DERIVED=trackball.v:trackball_vivado.v`, patch
+  `basys3/trackball_to_trackball_vivado.patch`, as Missile Command `dpram_vivado.v`),
+  module name `trackball`, in the `.xpr` in place of `rtl/trackball.v`. Content: the
+  rewrite (section 3d), with a header naming the copy. `rtl/trackball.v` is upstream;
+  core patch `trackball_distance` removed. The plan (a minimal Vivado syntax fix in
+  `rtl/trackball.v` and a parameter to select the rewrite) is not needed: Vivado does
+  not compile `rtl/trackball.v`, the wrapper instantiates `trackball` from the copy.
+  Refactoring (organization rule): no core change and no second code path for the
+  trackball.
+- `vivado_verilog2001` header: the trackball note now names the derived copy.
+- READMEs: root section (defines, trackball unchanged), `basys3/README.md` core
+  changes (defines, trackball copy) and board side.
+- Checks (2026-12-09): `make elab` (defines set) passed; `xpr_elab.py` on a copy of the
+  `.xpr` without the defines (`ELAB_VERILOG=rtl/centipede.v`) passed; `make check`
+  passed. `git diff 709666e`: `rtl/trackball.v` equal, every `` `else `` branch equals
+  upstream. xvlog applies `-d` with `-prj` (test module).
+- Open: Basys 3 build and hardware test (user). `make quartus REF=709666e` in the
+  Quartus batch (forks/SPEC.md section 7).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -300,3 +338,6 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 |            | SPEC 13)                     | pass (user)                  |
 | 2026-11-24 | bc6502 `res` default 0       | elab, check passed, hardware |
 |            | (`vivado_res_tristate`)      | pass (user)                  |
+| 2026-12-09 | core files behind defines,   | elab (both), check passed,   |
+|            | derived `trackball_vivado.v` | build by user                |
+|            | (3e)                         |                              |

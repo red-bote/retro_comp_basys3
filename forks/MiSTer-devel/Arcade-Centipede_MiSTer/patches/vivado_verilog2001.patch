@@ -1,6 +1,6 @@
 # Vivado synthesis reads .v files as Verilog 2001, where Quartus is lenient. Declarations
-# in an unnamed always block: block named (centipede.v tb_sample). trackball.v:
-# rewritten by trackball_distance (Verilog 2001 there).
+# in an unnamed always block: block named (centipede.v tb_sample). trackball.v: not
+# in the Vivado project (derived copy trackball_vivado.v, machine.conf DERIVED).
 --- a/rtl/centipede.v
 +++ b/rtl/centipede.v
 @@ -1025,7 +1025,7 @@

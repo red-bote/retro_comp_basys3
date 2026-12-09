@@ -1,15 +1,13 @@
-# trackball.v rewritten: trackball counts from mouse distance. Before, a report set a
-# decaying pulse rate (2.2x range over all magnitudes) and the 8-bit magnitude wrapped
-# at 400 % for deltas of 64 and more: slow response. Now |delta| x speed goes to a
-# capped backlog, emitted at 1667 counts/s (12 MHz, within the 4-bit counter read
-# 4 times a frame). Verilog 2001 (wire ports, default_nettype restored).
 --- a/rtl/trackball.v
-+++ b/rtl/trackball.v
-@@ -17,114 +17,133 @@
++++ b/basys3/centipede_basys3.srcs/sources_1/new/trackball_vivado.v
+@@ -17,114 +17,136 @@
  	with this program. If not, see <http://www.gnu.org/licenses/>.
  ===========================================================================*/
  
-+// Basys 3: counts from mouse distance. Before, each mouse report set a pulse rate
++// Copy of rtl/trackball.v for the Basys 3 build, in the Vivado project in place of the
++// original (module trackball). The MiSTer build uses the original.
++//
++// Counts from mouse distance. In the original, each mouse report set a pulse rate
 +// (period 3500 to 7580 clocks, 2.2x over all magnitudes) that decayed, and the 8-bit
 +// magnitude wrapped at 400 % for deltas of 64 and more: fast moves came out slow and
 +// cursor travel did not follow mouse travel. Now each report adds |delta| x speed to
