@@ -26,9 +26,11 @@ if [ -n "${REF:-}" ]; then
     git -C "$ROOT" archive "$REF" | tar -x -C "$work"
     echo "sources: $REF ($(git -C "$ROOT" rev-parse --short "$REF"))"
 else
-    git -C "$ROOT" ls-files -co --exclude-standard |
-        (cd "$ROOT" && while read -r f; do if [ -f "$f" ]; then echo "$f"; fi; done |
-            xargs cp --parents -t "$work")
+    # NUL-separated: file names with spaces (MRA files)
+    git -C "$ROOT" ls-files -z -co --exclude-standard |
+        (cd "$ROOT" && while IFS= read -r -d '' f; do
+            if [ -f "$f" ]; then printf '%s\0' "$f"; fi; done |
+            xargs -0 cp --parents -t "$work")
     echo "sources: working tree"
 fi
 
