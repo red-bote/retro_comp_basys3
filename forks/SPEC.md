@@ -12,6 +12,23 @@ in those repositories).
   are tracked in `retro_comp_basys3/forks/`.
 - Decision: user, 2026-10-28.
 
+Core files (upstream files shared with the original target, e.g. MiSTer, Tang):
+
+- Change a core file only where the Basys 3 build needs it. No drive-by changes:
+  no comment corrections, refactoring, renames, cleanups or "equivalent" rewrites of
+  upstream code, even where the port knows better.
+- A Basys 3 change sits behind a parameter or generic whose default keeps the
+  upstream logic (e.g. `ROM_INIT = 0`, `CLK_CE = 0`). The default path is the upstream
+  code as written, not a functional equivalent. Where a clock/enable selection cannot
+  express the original (latch, asynchronous self-reset, instance of a module without
+  an enable), a `generate` keeps the upstream code in the default branch.
+- Vivado-only fixes (port widths, unconnected VHDL inputs) match what the original
+  toolchain already does with that code.
+- The original target cannot be tested here: check with `make quartus` against the
+  upstream commit (`REF=<commit>`), fitter summary and warning set compared.
+- Decision: user, 2026-12-09 ("so long as we're not changing mister files just
+  because we think we know better than them"). First applied: DK Jr 3p.
+
 ## 2. Fork contents
 
 | Path                              | Role                                           |
