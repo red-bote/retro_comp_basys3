@@ -609,15 +609,29 @@ Stage 3 (2026-12-08):
   0.050 ns, LUT 3000, BRAM 39). Bitstream `basys3/dkongjr_basys3_dkongjrj.bit`.
 - Hardware dkongjr (user, 2026-12-08): graphics correct, no glitches.
 - Hardware dkongjrj (user, 2026-12-08): "looks good".
-- Open:
-  - Hardware: sound and controls not reported, long run (user).
-  - MiSTer build unchanged (`CLK_CE = 0`): optional `make quartus`.
+- Hardware pass (user, 2026-12-09): "dkjr has the hardware pass". Stage 3 done.
+- Quartus (agent, user request, 2026-12-09, `make quartus`, working tree, `CLK_CE = 0`,
+  Quartus 17.0.0 build 595 Lite, project last built with 17.0.2): full compilation
+  successful, 0 errors, 0 critical warnings, 81 warnings. Timing: setup slack 0.322 ns,
+  hold 0.243, recovery 3.573, removal 0.941, minimum pulse width 0.344. "Not fully
+  constrained" infos (core derived clocks unconstrained on MiSTer, expected). Fitter:
+  ALM 14,118/41,910, registers 19,444, block memory bits 2,106,401, RAM blocks 286/553,
+  DSP 41/112, PLL 3/6. Elapsed 15:51:43, CPU 00:43:31 (fitter 15:48:36 elapsed, 40 min
+  CPU, machine asleep (user)). No upstream reference run (`REF=162b087`),
+  so resource figures are not compared.
+- `tools/dev/quartus.sh` fix (2026-12-09): the working tree copy split file names on
+  spaces (MRA files in `releases/`), first run failed before compiling. Now
+  NUL-separated (`ls-files -z`, `xargs -0`).
 - READMEs (2026-12-08, draft for user review): `basys3/README.md` Clock section and
   core changes (stages 1 to 3, pinballwizz credit), `README.txt` Basys 3 section.
   `dkongjr_basys3_readme.patch` rebuilt with `git diff --no-index` (corepatch refuses
   creation patches), `readme_basys3_section.patch` by corepatch. `make check` passed.
-  corepatch.sh line count skips added lines starting with `--` (reports 0 for
-  `README.txt`), patch content correct. Tool not changed.
+  corepatch.sh line count skipped added lines starting with `--` (reported 0 for
+  `README.txt`), patch content correct. Fixed (user request, 2026-12-08): shared
+  `patch_changed_lines` in `tools/dev/env.sh`, counts by the `@@` hunk lengths, used
+  by `corepatch.sh` and `diffs.sh` (same fault). Refactored into one function instead
+  of two regex fixes. Matches `diffstat` on all 508 patches in `forks/`, now 10 for
+  `README.txt`.
 
 ## 4. Status
 
@@ -667,3 +681,6 @@ Stage 3 (2026-12-08):
 | 2026-12-08 | stage 3 hardware, dkongjr    | graphics correct (user)      |
 | 2026-12-08 | stage 3 build dkongjrj       | same timing as dkongjr       |
 | 2026-12-08 | stage 3 hardware, dkongjrj   | looks good (user)            |
+| 2026-12-09 | Quartus, CLK_CE = 0 (agent)  | compiled, 0 errors, setup    |
+|            |                              | 0.322, hold 0.243            |
+| 2026-12-09 | stage 3 hardware pass        | pass (user), stage 3 done    |
