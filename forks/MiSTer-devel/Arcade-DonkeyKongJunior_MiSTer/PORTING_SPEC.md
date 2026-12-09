@@ -633,6 +633,63 @@ Stage 3 (2026-12-08):
   of two regex fixes. Matches `diffstat` on all 508 patches in `forks/`, now 10 for
   `README.txt`.
 
+## 3p. Stages 1 and 2 behind CLK_CE (user, 2026-12-09)
+
+Decision (user, 2026-12-09, DK 3c answer F): the MiSTer build must stay unchanged
+("we can't test on MiSTer, all I can do is try not to break their build"). Stages 1
+and 2 (3o) were unconditional (agent decision, pinballwizz precedent). Now behind
+`CLK_CE` as stage 3.
+
+- Method as stage 3: per register `W_x_CLK = CLK_CE ? CLK_24M : <original clock>`,
+  `W_x_CE = CLK_CE ? <enable> : 1`. Negedge processes on the Basys 3 side take the
+  inverted original clock on the MiSTer side (same edge). `CLK_CE = 1`: the 3o logic
+  unchanged (edge detect registers `W_H9_D`, `W_5L_EN` feed the enables only).
+- `generate` where a clock/enable pair cannot express the original: 6H latch
+  (`obj`), 1EF asynchronous self-reset (`col_pal`).
+- 8N: first an equivalent register on both sides (agent). Rule (user, 2026-12-09):
+  "so long as we're not changing mister files just because we think we know better
+  than them". Now `generate`: `CLK_CE = 0` the upstream `logic_74xx109 U_8N`
+  instance, `CLK_CE = 1` the register. Same review: upstream comment of the
+  `sprite_dma` clock line restored ("3.072 Mhz", stage 3 had corrected it), 6H latch
+  branch with the upstream commented-out `else` lines. `CLK_CE = 1` logic unchanged
+  (no Basys 3 rebuild needed). Elab both, `make check` passed.
+- `dkongjr_obj`, `dkongjr_vram`, `dkongjr_col_pal`: parameter `CLK_CE` (default 0),
+  passed by `dkongjr_top`. The three instance lines are in
+  `dkongjr_colour_clock_enables` (adjacent to its `CLK_24M` instance hunks, a stage 3
+  hunk there overlaps). Order for regeneration: stage 2 patch before stage 3.
+- `dkongjr_sync_clocks`: context only (`vram` module line, one offset).
+- Checks: `make elab` (`CLK_CE = 1`) passed, `dkongjr_top` alone (`xpr_elab.py`,
+  defaults `CLK_CE = 0`, `ROM_INIT = 0`) passed, `make check` passed, `make audit`
+  unchanged. `make elab GENERICS=CLK_CE=0` not possible (generic of the core top, not
+  of the wrapper).
+- READMEs: "on MiSTer too" removed, `CLK_CE` covers all three stages
+  (`basys3/README.md`, `README.txt`), patches regenerated.
+- Basys 3 rebuild (agent, 2026-12-09 07:46, dkongjr, `metrics.csv`): `no_clock` 0,
+  unconstrained 0, WNS 13.737 ns, WHS 0.076 ns (was 14.876 / 0.050, placement), all
+  met, BUFG 2 (MMCM only), LUT 3002 (was 3000), FF 1629, BRAM 39. `$readmem` of both
+  ROM files read. Bitstream 983,600 bytes (was 1,229,584): compression saved 9,668,256
+  bits (was 7,700,384), more than all ROM data (about 0.9 Mbit), so placement, not
+  ROM content. `make check` passed after the README patches.
+- `make quartus` (agent, 2026-12-09, working tree, `CLK_CE = 0`): successful, 0
+  errors, 0 critical warnings, 95 warnings (81 before 3p). Setup slack 0.483 ns, hold
+  0.255. ALM 14,062 (was 14,118), registers 19,487 (19,444), RAM blocks 286, DSP 41.
+  Elapsed 21:34, CPU 31:33. The added warnings: 28 x 332060 ("determined to be a
+  clock", `H_CNT_r` bits, the original derived clocks back on MiSTer), 10240 latch
+  `W_6H_Q` (upstream latch kept). Not compared with upstream (`REF=162b087`).
+- Upstream reference (agent, user request, 2026-12-09): `make quartus REF=162b087`
+  (09:36) and the working tree after the 8N, comment and 6H fixes (10:11), Quartus
+  17.0.0, `CLK_CE = 0`, `ROM_INIT = 0`. Fitter summaries identical apart from the
+  timestamp: ALM 14,092, registers 19,494, RAM blocks 286, DSP 41, setup slack 0.567
+  ns, hold 0.246 ns. Working-tree map report holds the `CLK_CE = 0` generate branches
+  (`g_8n_109`, `g_6h_latch`, `g_1ef_clk`), upstream none (distinct runs).
+- Warnings 95 vs 85 upstream. Same set apart from line numbers, plus: 2 x 10036
+  `W_CPU_CLK`, `WB_CLK_06144M` assigned but never read (`dkongjr_top.v`, upstream
+  nets kept, their uses replaced by the clock/enable pairs), 8 x 10222 parameter
+  declarations behaving as local parameters (`dkongjr_hv_count.v` 7 from the
+  `CLK_CE` port list, `dkongjr_top.v` 1 from the `ROM_INIT` port list), no change
+  of value. No 332060 difference.
+- Hardware (user, 2026-12-09): built, loaded, verified. 3p done.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -684,3 +741,7 @@ Stage 3 (2026-12-08):
 | 2026-12-09 | Quartus, CLK_CE = 0 (agent)  | compiled, 0 errors, setup    |
 |            |                              | 0.322, hold 0.243            |
 | 2026-12-09 | stage 3 hardware pass        | pass (user), stage 3 done    |
+| 2026-12-09 | stages 1-2 behind CLK_CE (3p)| elab both, check passed      |
+| 2026-12-09 | 3p build, Quartus (agent)    | Basys 3 met, Quartus passed  |
+| 2026-12-09 | Quartus vs upstream 162b087  | fit identical, +10 warnings  |
+| 2026-12-09 | 3p hardware                  | pass (user), 3p done         |

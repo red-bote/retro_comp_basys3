@@ -242,6 +242,91 @@ Second port of the high score saving (user, 2026-11-20), as Pac-Man:
   High score work on hold (user). Code kept as committed (fork `2d60c1c`, user,
   2026-11-23).
 
+## 3c. Clock enable survey (2026-12-09, read only, user request)
+
+Scope: answer D revisited after DK Jr 3o (stages 1 to 3, hardware pass 2026-12-09).
+Sources: upstream `737a576` (fork tree `~/Documents/retro_comp_fpga/MiSTer-devel/
+Arcade-DonkeyKong_MiSTer`, fresh clone, branch `Port-to-Basys-3` at upstream, earlier
+fork commits such as `2d60c1c` not in it) and the meta patches. No build, no edit.
+
+Upstream state: slingshot's 2020 conversion (`dkong_top.v` header) already covers most
+of DK Jr stage 3 and part of stages 1 and 2.
+
+- Already on `I_CLK_24576M` with enables: T80 (`CEN_p`/`CEN_n` from `H_CNT[1:0]`),
+  all RAMs, sprite DMA, `adec`, `hv_count` (12.288 MHz as register `H_CNT_r[0]`, used
+  as data and enable), T48 (`I_CLK_EN`), sound ALE (edge detect), `vram` 2N, 4P/4N and
+  colour output, `col_pal` RAMs and 1EF data, sprite 6N, 6M, 7H, 6K, 8CD/8EF, VFC, 6H
+  latch (register plus bypass mux), `radarscp_stars` (non-`SIM` branch).
+- Different from DK Jr: newer `rtl/T80` (no `T80as` `CLK_F` change needed),
+  `dkong_soundboard.sv`, `dkong_wav_sound.sv`, `mister-discrete/`, `dkongjr_dac.sv`,
+  `dkongjr_iir_filter.v`, `radarscp_stars.v`. DK Jr patches do not apply as is
+  (`diff -w` against DK Jr `162b087`: obj 246 lines, top 822, vram 148, col_pal 101).
+
+Clock sinks left (upstream line numbers):
+
+| File:line               | Register            | Clock                          | Kind        |
+|-------------------------|---------------------|--------------------------------|-------------|
+| `dkong_obj.v:171`       | 8H (8 bits)         | `W_5F2_Q[0]`                   | data clock  |
+| `dkong_obj.v:174`       | 6J (8 bits)         | `W_5F2_Q[2]`                   | data clock  |
+| `dkong_obj.v:191`       | 8N (`logic_74xx109`)| `W_5F2_Q[0]`                   | data clock  |
+| `dkong_obj.v:132`       | 4L                  | `CLK_4L` (negedge 24M reg)     | data clock  |
+| `dkong_obj.v:141`       | 5L counter          | `CLK_5L` (combinational:       | gated clock |
+|                         |                     | `CLK_12M`, `H_CNT[9]`, 4L, 6L) |             |
+| `dkong_obj.v:278`       | 3E counter          | `CLK_3E` (reg, from `CLK_12M`) | data clock  |
+| `dkong_top.v:586`       | whole soundboard    | `W_CLK_24576M & ~paused`       | gated clock |
+|                         | (T48, wav, DAC,     | (live with high-score config,  |             |
+|                         | discrete, filter)   | `hs_pause`, 3b)                |             |
+
+- `W_5F2_Q` is a negedge-24M register of the 74139 decode of `H_CNT[3:0]`. The 8 clock
+  pins on `H_CNT_r_reg[0]` in the 3a build report match 8H.
+- Same set as DK Jr stage 1 (8H, 6J, 8N, 4L, 5L, 3E). DK Jr's garbled sprites came
+  from these paths, so DK carries the same risk (no fault seen on DK hardware).
+- Soundboard gated clock: a LUT on the clock path of the sound CPU and the sample and
+  discrete logic. Not in DK Jr (no such gate there). Conversion: `paused` as a clock
+  enable on the soundboard processes (or a `BUFGCE`), equivalent behaviour (sound
+  stops while paused).
+- Not clocks, kept: asynchronous clears and presets from registered signals
+  (`vram` 2K1/2K2 `H_CNT[9]`, `adec` `I_VBLK_n` and `W_5H_Q[4]`, obj 4L/5L
+  `H_CNT[9]`). Timed by Vivado as recovery/removal.
+- `col_pal` 1EF: asynchronous self-reset `I_CMPBLKn | W_1EF_Q[0]` from its own
+  output, a combinational reset loop. DK Jr stage 2 made it a synchronous clear.
+  Candidate for the same change.
+- Negedge-24M registers (`obj` `W_5B`, `W_5F2_Q`, `CLK_4L`, `W_HD`, `adec` 7F2):
+  same clock, half-cycle paths, timed. No change needed.
+
+Proposed stages (as DK Jr 3o, each: elab, diffs, check, build, timing, hardware):
+
+| Stage | Scope                                              | Parameter            |
+|-------|----------------------------------------------------|----------------------|
+| 1     | sprite: 8H, 6J, 8N, 4L, 5L, 3E on `CLK_24M` with   | none (as DK Jr       |
+|       | enables (`dkong_obj.v`, `dkong_logic.v` 74109 use) | stage 1)             |
+| 2     | 1EF synchronous clear (`dkong_col_pal.v`)          | none                 |
+| 3     | soundboard on `W_CLK_24576M` with `~paused` enable | open: `CLK_CE` or    |
+|       | (`dkong_top.v`, `dkong_soundboard.sv` and its      | unconditional        |
+|       | submodules)                                        |                      |
+
+- Stages 1 and 2 small, could be one stage. Stage 3 touches MiSTer-only modules
+  (`mister-discrete/`), so the MiSTer build check (`make quartus`) applies.
+- Prerequisite: port the fork tree (`make port`), it holds upstream only.
+
+Open (user):
+
+- E. Proceed with the conversion? Stage split as above, or 1 and 2 together?
+- F. Stage 3: unconditional (MiSTer also gets the enable) or behind `CLK_CE`?
+- G. High-score flash (3b, on hold): keep as is in the port (`hs_pause` live)?
+
+Answers (user, 2026-12-09):
+
+- E. Yes, proceed.
+- F. Behind `CLK_CE` (default 0: MiSTer gated clock unchanged). "We can't test on
+  MiSTer, all I can do is try not to break their build." MiSTer check: `make quartus`.
+- G. Yes, keep the high-score flash as is.
+- Split: stage 1 sprites and 1EF, stage 2 soundboard.
+- Port (user pass, 2026-12-09): `make port` on the fork tree, `make check` passed.
+  Not committed.
+- Open: sprite and 1EF changes behind `CLK_CE` or unconditional (DK Jr stages 1 and
+  2 are unconditional). Asked, user asked back whether DK Jr changed MiSTer.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -259,3 +344,4 @@ Second port of the high score saving (user, 2026-11-20), as Pac-Man:
 | 2026-11-20 | sampled walk drops steps     | no change, sw10 up (user)    |
 | 2026-11-23 | high scores, hardware        | not reliable, on hold (user) |
 | 2026-12-01 | JB logic analyzer port       | prepared, dropped (user)     |
+| 2026-12-09 | clock enable survey (3c)     | 7 sinks, questions E-G       |

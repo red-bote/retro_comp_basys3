@@ -1,3 +1,4 @@
 date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
 2026-12-08T12:00:02,3267799+,2020.2,98,12,21,65,20,3000,1629,33,39,12,14.876,0.050,42,16,clock enables stage 3; CLK_CE=1; agent build
 2026-12-08T12:15:59,3267799+,2020.2,83,10,30,60,14,3000,1629,33,39,12,14.876,0.050,61,23,clock enables stage 3; CLK_CE=1; dkongjrj; agent build
+2026-12-09T07:46:47,fa87777+,2020.2,88,10,0,55,15,3002,1629,33,39,12,13.737,0.076,55,23,stages 1-2 behind CLK_CE (3p); CLK_CE=1; agent build

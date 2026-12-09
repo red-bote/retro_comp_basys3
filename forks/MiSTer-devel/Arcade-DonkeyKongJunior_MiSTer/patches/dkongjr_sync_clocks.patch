@@ -130,7 +130,7 @@
  dkongjr_dma sprite_dma
  (
 -	.I_CLK(W_H_CNT[0]), // 3.072 Mhz
-+	.I_CLK(W_CLK6P), // 6.144 MHz
++	.I_CLK(W_CLK6P), // 3.072 Mhz
 +	.I_CLK_EN(W_CE6P),
  	.I_DMA_TRIG(W_DREQ),
  	.I_DMA_DS(W_DMA_D),
@@ -543,7 +543,7 @@
 --- a/rtl/dkongjr_vram.v
 +++ b/rtl/dkongjr_vram.v
 @@ -33,6 +33,10 @@
- module dkongjr_vram(
+ module dkongjr_vram #(parameter CLK_CE = 0)(
      input         CLK_24M,
      input         CLK_12M,
 +    input         I_CLK12P,   // 12 MHz rising edge clock and enable (CLK_CE)
@@ -571,7 +571,7 @@
      .I_ADDRB(hs_address),
      .I_DB(hs_data_in),
      .I_CEB(hs_access),
-@@ -192,15 +198,16 @@
+@@ -200,15 +206,16 @@
  //------  PARTS 2K1 ----------------------------------------------
  reg    W_VRAMBUSY;
  assign O_VRAMBUSYn = ~W_VRAMBUSY;

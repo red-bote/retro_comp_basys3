@@ -2,7 +2,7 @@
 # the core files the Basys 3 version changes.
 --- a/README.txt
 +++ b/README.txt
-@@ -7,6 +7,16 @@
+@@ -7,6 +7,15 @@
  -- 18 April 2018
  -- 
  ---------------------------------------------------------------------------------
@@ -11,10 +11,9 @@
 +--   It changes core files shared with the MiSTer project (rtl/): ROMs and samples
 +--   built into the bitstream, selected by a new parameter ROM_INIT (the default 0
 +--   keeps the MiSTer download at start-up), a 17-bit RAM address cut to the 16-bit
-+--   port, the ROM enables connected to 1, clock enables instead of clocks made in
-+--   logic in the sprite, tile colour and palette circuits, and a new parameter
-+--   CLK_CE that runs the rest of the core on one clock with enables (the default 0
-+--   keeps the MiSTer clocks).
++--   port, the ROM enables connected to 1, and a new parameter CLK_CE that runs the
++--   core on one clock with clock enables instead of clocks made in logic (the
++--   default 0 keeps the MiSTer clocks).
 +---------------------------------------------------------------------------------
  -- 
  -- dkong Copyright (c) 2003 - 2004 Katsumi Degawa
