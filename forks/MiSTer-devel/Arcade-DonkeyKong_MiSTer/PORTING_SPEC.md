@@ -324,8 +324,17 @@ Answers (user, 2026-12-09):
 - Split: stage 1 sprites and 1EF, stage 2 soundboard.
 - Port (user pass, 2026-12-09): `make port` on the fork tree, `make check` passed.
   Not committed.
-- Open: sprite and 1EF changes behind `CLK_CE` or unconditional (DK Jr stages 1 and
-  2 are unconditional). Asked, user asked back whether DK Jr changed MiSTer.
+- Sprite and 1EF changes: behind `CLK_CE` (user "yes", 2026-12-09, rule in
+  `forks/SPEC.md` section 1, core files).
+- Baseline (user `make load`, 2026-12-09, ported tree, dkong, before any conversion):
+  hardware "looks good with no apparent issues". Timing: WNS 12.196 ns, WHS 0.027 ns,
+  all met. `check_timing`: `no_clock` 48, unconstrained internal endpoints 50 (the
+  sprite data clocks). Global clocks: `g0` MMCM 7158 loads, `g1` BUFG on
+  `dkongn_0_3232` (LUT-made, 740 clock loads, Vivado propagates `clk_out1` through
+  the LUT: the soundboard gated clock `W_CLK_24576M & ~paused`), `g2` MMCM feedback.
+- Decision (user, 2026-12-09): no conversion for now, the baseline works on hardware
+  ("will be interesting to see if DK actually does break in the future"). Stages 1
+  and 2 stay planned; revisit if a build shows glitches.
 
 ## 4. Status
 
