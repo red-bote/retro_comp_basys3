@@ -3,9 +3,11 @@
 # (rom_file) as dpram generic init_file. dpram.vhd declares init_file (unused, read by
 # the Basys 3 copy dpram_vivado.vhd). The five ROM instances also get the entity keyword
 # here (pengo_entity_keyword.patch covers the other instances).
+# Also declares HBLANK_288 (default false) on PENGO and PENGO_VIDEO and maps it to
+# u_video, for pengo_hblank.patch.
 --- a/rtl/pengo.vhd
 +++ b/rtl/pengo.vhd
-@@ -53,7 +53,10 @@
+@@ -53,7 +53,12 @@
  
  entity PENGO is
  	generic(
@@ -13,11 +15,13 @@
 +		eight_sprites : boolean := false;
 +		-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
 +		-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
-+		ROM_INIT : boolean := false
++		ROM_INIT : boolean := false;
++		-- True (Basys 3): 288-pixel horizontal blanking (PENGO_VIDEO).
++		HBLANK_288 : boolean := false
  	);
  	port (
  		O_VIDEO_R  : out std_logic_vector(2 downto 0);
-@@ -94,6 +97,13 @@
+@@ -94,6 +99,13 @@
  end;
  
  architecture RTL of PENGO is
@@ -31,7 +35,7 @@
  
  
  	-- timing
-@@ -365,7 +375,7 @@
+@@ -365,7 +377,7 @@
  					dipsw2       when iodec_dipsw2_l = '0'                    else
  					ram_data;
  
@@ -40,15 +44,15 @@
  port map
  (
  	clock_a   => clk,
-@@ -448,6 +458,7 @@
+@@ -448,6 +460,7 @@
  );
  
  u_video : entity work.PENGO_VIDEO
-+generic map (ROM_INIT => ROM_INIT)
++generic map (ROM_INIT => ROM_INIT, HBLANK_288 => HBLANK_288)
  port map
  (
  	I_HCNT    => hcnt,
-@@ -485,6 +496,7 @@
+@@ -485,6 +498,7 @@
  -- audio subsystem
  --
  u_audio : entity work.PACMAN_AUDIO
@@ -58,7 +62,7 @@
  	--
 --- a/rtl/pengo_video.vhd
 +++ b/rtl/pengo_video.vhd
-@@ -49,7 +49,10 @@
+@@ -49,7 +49,13 @@
  
  entity PENGO_VIDEO is
  	generic(
@@ -66,11 +70,14 @@
 +		alt_transp : boolean := false;
 +		-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
 +		-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
-+		ROM_INIT : boolean := false
++		ROM_INIT : boolean := false;
++		-- True (Basys 3): O_HBLANK is vout_hblank, 288 pixels (see O_HBLANK).
++		-- False (MiSTer): upstream O_HBLANK.
++		HBLANK_288 : boolean := false
  	);
  	port (
  		I_HCNT    : in  std_logic_vector(8 downto 0);
-@@ -80,6 +83,13 @@
+@@ -80,6 +86,13 @@
  end;
  
  architecture RTL of PENGO_VIDEO is
@@ -84,7 +91,7 @@
  
  	signal dr                 : std_logic_vector(7 downto 0);
  	signal xy                 : std_logic_vector(7 downto 0);
-@@ -180,7 +190,7 @@
+@@ -180,7 +193,7 @@
  ca(0) <= char_sum_reg(0) xor xflip;
  
  -- char roms
@@ -93,7 +100,7 @@
  port map
  (
  	clock_a   => clk,
-@@ -240,7 +250,7 @@
+@@ -240,7 +253,7 @@
  
  rom4a_cs <= '1' when dn_addr(11 downto 9) = "000" else '0';
  
@@ -102,7 +109,7 @@
  port map
  	(
  		clock_a   => CLK,
-@@ -302,7 +312,7 @@
+@@ -302,7 +315,7 @@
  
  	rom7_cs <= '1' when dn_addr(10 downto 9) = "11" else '0';
  

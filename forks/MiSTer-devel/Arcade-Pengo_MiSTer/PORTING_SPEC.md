@@ -108,6 +108,27 @@ Assumptions (user to confirm, section 5):
 - xsim after the patch (2 frames): 224 lines of 288 pixels, first sample unchanged,
   outline complete.
 
+## 3c. Blanking behind HBLANK_288 (2026-12-09, core file rule)
+
+Rule (user, 2026-12-09, `forks/SPEC.md` section 1, core files): MiSTer core files
+change only where the Basys 3 needs it, the default path is the upstream code. 3b
+changed `O_HBLANK` for MiSTer as well (user decision 2026-11-27, before the rule).
+
+- Fork tree re-cloned (user), `make port`, `make check` passed, port committed
+  (`d7d7e2f`, user).
+- Generic `HBLANK_288 : boolean := false` on `PENGO` and `PENGO_VIDEO`, mapped to
+  `u_video`. `PENGO_VIDEO`: `if HBLANK_288 generate` `O_HBLANK <= vout_hblank`, `if not
+  HBLANK_288 generate` the upstream line unchanged. Wrapper `HBLANK_288 => true`.
+- Patches: the declarations and the map line are in `pengo_rom_init.patch` (same
+  lines as `ROM_INIT`, patches must not overlap), the selection in
+  `pengo_hblank.patch`. Regeneration order: `pengo_rom_init` with the old
+  `pengo_hblank` line in the tree, then `pengo_hblank`.
+- READMEs: `basys3/README.md` core changes and `README.txt` Basys 3 section.
+- Checks: `make elab` (wrapper, true) passed, `PENGO` alone (`xpr_elab.py`, defaults
+  false) passed, `make diffs` (wrapper patch, 1 line), `make check` passed.
+- Basys 3 logic unchanged from 3b. Open: hardware (user, 288 pixels as 3b), Quartus
+  against upstream `c38566d` (batch, `forks/SPEC.md` section 7).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -122,3 +143,4 @@ Assumptions (user to confirm, section 5):
 | 2026-11-27 | `pengo_hblank` patch (3b)    | xsim 224 x 288, check, elab  |
 |            |                              | passed, build by user        |
 | 2026-11-27 | FRAME build (user)           | outline complete, 288 pixels |
+| 2026-12-09 | HBLANK_288 generic (3c)      | elab both, check passed      |

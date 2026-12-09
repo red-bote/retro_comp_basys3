@@ -2,10 +2,10 @@
 # Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..a12faa2
+index 0000000..fddc691
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,111 @@
+@@ -0,0 +1,112 @@
 +# Pengo - Digilent Basys 3
 +
 +Pengo (1982 Sega), FPGA core by MikeJ and Sorgelig, based on the MiSTer core
@@ -89,9 +89,10 @@ index 0000000..a12faa2
 +  `pacman_audio.vhd`, `dpram.vhd`).
 +- Vivado synthesis error, accepted by Quartus: entity instances without the `entity`
 +  keyword, now added (`pengo.vhd`, `pengo_video.vhd`, `pacman_audio.vhd`).
-+- Horizontal blanking: the core ended blanking one pixel late, 289 pixels per line
-+  with a black last column. Blanking now has the timing of the Pac-Man core: 288
-+  pixels (`pengo_video.vhd`).
++- Horizontal blanking: the core ends blanking one pixel late, 289 pixels per line
++  with a black last column. A new generic `HBLANK_288` gives blanking the timing of
++  the Pac-Man core, 288 pixels: true on the Basys 3, default false on MiSTer, which
++  keeps the upstream timing (`pengo.vhd`, `pengo_video.vhd`).
 +
 +## Board side
 +

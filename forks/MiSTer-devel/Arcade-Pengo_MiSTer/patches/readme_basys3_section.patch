@@ -2,7 +2,7 @@
 # the core files the Basys 3 version changes.
 --- a/README.txt
 +++ b/README.txt
-@@ -7,6 +7,14 @@
+@@ -7,6 +7,15 @@
  -- A simulation model of Pengo hardware
  -- Copyright (c) MikeJ - January 2006
  ---------------------------------------------------------------------------------
@@ -11,8 +11,9 @@
 +--   It changes core files shared with the MiSTer project (rtl/pengo.vhd,
 +--   rtl/pengo_video.vhd, rtl/pacman_audio.vhd, rtl/dpram.vhd): ROMs built into the
 +--   bitstream, selected by a new generic ROM_INIT (the default false keeps the
-+--   MiSTer download at start-up), and the entity keyword on entity instances
-+--   (Vivado).
++--   MiSTer download at start-up), the entity keyword on entity instances
++--   (Vivado), and 288-pixel horizontal blanking selected by a new generic
++--   HBLANK_288 (the default false keeps the MiSTer timing).
 +---------------------------------------------------------------------------------
  -- 
  -- Support screen and controls rotation on HDMI output.

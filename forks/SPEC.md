@@ -12,7 +12,8 @@ in those repositories).
   are tracked in `retro_comp_basys3/forks/`.
 - Decision: user, 2026-10-28.
 
-Core files (upstream files shared with the original target, e.g. MiSTer, Tang):
+Core files of MiSTer forks (upstream files shared with the MiSTer build). pinballwizz
+forks are out of scope (user, 2026-12-09):
 
 - Change a core file only where the Basys 3 build needs it. No drive-by changes:
   no comment corrections, refactoring, renames, cleanups or "equivalent" rewrites of
@@ -410,6 +411,19 @@ functional change. Upstream files keep their tab/space convention:
 DarFPGA-zip repositories keep their normalization rule and existing patches.
 
 ## 7. Backlog
+
+- Quartus check against upstream (rule in section 1, core files; user, 2026-12-09:
+  "keep a backlog of machines that should have that and then queue them up to run in a
+  batch during downtime"). Per fork: `make quartus REF=<upstream commit>` and `make
+  quartus` on the working tree, fitter summary and warning set compared (method: DK Jr
+  `PORTING_SPEC.md` 3p, about 35-40 min per compile here). Record the result in the
+  fork's spec and remove the entry here.
+  - Done: DK Jr (2026-12-09, fit identical, 10 warnings explained).
+  - Queued (core rework for the rule, 2026-12-09): Pengo (`pengo_hblank`), Missile
+    Command (`vivado_sc_latch`, `vivado_res_tristate`, `missile_clock_enables`),
+    Centipede (`vivado_res_tristate`, `vivado_derived_clocks`, `trackball_distance`).
+  - Queued (Vivado-only fixes and `ROM_INIT`, no rework expected): the other MiSTer
+    forks, when convenient.
 
 - Unconnected VHDL inputs with defaults (`make audit`, user, 2026-11-30):
   - Ported forks reviewed: no change needed. Time Pilot `dpram_dc` `byteena_a/b`:

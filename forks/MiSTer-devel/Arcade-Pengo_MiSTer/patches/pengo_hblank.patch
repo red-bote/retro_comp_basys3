@@ -1,13 +1,23 @@
 # Horizontal blanking one pixel short: O_HBLANK was vout_hblank AND its one-pixel
 # delayed copy, so it rose one pixel late (95 blank pixels, 289 displayed, the extra
-# column black). O_HBLANK is vout_hblank, the timing of the Pac-Man core: 288 pixels.
+# column black). With the generic HBLANK_288 (Basys 3) O_HBLANK is vout_hblank, the
+# timing of the Pac-Man core: 288 pixels. Default false (MiSTer): the upstream line.
+# The generic declarations and the PENGO_VIDEO map are in pengo_rom_init.patch (same
+# lines as ROM_INIT, patches must not overlap).
 --- a/rtl/pengo_video.vhd
 +++ b/rtl/pengo_video.vhd
-@@ -328,6 +328,6 @@
+@@ -331,6 +331,14 @@
  		q_b(7 downto 6)   =>  O_BLUE
    );
  
--O_HBLANK <= vout_hblank and vout_hblank_t1;
-+O_HBLANK <= vout_hblank;
++-- HBLANK_288 (Basys 3): O_HBLANK is vout_hblank, 288 pixels as the Pac-Man core. The
++-- upstream O_HBLANK rises one pixel late (one black column).
++g_hblank_288 : if HBLANK_288 generate
++	O_HBLANK <= vout_hblank;
++end generate;
++
++g_hblank : if not HBLANK_288 generate
+ O_HBLANK <= vout_hblank and vout_hblank_t1;
++end generate;
  
  end architecture;
