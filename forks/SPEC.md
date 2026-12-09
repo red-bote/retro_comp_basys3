@@ -23,6 +23,12 @@ forks are out of scope (user, 2026-12-09):
   code as written, not a functional equivalent. Where a clock/enable selection cannot
   express the original (latch, asynchronous self-reset, instance of a module without
   an enable), a `generate` keeps the upstream code in the default branch.
+- Alternatives that leave the default path upstream: a Verilog define set in the
+  Basys 3 `.xpr` only (`<Define Name=... Val="1"/>`, `` `ifdef `` new, `` `else ``
+  upstream text verbatim; Quartus does not set it), e.g. Missile Command 3g, Centipede
+  3e. A file the Basys 3 build replaces as a whole: `DERIVED` copy in
+  `sources_1/new/`, in the `.xpr` in place of the core file (section 5), which stays
+  upstream (Centipede `trackball_vivado.v`).
 - Vivado-only fixes (port widths, unconnected VHDL inputs) match what the original
   toolchain already does with that code.
 - The original target cannot be tested here: check with `make quartus` against the
