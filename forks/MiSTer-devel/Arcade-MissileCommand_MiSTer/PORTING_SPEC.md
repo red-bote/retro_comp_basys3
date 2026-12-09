@@ -330,6 +330,21 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
 - Build and hardware test passed (user, 2026-12-09). Open: `make quartus REF=5c0e6d4`
   in the Quartus batch (forks/SPEC.md section 7).
 
+### 3h. Mouse speed fixed, outline on sw10 (user, 2026-12-09)
+
+- Mouse speed: the 200 % response is right (user). sw11-10 removed. Top generic
+  `MOUSE_SPEED : std_logic_vector(1 downto 0) := "11"` (`rtl/trackball.v` codes:
+  0 25 %, 1 50 %, 2 100 %, 3 200 %, the MiSTer OSD order), kept to change the speed
+  in the code. sw11 unused.
+- Outline on sw10, up = on: shell input `frame_sw` (shell SPEC section 19.5).
+- Refactoring (org rule): `FRAME=1` build path removed: top generic `FRAME`, Makefile
+  `FRAME`, `GENERICS`, `_frame` name, help lines; `build.tcl` unchanged (called with
+  the `.xpr` only, as the keyboard ports). README: `FRAME=1` bullet removed, IO table
+  (sw10 outline, sw11 unused), mouse speed text. Patches: `fork_makefile` (header),
+  `missile_basys3_readme`, `basys3/missile_basys3_new.patch`.
+- Checks (2026-12-09): `make elab`, `make check` passed. Build and hardware test
+  passed (user, 2026-12-09).
+
 ## 4. Open items
 
 - Flash (3e): fixed, hardware test passed (user, 2026-11-24).
@@ -351,15 +366,7 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
   `fork_makefile`, `missile_build_tcl`, `missile_basys3_readme`, `basys3/*.patch`
   regenerated. Check and elab (both) passed. xsim (`tb_frame.v`) not run: zero-delay
   oscillation at 100 ps (iteration limit), before any video. Not investigated.
-- Todo (user, 2026-12-09), after the 3g hardware test:
-  - Mouse speed: drop sw11-10, the 200 % response is right. Fixed by a top generic
-    (`MOUSE_SPEED`, default 200 %, the current all-down value), kept so the speed can
-    be changed in the code. README switch table and mouse speed text updated.
-  - FRAME outline (keyboard ports: F5) on sw10, up = on. Considered: a new shell
-    input (`frame_sw`, default '0'). On mouse ports it turns the outline on, with the
-    outline logic always built (about 100 LUTs). The shell is copied byte-identical to
-    the 24 shell forks. The Missile Command `FRAME=1` build path is dropped
-    (refactoring). Not decided: details to settle when the work starts.
+- Mouse speed switches dropped, outline on sw10: section 3h (2026-12-09).
 - Fork branch `Port-to-Basys-3`: created (user, 2026-11-23).
 - User: confirm `basys3/LICENSE` for the MIT terms (section 3a).
 - User: first build and hardware test (mouse, buttons, CX40, sound).
@@ -415,3 +422,6 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
 |            | (3g)                         | build by user                |
 | 2026-12-09 | 3g build, hardware test      | pass                         |
 |            | (user)                       |                              |
+| 2026-12-09 | mouse speed fixed, outline   | elab, check passed, build by |
+|            | on sw10 (3h)                 | user                         |
+| 2026-12-09 | 3h build, hardware (user)    | pass                         |

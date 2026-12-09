@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/missile_basys3.srcs/sources_1/new/missile_basys3.vhd
-@@ -0,0 +1,369 @@
+@@ -0,0 +1,370 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Missile Command
 +-- Core: missile by JimmyStones
@@ -31,8 +31,8 @@
 +--   start1/2                                    btnL, btnR
 +--   reset                                       btnC
 +--  Switches: sw15 audio off, sw14 scanlines off, sw13 15 kHz RGB, sw12 self test,
-+--   sw11-10 mouse speed, sw9-0 DIP
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
++--   sw10 window outline (up), sw9-0 DIP, sw11 unused
++--  Mouse speed: generic MOUSE_SPEED (default 200 %)
 +--  Clock: 1 MMCM, 10 MHz (core) and 20 MHz (scandoubler), exact 1:2
 +--  Board side (video, mouse, joystick, buttons, audio): basys3_shell
 +--
@@ -46,7 +46,9 @@
 +---------------------------------------------------------------------------------
 +entity missile_basys3 is
 +generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
++    -- Mouse speed, rtl/trackball.v codes: "00" 25 %, "01" 50 %, "10" 100 %,
++    -- "11" 200 % (the MiSTer OSD order). Default 200 % (user, 2026-12-09).
++    MOUSE_SPEED : std_logic_vector(1 downto 0) := "11"
 +);
 +port(
 +    clk         : in  std_logic;
@@ -243,8 +245,7 @@
 +    end process;
 +
 +    -- Trackball emulation from the mouse and the digital joystick (joystick mode 0),
-+    -- mouse speed on sw11-10 (inverted, both down = 200 %): 3 25 %, 2 50 %, 1 100 %,
-+    -- 0 200 %. Joystick bits 3-0: up, down, left, right.
++    -- mouse speed MOUSE_SPEED. Joystick bits 3-0: up, down, left, right.
 +    joystick <= joy_BBBBFRLDU(0) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(3);
 +
 +    u_trackball : trackball
@@ -255,7 +256,7 @@
 +        joystick_analog      => (others => '0'),
 +        joystick_mode        => '0',
 +        joystick_sensitivity => '0',
-+        mouse_speed          => not sw(11 downto 10),
++        mouse_speed          => MOUSE_SPEED,
 +        ps2_mouse            => mouse,
 +        v_dir                => vtb_dir,
 +        v_clk                => vtb_clk,
@@ -328,8 +329,7 @@
 +        AUDIO_BITS => 6,
 +        SYNC_HIGH => true,
 +        PS2_MOUSE => true,
-+        SYS_MHZ => 10,
-+        FRAME => FRAME
++        SYS_MHZ => 10
 +    )
 +    port map (
 +        btnC => btnC,
@@ -363,6 +363,7 @@
 +        joy => joy_BBBBFRLDU,
 +        fn_pulse => fn_pulse,
 +        fn_toggle => fn_toggle,
++        frame_sw => sw(10),
 +        ps2_clk_oe => ps2_clk_oe,
 +        ps2_dat_oe => ps2_dat_oe,
 +        mouse => mouse

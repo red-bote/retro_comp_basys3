@@ -3,10 +3,10 @@
 # port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..aaaa7db
+index 0000000..8ec5a78
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,139 @@
 +# Missile Command - Digilent Basys 3
 +
 +Missile Command (1980 Atari), FPGA core by JimmyStones, based on the MiSTer core
@@ -38,10 +38,6 @@ index 0000000..aaaa7db
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset. The ROMs are found by CRC, so
 +  the file names of other MAME versions work.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/missile_basys3_<SET>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +## IO
 +
@@ -57,7 +53,9 @@ index 0000000..aaaa7db
 +| btnL / btnR     | start 1 player / 2 players                                |
 +| btnC            | reset                                                     |
 +| sw0-sw9         | DIP switches (below)                                      |
-+| sw10-sw11       | mouse speed (below)                                       |
++| sw10 up         | window outline (monitor test): white on the first and     |
++|                 | last displayed line and pixel                             |
++| sw11            | unused                                                    |
 +| sw12 up         | self test (the cabinet test switch)                       |
 +| sw13 down       | 31 kHz VGA                                                |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)              |
@@ -77,8 +75,8 @@ index 0000000..aaaa7db
 +|         |                   | 6 8000, 7 none                                           |
 +| sw9     | trackball speed   | 0 fast, 1 slow                                           |
 +
-+Mouse speed, sw11-10: 0 200 %, 1 100 %, 2 50 %, 3 25 %. Use it together with the
-+trackball speed DIP (sw9) to suit the mouse. All down: fastest.
++Mouse speed: 200 %, with the trackball speed DIP (sw9) down (fast). Other values: top
++generic `MOUSE_SPEED` in `missile_basys3.vhd` (25 %, 50 %, 100 %, 200 %).
 +
 +The mouse is set up at power-up and when it is plugged in.
 +
