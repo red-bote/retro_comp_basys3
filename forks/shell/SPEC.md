@@ -388,6 +388,7 @@ outputs. Trigger: Playball bottom lines (section 14 follow-up), compared with MA
 which is not a reference for the original hardware (Robotron PORTING_SPEC 3b).
 
 Interface:
+- Superseded (2026-12-09, section 19.5): no `FRAME` generic, F5 or `frame_sw`.
 - Shell generic `FRAME : boolean := false`. Port top generic `FRAME` (default
   false), passed to the shell. Off: no logic, the build is unchanged.
 - Build: `make bitstream FRAME=1`. The Makefile passes `FRAME=true` as a top-level
@@ -635,6 +636,7 @@ sw11) and Advance (as btnD).
 - Keyboard ports (`PS2_MOUSE` false): FRAME logic (section 15) always built. F5
   toggles the outline. Off at power-on, the state kept over btnC.
 - Mouse ports (user, 2026-12-03): unchanged, `make bitstream FRAME=1` as now.
+  Superseded by section 19.5 (2026-12-09): sw10 through `frame_sw`.
 - Shell generic `FRAME` stays (mouse ports): logic built when `FRAME` or not
   `PS2_MOUSE`. Outline on at power-on when `FRAME`.
 - Refactoring (org rule, user, 2026-12-03): keyboard ports drop the `FRAME=1`
@@ -778,6 +780,36 @@ step 3, F8 peak and average per game into `docs/audio-levels.md`, then the
 
 Status (2026-12-07): step 3 measured (21 ports), `AUDIO_GAIN` per port accepted,
 implementation in `docs/audio-levels.md` section 5.1.
+
+### 19.5 Outline on a switch for mouse ports, FRAME removed (user, 2026-12-09)
+
+- Trigger: Missile Command todo (user): mouse speed switches dropped, the outline (F5
+  on keyboard ports) on a switch. Centipede included (user). Mouse ports have no
+  keyboard, so no F5.
+- Shell input `frame_sw : in std_logic := '0'`, outline on while high. Synchronized
+  with the F5 state: `fr_on_meta <= fr_on or frame_sw` (2-FF chain into `clk_vid`).
+  Default '0': keyboard ports need no port map change.
+- Outline logic always built (`frame_gen` a `block`, `frame_off` removed). Mouse
+  ports: about 100 LUTs and 60 flip-flops more; keyboard ports unchanged.
+- Shell generic `FRAME` removed (refactoring, org rule, user decision): no port
+  passes it after the two mouse ports drop the `FRAME=1` build path. `fr_on` starts
+  at '0'. The local `to_sl` function is removed (only used for the `FRAME` inits).
+- Mouse ports, sw10 up = outline:
+  - Missile Command: `MOUSE_SPEED` top generic, default "11" (200 %), sw11-10 speed
+    removed, sw11 unused (Missile Command `PORTING_SPEC.md` 3h).
+  - Centipede: `MOUSE_SPEED` top generic, default "010" (400 %), sw10 speed removed
+    (Centipede `PORTING_SPEC.md` 3f).
+  - Both: `FRAME` top generic, Makefile `FRAME`, `GENERICS` and `_frame` name
+    removed (keyboard-port form of 19.2: `build.tcl` called with the `.xpr` only,
+    `build.tcl` unchanged), README bullet removed, IO table row for sw10.
+- Shell copied to the local shell forks (Centipede, Missile Command, Pengo, DK, DK Jr):
+  `make check` and `make elab` passed (2026-12-09). Shell forks without a local
+  clone take the copy at their next `make project`; `make check` flags a differing
+  copy.
+- Hardware (user, 2026-12-09): Missile Command pass. Centipede: gaps in the top and
+  bottom edges, cause in the port (core vblank changes inside the displayed line),
+  fixed in its top (Centipede `PORTING_SPEC.md` 3g), retest pass. Open: one keyboard
+  port (F5 outline).
 
 ## 20. Core reset hold in the shell (user, 2026-12-04)
 

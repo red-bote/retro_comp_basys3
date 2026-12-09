@@ -25,9 +25,9 @@
 --  joy: BBBBFRLDU, active high, keyboard ORed with stick and buttons
 --  mouse (PS2_MOUSE): MiSTer ps2_mouse format, bit 24 toggles per packet, 23-16 Y,
 --   15-8 X, 7-0 status byte (buttons, signs). SYS_MHZ: clk_sys rate for its timing
---  FRAME: white outline on the first and last displayed line and pixel (SPEC.md
---   sections 15 and 19.2, test of the monitor window). Keyboard: F5 on/off. FRAME:
---   on at power-on (mouse ports: the only way)
+--  Outline: white on the first and last displayed line and pixel (SPEC.md sections
+--   15, 19.2 and 19.5, test of the monitor window). Keyboard: F5 on/off. frame_sw:
+--   on while high (mouse ports: a switch)
 ---------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -285,8 +285,7 @@ generic (
     SYNC_HIGH : boolean := false;
     LED_EXT : boolean := false;
     PS2_MOUSE : boolean := false;
-    SYS_MHZ : natural := 24;
-    FRAME : boolean := false
+    SYS_MHZ : natural := 24
 );
 port (
     -- Board.
@@ -323,6 +322,8 @@ port (
     fn_pulse : out std_logic_vector(7 downto 0);
     fn_toggle : out std_logic_vector(7 downto 0);
     led_in : in std_logic_vector(15 downto 0) := (others => '0');
+    -- Window outline on while high (static switch, SPEC.md section 19.5).
+    frame_sw : in std_logic := '0';
     -- PS2_MOUSE only (else '0'; ports without a mouse leave them open).
     ps2_clk_oe : out std_logic;
     ps2_dat_oe : out std_logic;
@@ -394,20 +395,12 @@ architecture struct of basys3_shell is
     attribute ASYNC_REG of btn_meta, btn_s, stick_meta, stick_s : signal is "TRUE";
     attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s : signal is "TRUE";
     attribute ASYNC_REG of ps2_dat_meta, ps2_dat_s : signal is "TRUE";
-    -- FRAME outline on/off (SPEC.md section 19.2): F5 in clk_sys, synchronized to
-    -- clk_vid.
-    function to_sl(b : boolean) return std_logic is
-    begin
-        if b then
-            return '1';
-        else
-            return '0';
-        end if;
-    end function;
-    signal fr_on : std_logic := to_sl(FRAME);
+    -- Outline on/off (SPEC.md sections 19.2, 19.5): F5 toggle in clk_sys or frame_sw,
+    -- synchronized to clk_vid.
+    signal fr_on : std_logic := '0';
     signal fr_key_r : std_logic := '0';
-    signal fr_on_meta : std_logic := to_sl(FRAME);
-    signal fr_on_s : std_logic := to_sl(FRAME);
+    signal fr_on_meta : std_logic := '0';
+    signal fr_on_s : std_logic := '0';
     attribute ASYNC_REG of fr_on_meta, fr_on_s : signal is "TRUE";
 
 begin
@@ -459,12 +452,11 @@ begin
         end if;
     end process;
 
-    -- FRAME (SPEC.md section 15): white on the first and last displayed line and on
+    -- Outline (SPEC.md section 15): white on the first and last displayed line and on
     -- the first and last displayed pixel. Pixels are the samples the scan doubler
     -- stores: a replica of its ce_x1 divider counts them. The last pixel and line
-    -- come from the counts of the previous line and frame. Built with FRAME or a
-    -- keyboard (not PS2_MOUSE). On at power-on with FRAME, F5 toggles, kept over
-    -- reset.
+    -- come from the counts of the previous line and frame. Off at power-on, F5
+    -- toggles (kept over reset), or on while frame_sw is high.
     process(clk_sys)
     begin
         if rising_edge(clk_sys) then
@@ -478,12 +470,12 @@ begin
     process(clk_vid)
     begin
         if rising_edge(clk_vid) then
-            fr_on_meta <= fr_on;
+            fr_on_meta <= fr_on or frame_sw;
             fr_on_s <= fr_on_meta;
         end if;
     end process;
 
-    frame_gen : if FRAME or not PS2_MOUSE generate
+    frame_gen : block
         signal fr_hs_d : std_logic := '1';
         signal fr_div : unsigned(1 downto 0) := (others => '0');
         signal fr_lit : std_logic := '0'; -- Displayed samples in this line.
@@ -536,13 +528,7 @@ begin
         fr_r <= (others => '1') when fr_mark = '1' else sd_r;
         fr_g <= (others => '1') when fr_mark = '1' else sd_g;
         fr_b <= (others => '1') when fr_mark = '1' else sd_b;
-    end generate;
-
-    frame_off : if not FRAME and PS2_MOUSE generate
-        fr_r <= sd_r;
-        fr_g <= sd_g;
-        fr_b <= sd_b;
-    end generate;
+    end block;
 
     -- Scanlines with sw14 down (default on): alternate lines at 50 % brightness (31 kHz
     -- output only). sw14 up: off.
