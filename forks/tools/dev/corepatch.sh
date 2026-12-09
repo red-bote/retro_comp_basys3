@@ -75,5 +75,5 @@ done
 
 { printf '%s\n' "$hdr"; cat "$work/body"; } > "$out.tmp"
 mv "$out.tmp" "$out"
-echo "wrote $out ($(grep -c '^[-+][^-+]' "$out") changed lines)"
+echo "wrote $out ($(patch_changed_lines "$out") changed lines)"
 case "$hdr" in "# TODO:"*) echo "notice: complete the '#' header of $out" ;; esac

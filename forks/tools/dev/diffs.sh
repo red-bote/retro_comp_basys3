@@ -23,7 +23,7 @@ mkpatch() {
     } > "$5.tmp"
     [ "$rc" -le 1 ] || { rm -f "$5.tmp"; echo "error: diff failed for $3" >&2; exit 1; }
     mv "$5.tmp" "$5"
-    echo "wrote $5 ($(grep -c '^[-+][^-+]' "$5" || true) changed lines)"
+    echo "wrote $5 ($(patch_changed_lines "$5") changed lines)"
 }
 
 # Guard: a Vivado GUI session rewrites the .xpr (absolute Path, sim_1 options); such a

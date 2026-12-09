@@ -28,3 +28,18 @@ fi
 META="$(cd "$META" && pwd)"
 
 . "$META/machine.conf"
+
+# Changed lines (+ and -) of a unified diff, counted by the hunk lengths of its @@ lines,
+# so file headers are told apart from changed lines that start with --- or +++ (removed
+# VHDL comments, added "-- " lines).
+patch_changed_lines() {
+    awk '/^@@ / { split($2, o, ","); split($3, n, ",")
+                  old = (2 in o) ? o[2] : 1; new = (2 in n) ? n[2] : 1; next }
+         old > 0 || new > 0 {
+             c = substr($0, 1, 1)
+             if (c == "-") { old--; cnt++ }
+             else if (c == "+") { new--; cnt++ }
+             else if (c != "\\") { old--; new-- }
+         }
+         END { print cnt + 0 }' "$1"
+}
