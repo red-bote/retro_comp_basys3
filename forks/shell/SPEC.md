@@ -808,8 +808,8 @@ implementation in `docs/audio-levels.md` section 5.1.
   copy.
 - Hardware (user, 2026-12-09): Missile Command pass. Centipede: gaps in the top and
   bottom edges, cause in the port (core vblank changes inside the displayed line),
-  fixed in its top (Centipede `PORTING_SPEC.md` 3g), retest pass. Open: one keyboard
-  port (F5 outline).
+  fixed in its top (Centipede `PORTING_SPEC.md` 3g), retest pass. Keyboard port: Pengo F5
+  outline pass (user, 2026-12-09).
 
 ## 20. Core reset hold in the shell (user, 2026-12-04)
 
