@@ -425,9 +425,24 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   `PORTING_SPEC.md` 3p, about 35-40 min per compile here). Record the result in the
   fork's spec and remove the entry here.
   - Done: DK Jr (2026-12-09, fit identical, 10 warnings explained).
-  - Queued (core rework for the rule, 2026-12-09): Pengo (`pengo_hblank`), Missile
-    Command (`vivado_sc_latch`, `vivado_res_tristate`, `missile_clock_enables`),
-    Centipede (`vivado_res_tristate`, `vivado_derived_clocks`, `trackball_distance`).
+  - Queued (core rework for the rule, 2026-12-09, all hardware passed): Pengo
+    (`pengo_hblank`, upstream `c38566d`), Missile Command (`vivado_sc_latch`,
+    `vivado_res_tristate`, `missile_clock_enables`, upstream `5c0e6d4`), Centipede
+    (`vivado_res_tristate`, `vivado_derived_clocks`, `trackball_distance`, upstream
+    `709666e`). First batch run (2026-12-09): compiles finished (user), reports lost:
+    the machine rebooted and `/tmp` is cleared at boot. Not compared.
+  - Batch on any workstation: Quartus Prime Lite 17.0 at `/tools/intelFPGA_lite/17.0`
+    (Cyclone V device support, `5CSEBA6U23I7`). Fork trees: the `Port-to-Basys-3`
+    branches are local-only; a fresh `git clone` of the upstream, a branch from the
+    pinned upstream commit (`git checkout -b Port-to-Basys-3 <commit>`) and `make
+    port` (section 5) give the same tree (`make check` passes on it). Per fork, one at a
+    time under `nice -n 19`: `make quartus FORK=<f> REF=<upstream commit>`, then `make
+    quartus FORK=<f>` (working tree). Both use `/tmp/<PRJ>_quartus`: copy `*.rpt`,
+    `*.summary` and `quartus_sh.log` out after each run, to a directory outside `/tmp`
+    and outside the repositories (e.g. `~/Documents/retro_comp_fpga/quartus_batch/
+    <Port>_<ref|tree>/`). `systemd-inhibit --what=sleep:idle:shutdown` keeps the
+    machine up (a compile ran 15.8 h across a sleep, 2026-12-08). Six compiles,
+    about 4 h.
   - Queued (Vivado-only fixes and `ROM_INIT`, no rework expected): the other MiSTer
     forks, when convenient.
 
