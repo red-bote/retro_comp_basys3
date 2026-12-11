@@ -356,8 +356,8 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
   fire or Left Ctrl on the centre base, keyboard Ctrl masked from the centre so it
   fires the left base only. 1/2 start, 5 coin.
 - README: keyboard controls, sw10 function; "no keyboard" removed.
-- Status: shell copy and top changed. `make check` / `make elab`, build and hardware
-  test pending (user).
+- Status: shell copy and top changed. `make check` / `make elab` passed. Build and
+  hardware test passed (user, 2026-12-10).
 
 ## 4. Open items
 
@@ -440,4 +440,4 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
 |            | on sw10 (3h)                 | user                         |
 | 2026-12-09 | 3h build, hardware (user)    | pass                         |
 | 2026-12-10 | keyboard/mouse switch (3i)   | elab, check passed; build,   |
-|            |                              | hardware test pending (user) |
+|            |                              | hardware pass (user)         |

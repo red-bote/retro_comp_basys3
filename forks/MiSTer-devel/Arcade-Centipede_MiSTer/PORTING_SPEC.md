@@ -362,8 +362,8 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 - Top: `mouse_sw => sw(10)`, `kbd_btn` added. sw10 up = mouse, down = keyboard.
   Keyboard: arrows move, Left Ctrl fire (same as the stick fire), 1/2 start, 5 coin.
 - README: keyboard controls, sw10 function; "no keyboard" removed.
-- Status: shell copy and top changed. `make check` / `make elab`, build and hardware
-  test pending (user).
+- Status: shell copy and top changed. `make check` / `make elab` passed. Build and
+  hardware test passed (user, 2026-12-10).
 
 ## 4. Status
 
@@ -398,4 +398,4 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 |            | (3g)                         | user                         |
 | 2026-12-09 | 3g build, hardware (user)    | pass, outline complete       |
 | 2026-12-10 | keyboard/mouse switch (3i)   | elab, check passed; build,   |
-|            |                              | hardware test pending (user) |
+|            |                              | hardware pass (user)         |

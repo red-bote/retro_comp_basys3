@@ -1,0 +1,122 @@
+# Creates basys3/README.md: hardware, build, IO, switch mapping, clock, core changes,
+# board side, additions and license of the Basys 3 port.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..663842a
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,114 @@
++# Gaplus core - Digilent Basys 3
++
++Gaplus (Galaga 3, 1984 Namco), FPGA core by MiSTer-X, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Gaplus_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romsets `gaplus.zip` and `gapluso.zip` (MAME split sets: the GP2 Rev B program
++  ROMs of the MRA are in `gapluso.zip`). The files are found by CRC-32, so the MAME
++  names and the MRA names both work. The image is checked against the MRA md5.
++
++```
++make roms        # read ~/roms/gaplus.zip and gapluso.zip, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/gaplus_basys3_gaplus.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams, timing summaries and Vivado outputs
++```
++
++Each bitstream comes with the timing summary of its route,
++`basys3/gaplus_basys3_<SET>_timing.rpt`.
++
++- `SET` selects the game: `gaplus` (default), Galaga 3 - Gaplus (GP2 Rev B), from the
++  MRA in `releases/`.
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move                                                |
++| Left Ctrl       | fire                                                |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
++| sw0-sw2         | difficulty (0 standard, 1 easiest to 7 hardest)     |
++| sw3-sw4         | lives (0: 3, 1: 2, 2: 4, 3: 5)                      |
++| sw5-sw7         | bonus life (0: M0 to 7: M7)                         |
++| sw8 up          | round advance                                       |
++| sw9 up          | demo sound off                                      |
++| sw11 up         | flip screen                                         |
++| sw12 up         | service mode                                        |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Switches down give the MiSTer OSD defaults (all settings 0). The switch value is the
++OSD option index (e.g. sw3-sw4 = 2: OSD lives option 2). Coinage stays at 1 coin 1
++credit. Player 2 uses the player 1 controls (upright cabinet).
++
++## Clock
++
++The core runs on one 49.125 MHz clock (its nominal master clock, MiSTer 49.152 MHz)
++and divides it in logic into 24.6, 12.3, 6.14 (pixel) and 3.07 MHz (CPU) clocks, as
++the original board. The scan doubler runs on 24.5625 MHz from the same MMCM.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1 on the
++  Basys 3, default 0 on MiSTer (`fpga_gaplus.v`, `gaplus_cpus.v`, `gaplus_video.v`,
++  `gaplus_sound.v`), with a contents file per ROM (`roms.v`, `DLROM`).
++- CPU reset: the 6809 wrapper `cpu6809` (`gaplus_cpus.v`) stops the E clock during
++  reset, but the 6809 core takes the reset only on a falling E edge, so a reset after
++  start-up (btnC) left the CPUs running and the game hung. A new parameter `RESET_E`
++  (1 on the Basys 3, default 0 on MiSTer: `fpga_gaplus.v`, `gaplus_cpus.v`,
++  `gaplus_sound.v`) holds the CPU reset for the first three E periods.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/gaplus_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `gaplus_basys3.vhd` holds
++the clocks, the core, the sync generator and the input and DIP switch mapping.
++
++## Additions
++
++- `hvgen.v`: the sync generator `HVGEN` of the MiSTer top `Arcade-Gaplus.sv`, which
++  the Basys 3 build has no use for otherwise. Unchanged.
++- `buf64_53_vivado.v`, `lbuf512_9_vivado.v`: copies of `rtl/BUF64_53.v` and
++  `rtl/LBUF512_9.v`, which wrap the Quartus `altsyncram`. The copies are RAMs
++  inferable by Vivado with the same behaviour.
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++
++## License
++
++- The core and `hvgen.v`: GPL-3.0 (`LICENSE`), (c) MiSTer-X and others.
++- The other additions and changes made for the Basys 3 port are MIT licensed.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

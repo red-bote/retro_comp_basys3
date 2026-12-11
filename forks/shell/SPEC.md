@@ -851,7 +851,8 @@ Superseded (2026-12-10, section 19.6): mouse ports get a keyboard option, F5 ret
 - READMEs: keyboard controls, sw10 function, no outline switch.
 - Checks (2026-12-10): shell copies updated in the five local shell forks (Centipede,
   Missile Command, Pengo, DK, DK Jr); `make elab` Centipede, Missile Command and Pengo
-  passed; `make check` passed in all five. Build and hardware test pending (user).
+  passed; `make check` passed in all five. Build and hardware test passed (user,
+  2026-12-10: Centipede, Missile Command, Crystal Castles).
 
 ## 20. Core reset hold in the shell (user, 2026-12-04)
 

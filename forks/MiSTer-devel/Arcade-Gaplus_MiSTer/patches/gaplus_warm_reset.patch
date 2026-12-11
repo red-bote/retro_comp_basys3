@@ -1,0 +1,124 @@
+# CPU reset after start-up (btnC): cpu6809 holds E at 0 during reset, mc6809i samples
+# nRESET only on falling E, so the CPUs missed the reset and the game hung (sub CPU held
+# in reset). Parameter RESET_E, default 0 (upstream behaviour), through FPGA_GAPLUS,
+# GAPLUS_MAIN, GAPLUS_SUB, GAPLUS_SOUND: 1 keeps nRESET low for 3 E periods.
+--- a/rtl/fpga_gaplus.v
++++ b/rtl/fpga_gaplus.v
+@@ -34,6 +34,7 @@
+ );
+ 
+ parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++parameter        RESET_E=0;   // 1 (Basys 3): CPU reset taken on restarting E (cpu6809)
+ 
+ //----------------------------------------
+ //  Input port connection
+@@ -157,7 +158,7 @@
+ wire  [7:0] snd_rd;
+ wire        snd_we;
+ 
+-GAPLUS_MAIN #(.ROM_INIT(ROM_INIT)) main
++GAPLUS_MAIN #(.ROM_INIT(ROM_INIT), .RESET_E(RESET_E)) main
+ (
+ 	MCPU_CLK_RUN, RESET, oVB, PAUSE,
+ 	INTF0, INTF1, INTF2,
+@@ -173,7 +174,7 @@
+ //----------------------------------------
+ //  Sub CPU
+ //----------------------------------------
+-GAPLUS_SUB #(.ROM_INIT(ROM_INIT)) sub
++GAPLUS_SUB #(.ROM_INIT(ROM_INIT), .RESET_E(RESET_E)) sub
+ (
+ 	SCPU_CLK_RUN, SUB_RESET, oVB, PAUSE,
+ 	scpu_mr,
+@@ -186,7 +187,7 @@
+ //----------------------------------------
+ //  Sound Module
+ //----------------------------------------
+-GAPLUS_SOUND #(.ROM_INIT(ROM_INIT)) sound
++GAPLUS_SOUND #(.ROM_INIT(ROM_INIT), .RESET_E(RESET_E)) sound
+ (
+ 	SUB_RESET,
+ 	MCPU_CLK_RUN,
+--- a/rtl/gaplus_cpus.v
++++ b/rtl/gaplus_cpus.v
+@@ -39,6 +39,7 @@
+ );
+ 
+ parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++parameter        RESET_E=0;   // 1 (Basys 3): CPU reset taken on restarting E (cpu6809)
+ 
+ wire RESET_M, RESET_M_N;
+ reset_sync rsync_m_neg(  MCPU_CLK, RESET, RESET_M   );
+@@ -95,7 +96,7 @@
+ 	8'hFF
+ );
+ 
+-cpu6809 maincpu (
++cpu6809 #(.RESET_E(RESET_E)) maincpu (
+ 	.clkx2(MCPU_CLK),
+ 	.rst(RESET),
+ 	.rw(mcpu_rw),
+@@ -144,6 +145,7 @@
+ );
+ 
+ parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++parameter        RESET_E=0;   // 1 (Basys 3): CPU reset taken on restarting E (cpu6809)
+ 
+ wire RESET_S, RESET_S_N;
+ reset_sync rsync_s_neg(  SCPU_CLK, RESET, RESET_S   );
+@@ -183,7 +185,7 @@
+ 	end
+ end
+ 
+-cpu6809 subcpu (
++cpu6809 #(.RESET_E(RESET_E)) subcpu (
+ 	.clkx2(SCPU_CLK),
+ 	.rst(RESET),
+ 	.rw(scpu_rw),
+@@ -225,6 +227,18 @@
+ end
+ wire irst = rsync[1];
+ 
++// RESET_E 1: rE and rQ are held at 0 while irst is high, and mc6809i samples nRESET only
++// on the falling edge of E, so it would miss the reset and the CPU would continue where it
++// was. nRESET stays low for the first three E periods after irst, so that mc6809i takes
++// the reset. RESET_E 0: nRESET = ~irst, as before.
++parameter RESET_E = 0;
++reg [1:0] ecnt = 2'b00;
++always @(negedge clkx2) begin
++  if (irst)                    ecnt <= 2'b00;
++  else if (rE & ~halt & ~&ecnt) ecnt <= ecnt + 2'b01;
++end
++wire cpu_nrst = RESET_E ? ~(irst | ~&ecnt) : ~irst;
++
+ // Phase Generator
+ reg rE=1'b0, rQ=1'b0;
+ 
+@@ -244,7 +258,7 @@
+ mc6809i core (
+ 	.D(data_in),.DOut(data_out),.ADDR(address),.RnW(rw),.E(rE),.Q(rQ),
+ 	.nIRQ(~irq),.nFIRQ(~firq),.nNMI(~nmi),
+-	.nHALT(~halt),.nRESET(~irst),
++	.nHALT(~halt),.nRESET(cpu_nrst),
+ 	.nDMABREQ(1'b1)
+ );
+ 
+--- a/rtl/gaplus_sound.v
++++ b/rtl/gaplus_sound.v
+@@ -32,6 +32,7 @@
+ );
+ 
+ parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++parameter        RESET_E=0;   // 1 (Basys 3): CPU reset taken on restarting E (cpu6809)
+ wire RESET_SND, RESET_24;
+ reset_sync rsync_snd(  CPUCLK, RESET, RESET_SND );
+ reset_sync rsync_24 ( ~CLK24M, RESET, RESET_24  );
+@@ -88,7 +89,7 @@
+ 
+ dataselector2	sndcpu_disel( SNDCPU_DI, sndram_cs, sndram_d, sndrom_cs, sndrom_d, 8'hFF );
+ 
+-cpu6809 sndcpu (
++cpu6809 #(.RESET_E(RESET_E)) sndcpu (
+ 	.clkx2(CPUCLK),
+ 	.rst(SNDCPU_RESET),
+ 	.rw(SNDCPU_RW),

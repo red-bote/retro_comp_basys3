@@ -1,0 +1,20 @@
+# Adds a Basys 3 section to README.txt: the branch, a pointer to basys3/README.md and
+# the core files the Basys 3 version changes.
+--- a/README.txt
++++ b/README.txt
+@@ -5,6 +5,15 @@
+ -- From: https://github.com/MrX-8B/MiSTer-Arcade-Gaplus
+ -- 
+ ---------------------------------------------------------------------------------
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   It changes core files shared with the MiSTer project (rtl/fpga_gaplus.v,
++--   rtl/gaplus_cpus.v, rtl/gaplus_video.v, rtl/gaplus_sound.v, rtl/roms.v): ROMs
++--   built into the bitstream, selected by a new parameter ROM_INIT (the default 0
++--   keeps the MiSTer download at start-up).
++--   Parameter RESET_E (default 0) in rtl/fpga_gaplus.v, rtl/gaplus_cpus.v,
++--   rtl/gaplus_sound.v: CPU reset after start-up (Basys 3 reset button).
++---------------------------------------------------------------------------------
+ -- FPGA Gaplus for XILINX Spartan-3
+ --------------------------------------
+ -- Copyright (c) 2007 MiSTer-X

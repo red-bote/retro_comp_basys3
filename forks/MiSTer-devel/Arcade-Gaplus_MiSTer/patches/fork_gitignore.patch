@@ -1,0 +1,24 @@
+# Basys 3 build: roms, generated ROM files, bitstreams and Vivado outputs ignored.
+--- a/.gitignore
++++ b/.gitignore
+@@ -37,3 +37,20 @@
+ *.xml
+ *_netlist
+ *.cdf
++
++# Basys 3 build: roms, files generated from them, Vivado outputs
++*.zip
++/basys3/tools/unzip/
++/basys3/roms/
++/basys3/*.cache/
++/basys3/*.gen/
++/basys3/*.hw/
++/basys3/*.ip_user_files/
++/basys3/*.runs/
++/basys3/*.sim/
++/basys3/*.bit
++/basys3/*_timing.rpt
++.Xil/
++*.jou
++*.log
++*.str

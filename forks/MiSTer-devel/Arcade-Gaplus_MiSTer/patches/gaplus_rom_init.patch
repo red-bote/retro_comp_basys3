@@ -1,0 +1,293 @@
+# ROM contents from the build for the Basys 3 build (no MiSTer download): parameter
+# ROM_INIT, default 0, through FPGA_GAPLUS and the modules with ROMs to each DLROM, as
+# its $readmemh file (gaplus_*.mem, basys3/tools/make_gaplus_roms.py). DLROM AW/DW get
+# default values (Vivado Synth 8-2510). ROM_INIT 0 (MiSTer) keeps the download path.
+--- a/rtl/fpga_gaplus.v
++++ b/rtl/fpga_gaplus.v
+@@ -33,6 +33,8 @@
+ 	input				ROMEN
+ );
+ 
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
+ //----------------------------------------
+ //  Input port connection
+ //----------------------------------------
+@@ -123,7 +125,7 @@
+ wire mcpu_star_cs;
+ wire oVB;
+ 
+-GAPLUS_VIDEO video
++GAPLUS_VIDEO #(.ROM_INIT(ROM_INIT)) video
+ (
+ 	.CLK50M(CLK50M),
+ 	.VCLKx4(VCLK_x4),
+@@ -155,7 +157,7 @@
+ wire  [7:0] snd_rd;
+ wire        snd_we;
+ 
+-GAPLUS_MAIN main
++GAPLUS_MAIN #(.ROM_INIT(ROM_INIT)) main
+ (
+ 	MCPU_CLK_RUN, RESET, oVB, PAUSE,
+ 	INTF0, INTF1, INTF2,
+@@ -171,7 +173,7 @@
+ //----------------------------------------
+ //  Sub CPU
+ //----------------------------------------
+-GAPLUS_SUB sub
++GAPLUS_SUB #(.ROM_INIT(ROM_INIT)) sub
+ (
+ 	SCPU_CLK_RUN, SUB_RESET, oVB, PAUSE,
+ 	scpu_mr,
+@@ -184,7 +186,7 @@
+ //----------------------------------------
+ //  Sound Module
+ //----------------------------------------
+-GAPLUS_SOUND sound
++GAPLUS_SOUND #(.ROM_INIT(ROM_INIT)) sound
+ (
+ 	SUB_RESET,
+ 	MCPU_CLK_RUN,
+--- a/rtl/gaplus_cpus.v
++++ b/rtl/gaplus_cpus.v
+@@ -38,6 +38,8 @@
+ 	input				ROMEN
+ );
+ 
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
+ wire RESET_M, RESET_M_N;
+ reset_sync rsync_m_neg(  MCPU_CLK, RESET, RESET_M   );
+ reset_sync rsync_m_pos( ~MCPU_CLK, RESET, RESET_M_N );
+@@ -62,7 +64,7 @@
+ wire mcpu_iocr_cs;
+ 
+ wire [7:0] mrom_d;
+-MAIN_ROM imn( MCPU_CLK, mcpu_ma, mrom_d, ROMCL,ROMAD,ROMDT,ROMEN );
++MAIN_ROM #(.ROM_INIT(ROM_INIT)) imn( MCPU_CLK, mcpu_ma, mrom_d, ROMCL,ROMAD,ROMDT,ROMEN );
+ 
+ assign mcpu_we =  mcpu_mram_cs & mcpu_wr;
+ assign snd_we  =  mcpu_sndw_cs & mcpu_wr;
+@@ -141,6 +143,8 @@
+ 	input				ROMEN
+ );
+ 
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
+ wire RESET_S, RESET_S_N;
+ reset_sync rsync_s_neg(  SCPU_CLK, RESET, RESET_S   );
+ reset_sync rsync_s_pos( ~SCPU_CLK, RESET, RESET_S_N );
+@@ -162,7 +166,7 @@
+ wire scpu_irqe_cs = ( scpu_ma[15:12] == 4'b0110 ) & scpu_vma;
+ 
+ wire	[7:0]	srom_d;
+-SUB_ROM isb( SCPU_CLK, scpu_ma, srom_d, ROMCL,ROMAD,ROMDT,ROMEN );
++SUB_ROM #(.ROM_INIT(ROM_INIT)) isb( SCPU_CLK, scpu_ma, srom_d, ROMCL,ROMAD,ROMDT,ROMEN );
+ 
+ dataselector2 scpu_disel( scpu_di, scpu_irom_cs, srom_d, scpu_mram_cs, scpu_mr, 8'hFF );
+ 
+--- a/rtl/gaplus_sound.v
++++ b/rtl/gaplus_sound.v
+@@ -30,6 +30,8 @@
+ 	input	  [7:0]	ROMDT,
+ 	input				ROMEN
+ );
++
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
+ wire RESET_SND, RESET_24;
+ reset_sync rsync_snd(  CPUCLK, RESET, RESET_SND );
+ reset_sync rsync_24 ( ~CLK24M, RESET, RESET_24  );
+@@ -44,11 +46,11 @@
+ wire			wave_c;
+ wire  [7:0] wave_a;
+ wire  [3:0] wave_d;
+-DLROM #(8,4) wave( wave_c, wave_a, wave_d, ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h208) );
++DLROM #(8,4,ROM_INIT ? "gaplus_wave.mem" : "") wave( wave_c, wave_a, wave_d, ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h208) );
+ 
+ wire [12:0]	sndrom_a;
+ wire	[7:0]	sndrom_d;
+-DLROM #(13,8) isn( CPUCLK, sndrom_a, sndrom_d, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_011) );
++DLROM #(13,8,ROM_INIT ? "gaplus_snd.mem" : "") isn( CPUCLK, sndrom_a, sndrom_d, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_011) );
+ 
+ wire	[15:0]	SNDCPU_ADRS;
+ wire				SNDCPU_VMA;
+@@ -108,7 +110,7 @@
+ 
+ wire			pcmclk;
+ wire [7:0]	pcmdat;
+-pcmplayer 	pcmplay( pcmclk, RESET | PAUSE24, pcm_kick, pcmdat, ROMCL,ROMAD,ROMDT,ROMEN );
++pcmplayer #(.ROM_INIT(ROM_INIT)) pcmplay( pcmclk, RESET | PAUSE24, pcm_kick, pcmdat, ROMCL,ROMAD,ROMDT,ROMEN );
+ 
+ wire [7:0] SND_RAW;
+ 
+@@ -142,11 +144,13 @@
+ 	input				ROMEN
+ );
+ 
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
+ reg			sekick;
+ reg [15:0]	seadrs;
+ 
+ wire [7:0] pcm_data;
+-DLROM #(15,8) pcm( pcm_clk, seadrs, pcm_data, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[17:15]==3'b01_1) );
++DLROM #(15,8,ROM_INIT ? "gaplus_pcm.mem" : "") pcm( pcm_clk, seadrs, pcm_data, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[17:15]==3'b01_1) );
+ 
+ always @ ( posedge pcm_clk or posedge RESET ) begin
+ 
+--- a/rtl/gaplus_video.v
++++ b/rtl/gaplus_video.v
+@@ -36,6 +36,8 @@
+ 	input				ROMEN
+ );
+ 
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
+ 
+ wire [8:0] HPOS_RAW_BG  = FLIP ? (PH - 16 + 9'd25) : (PH - 16);
+ wire [8:0] HPOS_RAW_SPR = FLIP ? (PH - 16 + 9'd13) : (PH - 16);
+@@ -53,23 +55,23 @@
+ //----------------------------------------
+ wire	 [7:0]	PALT_A;
+ wire	[11:0]	PALT_D;
+-PALET_ROM palet( CLK50M, PALT_A, PALT_D, ROMCL,ROMAD,ROMDT,ROMEN );
++PALET_ROM #(.ROM_INIT(ROM_INIT)) palet( CLK50M, PALT_A, PALT_D, ROMCL,ROMAD,ROMDT,ROMEN );
+ 
+ wire 	 [7:0]	CLT0_A;
+ wire	 [3:0]	CLT0_D;
+-DLROM #(8,4) clut0( CLK50M, CLT0_A, CLT0_D, ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h204));
++DLROM #(8,4,ROM_INIT ? "gaplus_clut0.mem" : "") clut0( CLK50M, CLT0_A, CLT0_D, ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h204));
+ 
+ wire 	 [9:0]	CLT1_A;
+ wire	 [7:0]	CLT1_D;
+-CLUT1_ROM clut1( CLK50M, CLT1_A, CLT1_D, ROMCL,ROMAD,ROMDT,ROMEN );
++CLUT1_ROM #(.ROM_INIT(ROM_INIT)) clut1( CLK50M, CLT1_A, CLT1_D, ROMCL,ROMAD,ROMDT,ROMEN );
+ 
+ wire	[13:0]	BGCH_A;
+ wire	 [7:0]	BGCH_D;
+-BGCH_ROM bgch( CLK50M, BGCH_A, BGCH_D, ROMCL,ROMAD,ROMDT,ROMEN );
++BGCH_ROM #(.ROM_INIT(ROM_INIT)) bgch( CLK50M, BGCH_A, BGCH_D, ROMCL,ROMAD,ROMDT,ROMEN );
+ 
+ wire	[14:0]	SPCH_A;
+ wire	[15:0]	SPCH_D;
+-SPCH_ROM spch( CLK50M, SPCH_A, SPCH_D, ROMCL,ROMAD,ROMDT,ROMEN );
++SPCH_ROM #(.ROM_INIT(ROM_INIT)) spch( CLK50M, SPCH_A, SPCH_D, ROMCL,ROMAD,ROMDT,ROMEN );
+ 
+ 
+ //----------------------------------------
+--- a/rtl/roms.v
++++ b/rtl/roms.v
+@@ -3,7 +3,9 @@
+ 
+ 			 Copyright (c) 2007,2019 MiSTer-X
+ *********************************************/
+-module DLROM #(parameter AW,parameter DW)
++// INIT: $readmemh file with the ROM contents (Basys 3 build), "" for none. AW and DW
++// get default values: Vivado synthesis rejects parameters without one (Synth 8-2510).
++module DLROM #(parameter AW=8,parameter DW=8,parameter INIT="")
+ (
+ 	input							CL0,
+ 	input [(AW-1):0]			AD0,
+@@ -17,6 +19,8 @@
+ 
+ reg [DW:0] core[0:((2**AW)-1)];
+ 
++initial if (INIT != "") $readmemh(INIT, core);
++
+ always @(posedge CL0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+ 
+@@ -35,11 +39,13 @@
+ 	input				ROMEN
+ );
+ 
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
+ wire [7:0] dt0, dt1, dt2;
+ 
+-DLROM #(13,8) mrom0( clk, ad[12:0], dt0, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_000) );
+-DLROM #(13,8) mrom1( clk, ad[12:0], dt1, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_001) );
+-DLROM #(13,8) mrom2( clk, ad[12:0], dt2, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_010) );
++DLROM #(13,8,ROM_INIT ? "gaplus_mrom0.mem" : "") mrom0( clk, ad[12:0], dt0, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_000) );
++DLROM #(13,8,ROM_INIT ? "gaplus_mrom1.mem" : "") mrom1( clk, ad[12:0], dt1, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_001) );
++DLROM #(13,8,ROM_INIT ? "gaplus_mrom2.mem" : "") mrom2( clk, ad[12:0], dt2, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_010) );
+ 
+ assign dt = ( ad[15:13] == 3'b101 ) ? dt0 :
+ 				( ad[15:13] == 3'b110 ) ? dt1 :
+@@ -61,11 +67,13 @@
+ 	input				ROMEN
+ );
+ 
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
+ wire [7:0] dt0, dt1, dt2;
+ 
+-DLROM #(13,8) srom0( clk, ad[12:0], dt0, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_100) );
+-DLROM #(13,8) srom1( clk, ad[12:0], dt1, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_101) );
+-DLROM #(13,8) srom2( clk, ad[12:0], dt2, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_110) );
++DLROM #(13,8,ROM_INIT ? "gaplus_srom0.mem" : "") srom0( clk, ad[12:0], dt0, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_100) );
++DLROM #(13,8,ROM_INIT ? "gaplus_srom1.mem" : "") srom1( clk, ad[12:0], dt1, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_101) );
++DLROM #(13,8,ROM_INIT ? "gaplus_srom2.mem" : "") srom2( clk, ad[12:0], dt2, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_110) );
+ 
+ assign dt = ( ad[15:13] == 3'b101 ) ? dt0 :
+ 				( ad[15:13] == 3'b110 ) ? dt1 :
+@@ -87,8 +95,10 @@
+ 	input				ROMEN
+ );
+ 
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
+ wire [7:0] dt0;
+-DLROM #(13,8) rom( clk, ad[12:0], dt0, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_111));
++DLROM #(13,8,ROM_INIT ? "gaplus_bgch.mem" : "") rom( clk, ad[12:0], dt0, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b00_111));
+ 
+ reg ad13;
+ always @( posedge clk ) ad13 <= ad[13];
+@@ -110,12 +120,14 @@
+ 	input				ROMEN
+ );
+ 
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
+ wire [7:0] dt0, dt1, dt2, dt3;
+ 
+-DLROM #(13,8) rom0( clk, ad[12:0], dt0, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b01_000) );
+-DLROM #(13,8) rom1( clk, ad[12:0], dt1, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b01_001) );
+-DLROM #(13,8) rom2( clk, ad[12:0], dt2, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b01_010) );
+-DLROM #(13,8) rom3( clk, ad[12:0], dt3, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b01_011) );
++DLROM #(13,8,ROM_INIT ? "gaplus_spch0.mem" : "") rom0( clk, ad[12:0], dt0, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b01_000) );
++DLROM #(13,8,ROM_INIT ? "gaplus_spch1.mem" : "") rom1( clk, ad[12:0], dt1, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b01_001) );
++DLROM #(13,8,ROM_INIT ? "gaplus_spch2.mem" : "") rom2( clk, ad[12:0], dt2, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b01_010) );
++DLROM #(13,8,ROM_INIT ? "gaplus_spch3.mem" : "") rom3( clk, ad[12:0], dt3, ROMCL,ROMAD[12:0],ROMDT,ROMEN & (ROMAD[17:13]==5'b01_011) );
+ 
+ reg [1:0] _ad;
+ always @( posedge clk ) _ad <= ad[14:13];
+@@ -140,8 +152,10 @@
+ 	input				ROMEN
+ );
+ 
+-DLROM #(9,4) clut1l( clk, adr, data[3:0], ROMCL,ROMAD[8:0],ROMDT[3:0],ROMEN & (ROMAD[17:9]==9'b10_0000_000) );
+-DLROM #(9,4) clut1h( clk, adr, data[7:4], ROMCL,ROMAD[8:0],ROMDT[3:0],ROMEN & (ROMAD[17:9]==9'b10_0000_001) );
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
++DLROM #(9,4,ROM_INIT ? "gaplus_clut1l.mem" : "") clut1l( clk, adr, data[3:0], ROMCL,ROMAD[8:0],ROMDT[3:0],ROMEN & (ROMAD[17:9]==9'b10_0000_000) );
++DLROM #(9,4,ROM_INIT ? "gaplus_clut1h.mem" : "") clut1h( clk, adr, data[7:4], ROMCL,ROMAD[8:0],ROMDT[3:0],ROMEN & (ROMAD[17:9]==9'b10_0000_001) );
+ 
+ endmodule
+ 
+@@ -158,9 +172,11 @@
+ 	input				ROMEN
+ );
+ 
+-DLROM #(8,4) pr( clk, ad, dt[ 3:0], ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h205) );
+-DLROM #(8,4) pg( clk, ad, dt[ 7:4], ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h206) );
+-DLROM #(8,4) pb( clk, ad, dt[11:8], ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h207) );
++parameter        ROM_INIT=0;  // 1 (Basys 3): ROM contents from the build (DLROM INIT)
++
++DLROM #(8,4,ROM_INIT ? "gaplus_palr.mem" : "") pr( clk, ad, dt[ 3:0], ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h205) );
++DLROM #(8,4,ROM_INIT ? "gaplus_palg.mem" : "") pg( clk, ad, dt[ 7:4], ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h206) );
++DLROM #(8,4,ROM_INIT ? "gaplus_palb.mem" : "") pb( clk, ad, dt[11:8], ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[17:8]==10'h207) );
+ 
+ endmodule
+ 
