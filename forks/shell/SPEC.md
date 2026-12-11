@@ -233,18 +233,27 @@ Status: approved (user, 2026-11-20), implemented. First user: Centipede
   inputs, `io_ps2_keyboard`).
 - Generics `PS2_MOUSE : boolean := false` and `SYS_MHZ : natural := 24` (the
   `clk_sys` rate, for the mouse host timing). False: shell unchanged (keyboard).
-  True: keyboard decoder replaced by a PS/2 mouse host; `kbd_joy`, `fn_pulse`,
-  `fn_toggle` zero (buttons and JXADC stick unchanged).
-- New ports, outputs only, so existing tops stay unchanged (outputs left
-  unassociated):
+  True: both the keyboard decoder and a PS/2 mouse host are built; input `mouse_sw`
+  selects between them at run time (section 19.6). Keyboard mode: mouse host in reset,
+  mouse packets `0`. Mouse mode: keyboard decoder sees idle lines, `kbd_joy`,
+  `fn_pulse`, `fn_toggle` and `kbd_btn` zero, F5 outline unavailable. Buttons and the
+  JXADC stick are unchanged.
+- Ports:
 
 | Port         | Dir | Meaning                                                    |
 |--------------|-----|------------------------------------------------------------|
-| `ps2_clk_oe` | out | '1': pull PS2Clk low (open drain), '0' when `PS2_MOUSE` false |
+| `mouse_sw`   | in  | `PS2_MOUSE` only: '1' mouse, '0' keyboard (default '0')    |
+| `kbd_btn`    | out | keyboard mouse buttons: (2) Space, (1) X, (0) Left Ctrl;   |
+|              |     | '0' outside keyboard mode                                  |
+| `ps2_clk_oe` | out | '1': pull PS2Clk low (open drain), '0' when `PS2_MOUSE`    |
+|              |     | false or keyboard mode                                     |
 | `ps2_dat_oe` | out | '1': pull PS2Data low                                      |
 | `mouse`      | out | 25 bits, MiSTer `ps2_mouse` format: bit 24 toggles per     |
-|              |     | packet, 23-16 Y delta, 15-8 X delta, 7-0 status byte       |
+|              |     | packet, 23-16 Y delta, 15-8 X delta, 7-0 status byte;      |
+|              |     | `0` in keyboard mode                                       |
 
+  Outputs only except `mouse_sw`, so keyboard tops need no port map change (outputs
+  left unassociated, input defaulted).
 - Port top with a mouse: board ports `PS2Clk`, `PS2Data` as `inout`,
   `PS2Clk <= '0' when ps2_clk_oe = '1' else 'Z'` (same for data); the shell keeps
   reading the pins through its synchronizers. XDC: pull-ups as now.
@@ -253,7 +262,8 @@ Status: approved (user, 2026-11-20), implemented. First user: Centipede
   packets (11-bit frames, parity checked), packet alignment from bit 3 of the first
   byte. Timeout restarts the sequence (mouse plugged in later). Host-to-device frame:
   clock low at least 100 us, data low (start), release clock, shift 8 data bits,
-  parity, stop on the device clock, read the acknowledge bit.
+  parity, stop on the device clock, read the acknowledge bit. `mouse_sw = '0'` holds
+  the host in reset so the keyboard has the connector.
 - Files: entity `basys3_ps2_mouse` in `basys3_shell.vhd`, before `basys3_shell`
   (implementation, 2026-11-20). A separate file was the proposal; VHDL analysis needs
   the entity also in the unelaborated `generate` branch, so a separate file would have
@@ -270,7 +280,8 @@ Status: approved (user, 2026-11-20), implemented. First user: Centipede
 - Effect on the other ports: shell file changes, generic default false, behaviour
   unchanged; `make check` and a rebuild per port (section 8).
 - Tests: Centipede with a USB mouse (movement both axes, button 1, plug in after
-  configuration); one keyboard port unchanged (Pac-Man).
+  configuration) and with a keyboard (sw10 down, arrows and Left Ctrl); one keyboard
+  port unchanged (Pac-Man).
 
 ## 12. Backlog: btnC needed after JTAG load (user, 2026-11-23, parked)
 
@@ -636,7 +647,8 @@ sw11) and Advance (as btnD).
 - Keyboard ports (`PS2_MOUSE` false): FRAME logic (section 15) always built. F5
   toggles the outline. Off at power-on, the state kept over btnC.
 - Mouse ports (user, 2026-12-03): unchanged, `make bitstream FRAME=1` as now.
-  Superseded by section 19.5 (2026-12-09): sw10 through `frame_sw`.
+  Superseded by section 19.5 (2026-12-09): sw10 through `frame_sw`; then by section
+  19.6 (2026-12-10): sw10 selects keyboard/mouse, no `frame_sw`.
 - Shell generic `FRAME` stays (mouse ports): logic built when `FRAME` or not
   `PS2_MOUSE`. Outline on at power-on when `FRAME`.
 - Refactoring (org rule, user, 2026-12-03): keyboard ports drop the `FRAME=1`
@@ -783,6 +795,9 @@ implementation in `docs/audio-levels.md` section 5.1.
 
 ### 19.5 Outline on a switch for mouse ports, FRAME removed (user, 2026-12-09)
 
+Superseded (2026-12-10, section 19.6): mouse ports get a keyboard option, F5 returns,
+`frame_sw` removed.
+
 - Trigger: Missile Command todo (user): mouse speed switches dropped, the outline (F5
   on keyboard ports) on a switch. Centipede included (user). Mouse ports have no
   keyboard, so no F5.
@@ -810,6 +825,33 @@ implementation in `docs/audio-levels.md` section 5.1.
   bottom edges, cause in the port (core vblank changes inside the displayed line),
   fixed in its top (Centipede `PORTING_SPEC.md` 3g), retest pass. Keyboard port: Pengo F5
   outline pass (user, 2026-12-09).
+
+### 19.6 Keyboard and mouse on a switch for mouse ports (user, 2026-12-10)
+
+- Trigger (user): a mouse port should also take a keyboard. `PS2_MOUSE` becomes a
+  compile-time capability; a port input `mouse_sw` selects mouse or keyboard at run
+  time. The outline returns to F5 in keyboard mode; `frame_sw` is removed.
+- Shell, `PS2_MOUSE = true`:
+  - Keyboard decoder and mouse host both instantiated. `mouse_sw = '0'` (keyboard):
+    mouse host held in reset, `mouse`, `ps2_clk_oe`, `ps2_dat_oe` zero. `mouse_sw =
+    '1'` (mouse): keyboard clock and data inputs forced idle, `kbd_joy`, `fn_pulse`,
+    `fn_toggle`, `kbd_btn` zero.
+  - `kbd_btn : out std_logic_vector(2 downto 0)`: keyboard mouse buttons, (2) Space,
+    (1) X, (0) Left Ctrl; `0` outside keyboard mode. The top maps them where it uses
+    mouse buttons.
+  - `mouse_sw : in std_logic := '0'`; outputs default, so keyboard ports change only
+    the shell copy.
+  - Outline: `frame_sw` removed, `fr_on_meta <= fr_on`. F5 works in keyboard mode,
+    as on keyboard ports.
+- Tops (Centipede, Missile Command): `frame_sw => sw(10)` becomes `mouse_sw =>
+  sw(10)` plus `kbd_btn`; sw10 up = mouse, down = keyboard (F5). Buttons: Centipede
+  fire = mouse left or Left Ctrl. Missile Command left / centre / right = Left Ctrl /
+  Space / X in keyboard mode; joystick or Left Ctrl fire stays on the centre base,
+  with keyboard Ctrl masked from it so it fires the left base only.
+- READMEs: keyboard controls, sw10 function, no outline switch.
+- Checks (2026-12-10): shell copies updated in the five local shell forks (Centipede,
+  Missile Command, Pengo, DK, DK Jr); `make elab` Centipede, Missile Command and Pengo
+  passed; `make check` passed in all five. Build and hardware test pending (user).
 
 ## 20. Core reset hold in the shell (user, 2026-12-04)
 

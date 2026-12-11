@@ -1,8 +1,8 @@
 # Crystal Castles Basys 3 port: porting specification
 
-Status: port passes on hardware (user, 2026-12-01). NVRAM not kept across reset:
-backlog (section 3c). Selected from `forks/MiSTer-devel/SURVEY.md` section 7.3, rank
-1 (user, 2026-11-30).
+Status: port passes on hardware (user, 2026-12-01); keyboard/mouse switch passes
+too (user, 2026-12-10). NVRAM not kept across reset: backlog (section 3c). Selected
+from `forks/MiSTer-devel/SURVEY.md` section 7.3, rank 1 (user, 2026-11-30).
 
 ## 1. Upstream
 
@@ -123,6 +123,8 @@ branch `Port-to-Basys-3` at `41ee3f5`, base port go ahead (no bitstream).
   `PS2_MOUSE`, `SYS_MHZ` 10, `AUDIO_BITS` 8, `SYNC_HIGH` (`SyncChain.v`: `HSYNC`
   high for counts 272-319, `VSYNC` high for lines 4-6), `LED_EXT` (led15 light bulb,
   led1-0 start lamps). Trackball mode on sw10, speed on sw9-8 (section 3 answers).
+  Superseded by 3d (shell SPEC 19.6): sw10 selects keyboard/mouse; the trackball uses
+  the keyboard arrows in keyboard mode.
   Jump/start 1: mouse left, stick fire, btnL. Start 2: btnR. Coin: btnU, btnD, key 5.
   Self test: sw12. Cocktail, slam, coin R and aux: off. Blanking undelayed (to check
   on hardware: Centipede needed one clock of delay).
@@ -210,6 +212,23 @@ branch `Port-to-Basys-3` at `41ee3f5`, base port go ahead (no bitstream).
   in the QSPI flash (`docs/hiscore-flash.md`). User, 2026-12-01: backlog
   (`forks/SPEC.md` section 7).
 
+## 3d. Keyboard on the mouse port, sw10 selects (user, 2026-12-10)
+
+- Shell SPEC 19.6: `PS2_MOUSE` builds both the keyboard decoder and the mouse host;
+  input `mouse_sw` selects, '1' mouse, '0' keyboard. `frame_sw` removed; F5 outline in
+  keyboard mode.
+- Top: `mouse_sw => sw(10)`; `tb_mode` follows the switch, "10" mouse (up), "00"
+  digital joystick (down). The keyboard arrows reach `TrackballEmu` through the shell
+  `joy` bus; the JXADC stick works in keyboard mode. `kbd_btn` left unconnected (the
+  jump/start 1 path already takes Left Ctrl through `joy(4)`).
+- sw10 up mouse, down keyboard. Keyboard: arrows move, Left Ctrl jump/start 1, 2
+  start 2, 5 coin.
+- Makefile: `FRAME`/`GENERICS`/`_frame` removed; `build.tcl` unchanged. README:
+  keyboard controls, sw10 function, F5 outline, `FRAME=1` bullet removed.
+- Patches: `fork_makefile`, `ccastles_basys3_readme`, `basys3/ccastles_basys3_new.patch`.
+- Checks (2026-12-10): `make roms`, `make elab`, `make audit`, `make check` passed.
+  Build and hardware test passed (user, 2026-12-10).
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -228,3 +247,5 @@ branch `Port-to-Basys-3` at `41ee3f5`, base port go ahead (no bitstream).
 | 2026-12-01 | picture, mouse               | pass (user)                  |
 | 2026-12-01 | NVRAM across reset (3c)      | lost, no store by the game,  |
 |            |                              | backlog (user)               |
+| 2026-12-10 | keyboard/mouse switch (3d)   | elab, audit, check passed,   |
+|            |                              | build, hardware pass (user)  |

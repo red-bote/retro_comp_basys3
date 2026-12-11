@@ -9,8 +9,9 @@
 --  VGA, 31 kHz (scandoubler, sw14 down: scanlines). sw13 up: 15 kHz RGB, composite
 --   sync on HS
 --  USB keyboard on the USB-HID host connector (MAME default keys, kbd_joystick), or
---   with PS2_MOUSE a USB mouse there (PS/2 mouse host, packets on mouse; the port top
---   drives PS2Clk/PS2Data low from ps2_clk_oe/ps2_dat_oe, open drain)
+--   with PS2_MOUSE a USB mouse there (PS/2 mouse host, packets on mouse; mouse_sw
+--   selects mouse ('1') or keyboard ('0'); the port top drives PS2Clk/PS2Data low
+--   from ps2_clk_oe/ps2_dat_oe, open drain)
 --  Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
 --  PmodAMP2 with speaker on Pmod JA, pins 1/2/4, sw15 up: audio off
 --  Buttons: btnU, btnD coin, btnL start 1, btnR start 2, btnC reset
@@ -26,8 +27,7 @@
 --  mouse (PS2_MOUSE): MiSTer ps2_mouse format, bit 24 toggles per packet, 23-16 Y,
 --   15-8 X, 7-0 status byte (buttons, signs). SYS_MHZ: clk_sys rate for its timing
 --  Outline: white on the first and last displayed line and pixel (SPEC.md sections
---   15, 19.2 and 19.5, test of the monitor window). Keyboard: F5 on/off. frame_sw:
---   on while high (mouse ports: a switch)
+--   15 and 19.2, test of the monitor window). Keyboard: F5 on/off (keyboard mode)
 ---------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -322,12 +322,15 @@ port (
     fn_pulse : out std_logic_vector(7 downto 0);
     fn_toggle : out std_logic_vector(7 downto 0);
     led_in : in std_logic_vector(15 downto 0) := (others => '0');
-    -- Window outline on while high (static switch, SPEC.md section 19.5).
-    frame_sw : in std_logic := '0';
+    -- PS2_MOUSE only: '1' mouse, '0' keyboard (default).
+    mouse_sw : in std_logic := '0';
     -- PS2_MOUSE only (else '0'; ports without a mouse leave them open).
     ps2_clk_oe : out std_logic;
     ps2_dat_oe : out std_logic;
-    mouse : out std_logic_vector(24 downto 0)
+    mouse : out std_logic_vector(24 downto 0);
+    -- Keyboard third button: (2) Space, (1) X, (0) Left Ctrl; '0' outside keyboard
+    -- mode (SPEC.md section 11).
+    kbd_btn : out std_logic_vector(2 downto 0) := (others => '0')
 );
 end basys3_shell;
 
@@ -377,9 +380,18 @@ architecture struct of basys3_shell is
     --
     signal kbd_intr : std_logic;
     signal kbd_scancode : std_logic_vector(7 downto 0);
+    signal kbd_joy_raw : std_logic_vector(9 downto 0);
+    signal kbd_fn_pulse_raw : std_logic_vector(7 downto 0);
+    signal kbd_fn_toggle_raw : std_logic_vector(7 downto 0);
     signal kbd_joy : std_logic_vector(9 downto 0);
     signal kbd_fn_pulse : std_logic_vector(7 downto 0);
     signal kbd_fn_toggle : std_logic_vector(7 downto 0);
+    signal kbd_clk_i : std_logic;
+    signal kbd_dat_i : std_logic;
+    signal m_clk_oe : std_logic := '0';
+    signal m_dat_oe : std_logic := '0';
+    signal m_mouse : std_logic_vector(24 downto 0) := (others => '0');
+    signal m_rst : std_logic;
     signal ps2_clk_meta : std_logic;
     signal ps2_clk_s : std_logic;
     signal ps2_dat_meta : std_logic;
@@ -395,8 +407,8 @@ architecture struct of basys3_shell is
     attribute ASYNC_REG of btn_meta, btn_s, stick_meta, stick_s : signal is "TRUE";
     attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s : signal is "TRUE";
     attribute ASYNC_REG of ps2_dat_meta, ps2_dat_s : signal is "TRUE";
-    -- Outline on/off (SPEC.md sections 19.2, 19.5): F5 toggle in clk_sys or frame_sw,
-    -- synchronized to clk_vid.
+    -- Outline on/off (SPEC.md sections 15 and 19.2): F5 toggle in clk_sys, synchronized
+    -- to clk_vid.
     signal fr_on : std_logic := '0';
     signal fr_key_r : std_logic := '0';
     signal fr_on_meta : std_logic := '0';
@@ -456,7 +468,7 @@ begin
     -- the first and last displayed pixel. Pixels are the samples the scan doubler
     -- stores: a replica of its ce_x1 divider counts them. The last pixel and line
     -- come from the counts of the previous line and frame. Off at power-on, F5
-    -- toggles (kept over reset), or on while frame_sw is high.
+    -- toggles (kept over reset).
     process(clk_sys)
     begin
         if rising_edge(clk_sys) then
@@ -470,7 +482,7 @@ begin
     process(clk_vid)
     begin
         if rising_edge(clk_vid) then
-            fr_on_meta <= fr_on or frame_sw;
+            fr_on_meta <= fr_on;
             fr_on_s <= fr_on_meta;
         end if;
     end process;
@@ -571,7 +583,8 @@ begin
     end process;
 
     ---------------------------------------------------------------------------
-    -- Keyboard, or with PS2_MOUSE the mouse host.
+    -- PS/2: 2-FF synchronizers. Keyboard, or on a PS2_MOUSE port keyboard and mouse
+    -- host selected by mouse_sw ('1' mouse, '0' keyboard, SPEC.md section 11).
     process(clk_sys)
     begin
         if rising_edge(clk_sys) then
@@ -582,30 +595,40 @@ begin
         end if;
     end process;
 
-    kbd_gen : if not PS2_MOUSE generate
-        keyboard : entity work.io_ps2_keyboard
-        port map (
-            clk => clk_sys,
-            kbd_clk => ps2_clk_s,
-            kbd_dat => ps2_dat_s,
-            interrupt => kbd_intr,
-            scancode => kbd_scancode
-        );
+    -- Keyboard lines idle in mouse mode, so mouse packets are not decoded as keys.
+    kbd_clk_i <= ps2_clk_s when (not PS2_MOUSE) or (mouse_sw = '0') else '1';
+    kbd_dat_i <= ps2_dat_s when (not PS2_MOUSE) or (mouse_sw = '0') else '1';
 
-        joystick : entity work.kbd_joystick
-        port map (
-            clk => clk_sys,
-            kbdint => kbd_intr,
-            kbdscancode => kbd_scancode,
-            joy_BBBBFRLDU => kbd_joy,
-            fn_pulse => kbd_fn_pulse,
-            fn_toggle => kbd_fn_toggle
-        );
+    keyboard : entity work.io_ps2_keyboard
+    port map (
+        clk => clk_sys,
+        kbd_clk => kbd_clk_i,
+        kbd_dat => kbd_dat_i,
+        interrupt => kbd_intr,
+        scancode => kbd_scancode
+    );
 
-        ps2_clk_oe <= '0';
-        ps2_dat_oe <= '0';
-        mouse <= (others => '0');
-    end generate;
+    joystick : entity work.kbd_joystick
+    port map (
+        clk => clk_sys,
+        kbdint => kbd_intr,
+        kbdscancode => kbd_scancode,
+        joy_BBBBFRLDU => kbd_joy_raw,
+        fn_pulse => kbd_fn_pulse_raw,
+        fn_toggle => kbd_fn_toggle_raw
+    );
+
+    kbd_joy <= kbd_joy_raw when (not PS2_MOUSE) or (mouse_sw = '0')
+        else (others => '0');
+    kbd_fn_pulse <= kbd_fn_pulse_raw when (not PS2_MOUSE) or (mouse_sw = '0')
+        else (others => '0');
+    kbd_fn_toggle <= kbd_fn_toggle_raw when (not PS2_MOUSE) or (mouse_sw = '0')
+        else (others => '0');
+    -- Third button on the keyboard: Space, X, Left Ctrl (mouse ports, keyboard mode).
+    kbd_btn <= kbd_joy_raw(9) & kbd_joy_raw(8) & kbd_joy_raw(4)
+        when (not PS2_MOUSE) or (mouse_sw = '0') else "000";
+
+    m_rst <= rst or not mouse_sw;
 
     mouse_gen : if PS2_MOUSE generate
         ps2_mouse : entity work.basys3_ps2_mouse
@@ -614,18 +637,24 @@ begin
         )
         port map (
             clk => clk_sys,
-            reset => rst,
+            reset => m_rst,
             ps2_clk => ps2_clk_s,
             ps2_dat => ps2_dat_s,
-            ps2_clk_oe => ps2_clk_oe,
-            ps2_dat_oe => ps2_dat_oe,
-            mouse => mouse
+            ps2_clk_oe => m_clk_oe,
+            ps2_dat_oe => m_dat_oe,
+            mouse => m_mouse
         );
-
-        kbd_joy <= (others => '0');
-        kbd_fn_pulse <= (others => '0');
-        kbd_fn_toggle <= (others => '0');
     end generate;
+
+    no_mouse : if not PS2_MOUSE generate
+        m_clk_oe <= '0';
+        m_dat_oe <= '0';
+        m_mouse <= (others => '0');
+    end generate;
+
+    ps2_clk_oe <= m_clk_oe when PS2_MOUSE and (mouse_sw = '1') else '0';
+    ps2_dat_oe <= m_dat_oe when PS2_MOUSE and (mouse_sw = '1') else '0';
+    mouse <= m_mouse when PS2_MOUSE and (mouse_sw = '1') else (others => '0');
 
     fn_pulse <= kbd_fn_pulse;
     fn_toggle <= kbd_fn_toggle;

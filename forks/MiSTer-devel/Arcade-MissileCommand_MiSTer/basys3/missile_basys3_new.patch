@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/missile_basys3.srcs/sources_1/new/missile_basys3.vhd
-@@ -0,0 +1,370 @@
+@@ -0,0 +1,374 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Missile Command
 +-- Core: missile by JimmyStones
@@ -22,16 +22,16 @@
 +--   USB mouse on the USB-HID host connector
 +--   Atari CX40 joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
 +--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
-+--  Controls       mouse          stick          button
-+--   cursor        movement       directions
-+--   left base     left button
-+--   centre base   middle button  fire
-+--   right base    right button
-+--   coin                                        btnU, btnD
-+--   start1/2                                    btnL, btnR
++--  Controls       mouse          stick          keyboard/buttons
++--   cursor        movement       directions     arrows
++--   left base     left button                   Left Ctrl
++--   centre base   middle button  fire           Space
++--   right base    right button                  X
++--   coin                                        btnU, btnD, 5
++--   start1/2                                    btnL, btnR, 1/2
 +--   reset                                       btnC
 +--  Switches: sw15 audio off, sw14 scanlines off, sw13 15 kHz RGB, sw12 self test,
-+--   sw10 window outline (up), sw9-0 DIP, sw11 unused
++--   sw10 up mouse / down keyboard (F5 outline), sw9-0 DIP, sw11 unused
 +--  Mouse speed: generic MOUSE_SPEED (default 200 %)
 +--  Clock: 1 MMCM, 10 MHz (core) and 20 MHz (scandoubler), exact 1:2
 +--  Board side (video, mouse, joystick, buttons, audio): basys3_shell
@@ -81,6 +81,7 @@
 +    signal ce_5m           : std_logic := '0';
 +    --
 +    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal kbd_btn         : std_logic_vector(2 downto 0);
 +    signal fn_pulse        : std_logic_vector(7 downto 0);
 +    signal fn_toggle       : std_logic_vector(7 downto 0);
 +    signal ps2_clk_oe      : std_logic;
@@ -265,10 +266,12 @@
 +    );
 +
 +    -- Mouse buttons in the MiSTer default order LMR: left, middle, right button =
-+    -- left, centre, right base. Joystick fire = centre base.
-+    m_fire_l <= mouse(0);
-+    m_fire_c <= mouse(2) or joy_BBBBFRLDU(4);
-+    m_fire_r <= mouse(1);
++    -- left, centre, right base. Joystick fire = centre base. Keyboard buttons:
++    -- Left Ctrl / X / Space = left / right / middle button; Ctrl is masked from the
++    -- joystick fire so it fires the left base only.
++    m_fire_l <= mouse(0) or kbd_btn(0);
++    m_fire_c <= mouse(2) or kbd_btn(2) or (joy_BBBBFRLDU(4) and not kbd_btn(0));
++    m_fire_r <= mouse(1) or kbd_btn(1);
 +
 +    u_missile : missile
 +    generic map (
@@ -363,7 +366,8 @@
 +        joy => joy_BBBBFRLDU,
 +        fn_pulse => fn_pulse,
 +        fn_toggle => fn_toggle,
-+        frame_sw => sw(10),
++        mouse_sw => sw(10),
++        kbd_btn => kbd_btn,
 +        ps2_clk_oe => ps2_clk_oe,
 +        ps2_dat_oe => ps2_dat_oe,
 +        mouse => mouse

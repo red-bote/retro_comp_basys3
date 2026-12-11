@@ -9,8 +9,8 @@
 +
 +## Basys 3 port
 +Digilent Basys 3 version on branch Port-to-Basys-3: see
-+[basys3/README.md](basys3/README.md). Game: Crystal Castles, with a USB mouse on the
-+Basys 3 USB-HID port or a CX40 joystick.
++[basys3/README.md](basys3/README.md). Game: Crystal Castles, with a USB mouse or
++keyboard on the Basys 3 USB-HID port, or a CX40 joystick.
 +
 +The Basys 3 version changes core files shared with the MiSTer project (rtl/CCastles.v,
 +rtl/ProgramMemory.v, rtl/MotionObjectPictureRom.v, rtl/ColorMemory.v,

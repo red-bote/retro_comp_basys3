@@ -3,10 +3,10 @@
 # port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..8ec5a78
+index 0000000..d74e0fc
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,144 @@
 +# Missile Command - Digilent Basys 3
 +
 +Missile Command (1980 Atari), FPGA core by JimmyStones, based on the MiSTer core
@@ -16,8 +16,9 @@ index 0000000..8ec5a78
 +
 +- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
 +- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
-+- USB mouse on the Basys 3 USB-HID host port. Wired mice work best, some wireless
-+  receivers are not recognized by the board.
++- USB mouse on the Basys 3 USB-HID host port (sw10 up), or a USB keyboard (sw10
++  down). Wired mice work best, some wireless receivers are not recognized by the
++  board.
 +- Optional: Atari CX40 joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
 +
 +## Build
@@ -43,18 +44,21 @@ index 0000000..8ec5a78
 +
 +| Input           | Function                                                  |
 +|-----------------|-----------------------------------------------------------|
-+| mouse           | cursor (trackball)                                        |
++| mouse           | cursor (trackball; sw10 up)                               |
 +| mouse left      | left base (Alpha)                                         |
 +| mouse middle    | centre base (Delta)                                       |
 +| mouse right     | right base (Omega)                                        |
++| keyboard        | arrows cursor, Left Ctrl / X / Space = left / right /     |
++|                 | middle button (sw10 down)                                 |
++| keyboard F5     | window outline (monitor test)                             |
++| 1 / 2, 5        | start 1 player / 2 players, coin                          |
 +| JXADC 1/2/3/4   | joystick right/left/down/up (active low): cursor          |
 +| JXADC 7         | joystick fire: centre base                                |
 +| btnU, btnD      | coin                                                      |
 +| btnL / btnR     | start 1 player / 2 players                                |
 +| btnC            | reset                                                     |
 +| sw0-sw9         | DIP switches (below)                                      |
-+| sw10 up         | window outline (monitor test): white on the first and     |
-+|                 | last displayed line and pixel                             |
++| sw10 up / down  | mouse / keyboard                                          |
 +| sw11            | unused                                                    |
 +| sw12 up         | self test (the cabinet test switch)                       |
 +| sw13 down       | 31 kHz VGA                                                |
@@ -78,7 +82,8 @@ index 0000000..8ec5a78
 +Mouse speed: 200 %, with the trackball speed DIP (sw9) down (fast). Other values: top
 +generic `MOUSE_SPEED` in `missile_basys3.vhd` (25 %, 50 %, 100 %, 200 %).
 +
-+The mouse is set up at power-up and when it is plugged in.
++The mouse is set up at power-up, when it is plugged in, and when sw10 goes from
++keyboard (down) to mouse (up). Only one of mouse and keyboard works at a time.
 +
 +## Clock
 +
@@ -130,7 +135,7 @@ index 0000000..8ec5a78
 +## Third-party additions
 +
 +- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
-+  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard (unused here), key mapping,
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping,
 +  scan doubler and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
 +- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
 +  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.

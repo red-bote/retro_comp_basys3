@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/ccastles_basys3.srcs/sources_1/new/ccastles_basys3.vhd
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,347 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Crystal Castles
 +-- Core: CCastles by Enceladus (0xECEAD)
@@ -19,28 +19,27 @@
 +-- Main features:
 +--  Connections:
 +--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
-+--   USB mouse on the USB-HID host connector (trackball)
++--   USB mouse or USB keyboard on the USB-HID host connector (sw10)
 +--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
 +--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
 +--   Logic analyzer on Pmod JB, pins 1-4/7-10 = output latch 8N q0-q7
-+--  Controls       mouse          stick          button
-+--   move          mouse          stick (sw10)
-+--   jump/start1   left button    fire           btnL
-+--   start2                                      btnR
-+--   coin                                        btnU, btnD
-+--   reset                                       btnC
++--  Controls       mouse          keyboard       stick          button
++--   move          mouse          arrows         stick          -
++--   jump/start1   left button    Left Ctrl      fire           btnL
++--   start2                      2                              btnR
++--   coin                        5                              btnU, btnD
++--   reset                                                      btnC
 +--  Switches:
 +--   sw15      audio off
 +--   sw14      scanlines off
 +--   sw13      15 kHz RGB
 +--   sw12      self test (up)
-+--   sw10      trackball from: down mouse, up stick
++--   sw10      up: mouse, down: keyboard (F5 outline); stick in keyboard mode
 +--   sw9, sw8  trackball speed: both down 100 %, sw8 up 200 %, sw9 up 50 %, both
 +--             up 25 %
 +--  LEDs: led0, led1 trackball lights P1, P2. led2 coin counter
-+--  Build option FRAME (make FRAME=1): white outline of the displayed window
 +--  Clock: 1 MMCM, 10 MHz (core), 20 MHz (scandoubler)
-+--  Board side (video, mouse, joystick, buttons, audio): basys3_shell
++--  Board side (video, mouse, keyboard, joystick, buttons, audio): basys3_shell
 +--
 +-- Other details: see basys3/README.md
 +---------------------------------------------------------------------------------
@@ -52,9 +51,6 @@
 +use unisim.vcomponents.all;
 +---------------------------------------------------------------------------------
 +entity ccastles_basys3 is
-+generic(
-+    FRAME       : boolean := false -- Window outline, build test of the monitor.
-+);
 +port(
 +    clk         : in  std_logic;
 +    btnC        : in  std_logic;
@@ -214,9 +210,10 @@
 +        T  => ps2_dat_t
 +    );
 +
-+    -- Trackball emulation: mouse (mode 2), or the stick as a digital joystick (mode
-+    -- 0) with sw10 up. MiSTer joystick bit order: up, down, left, right.
-+    tb_mode <= "00" when sw(10) = '1' else "10";
++    -- Trackball emulation: mouse (mode 2) with sw10 up, or the stick and keyboard
++    -- arrows as a digital joystick (mode 0) with sw10 down. MiSTer joystick bit
++    -- order: up, down, left, right.
++    tb_mode <= "10" when sw(10) = '1' else "00";
 +    joystick <= joy_BBBBFRLDU(0) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(2) &
 +                joy_BBBBFRLDU(3);
 +
@@ -246,8 +243,8 @@
 +    );
 +
 +    -- Inputs as the MiSTer top (active high). Jump/start 1: mouse left button,
-+    -- stick fire or btnL. Self test on sw12 (latched input). Cocktail, slam, coin R
-+    -- and aux off.
++    -- stick fire, keyboard Left Ctrl or btnL. Self test on sw12 (latched input).
++    -- Cocktail, slam, coin R and aux off.
 +    m_jump1  <= joy_BBBBFRLDU(4) or joy_BBBBFRLDU(5) or ps2_mouse(0);
 +    m_start2 <= joy_BBBBFRLDU(6);
 +    m_coin   <= joy_BBBBFRLDU(7);
@@ -308,8 +305,7 @@
 +        SYNC_HIGH => true,
 +        LED_EXT => true,
 +        PS2_MOUSE => true,
-+        SYS_MHZ => 10,
-+        FRAME => FRAME
++        SYS_MHZ => 10
 +    )
 +    port map (
 +        btnC => btnC,
@@ -318,6 +314,7 @@
 +        btnL => btnL,
 +        btnR => btnR,
 +        sw => sw(15 downto 13),
++        mouse_sw => sw(10),
 +        vga_r => vga_r,
 +        vga_g => vga_g,
 +        vga_b => vga_b,

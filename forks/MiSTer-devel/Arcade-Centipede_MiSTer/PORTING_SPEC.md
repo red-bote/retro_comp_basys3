@@ -327,6 +327,7 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
   OSD order). The signal `mouse_speed` removed (VHDL names are case-insensitive: it
   clashed with the generic); the trackball takes the generic.
 - sw10 up = outline: shell input `frame_sw` (shell SPEC section 19.5).
+  Superseded by 3i (shell SPEC 19.6): sw10 selects keyboard/mouse, outline on F5.
 - Refactoring (org rule): `FRAME=1` build path removed (top generic, Makefile
   `FRAME`, `GENERICS`, `_frame`, help lines); `build.tcl` unchanged. README:
   `FRAME=1` bullet removed, IO table sw10, mouse speed text. Patches:
@@ -353,6 +354,16 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
   same clock as `video_hblank_d` rises.
 - Checks (2026-12-09): `make elab`, `make check` passed. Build and hardware test
   passed (user, 2026-12-09): outline complete.
+
+## 3i. Keyboard on the mouse port, sw10 selects (user, 2026-12-10)
+
+- Shell SPEC 19.6: `PS2_MOUSE` builds both keyboard and mouse host; input `mouse_sw`
+  selects, '1' mouse, '0' keyboard. `frame_sw` removed; F5 outline in keyboard mode.
+- Top: `mouse_sw => sw(10)`, `kbd_btn` added. sw10 up = mouse, down = keyboard.
+  Keyboard: arrows move, Left Ctrl fire (same as the stick fire), 1/2 start, 5 coin.
+- README: keyboard controls, sw10 function; "no keyboard" removed.
+- Status: shell copy and top changed. `make check` / `make elab`, build and hardware
+  test pending (user).
 
 ## 4. Status
 
@@ -386,3 +397,5 @@ Backlog: DIP mapping on sw0-sw12 (16 DIP bits, 13 switches).
 | 2026-12-09 | vblank latched in hblank     | elab, check passed, build by |
 |            | (3g)                         | user                         |
 | 2026-12-09 | 3g build, hardware (user)    | pass, outline complete       |
+| 2026-12-10 | keyboard/mouse switch (3i)   | elab, check passed; build,   |
+|            |                              | hardware test pending (user) |

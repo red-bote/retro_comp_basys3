@@ -139,7 +139,8 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
   receives the 3-byte packets and writes the MiSTer `ps2_mouse` format.
 - Mouse buttons: MiSTer default order LMR (user): left, middle, right = left,
   centre, right base.
-- One USB device at a time (no hub): no keyboard. Coin, start and test on the buttons.
+- One USB device at a time (no hub): mouse or keyboard, selected by sw10 (3i). Coin,
+  start and test on the buttons.
 - Board IO (user, 2026-11-18):
 
   | Input       | Function                                                      |
@@ -218,7 +219,7 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
     the shell and synchronizes btnD itself.
   - LEDs: the shell drives them (`LED_EXT` false). led15 (stream mode) and led0-2
     (bases) dropped.
-  - Keyboard: none (the mouse takes the USB-HID port, as before).
+  - Keyboard: optional, sw10 down (3i); mouse and keyboard share the USB-HID port.
 - Top: `clk_sys` 10 MHz (core, `SYS_MHZ => 10`), `clk_vid` 20 MHz (4 x the 5 MHz pixel
   rate). `AUDIO_BITS => 6` unsigned, `SYNC_HIGH => true`. RGB: bits 7-2 of each 8-bit
   core colour (the core replicates 1 bit per colour to 8), as the old wrapper.
@@ -337,6 +338,7 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
   0 25 %, 1 50 %, 2 100 %, 3 200 %, the MiSTer OSD order), kept to change the speed
   in the code. sw11 unused.
 - Outline on sw10, up = on: shell input `frame_sw` (shell SPEC section 19.5).
+  Superseded by 3i (shell SPEC 19.6): sw10 selects keyboard/mouse, outline on F5.
 - Refactoring (org rule): `FRAME=1` build path removed: top generic `FRAME`, Makefile
   `FRAME`, `GENERICS`, `_frame` name, help lines; `build.tcl` unchanged (called with
   the `.xpr` only, as the keyboard ports). README: `FRAME=1` bullet removed, IO table
@@ -344,6 +346,18 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
   `missile_basys3_readme`, `basys3/missile_basys3_new.patch`.
 - Checks (2026-12-09): `make elab`, `make check` passed. Build and hardware test
   passed (user, 2026-12-09).
+
+## 3i. Keyboard on the mouse port, sw10 selects (user, 2026-12-10)
+
+- Shell SPEC 19.6: `PS2_MOUSE` builds both keyboard and mouse host; input `mouse_sw`
+  selects, '1' mouse, '0' keyboard. `frame_sw` removed; F5 outline in keyboard mode.
+- Top: `mouse_sw => sw(10)`, `kbd_btn` added. sw10 up = mouse, down = keyboard.
+  Keyboard: arrows move; Left Ctrl / Space / X = left / centre / right base. Stick
+  fire or Left Ctrl on the centre base, keyboard Ctrl masked from the centre so it
+  fires the left base only. 1/2 start, 5 coin.
+- README: keyboard controls, sw10 function; "no keyboard" removed.
+- Status: shell copy and top changed. `make check` / `make elab`, build and hardware
+  test pending (user).
 
 ## 4. Open items
 
@@ -425,3 +439,5 @@ behind Verilog defines (3g, 2026-12-09): build and hardware test passed.
 | 2026-12-09 | mouse speed fixed, outline   | elab, check passed, build by |
 |            | on sw10 (3h)                 | user                         |
 | 2026-12-09 | 3h build, hardware (user)    | pass                         |
+| 2026-12-10 | keyboard/mouse switch (3i)   | elab, check passed; build,   |
+|            |                              | hardware test pending (user) |

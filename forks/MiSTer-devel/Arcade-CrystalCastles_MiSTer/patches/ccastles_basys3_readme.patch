@@ -1,10 +1,10 @@
 # Creates basys3/README.md: hardware, build, IO, clock, core changes, board side, license.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..f185361
+index 0000000..636cd5e
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,126 @@
 +# Crystal Castles - Digilent Basys 3
 +
 +Crystal Castles (1983 Atari), FPGA core by Enceladus, based on the MiSTer core
@@ -14,8 +14,8 @@ index 0000000..f185361
 +
 +- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
 +- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
-+- USB mouse on the Basys 3 USB-HID host port. Wired mice work best, some wireless
-+  receivers are not recognized by the board.
++- USB mouse or USB keyboard on the Basys 3 USB-HID host port (sw10). Wired mice work
++  best, some wireless receivers are not recognized by the board.
 +- Optional: Atari CX40 joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
 +- Optional: logic analyzer on Pmod JB (below).
 +
@@ -37,26 +37,24 @@ index 0000000..f185361
 +- `ROMDIR=<dir>` or `ROMZIP=<zip>` selects the romset. The ROMs are found by CRC, so
 +  the file names of other MAME versions work.
 +- `VIVADO=<path>` selects the Vivado binary.
-+- `FRAME=1` (bitstream, load) builds a test variant,
-+  `basys3/ccastles_basys3_<SET>_frame.bit`: a white outline on the first and last
-+  displayed line and pixel. All four sides visible: the monitor shows the whole
-+  picture.
 +
 +## IO
 +
 +| Input           | Function                                                  |
 +|-----------------|-----------------------------------------------------------|
-+| mouse           | Bentley Bear (trackball)                                  |
++| mouse           | Bentley Bear (trackball; sw10 up)                         |
 +| mouse left      | jump, start 1 player                                      |
-+| JXADC 1/2/3/4   | joystick right/left/down/up (active low), with sw10 up    |
++| keyboard        | arrows move, Left Ctrl jump/start 1 (sw10 down)           |
++| keyboard F5     | window outline (monitor test)                             |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low), with sw10 down  |
 +| JXADC 7         | joystick fire: jump, start 1 player                       |
 +| btnU, btnD      | coin                                                      |
 +| btnL            | jump, start 1 player                                      |
 +| btnR            | start 2 players                                           |
 +| btnC            | reset                                                     |
 +| sw8-sw9         | trackball speed (below)                                   |
-+| sw10 down       | trackball from the mouse                                  |
-+| sw10 up         | trackball from the joystick (or the arrow keys)           |
++| sw10 up         | mouse                                                     |
++| sw10 down       | keyboard (and the JXADC joystick)                         |
 +| sw12 up         | self test (the cabinet test switch)                       |
 +| sw13 down       | 31 kHz VGA                                                |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)              |
@@ -70,7 +68,9 @@ index 0000000..f185361
 +saved. led0 and led1 show the trackball lights of player 1 and 2, led2 the coin
 +counter.
 +
-+The mouse is set up at power-up and when it is plugged in.
++The mouse is set up at power-up, when it is plugged in, and when sw10 goes from
++keyboard (down) to mouse (up). Only one of mouse and keyboard works at a time. The
++JXADC joystick works in keyboard mode. F5 shows the window outline in keyboard mode.
 +
 +Pmod JB carries the game's output latch 8N for a logic analyzer (names from MAME
 +`ccastles.cpp`, core names in brackets):
@@ -107,12 +107,13 @@ index 0000000..f185361
 +
 +## Board side
 +
-+The board side (scan doubler, 15 kHz option, mouse, joystick, buttons, reset, audio
-+DAC, LEDs) is the shared Basys 3 shell in
++The board side (scan doubler, 15 kHz option, mouse, keyboard, joystick, buttons,
++reset, audio DAC, LEDs) is the shared Basys 3 shell in
 +`basys3/ccastles_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
 +`basys3_shell_pkg.vhd`), the same in the other MiSTer ports, here with its PS/2 mouse
-+option (`PS2_MOUSE`). `ccastles_basys3.vhd` holds the clocks, the core, the trackball
-+emulation (`rtl/TrackballEmu.v`), the input mapping and the self test on sw12.
++option and the `mouse_sw` keyboard/mouse switch (`PS2_MOUSE`). `ccastles_basys3.vhd`
++holds the clocks, the core, the trackball emulation (`rtl/TrackballEmu.v`), the input
++mapping and the self test on sw12.
 +
 +## Third-party additions
 +
