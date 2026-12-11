@@ -1,20 +1,27 @@
-# Creates basys3/tools/make_gaplus_roms.sh: the SET table (MRA) and the romset zips.
+# Creates basys3/tools/make_gaplus_roms.sh: the SET table (gaplus MRA; galaga3,
+# galaga3a, galaga3c, galaga3m) and the romset zips.
 # make_gaplus_roms.py writes the ROM files.
 diff --git a/basys3/tools/make_gaplus_roms.sh b/basys3/tools/make_gaplus_roms.sh
 new file mode 100755
-index 0000000..4cdb430
+index 0000000..dbe3fbb
 --- /dev/null
 +++ b/basys3/tools/make_gaplus_roms.sh
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,65 @@
 +#!/bin/bash
 +# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
 +#   1. SET selects the game and its MRA in releases/:
 +#        gaplus (default)  Galaga 3 - Gaplus (GP2 Rev B).mra
-+#   2. make_gaplus_roms.py finds each ROM of the MRA by CRC in ROMZIP
-+#      (comma-separated) or in ${ROMDIR:-~/roms}: the MRA's zip and the zips listed
-+#      here (MAME split sets: the GP2 Rev B program ROMs are in gapluso.zip), checks
-+#      the image md5 of the MRA and writes one $readmemh file per ROM (gaplus_*.mem).
-+#      The core reads them with parameter ROM_INIT = 1.
++#        galaga3           Galaga 3 (GP3 rev. D)  \
++#        galaga3a          Galaga 3 (GP3 rev. C)   | the gaplus MRA with the parts
++#        galaga3c          Galaga 3 (set 4)        | of make_gaplus_roms.py SUBST
++#        galaga3m          Galaga 3 (set 5)       /  (MAME gaplus.cpp)
++#   2. make_gaplus_roms.py finds each ROM by CRC in ROMZIP (comma-separated) or in
++#      ${ROMDIR:-~/roms}: the MRA's zip and those of the zips listed here that exist
++#      (MAME split sets: the GP2 Rev B program ROMs are in gapluso.zip, the Galaga 3
++#      ROMs in the galaga3*.zip clones or, in older MAME sets, in gaplus.zip), checks
++#      the image md5 of the MRA (gaplus) and writes one $readmemh file per ROM
++#      (gaplus_*.mem) and the package gaplus_roms_pkg.vhd (DIP defaults). The core
++#      reads the ROM files with parameter ROM_INIT = 1.
 +#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
 +#      a bitstream build.
 +set -euo pipefail
@@ -23,13 +30,15 @@ index 0000000..4cdb430
 +ROM_DIR="$HERE/../roms"
 +REL="$HERE/../../releases"
 +SET="${SET:-gaplus}"
-+# Zips the MRA parts need beyond its zip attribute.
-+extra=""
++mra="$REL/Galaga 3 - Gaplus (GP2 Rev B).mra"
++# Zips searched beyond the MRA's zip attribute, where present. A missing ROM is
++# reported by CRC.
++extra="gapluso.zip|galaga3.zip|galaga3a.zip|galaga3c.zip|galaga3m.zip"
 +
 +case "$SET" in
-+    gaplus) mra="$REL/Galaga 3 - Gaplus (GP2 Rev B).mra" extra="gapluso.zip" ;;
++    gaplus | galaga3 | galaga3a | galaga3c | galaga3m) ;;
 +    *)
-+        echo "error: unknown SET=$SET (gaplus)" >&2
++        echo "error: unknown SET=$SET (gaplus, galaga3, galaga3a, galaga3c, galaga3m)" >&2
 +        exit 1
 +        ;;
 +esac
@@ -42,7 +51,11 @@ index 0000000..4cdb430
 +    IFS='|' read -r -a names <<< "$zips${extra:+|$extra}"
 +    romzips=()
 +    for n in "${names[@]}"; do
-+        romzips+=("${ROMDIR:-$HOME/roms}/$n")
++        z="${ROMDIR:-$HOME/roms}/$n"
++        # The MRA's zip is required, the extra zips only where present.
++        if [ "$n" = "${names[0]}" ] || [ -f "$z" ]; then
++            romzips+=("$z")
++        fi
 +    done
 +fi
 +for z in "${romzips[@]}"; do

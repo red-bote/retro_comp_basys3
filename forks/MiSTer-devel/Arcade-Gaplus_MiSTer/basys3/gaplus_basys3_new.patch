@@ -1,8 +1,8 @@
 --- /dev/null
 +++ b/basys3/gaplus_basys3.srcs/sources_1/new/gaplus_basys3.vhd
-@@ -0,0 +1,271 @@
+@@ -0,0 +1,274 @@
 +---------------------------------------------------------------------------------
-+-- Basys 3 top level for Gaplus (Galaga 3)
++-- Basys 3 top level for Gaplus and Galaga 3 (SET at make roms)
 +-- Core: FPGA_GAPLUS by MiSTer-X
 +--   (https://github.com/MiSTer-devel/Arcade-Gaplus_MiSTer)
 +---------------------------------------------------------------------------------
@@ -35,7 +35,7 @@
 +--   sw11      flip screen
 +--   sw9       demo sound off
 +--   sw8       round advance
-+--   sw7-5     bonus life (M0 to M7)
++--   sw7-5     bonus life (M0 to M7), default per set (gaplus_roms_pkg)
 +--   sw4-3     lives (0: 3, 1: 2, 2: 4, 3: 5)
 +--   sw2-0     difficulty (0: standard, 1: easiest to 7: hardest)
 +--  Clock: 1 MMCM, 49.125 MHz (core), 24.5625 MHz (scandoubler)
@@ -47,6 +47,7 @@
 +use ieee.std_logic_1164.all;
 +use ieee.numeric_std.all;
 +use work.basys3_shell_pkg.all;
++use work.gaplus_roms_pkg.all;
 +---------------------------------------------------------------------------------
 +entity gaplus_basys3 is
 +port(
@@ -170,9 +171,11 @@
 +
 +    -- DIP switches as the MiSTer top (OSD status bits, all 0 by default, active logic):
 +    -- DSW0 {LIFE, COIA = 00, DEMO, 0, COIB = 00}, DSW1 {SERV, DIFF, ADVN, EXTD},
-+    -- DSW2 {000000, ~SERV, ~CABI}, upright cabinet (CABI 0).
++    -- DSW2 {000000, ~SERV, ~CABI}, upright cabinet (CABI 0). Service mode SERV feeds
++    -- both inputs: DSW SW2:1 (gaplus) and the 62XX (Galaga 3 sets). Bonus life: the
++    -- set's default (MAME, PORTING_SPEC section 6) xor sw7-5.
 +    dsw0 <= sw(4 downto 3) & "00" & sw(9) & '0' & "00";
-+    dsw1 <= sw(12) & sw(2 downto 0) & sw(8) & sw(7 downto 5);
++    dsw1 <= sw(12) & sw(2 downto 0) & sw(8) & (GAPLUS_EXTD xor sw(7 downto 5));
 +    dsw2 <= "000000" & not sw(12) & '1';
 +
 +    core : FPGA_GAPLUS

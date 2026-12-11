@@ -2,13 +2,13 @@
 # board side, additions and license of the Basys 3 port.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..663842a
+index 0000000..a9ae30e
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,133 @@
 +# Gaplus core - Digilent Basys 3
 +
-+Gaplus (Galaga 3, 1984 Namco), FPGA core by MiSTer-X, based on the MiSTer core
++Gaplus and Galaga 3 (1984 Namco), FPGA core by MiSTer-X, based on the MiSTer core
 +(<https://github.com/MiSTer-devel/Arcade-Gaplus_MiSTer>).
 +
 +## Hardware
@@ -23,9 +23,10 @@ index 0000000..663842a
 +Requirements:
 +
 +- Vivado 2020.2, make, python3, openFPGALoader.
-+- The romsets `gaplus.zip` and `gapluso.zip` (MAME split sets: the GP2 Rev B program
-+  ROMs of the MRA are in `gapluso.zip`). The files are found by CRC-32, so the MAME
-+  names and the MRA names both work. The image is checked against the MRA md5.
++- The romsets of the set (table below). The files are found by CRC-32 in all the zips
++  listed there that exist, so the MAME names and the MRA names both work, and so do
++  older MAME sets (e.g. a `gaplus.zip` that holds the Galaga 3 rev D program ROMs).
++  The `gaplus` image is checked against the MRA md5, the other sets part by part.
 +
 +```
 +make roms        # read ~/roms/gaplus.zip and gapluso.zip, write the ROM files to basys3/roms/
@@ -37,8 +38,24 @@ index 0000000..663842a
 +Each bitstream comes with the timing summary of its route,
 +`basys3/gaplus_basys3_<SET>_timing.rpt`.
 +
-+- `SET` selects the game: `gaplus` (default), Galaga 3 - Gaplus (GP2 Rev B), from the
-+  MRA in `releases/`.
++- `SET` selects the game. One bitstream holds one game, named after the set.
++
++  | SET                | Game                   |
++  |--------------------|------------------------|
++  | `gaplus` (default) | Gaplus (GP2 rev. B)    |
++  | `galaga3`          | Galaga 3 (GP3 rev. D)  |
++  | `galaga3a`         | Galaga 3 (GP3 rev. C)  |
++  | `galaga3c`         | Galaga 3 (set 4)       |
++  | `galaga3m`         | Galaga 3 (set 5)       |
++
++  Romsets searched: `gaplus.zip` (required), and `gapluso.zip`, `galaga3.zip`,
++  `galaga3a.zip`, `galaga3c.zip`, `galaga3m.zip` where present. A missing ROM is
++  reported with its CRC. MAME naming changed over the years (e.g. an older
++  `galaga3a.zip` holds the current `galaga3c`); the CRC search covers that.
++
++  `gaplus` comes from the MRA in `releases/`. The Galaga 3 sets have no MRA: they are
++  the `gaplus` image with the parts of MAME's `gaplus.cpp` (`basys3/tools/make_gaplus_roms.py`).
++  Example: `make bitstream SET=galaga3`, then `make load SET=galaga3`.
 +- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>[,<zip>]` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
 +
@@ -59,7 +76,7 @@ index 0000000..663842a
 +| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
 +| sw0-sw2         | difficulty (0 standard, 1 easiest to 7 hardest)     |
 +| sw3-sw4         | lives (0: 3, 1: 2, 2: 4, 3: 5)                      |
-+| sw5-sw7         | bonus life (0: M0 to 7: M7)                         |
++| sw5-sw7         | bonus life, xor the set default (see below)         |
 +| sw8 up          | round advance                                       |
 +| sw9 up          | demo sound off                                      |
 +| sw11 up         | flip screen                                         |
@@ -69,7 +86,9 @@ index 0000000..663842a
 +| sw14 up         | scanlines off (down: on, 31 kHz only)               |
 +| sw15 up         | audio off (PmodAMP2 shutdown)                       |
 +
-+Switches down give the MiSTer OSD defaults (all settings 0). The switch value is the
++Switches down give the MiSTer OSD defaults (all settings 0), except bonus life: down
++gives the MAME default of the set (`galaga3c`, `galaga3m` differ from `gaplus`), the
++switches invert bits of it. The bonus life values differ per set: see MAME. The switch value is the
 +OSD option index (e.g. sw3-sw4 = 2: OSD lives option 2). Coinage stays at 1 coin 1
 +credit. Player 2 uses the player 1 controls (upright cabinet).
 +

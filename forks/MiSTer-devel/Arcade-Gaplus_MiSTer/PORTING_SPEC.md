@@ -1,7 +1,8 @@
 # Gaplus (MiSTer) Basys 3 port: porting specification
 
-Status: base port (set `gaplus`) written, `make elab`/`make check`/`make roms` pass;
-build and hardware test by the user pending. Galaga 3 sets planned (section 4 B).
+Status: base port (set `gaplus`) passes on hardware (2026-12-11). Galaga 3 sets
+(section 6) written, `make roms` per set, `make elab`, `make check` pass; build and
+hardware test by the user pending.
 
 ## 1. Upstream
 
@@ -185,7 +186,53 @@ build and hardware test by the user pending. Galaga 3 sets planned (section 4 B)
 - BRAM estimate: 12 x 8 KB + 32 KB PCM = 32 RAMB36 for the large ROMs, plus core RAMs,
   line buffers and scan doubler. Close to the 50 RAMB36 limit; verify after synthesis.
 
-## 6. Status
+## 6. Galaga 3 sets (survey 2026-12-11)
+
+Source: MAME `src/mame/namco/gaplus.cpp` (master, read 2026-12-11).
+
+- All Galaga 3 sets are MAME clones of `gaplus` with the same image layout as section 2
+  (regions `maincpu` 0xA000-0xFFFF, `sub`, `sub2`, `gfx1`, `gfx2`, `proms`, `namco`).
+  They differ only in the program ROMs, `gfx1` and the two sprite CLUT PROMs.
+- Custom I/O: machine `gaplus` (Galaga 3) and `gapluso` (`gaplus`, `gaplusa`) both map
+  56XX at 0x6800 and 58XX at 0x6810 (only `gaplusd` swaps them). Difference: Galaga 3
+  reads service mode on the 62XX (`IN2` bit 3), `gaplus` on DSW SW2:1. The core feeds
+  both from `SERV` (`DSW1[7]`, `DSW2[1]` inverted = `INTF2` "Serv.Mode(Gal3)"). No core
+  change.
+- DIP switches: as `gaplus` except bonus life (`DSWB_LOW` bits 2-0) per input set:
+  `gaplus` default raw 7, `galaga3a` (used by `galaga3c`) default raw 2, `galaga3m`
+  default raw 0. Raw = inverted switch value (MiSTer status 0 = raw 7).
+- Parts replacing those of the `gaplus` MRA (image position = MRA part):
+
+  | MRA part (gaplus)   | galaga3 (GP3 rev D) | galaga3a (rev C) | galaga3c (set 4) | galaga3m (set 5) |
+  |---------------------|---------------------|------------------|------------------|------------------|
+  | gp2-4.8d e525d75d   | 10d7f64c            | 10d7f64c         | f4845e7f         | e392704e         |
+  | gp2-3b.8c d77840a4  | 962411e8            | 962411e8         | 86fac687         | 86fac687         |
+  | gp2-2b.8b b3cb90db  | ecc01bdb            | f72d6fc5         | f1b00073         | f1b00073         |
+  | gp2-8.11d 42b9fd7c  | f5e056d1            | f5e056d1         | 9ec3dce5         | 9ec3dce5         |
+  | gp2-6.11b 75b18652  | 026491b6            | 026491b6         | 6a2942c5         | 6a2942c5         |
+  | gp2-5.8s f3d19987   | 8d4dcebf            | 8d4dcebf         | 8d4dcebf         | 8d4dcebf         |
+  | gp2-6.6p 6f99c2da   | d48c0eef            | d48c0eef         | d48c0eef         | d48c0eef         |
+  | gp2-5.6n c7d31657   | 417ba0dc            | 417ba0dc         | 417ba0dc         | 417ba0dc         |
+
+  Inline PCM, sound CPU, sprite ROMs, palette, `clut0` and waveforms as `gaplus`.
+- Local romsets (`ROMDIR`, older MAME naming): `gaplus.zip` holds the GP3 rev D program
+  ROMs; `galaga3.zip` holds gp3-2c (rev C), `gfx1`, CLUTs; `galaga3a.zip` holds the
+  current `galaga3c` set; `galaga3m.zip` the `galaga3m` set. All four sets above are
+  complete by CRC; `galaga3b` (GP3) is not (5 ROMs missing), not added.
+
+Plan:
+1. ROM generator: SET table entries `galaga3`, `galaga3a`, `galaga3c`, `galaga3m`, each
+   the `gaplus` MRA with the CRC substitutions above (no MRA upstream, no md5; every
+   part CRC is checked). Zips searched by CRC: `gaplus`, `gapluso`, `galaga3`,
+   `galaga3a`, `galaga3c`, `galaga3m` where present in `ROMDIR`.
+2. DIP defaults per set (platform rule `dip <= DEFAULT xor sw`): the generator writes
+   `gaplus_roms_pkg.vhd` with the bonus-life default (`EXTD`, switch value: `gaplus`,
+   `galaga3`, `galaga3a` 0; `galaga3c` 5; `galaga3m` 7); the wrapper XORs sw5-7 with it.
+3. Makefile help, README set table, `.xpr` with the package.
+4. Checks: `make roms` per set, `make elab`, `make check`; build and hardware test of
+   each set by the user.
+
+## 7. Status
 
 | Date       | Step                        | Result                         |
 |------------|-----------------------------|--------------------------------|
@@ -194,3 +241,6 @@ build and hardware test by the user pending. Galaga 3 sets planned (section 4 B)
 | 2026-12-11 | base port (section 5)       | `make elab`, `make check`, `make roms` (md5) pass |
 | 2026-12-11 | hardware test 1             | playable; btnC reset hangs (fix: `gaplus_warm_reset`, rebuild pending) |
 | 2026-12-11 | hardware test 2             | btnC reset pass; left column lost (fix: blanks undelayed, rebuild pending) |
+| 2026-12-11 | hardware test 3             | pass (user): picture complete, btnC reset |
+| 2026-12-11 | Galaga 3 survey (section 6) | 4 sets complete by CRC; no core change |
+| 2026-12-11 | Galaga 3 sets (section 6, plan 1-3) | `make roms` all 5 sets, `make elab`, `make check` pass |
