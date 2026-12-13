@@ -1,0 +1,22 @@
+# Output port cen of jtframe_frac_cen connected to a concatenation with constant bits
+# (8'bZZZZZZZZ), accepted by Quartus, rejected by Vivado (VRFC 10-3423): a vector wire
+# on the port, the used bits assigned from it.
+--- a/rtl/TimePilot84_SND.sv
++++ b/rtl/TimePilot84_SND.sv
+@@ -82,12 +82,15 @@
+ wire [9:0] sound_cen_n = underclock ? 10'd62 : 10'd60;
+ wire [9:0] sound_cen_m = underclock ? 10'd843 : 10'd824;
+ wire cen_3m58, cen_1m79, cen_timer;
++//Vivado: no constant bits in an output port connection, used bits assigned from a vector
++wire [10:0] sound_cen_out;
++assign {cen_timer, cen_1m79, cen_3m58} = {sound_cen_out[10], sound_cen_out[1:0]};
+ jtframe_frac_cen #(11) sound_cen
+ (
+ 	.clk(clk_49m),
+ 	.n(sound_cen_n),
+ 	.m(sound_cen_m),
+-	.cen({cen_timer, 8'bZZZZZZZZ, cen_1m79, cen_3m58})
++	.cen(sound_cen_out)
+ );
+ 
+ //------------------------------------------------------------ CPU -------------------------------------------------------------//

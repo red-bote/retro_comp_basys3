@@ -1,0 +1,17 @@
+# T80s sound CPU A9: unused inputs WAIT_n, NMI_n, BUSRQ_n tied to 1. Vivado ties
+# unconnected inputs of a VHDL entity instantiated from SystemVerilog to 0, not to the
+# port defaults (1); Time Pilot PORTING_SPEC section 5.
+--- a/rtl/TimePilot84_SND.sv
++++ b/rtl/TimePilot84_SND.sv
+@@ -102,6 +102,11 @@
+ 	.CLK(clk_49m),
+ 	.CEN(cen_3m58),
+ 	.INT_n(n_irq),
++	//Unused inputs tied off: Vivado ties unconnected VHDL inputs to 0, not to their
++	//defaults
++	.WAIT_n(1'b1),
++	.NMI_n(1'b1),
++	.BUSRQ_n(1'b1),
+ 	.M1_n(n_m1),
+ 	.MREQ_n(n_mreq),
+ 	.IORQ_n(n_iorq),

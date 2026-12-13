@@ -268,3 +268,4 @@ User test of all seven sets: `grobda` and `superpac` work. `mappy` sound wrong,
 | 2026-11-19 | shared third-party (step 4)  | check passed, no HDL change  |
 | 2026-12-07 | blanks to the shell (3d)     | build, timing met            |
 | 2026-12-07 | mappy hardware, F5           | pass (user), picture same    |
+| 2026-12-11 | btnC reset (Gaplus `cpu6809` reset fault check) | pass (user): no hang, no fix needed |

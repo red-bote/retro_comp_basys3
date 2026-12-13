@@ -114,9 +114,9 @@ btnL/btnR start 1/2, btnC reset), sw15 audio off, sw14 scanlines (31 kHz only), 
 Ports that do not fit stay on their own code for that part: Druaga (`HVGEN` before
 the scan doubler, to check).
 
-Scramble and Defender: sw12 up selects a two-button CX78+ (Atari 7800) pad. The port
-top drives JXADC pin 7 (JXADC 4) high as the button supply and reads pins 7-9 (JXADC
-4-6) itself, so JXADC 4 is an inout. Vivado then leaves the shell's
+Scramble, Defender and Time Pilot '84: sw12 up selects a two-button CX78+ (Atari
+7800) pad. The port top drives JXADC pin 7 (JXADC 4) high as the button supply and
+reads pins 7-9 (JXADC 4-6) itself, so JXADC 4 is an inout. Vivado then leaves the shell's
 `stick_meta_reg[4]` without a D driver (DRC REQP-1571 warning). The top handles the
 fire button in both modes, hardware test passed (2026-11-19).
 
@@ -314,8 +314,8 @@ Status: approved (user, 2026-11-20), implemented. First user: Centipede
   top synchronizes btnD (2 FF, `ASYNC_REG`) and passes '0' as `btnD` to the shell,
   so coin stays on btnU and key 5 only.
 - Latched inputs (test mode, auto up): sw12, up = on. Exception (user, 2026-11-24):
-  ports with the CX78+ pad selector on sw12 (Scramble, Defender, Robotron,
-  `docs/cx78-two-button.md`) use sw11.
+  ports with the CX78+ pad selector on sw12 (Scramble, Defender, Time Pilot '84,
+  Robotron, `docs/cx78-two-button.md`) use sw11.
 - Keyboard, where a port has it: F2 advance (held, `fn_pulse(1)`), F1 auto up
   (toggle, `fn_toggle(0)`), ORed with btnD and the switch.
 - Ports: Time Pilot (service, btnD), Pooyan (service, btnD), Centipede and Missile

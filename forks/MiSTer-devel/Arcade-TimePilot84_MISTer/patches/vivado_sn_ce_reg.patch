@@ -1,0 +1,78 @@
+# SN76489 chip enables n_snX_ce = ~cs_snX & snX_ready, with ready_o '1' while ce_n_i
+# is '1': a combinational loop (a latch holding the chip selected until ready),
+# built by Quartus, rejected by Vivado write_bitstream (DRC LUTLP-1). New parameter
+# SN_CE_REG: 1 (Basys 3) holds the enable in a 49 MHz register instead; default 0
+# keeps the loop.
+--- a/rtl/TimePilot84.sv
++++ b/rtl/TimePilot84.sv
+@@ -28,7 +28,9 @@
+ #(
+ 	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
+ 	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
+-	parameter ROM_INIT = 0
++	parameter ROM_INIT = 0,
++	// 1 (Basys 3): SN76489 chip enable hold registered (TimePilot84_SND.sv)
++	parameter SN_CE_REG = 0
+ )
+ (
+ 	input                reset,
+@@ -157,7 +159,7 @@
+ );
+ 
+ //Instantiate sound PCB
+-TimePilot84_SND #(.ROM_INIT(ROM_INIT)) sound_pcb
++TimePilot84_SND #(.ROM_INIT(ROM_INIT), .SN_CE_REG(SN_CE_REG)) sound_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+--- a/rtl/TimePilot84_SND.sv
++++ b/rtl/TimePilot84_SND.sv
+@@ -27,7 +27,10 @@
+ #(
+ 	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
+ 	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
+-	parameter ROM_INIT = 0
++	parameter ROM_INIT = 0,
++	// 1 (Basys 3): SN76489 chip enable hold registered (Vivado rejects the
++	// combinational loop through ready_o, DRC LUTLP-1). 0 (MiSTer): as before.
++	parameter SN_CE_REG = 0
+ )
+ (
+ 	input                reset,
+@@ -213,9 +216,7 @@
+ //--------------------------------------------------------- Sound chips --------------------------------------------------------//
+ 
+ //Generate chip enables for all SN76489s
+-wire n_sn0_ce = (~cs_sn0 & sn0_ready);
+-wire n_sn2_ce = (~cs_sn2 & sn2_ready);
+-wire n_sn3_ce = (~cs_sn3 & sn3_ready);
++wire n_sn0_ce, n_sn2_ce, n_sn3_ce;
+ 
+ //Latch data from Z80 to SN76489s
+ reg [7:0] sn_D = 8'd0;
+@@ -269,6 +270,25 @@
+ 	.aout_o(sn3_raw)
+ );
+ 
++//Chip enables, defined after the SN76489s (their ready outputs)
++generate
++if(SN_CE_REG) begin: sn_ce_reg
++	//Hold the chip enable while selected and not ready, registered: ready_o
++	//follows ce_n_i combinationally, the enable is low until ready, one clock later
++	reg [2:0] sn_ce_hold = 3'b000;
++	always_ff @(posedge clk_49m)
++		sn_ce_hold <= {~n_sn3_ce & ~sn3_ready, ~n_sn2_ce & ~sn2_ready, ~n_sn0_ce & ~sn0_ready};
++	assign n_sn0_ce = ~(cs_sn0 | sn_ce_hold[0]);
++	assign n_sn2_ce = ~(cs_sn2 | sn_ce_hold[1]);
++	assign n_sn3_ce = ~(cs_sn3 | sn_ce_hold[2]);
++end
++else begin: sn_ce_loop
++	assign n_sn0_ce = (~cs_sn0 & sn0_ready);
++	assign n_sn2_ce = (~cs_sn2 & sn2_ready);
++	assign n_sn3_ce = (~cs_sn3 & sn3_ready);
++end
++endgenerate
++
+ //----------------------------------------------------- Final audio output -----------------------------------------------------//
+ 
+ //Apply gain and remove DC offset from SN76489s (uses jt49_dcrm2 from JT49 by Jotego for DC offset removal)

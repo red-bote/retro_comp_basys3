@@ -1,0 +1,13 @@
+# Procedural assignment (always_comb) to sn0_sound, declared as wire, accepted by
+# Quartus, rejected by Vivado (VRFC 10-1280): the declaration line made logic.
+--- a/rtl/TimePilot84_SND.sv
++++ b/rtl/TimePilot84_SND.sv
+@@ -299,7 +299,7 @@
+ //Model this here (the PCB handles this via a 74HC4066 switching IC located at C6)
+ wire signed [15:0] sn2_filt, sn3_filt;
+ wire signed [15:0] sn0_light, sn0_med, sn0_heavy;
+-wire signed [15:0] sn0_sound, sn1_sound, sn2_sound, sn3_sound;
++logic signed [15:0] sn0_sound, sn1_sound, sn2_sound, sn3_sound;
+ tp84_lpf_light sn0_lpf_light
+ (
+ 	.clk(clk_49m),

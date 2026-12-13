@@ -1,0 +1,80 @@
+# SN76489 component instances 'work.<entity>' without the entity keyword, accepted by
+# Quartus, rejected by Vivado (VRFC 10-2945): entity keyword added (as T80s).
+--- a/rtl/sound/SN76489/sn76489_noise.vhd
++++ b/rtl/sound/SN76489/sn76489_noise.vhd
+@@ -257,7 +257,7 @@
+   -----------------------------------------------------------------------------
+   -- The attenuator itself
+   -----------------------------------------------------------------------------
+-  attenuator_b : work.sn76489_attenuator
++  attenuator_b : entity work.sn76489_attenuator
+     port map (
+       attenuation_i => a_q,
+       factor_i      => lfsr_q(0),
+--- a/rtl/sound/SN76489/sn76489_tone.vhd
++++ b/rtl/sound/SN76489/sn76489_tone.vhd
+@@ -161,7 +161,7 @@
+   -----------------------------------------------------------------------------
+   -- The attenuator itself
+   -----------------------------------------------------------------------------
+-  attenuator_b : work.sn76489_attenuator
++  attenuator_b : entity work.sn76489_attenuator
+     port map (
+       attenuation_i => a_q,
+       factor_i      => freq_ff_q,
+--- a/rtl/sound/SN76489/sn76489_top.vhd
++++ b/rtl/sound/SN76489/sn76489_top.vhd
+@@ -104,7 +104,7 @@
+   -----------------------------------------------------------------------------
+   -- Clock Divider
+   -----------------------------------------------------------------------------
+-  clock_div_b : work.sn76489_clock_div
++  clock_div_b : entity work.sn76489_clock_div
+     generic map (
+       clock_div_16_g => clock_div_16_g
+     )
+@@ -119,7 +119,7 @@
+   -----------------------------------------------------------------------------
+   -- Latch Control = CPU Interface
+   -----------------------------------------------------------------------------
+-  latch_ctrl_b : work.sn76489_latch_ctrl
++  latch_ctrl_b : entity work.sn76489_latch_ctrl
+     port map (
+       clock_i    => clock_i,
+       clk_en_i   => clk_en_s,
+@@ -139,7 +139,7 @@
+   -----------------------------------------------------------------------------
+   -- Tone Channel 1
+   -----------------------------------------------------------------------------
+-  tone1_b : work.sn76489_tone
++  tone1_b : entity work.sn76489_tone
+     port map (
+       clock_i  => clock_i,
+       clk_en_i => clk_en_s,
+@@ -154,7 +154,7 @@
+   -----------------------------------------------------------------------------
+   -- Tone Channel 2
+   -----------------------------------------------------------------------------
+-  tone2_b : work.sn76489_tone
++  tone2_b : entity work.sn76489_tone
+     port map (
+       clock_i  => clock_i,
+       clk_en_i => clk_en_s,
+@@ -169,7 +169,7 @@
+   -----------------------------------------------------------------------------
+   -- Tone Channel 3
+   -----------------------------------------------------------------------------
+-  tone3_b : work.sn76489_tone
++  tone3_b : entity work.sn76489_tone
+     port map (
+       clock_i  => clock_i,
+       clk_en_i => clk_en_s,
+@@ -184,7 +184,7 @@
+   -----------------------------------------------------------------------------
+   -- Noise Channel
+   -----------------------------------------------------------------------------
+-  noise_b : work.sn76489_noise
++  noise_b : entity work.sn76489_noise
+     port map (
+       clock_i    => clock_i,
+       clk_en_i   => clk_en_s,

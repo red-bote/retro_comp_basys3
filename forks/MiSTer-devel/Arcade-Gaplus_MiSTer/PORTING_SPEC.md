@@ -1,8 +1,8 @@
 # Gaplus (MiSTer) Basys 3 port: porting specification
 
 Status: base port (set `gaplus`) passes on hardware (2026-12-11). Galaga 3 sets
-(section 6) written, `make roms` per set, `make elab`, `make check` pass; build and
-hardware test by the user pending.
+(section 6): `galaga3` passes on hardware (2026-12-11); `galaga3a`, `galaga3c`,
+`galaga3m` not tested.
 
 ## 1. Upstream
 
@@ -244,3 +244,4 @@ Plan:
 | 2026-12-11 | hardware test 3             | pass (user): picture complete, btnC reset |
 | 2026-12-11 | Galaga 3 survey (section 6) | 4 sets complete by CRC; no core change |
 | 2026-12-11 | Galaga 3 sets (section 6, plan 1-3) | `make roms` all 5 sets, `make elab`, `make check` pass |
+| 2026-12-11 | hardware, `galaga3`         | pass (user)                    |

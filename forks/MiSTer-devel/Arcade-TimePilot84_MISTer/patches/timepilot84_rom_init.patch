@@ -1,0 +1,536 @@
+# ROMs built into the bitstream on the Basys 3: parameter ROM_INIT (default 0, MiSTer
+# unchanged) through TimePilot84, TimePilot84_CPU and TimePilot84_SND to the ROM
+# modules of rom_loader.sv, which pass a contents name (tp84_ep1-12, tp84_cp1-3,
+# tp84_tl, tp84_sl) as dpram_dc init_file with ROM_INIT, " " (upstream) without.
+--- a/rtl/TimePilot84.sv
++++ b/rtl/TimePilot84.sv
+@@ -25,6 +25,11 @@
+ 
+ //Module declaration, I/O ports
+ module TimePilot84
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input                reset,
+ 	input                clk_49m,                  //Actual frequency: 49.152MHz
+@@ -96,7 +101,7 @@
+ );
+ 
+ //Instantiate main PCB
+-TimePilot84_CPU main_pcb
++TimePilot84_CPU #(.ROM_INIT(ROM_INIT)) main_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+@@ -152,7 +157,7 @@
+ );
+ 
+ //Instantiate sound PCB
+-TimePilot84_SND sound_pcb
++TimePilot84_SND #(.ROM_INIT(ROM_INIT)) sound_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+--- a/rtl/TimePilot84_CPU.sv
++++ b/rtl/TimePilot84_CPU.sv
+@@ -25,6 +25,11 @@
+ 
+ //Module declaration, I/O ports
+ module TimePilot84_CPU
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input         reset,
+ 	input         clk_49m, //Actual frequency: 49.152MHz
+@@ -198,7 +203,7 @@
+ //Primary CPU ROMs (there is a 5th ROM socket on the original PCB at 6J, but is unpopulated)
+ //ROM 1/4
+ wire [7:0] eprom1_D;
+-eprom_1 u7J
++eprom_1 #(.ROM_INIT(ROM_INIT)) u7J
+ (
+ 	.ADDR(mA[12:0]),
+ 	.CLK(clk_49m),
+@@ -211,7 +216,7 @@
+ );
+ //ROM 2/4
+ wire [7:0] eprom2_D;
+-eprom_2 u8J
++eprom_2 #(.ROM_INIT(ROM_INIT)) u8J
+ (
+ 	.ADDR(mA[12:0]),
+ 	.CLK(clk_49m),
+@@ -224,7 +229,7 @@
+ );
+ //ROM 3/4
+ wire [7:0] eprom3_D;
+-eprom_3 u9J
++eprom_3 #(.ROM_INIT(ROM_INIT)) u9J
+ (
+ 	.ADDR(mA[12:0]),
+ 	.CLK(clk_49m),
+@@ -237,7 +242,7 @@
+ );
+ //ROM 4/4
+ wire [7:0] eprom4_D;
+-eprom_4 u10J
++eprom_4 #(.ROM_INIT(ROM_INIT)) u10J
+ (
+ 	.ADDR(mA[12:0]),
+ 	.CLK(clk_49m),
+@@ -325,7 +330,7 @@
+ 
+ //Secondary CPU ROM
+ wire [7:0] eprom5_D;
+-eprom_5 u10D
++eprom_5 #(.ROM_INIT(ROM_INIT)) u10D
+ (
+ 	.ADDR(sA[12:0]),
+ 	.CLK(clk_49m),
+@@ -550,7 +555,7 @@
+ wire [12:0] tilerom_A;
+ //ROM 1/2
+ wire [7:0] eprom7_D;
+-eprom_7 u2J
++eprom_7 #(.ROM_INIT(ROM_INIT)) u2J
+ (
+ 	.ADDR(tilerom_A),
+ 	.CLK(clk_49m),
+@@ -563,7 +568,7 @@
+ );
+ //ROM 2/2
+ wire [7:0] eprom8_D;
+-eprom_8 u1J
++eprom_8 #(.ROM_INIT(ROM_INIT)) u1J
+ (
+ 	.ADDR(tilerom_A),
+ 	.CLK(clk_49m),
+@@ -594,7 +599,7 @@
+ assign tile_lut_A[7:6] = color_latch[4:3];
+ assign tile_lut_A[5:2] = tile_color;
+ wire [3:0] tile_lut_D;
+-tile_lut_prom u1F
++tile_lut_prom #(.ROM_INIT(ROM_INIT)) u1F
+ (
+ 	.ADDR(tile_lut_A),
+ 	.CLK(clk_49m),
+@@ -726,7 +731,7 @@
+ wire [12:0] spriterom_A;
+ //ROM 1/4
+ wire [7:0] eprom9_D;
+-eprom_9 u12A
++eprom_9 #(.ROM_INIT(ROM_INIT)) u12A
+ (
+ 	.ADDR(spriterom_A),
+ 	.CLK(clk_49m),
+@@ -739,7 +744,7 @@
+ );
+ //ROM 2/4
+ wire [7:0] eprom10_D;
+-eprom_10 u13A
++eprom_10 #(.ROM_INIT(ROM_INIT)) u13A
+ (
+ 	.ADDR(spriterom_A),
+ 	.CLK(clk_49m),
+@@ -752,7 +757,7 @@
+ );
+ //ROM 3/4
+ wire [7:0] eprom11_D;
+-eprom_11 u14A
++eprom_11 #(.ROM_INIT(ROM_INIT)) u14A
+ (
+ 	.ADDR(spriterom_A),
+ 	.CLK(clk_49m),
+@@ -765,7 +770,7 @@
+ );
+ //ROM 4/4
+ wire [7:0] eprom12_D;
+-eprom_12 u15A
++eprom_12 #(.ROM_INIT(ROM_INIT)) u15A
+ (
+ 	.ADDR(spriterom_A),
+ 	.CLK(clk_49m),
+@@ -825,7 +830,7 @@
+ //Sprite lookup PROM
+ wire [7:0] sprite_lut_A;
+ wire [3:0] sprite_lut_D;
+-sprite_lut_prom u16C
++sprite_lut_prom #(.ROM_INIT(ROM_INIT)) u16C
+ (
+ 	.ADDR(sprite_lut_A),
+ 	.CLK(clk_49m),
+@@ -1000,7 +1005,7 @@
+ wire [7:0] color_A = {pixel_D[4], color_latch[2:0], pixel_D[3:0]};
+ //Red
+ wire [3:0] prom_red;
+-color_prom_1 u2C
++color_prom_1 #(.ROM_INIT(ROM_INIT)) u2C
+ (
+ 	.ADDR(color_A),
+ 	.CLK(clk_49m),
+@@ -1013,7 +1018,7 @@
+ );
+ //Green
+ wire [3:0] prom_green;
+-color_prom_2 u2D
++color_prom_2 #(.ROM_INIT(ROM_INIT)) u2D
+ (
+ 	.ADDR(color_A),
+ 	.CLK(clk_49m),
+@@ -1026,7 +1031,7 @@
+ );
+ //Blue
+ wire [3:0] prom_blue;
+-color_prom_3 u1E
++color_prom_3 #(.ROM_INIT(ROM_INIT)) u1E
+ (
+ 	.ADDR(color_A),
+ 	.CLK(clk_49m),
+--- a/rtl/TimePilot84_SND.sv
++++ b/rtl/TimePilot84_SND.sv
+@@ -24,6 +24,11 @@
+ //============================================================================
+ 
+ module TimePilot84_SND
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input                reset,
+ 	input                clk_49m,         //Actual frequency: 49.152MHz
+@@ -127,7 +132,7 @@
+ 
+ //Sound ROM
+ wire [7:0] eprom6_D;
+-eprom_6 A6
++eprom_6 #(.ROM_INIT(ROM_INIT)) A6
+ (
+ 	.ADDR(sound_A[12:0]),
+ 	.CLK(clk_49m),
+--- a/rtl/ram_rom/rom_loader.sv
++++ b/rtl/ram_rom/rom_loader.sv
+@@ -23,6 +23,10 @@
+ //
+ //============================================================================
+ 
++// ROM_INIT = 1 (Basys 3): each ROM module passes its contents name as dpram_dc
++// init_file (make roms writes <name>.mem, the Basys 3 dpram_dc copy loads it).
++// ROM_INIT = 0 (MiSTer): init_file " " as before, contents from the download.
++
+ // Rom layout for Time Pilot '84:
+ // 0x0000 - 0x1FFF = eprom_1
+ // 0x2000 - 0x3FFF = eprom_2
+@@ -95,7 +99,7 @@
+ // EPROMS //
+ ////////////
+ 
+-module eprom_1
++module eprom_1 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -106,7 +110,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_1
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep1" : " ")) eprom_1
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -119,7 +123,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_2
++module eprom_2 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -130,7 +134,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_2
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep2" : " ")) eprom_2
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -143,7 +147,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_3
++module eprom_3 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -154,7 +158,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_3
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep3" : " ")) eprom_3
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -167,7 +171,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_4
++module eprom_4 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -178,7 +182,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_4
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep4" : " ")) eprom_4
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -191,7 +195,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_5
++module eprom_5 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -202,7 +206,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_5
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep5" : " ")) eprom_5
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -215,7 +219,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_6
++module eprom_6 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -226,7 +230,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_6
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep6" : " ")) eprom_6
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -239,7 +243,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_7
++module eprom_7 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -250,7 +254,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_7
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep7" : " ")) eprom_7
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -263,7 +267,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_8
++module eprom_8 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -274,7 +278,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_8
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep8" : " ")) eprom_8
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -287,7 +291,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_9
++module eprom_9 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -298,7 +302,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_9
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep9" : " ")) eprom_9
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -311,7 +315,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_10
++module eprom_10 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -322,7 +326,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_10
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep10" : " ")) eprom_10
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -335,7 +339,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_11
++module eprom_11 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -346,7 +350,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_11
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep11" : " ")) eprom_11
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -359,7 +363,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_12
++module eprom_12 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -370,7 +374,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_12
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tp84_ep12" : " ")) eprom_12
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -387,7 +391,7 @@
+ // PROMS //
+ ///////////
+ 
+-module color_prom_1
++module color_prom_1 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -398,7 +402,7 @@
+ 	input logic        WR,
+ 	output logic [3:0] DATA
+ );
+-	dpram_dc #(.widthad_a(8)) color_prom_1
++	dpram_dc #(.widthad_a(8), .init_file(ROM_INIT ? "tp84_cp1" : " ")) color_prom_1
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[7:0]),
+@@ -411,7 +415,7 @@
+ 	);
+ endmodule
+ 
+-module color_prom_2
++module color_prom_2 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -422,7 +426,7 @@
+ 	input logic        WR,
+ 	output logic [3:0] DATA
+ );
+-	dpram_dc #(.widthad_a(8)) color_prom_2
++	dpram_dc #(.widthad_a(8), .init_file(ROM_INIT ? "tp84_cp2" : " ")) color_prom_2
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[7:0]),
+@@ -435,7 +439,7 @@
+ 	);
+ endmodule
+ 
+-module color_prom_3
++module color_prom_3 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -446,7 +450,7 @@
+ 	input logic        WR,
+ 	output logic [3:0] DATA
+ );
+-	dpram_dc #(.widthad_a(8)) color_prom_3
++	dpram_dc #(.widthad_a(8), .init_file(ROM_INIT ? "tp84_cp3" : " ")) color_prom_3
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[7:0]),
+@@ -459,7 +463,7 @@
+ 	);
+ endmodule
+ 
+-module tile_lut_prom
++module tile_lut_prom #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -470,7 +474,7 @@
+ 	input logic        WR,
+ 	output logic [3:0] DATA
+ );
+-	dpram_dc #(.widthad_a(8)) tile_lut_prom
++	dpram_dc #(.widthad_a(8), .init_file(ROM_INIT ? "tp84_tl" : " ")) tile_lut_prom
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[7:0]),
+@@ -483,7 +487,7 @@
+ 	);
+ endmodule
+ 
+-module sprite_lut_prom
++module sprite_lut_prom #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -494,7 +498,7 @@
+ 	input logic        WR,
+ 	output logic [3:0] DATA
+ );
+-	dpram_dc #(.widthad_a(8)) sprite_lut_prom
++	dpram_dc #(.widthad_a(8), .init_file(ROM_INIT ? "tp84_sl" : " ")) sprite_lut_prom
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[7:0]),

@@ -1,0 +1,30 @@
+# Upstream README.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes).
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,25 @@
+ # Time Pilot '84 for [MiSTer](https://github.com/MiSTer-devel/Main_MiSTer/wiki)
+ An FPGA implementation of Time Pilot '84 by Ace, ElectronAsh, Enforcer, loloC2C and Kitrinx
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see
++[basys3/README.md](basys3/README.md).
++
++The Basys 3 version changes core files shared with the MiSTer project
++(rtl/TimePilot84.sv, rtl/TimePilot84_CPU.sv, rtl/TimePilot84_SND.sv,
++rtl/ram_rom/rom_loader.sv, rtl/cpu/T80/T80.vhd, rtl/cpu/T80/T80s.vhd,
++rtl/sound/SN76489/sn76489_noise.vhd, sn76489_tone.vhd, sn76489_top.vhd):
++
++- ROMs built into the bitstream, selected by a new parameter ROM_INIT. The default 0
++  keeps the MiSTer ROM download at start-up.
++- Vivado synthesis errors fixed (accepted by Quartus): a procedural assignment to a
++  wire, an output port connected to a concatenation with constant bits, signals used
++  before their declaration, unconnected T80 inputs, a T80 logical operator on vectors
++  of different lengths, T80 and SN76489 instances without the entity keyword.
++- SN76489 chip enable hold: a combinational loop, rejected by Vivado, made a register
++  by a new parameter SN_CE_REG. The default 0 keeps the loop.
++
+ ## Features
+ - Timing-accurate logic model made to match the original as closely as possible
+ - Keyboard and joystick controls

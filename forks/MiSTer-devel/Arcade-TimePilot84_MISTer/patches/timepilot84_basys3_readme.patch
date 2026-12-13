@@ -1,0 +1,142 @@
+# Creates basys3/README.md: build, IO, DIP switches, clock and core changes of the
+# Basys 3 version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..7a59b75
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,134 @@
++# Time Pilot '84 - Digilent Basys 3
++
++Time Pilot '84 (1984 Konami), FPGA core by Ace, ElectronAsh, Enforcer, loloC2C and
++Kitrinx, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-TimePilot84_MISTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick (CX40) or Atari CX78+ two-button gamepad on Pmod
++  JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset `tp84.zip` (the MRA `Time Pilot '84 (Set 1).mra` in `releases/`). The files are found by CRC-32, so
++  the MAME names and the MRA names both work.
++
++```
++make roms        # read ~/roms/tp84.zip, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/timepilot84_basys3.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move (8-way)                                        |
++| Left Ctrl       | shot                                                |
++| X               | missile                                             |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU            | coin                                                |
++| btnD            | service (held)                                      |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| JXADC 7         | sw12 down: CX40 fire = shot                         |
++| JXADC 9 / 8     | sw12 up: CX78+ left = shot, right = missile         |
++| sw0-sw7         | DIP switches (down = MRA default, see below)        |
++| sw12 up         | CX78+ two-button gamepad (down: CX40 joystick)      |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++CX78+ mode drives JXADC pin 7 high as the button supply; the adapter needs the 220 Ω
++series resistor on DB9 pin 6 (`retro_comp_basys3/docs/cx78-two-button.md`). LED1/LED0
++show the pad shot/missile buttons. Player 2 uses the player 1 controls. The picture
++is not rotated: the game is vertical, turn the monitor.
++
++DIP switches (second DIP bank of the MRA, default 25): each switch up inverts that bit.
++Coinage stays at 1 coin 1 credit.
++
++| Switch  | Setting            | Values (MRA)                                       |
++|---------|--------------------|----------------------------------------------------|
++| sw0-sw1 | lives              | 2, 3, 5, 7 (bits 00 to 11), default 3              |
++| sw2     | cabinet            | cocktail, upright, default upright                 |
++| sw3-sw4 | bonus              | 10K/50K+, 20K/60K+, 30K/70K+, 40K/80K+, default    |
++|         |                    | 10K/50K+                                           |
++| sw5-sw6 | difficulty         | easy, normal, hard, hardest, default normal        |
++| sw7     | attract mode sound | off, on, default off                               |
++
++High scores are not saved.
++
++## Clock
++
++One MMCM: the core runs on 49.167 MHz (MiSTer: 49.152 MHz, 0.03 % lower), with clock
++enables for the CPUs, the pixel rate and the sound. The scan doubler runs on a
++24.583 MHz clock of the same MMCM (4 x the pixel rate).
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1 on the
++  Basys 3, default 0 on MiSTer (`TimePilot84.sv`, `TimePilot84_CPU.sv`,
++  `TimePilot84_SND.sv`, `ram_rom/rom_loader.sv`).
++- Vivado synthesis errors, accepted by Quartus: a procedural assignment to a wire and
++  an output port connected to a concatenation with constant bits
++  (`TimePilot84_SND.sv`), a T80 logical operator on vectors of different lengths
++  (`T80.vhd`), T80 and SN76489 instances without the `entity` keyword (`T80s.vhd`,
++  `sn76489_noise.vhd`, `sn76489_tone.vhd`, `sn76489_top.vhd`).
++- Vivado reads differently from Quartus: signals used before their declaration
++  become 1-bit nets, they are now declared first (`TimePilot84_CPU.sv`,
++  `TimePilot84_SND.sv`). Unconnected T80 inputs are tied to 0 instead of their
++  defaults, which would stop the sound Z80. They are now tied to 1
++  (`TimePilot84_SND.sv`).
++- SN76489 chip enables: a combinational loop (chip held selected until ready),
++  built by Quartus, rejected by Vivado (DRC LUTLP-1). A new parameter `SN_CE_REG`
++  makes the hold a register: 1 on the Basys 3, default 0 keeps the loop
++  (`TimePilot84.sv`, `TimePilot84_SND.sv`).
++
++The project sets the Verilog define `MISTER_K503`, as the Quartus project.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/timepilot84_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `timepilot84_basys3.vhd`
++holds the clocks, the core, the colour weighting and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_dc_vivado.vhd`: copy of `rtl/ram_rom/dpram_dc.vhd`, block RAM inferable by
++  Vivado (the original uses the Quartus `altsyncram`), ROM contents from the files of
++  `make roms`.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) Ace and others, terms as stated in their headers (MIT;
++  SN76489: GPL-2.0). Other code keeps the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.
