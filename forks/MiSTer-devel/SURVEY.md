@@ -170,7 +170,7 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 | 5    | Gaplus         | gaplus   | 98     | 6809 (Druaga), cloned locally         |
 | 6    | TimePilot84    | tp84     | 97     | Time Pilot family, audit fix known    |
 | 7    | Gyruss         | gyruss   | 93     | Konami, AY (Time Pilot sound)         |
-|      |                |          |        | Base port (2026-12-13), build pending:|
+|      |                |          |        | Ported (hardware pass, 2026-12-13):   |
 |      |                |          |        | KONAMI-1 6809, i8039, 5 AY            |
 | 8    | DonkeyKong3    | dkong3   | 73     | DK family                             |
 | 9    | MarioBros      | mario    | 65     | DK family, 8048 sound, samples (MRA   |

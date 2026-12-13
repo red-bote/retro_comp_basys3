@@ -1,7 +1,7 @@
 # Gyruss (MiSTer) Basys 3 port: porting specification
 
-Status: base port (section 3a): `make elab`, `make audit`, `make check` passed, ROM
-files byte-verified. Build and hardware test by the user. Assumptions A-J approved
+Status: base port (section 3a), build and hardware test passed (user, 2026-12-13):
+9102 LUT, 32 block RAM, 61 DSP, WNS 1.240, WHS 0.030. Assumptions A-J approved
 (user, 2026-12-13). Selected from `forks/MiSTer-devel/SURVEY.md` section 7.3, rank 7 (user, 2026-12-13: "clone
 gyruss and survey it").
 
@@ -187,7 +187,8 @@ hardware test by the user.
   of `selector`; 15 files compared with their zip parts: equal.
 - Checked: `make elab` (with the unnamed-block lint), `make audit` (only `dpram_dc`
   `byteena`, unused by the Vivado copy, and T80s `out0`, default 0, as TP84), `make
-  check`. Not checked: synthesis, DSP and block RAM counts (estimate in section 2).
+  check`. Build (user, 2026-12-13): 9102 LUT, 4475 FF, 32 block RAM, 61 DSP of 90;
+  ALE_SYNC latch model confirmed by the hardware test (sound present).
 
 ## 4. Status
 
@@ -195,3 +196,4 @@ hardware test by the user.
 |------------|------------------------------|------------------------------|
 | 2026-12-13 | clone, survey, plan          | assumptions A-J approved     |
 | 2026-12-13 | base port (3a)               | roms, elab, audit, check; build by user |
+| 2026-12-13 | build, hardware test (user)  | pass, WNS 1.240, WHS 0.030   |
