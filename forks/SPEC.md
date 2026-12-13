@@ -212,6 +212,15 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   root): files compiled as Verilog instead (2026-11-20, first use: Centipede
   `rtl/centipede.v`, the T65 port `do` is an SV keyword). A tried change to Verilog
   for all `.v` files failed DK, DK Jr and Robotron and was reverted.
+- `elab` also runs `verilog_lint.py unnamed-decl` on the `.xpr` (2026-12-13, user
+  request after Time Pilot '84 build 1): a declaration in an unnamed procedural
+  `begin`-`end` block of a file synthesis reads as Verilog (`.v` without
+  `SFType="SVerilog"`) stops synthesis (Synth 8-1873, `mc6809is.v`), while `xvlog`
+  in sv mode accepts it. A targeted rule instead of Verilog mode for `.v` files (see
+  above: that failed DK, DK Jr, Robotron). Checked: no finding in the 9 local fork
+  projects (all synthesized), the `mc6809is.v` case found with the file type
+  Verilog. `verilog_lint.py unnamed-decl <directory>` surveys a source tree (.v as
+  Verilog). Refactoring: one shared check instead of a per-port review.
 - `check` and `gowin` copy regular files only: a directory in the file list (e.g. a
   nested repository committed as a gitlink) is skipped (2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the
@@ -366,6 +375,13 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   Refactor (user, 2026-11-30): Time Pilot black screen (T80s `WAIT_n`, `BUSRQ_n`,
   `NMI_n`, `INT_n` held low on Vivado), found by netlist simulation. One shared check
   replaces a manual review per port.
+- `verilog_lint.py fwdref <.xpr | directory>` (2026-12-13, user request after Time
+  Pilot '84 build 2): identifiers in a port connection or on the left of `assign`
+  declared later in the module, the Synth 8-992 cases. Matches the 8-992 warnings of
+  the local fork builds by name. Not part of `make audit`: no evidence that 8-992
+  changes the netlist (Time Pilot cell counts unchanged with `vivado_declare_first`;
+  Crystal Castles, Donkey Kong, DK Jr pass on hardware with 8-992 on multi-bit
+  buses). Use: to the user.
 - A Vivado GUI session rewrites the `.xpr` (absolute `Path`, `sim_1` options). `make
   diffs` refuses a `.xpr` whose `Path` is not the placeholder; restore the `.xpr` first
   (git checkout, or `normalize_xpr.sh` and removal of the GUI additions).
