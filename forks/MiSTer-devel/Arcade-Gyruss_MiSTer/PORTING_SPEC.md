@@ -1,7 +1,8 @@
 # Gyruss (MiSTer) Basys 3 port: porting specification
 
 Status: base port (section 3a), build and hardware test passed (user, 2026-12-13):
-9102 LUT, 32 block RAM, 61 DSP, WNS 1.240, WHS 0.030. Assumptions A-J approved
+9102 LUT, 32 block RAM, 61 DSP, WNS 1.240, WHS 0.030. Set gyrussce (section 3b):
+roms, elab, check; build and hardware test by the user. Assumptions A-J approved
 (user, 2026-12-13). Selected from `forks/MiSTer-devel/SURVEY.md` section 7.3, rank 7 (user, 2026-12-13: "clone
 gyruss and survey it").
 
@@ -115,13 +116,13 @@ Fork tree: `MiSTer-devel/Arcade-Gyruss_MiSTer`, cloned 2026-12-13, branch
     `ay1A_sound` .. `ay2C_sound`, to confirm with `make elab` (`snd_procedural_logic`).
 - Local romset: `gyruss.zip` in `ROMDIR`, all 15 MRA parts by CRC. `gyrussce.zip`
   (Centuri, MAME split clone): `gya-1.bin`-`gya-3.bin`, 3 x 8 KB, the main Z80 ROMs.
-  A `SET` variable as TP84 3b is possible later; not in this plan.
+  A `SET` variable as TP84 3b is possible later; not in this plan (added: 3b).
 
 ## 3. Plan and assumptions (approved by the user, 2026-12-13)
 
 Approach as TP84 and Time Pilot, on the shared shell.
 
-- A. Fresh port, one set `gyruss`, no `SET` variable.
+- A. Fresh port, one set `gyruss`, no `SET` variable (gyrussce added later, 3b).
 - B. Clocks as TP84: one MMCM, 49.1667 MHz `clk_49m` and 24.5833 MHz scan doubler
   clock. No `underclock` (input 0).
 - C. Verilog define `MISTER_K503=1` in the project, as TP84.
@@ -190,6 +191,29 @@ hardware test by the user.
   check`. Build (user, 2026-12-13): 9102 LUT, 4475 FF, 32 block RAM, 61 DSP of 90;
   ALE_SYNC latch model confirmed by the hardware test (sound present).
 
+## 3b. Set gyrussce (user, 2026-12-13)
+
+- No MRA upstream. As TP84 3b: `SET=<gyruss | gyrussce>` in the Makefile, one
+  bitstream and timing summary per set (`gyruss_basys3_<SET>.bit`,
+  `gyruss_basys3_<SET>_timing.rpt`; the base port's `gyruss_basys3.bit` is no longer
+  written, `make clean` still removes it), `.done` holds the set;
+  `make_gyruss_roms.py` `SUBST` replaces MRA parts by CRC with clone ROMs.
+- gyrussce (MAME `gyruss.cpp`, split set `gyrussce.zip`): `gya-1.11j`, `gya-2.12j`,
+  `gya-3.13j` for `gyrussk.1`-`gyrussk.3` (main Z80). All other ROMs and PROMs equal
+  the parent's (MAME CRCs), read from `gyruss.zip`.
+- DIP default per set: constant `DIP_DEFAULT` in the generated `gyruss_roms_pkg`
+  (as TP84's `IS_SET3`), wrapper `dip_sw = not (x"00" & (DIP_DEFAULT xor sw) &
+  x"00")`. gyruss 34 (MRA default). gyrussce 4C (user, 2026-12-13: MRA default with
+  MAME's gyrussce changes): MAME `gyrussce` inputs change two DSW2 defaults, bonus
+  life to the second table (60k/140k/80k+, bit 3 set) and difficulty 5 to 6 (one step
+  harder, MRA field bits 4-6 3 to 4). The value 5C stated when the choice was put to
+  the user was an arithmetic error (two steps); 4C applies the stated rule. Bonus
+  tables of gyrussce: 50k/120k/70k+, 60k/140k/80k+ (MAME).
+- Controls of gyrussce as gyruss (MAME `PORT_INCLUDE( gyruss )`).
+- Checked: `make roms` for both sets, 15 ROM files of each compared with their zip
+  parts (gyrussce ep1-ep3 with `gya-1`-`gya-3` and different from gyruss, other files
+  equal to gyruss); `make elab` with the gyrussce package; `make check`.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -197,3 +221,4 @@ hardware test by the user.
 | 2026-12-13 | clone, survey, plan          | assumptions A-J approved     |
 | 2026-12-13 | base port (3a)               | roms, elab, audit, check; build by user |
 | 2026-12-13 | build, hardware test (user)  | pass, WNS 1.240, WHS 0.030   |
+| 2026-12-13 | set gyrussce (3b)            | roms, elab, check; build by user |

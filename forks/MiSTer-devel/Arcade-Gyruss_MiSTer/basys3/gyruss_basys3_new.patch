@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/gyruss_basys3.srcs/sources_1/new/gyruss_basys3.vhd
-@@ -0,0 +1,292 @@
+@@ -0,0 +1,294 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Gyruss
 +-- Core: Gyruss by Ace, MiSTer port
@@ -32,7 +32,7 @@
 +--   sw15      audio off
 +--   sw14      scanlines off
 +--   sw13      15 kHz RGB
-+--   sw0-sw7   DIP switches (bank 2), down = MRA default
++--   sw0-sw7   DIP switches (bank 2), down = set default (DIP_DEFAULT)
 +--  Clock: 1 MMCM, 49.167 MHz (core), 24.583 MHz (scandoubler)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
@@ -42,6 +42,7 @@
 +use ieee.std_logic_1164.all;
 +use ieee.numeric_std.all;
 +use work.basys3_shell_pkg.all;
++use work.gyruss_roms_pkg.all;
 +---------------------------------------------------------------------------------
 +entity gyruss_basys3 is
 +port(
@@ -176,8 +177,9 @@
 +---------------------------------------------------------------------------
 +    -- DIP switches active low into the core, as the MiSTer top: {~sw[2], ~sw[1],
 +    -- ~sw[0]}. Banks 0 (coinage) and 2 (attract music) at the MRA default 00, bank 1 =
-+    -- MRA default 34 xor sw0-sw7.
-+    dip_sw <= not (x"00" & (x"34" xor sw(7 downto 0)) & x"00");
++    -- DIP_DEFAULT of the ROM package (make roms SET: gyruss 34, the MRA default;
++    -- gyrussce 4C) xor sw0-sw7.
++    dip_sw <= not (x"00" & (DIP_DEFAULT xor sw(7 downto 0)) & x"00");
 +
 +    -- Inputs active low, as the MiSTer top. Player 2 uses the player 1 controls.
 +    coin <= '1' & not joy_BBBBFRLDU(7);

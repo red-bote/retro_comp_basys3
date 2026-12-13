@@ -1,31 +1,46 @@
 # Creates basys3/tools/make_gyruss_roms.sh: ROM files of the Basys 3 build from the
-# romset (make roms), via make_gyruss_roms.py.
+# romset of SET (gyruss, gyrussce; make roms), via make_gyruss_roms.py.
 diff --git a/basys3/tools/make_gyruss_roms.sh b/basys3/tools/make_gyruss_roms.sh
 new file mode 100755
-index 0000000..9542433
+index 0000000..6f7c546
 --- /dev/null
 +++ b/basys3/tools/make_gyruss_roms.sh
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,54 @@
 +#!/bin/bash
 +# Generate the ROM contents of the Basys 3 build from the romset into ../roms/:
-+#   1. MRA: releases/Gyruss.mra.
-+#   2. make_gyruss_roms.py finds each ROM of the MRA by CRC in ROMZIP
-+#      (comma-separated) or in the MRA's zips in ${ROMDIR:-~/roms}, and writes one
-+#      $readmemh file per ROM (gyruss_*.mem) and the package gyruss_roms_pkg.vhd
-+#      (ROM lengths). The core reads them with parameter ROM_INIT = 1.
-+#   3. Write ../roms/.done, a marker file the Makefile checks before a bitstream build.
++#   1. SET selects the game; the MRA is releases/Gyruss.mra:
++#        gyruss (default)  Gyruss (Konami), the MRA
++#        gyrussce          Gyruss (Centuri license), the MRA with the parts of
++#                          make_gyruss_roms.py SUBST
++#   2. make_gyruss_roms.py finds each ROM by CRC in ROMZIP (comma-separated) or in
++#      ${ROMDIR:-~/roms}: the MRA's zip (gyruss.zip) and, for gyrussce, the clone's
++#      zip (MAME split set). It writes one $readmemh file per ROM (gyruss_*.mem) and
++#      the package gyruss_roms_pkg.vhd (ROM lengths, DIP_DEFAULT). The core reads the
++#      ROM files with parameter ROM_INIT = 1.
++#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
 +set -euo pipefail
 +
 +HERE="$(cd "$(dirname "$0")" && pwd)"
 +ROM_DIR="$HERE/../roms"
 +mra="$HERE/../../releases/Gyruss.mra"
++SET="${SET:-gyruss}"
++
++case "$SET" in
++    gyruss) extra="" ;;
++    gyrussce) extra="$SET.zip" ;;
++    *)
++        echo "error: unknown SET=$SET (gyruss, gyrussce)" >&2
++        exit 1
++        ;;
++esac
 +
 +if [ -n "${ROMZIP:-}" ]; then
 +    IFS=, read -r -a romzips <<< "$ROMZIP"
 +else
 +    # Zips named in the MRA index 0 (zip="a.zip|b.zip").
 +    zips="$(grep -o '<rom index="0"[^>]*zip="[^"]*"' "$mra" | sed 's/.*zip="//; s/"$//')"
-+    IFS='|' read -r -a names <<< "$zips"
++    IFS='|' read -r -a names <<< "$zips${extra:+|$extra}"
 +    romzips=()
 +    for n in "${names[@]}"; do
 +        romzips+=("${ROMDIR:-$HOME/roms}/$n")
@@ -40,8 +55,8 @@ index 0000000..9542433
 +
 +rm -rf "$ROM_DIR"
 +mkdir -p "$ROM_DIR"
-+python3 -I "$HERE/make_gyruss_roms.py" "$mra" "$ROM_DIR" "${romzips[@]}"
++python3 -I "$HERE/make_gyruss_roms.py" "$mra" "$ROM_DIR" "$SET" "${romzips[@]}"
 +
-+touch "$ROM_DIR/.done"
-+echo "ROM files in $ROM_DIR:"
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files ($SET) in $ROM_DIR:"
 +ls -1 "$ROM_DIR"

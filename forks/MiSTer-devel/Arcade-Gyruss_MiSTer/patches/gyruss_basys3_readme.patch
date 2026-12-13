@@ -2,10 +2,10 @@
 # Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..2cac57d
+index 0000000..daa9342
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,139 @@
 +# Gyruss - Digilent Basys 3
 +
 +Gyruss (1983 Konami), FPGA core by Ace (original core design by MiSTer-X), based on the
@@ -23,17 +23,29 @@ index 0000000..2cac57d
 +Requirements:
 +
 +- Vivado 2020.2, make, python3, openFPGALoader.
-+- The romset `gyruss.zip` (the MRA in `releases/`). The files are found by CRC-32, so
-+  the MAME names and the MRA names both work.
++- The romset `gyruss.zip` (the MRA in `releases/`), and for the Centuri set the MAME
++  clone zip `gyrussce.zip` as well. The files are found by CRC-32, so the MAME names
++  and the MRA names both work.
 +
 +```
 +make roms        # read ~/roms/gyruss.zip, write the ROM files to basys3/roms/
-+make bitstream   # Vivado batch build, basys3/gyruss_basys3.bit
++make bitstream   # Vivado batch build, basys3/gyruss_basys3_gyruss.bit
 +make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
 +make clean       # remove roms, ROM files, bitstreams and Vivado outputs
 +```
 +
-+- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
++- `SET=<game>` selects the game, one bitstream per set
++  (`basys3/gyruss_basys3_<SET>.bit`, timing summary
++  `basys3/gyruss_basys3_<SET>_timing.rpt`):
++
++  | SET              | Game                     | Romsets                  |
++  |------------------|--------------------------|--------------------------|
++  | gyruss (default) | Gyruss (Konami)          | gyruss.zip               |
++  | gyrussce         | Gyruss (Centuri license) | gyruss.zip, gyrussce.zip |
++
++  gyrussce: other main CPU ROMs, other bonus life tables, DIP default 4C (see below).
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>,<zip>` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
 +
 +## IO
@@ -62,15 +74,18 @@ index 0000000..2cac57d
 +fire button on pin 7). The picture is not rotated: the game is vertical, turn the
 +monitor. The stereo sound of the core is mixed to mono.
 +
-+DIP switches (second DIP bank of the MRA, default 34): each switch up inverts that bit.
-+Coinage stays at 1 coin 1 credit, attract mode music off.
++DIP switches (second DIP bank of the MRA, default 34; gyrussce 4C): each switch up
++inverts that bit. Coinage stays at 1 coin 1 credit, attract mode music off. The
++gyrussce default is 34 with MAME's gyrussce changes: bonus 60K/140K/80K+ and difficulty
++one step harder (5).
 +
 +| Switch  | Setting            | Values (MRA)                                       |
 +|---------|--------------------|----------------------------------------------------|
 +| sw0-sw1 | lives              | 3, 4, 5, 255 (bits 00 to 11), default 3            |
 +| sw2     | cabinet            | cocktail, upright, default upright                 |
 +| sw3     | bonus              | 30K/90K/60K+, 40K/110K/70K+, default 30K/90K/60K+  |
-+| sw4-sw6 | difficulty         | 1 (easiest) to 8 (hardest), default 4              |
++|         | (gyrussce)         | 50K/120K/70K+, 60K/140K/80K+ (default)             |
++| sw4-sw6 | difficulty         | 1 (easiest) to 8 (hardest), default 4 (gyrussce 5) |
 +| sw7     | attract mode sound | off, on, default off                               |
 +
 +High scores are not saved.
