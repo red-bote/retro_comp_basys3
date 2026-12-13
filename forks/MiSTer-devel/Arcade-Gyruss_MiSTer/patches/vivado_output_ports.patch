@@ -1,0 +1,103 @@
+# Output ports connected to concatenations with constant bits (8'bZZZZZZZZ, 1'bZ,
+# 3'bZZZ, 2'bZZ), accepted by Quartus, rejected by Vivado (VRFC 10-3423):
+# jtframe_frac_cen sound_cen and i8039_cen cen, t8039_notri u7H p2_o, jt49_bus u11D
+# and u12D IOB_out. A vector wire on the port, the used bits assigned from it.
+--- a/rtl/Gyruss_SND.sv
++++ b/rtl/Gyruss_SND.sv
+@@ -89,24 +89,30 @@
+ wire [9:0] sound_cen_n = underclock ? 10'd62 : 10'd60;
+ wire [9:0] sound_cen_m = underclock ? 10'd843 : 10'd824;
+ wire cen_3m58, cen_1m79, cen_timer;
++//Vivado: no constant bits in an output port connection, used bits assigned from a vector
++wire [10:0] sound_cen_out;
++assign {cen_timer, cen_1m79, cen_3m58} = {sound_cen_out[10], sound_cen_out[1:0]};
+ jtframe_frac_cen #(11) sound_cen
+ (
+ 	.clk(clk_49m),
+ 	.n(sound_cen_n),
+ 	.m(sound_cen_m),
+-	.cen({cen_timer, 8'bZZZZZZZZ, cen_1m79, cen_3m58})
++	.cen(sound_cen_out)
+ );
+ 
+ //Also use Jotego's fractional clock divider to generate an 8MHz clock enable for the i8039 MCU
+ wire [9:0] i8039_cen_n = underclock ? 10'd84 : 10'd42;
+ wire [9:0] i8039_cen_m = underclock ? 10'd511 : 10'd258;
+ wire cen_8m;
++//Vivado: no constant bits in an output port connection, used bits assigned from a vector
++wire [1:0] i8039_cen_out;
++assign cen_8m = i8039_cen_out[0];
+ jtframe_frac_cen #(2) i8039_cen
+ (
+ 	.clk(clk_49m),
+ 	.n(i8039_cen_n),
+ 	.m(i8039_cen_m),
+-	.cen({1'bZ, cen_8m})
++	.cen(i8039_cen_out)
+ );
+ 
+ //------------------------------------------------------------ CPU -------------------------------------------------------------//
+@@ -280,6 +286,9 @@
+ wire [7:0] ay1_D;
+ wire [7:0] ay1A_raw, ay1B_raw, ay1C_raw;
+ wire [5:0] ay1_filter;
++//Vivado: no constant bits in an output port connection, used bits assigned from a vector
++wire [7:0] ay1_iob;
++assign ay1_filter = ay1_iob[5:0];
+ jt49_bus #(.COMP(3'b100)) u11D
+ (
+ 	.rst_n(reset),
+@@ -293,13 +302,16 @@
+ 	.A(ay1A_raw),
+ 	.B(ay1B_raw),
+ 	.C(ay1C_raw),
+-	.IOB_out({2'bZZ, ay1_filter})
++	.IOB_out(ay1_iob)
+ );
+ 
+ //Sound chip 2 (AY-3-8910 - uses JT49 by Jotego)
+ wire [7:0] ay2_D;
+ wire [7:0] ay2A_raw, ay2B_raw, ay2C_raw;
+ wire [5:0] ay2_filter;
++//Vivado: no constant bits in an output port connection, used bits assigned from a vector
++wire [7:0] ay2_iob;
++assign ay2_filter = ay2_iob[5:0];
+ jt49_bus #(.COMP(3'b100)) u12D
+ (
+ 	.rst_n(reset),
+@@ -313,7 +325,7 @@
+ 	.A(ay2A_raw),
+ 	.B(ay2B_raw),
+ 	.C(ay2C_raw),
+-	.IOB_out({2'bZZ, ay2_filter})
++	.IOB_out(ay2_iob)
+ );
+ 
+ //Sound chip 3 (AY-3-8910 - uses JT49 by Jotego)
+@@ -375,6 +387,7 @@
+ wire [7:0] i8039_raw;
+ wire [7:0] i8039_Dout;
+ wire i8039_ale, n_i8039_psen, n_i8039_rd, n_i8039_irq_clr;
++wire [7:0] i8039_p2;
+ t8039_notri u7H
+ (
+ 	.xtal_i(clk_49m),
+@@ -387,7 +400,7 @@
+ 	.ale_o(i8039_ale),
+ 	.db_i(i8039_Din),
+ 	.db_o(i8039_Dout),
+-	.p2_o({n_i8039_irq_clr, 3'bZZZ, eprom12_A[11:8]}),
++	.p2_o(i8039_p2),
+ 	.p1_o(i8039_raw)
+ );
+ //Multiplex data into i8039
+@@ -410,6 +423,9 @@
+ 	.WR(ioctl_wr)
+ );
+ 
++//Vivado: no constant bits in an output port connection, used bits assigned from a vector
++assign {n_i8039_irq_clr, eprom12_A[11:8]} = {i8039_p2[7], i8039_p2[3:0]};
++
+ //Latch data from Z80 to i8039
+ reg [7:0] i8039_latch = 8'd0;
+ always_ff @(posedge clk_49m) begin

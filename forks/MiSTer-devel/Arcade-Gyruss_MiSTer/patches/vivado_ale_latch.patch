@@ -1,0 +1,66 @@
+# i8039 ROM address latch clocked by the falling edge of ALE, a T48 output (a
+# logic-made clock, against the one-domain rule). New parameter ALE_SYNC through
+# Gyruss and Gyruss_SND: 1 (Basys 3) loads the latch on clk_49m while ALE is high (a
+# transparent latch, holds the value of the last cycle with ALE high); 0 (default)
+# keeps the upstream negedge clock. DK Jr precedent: dkongjr_sync_clocks.
+--- a/rtl/Gyruss.sv
++++ b/rtl/Gyruss.sv
+@@ -28,7 +28,10 @@
+ #(
+ 	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
+ 	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
+-	parameter ROM_INIT = 0
++	parameter ROM_INIT = 0,
++	// 1 (Basys 3): i8039 ROM address latch on clk_49m, loaded while ALE is high (a
++	// transparent latch). 0 (MiSTer): clocked by the falling edge of ALE.
++	parameter ALE_SYNC = 0
+ )
+ (
+ 	input                reset,
+@@ -152,7 +155,7 @@
+ );
+ 
+ //Instantiate sound PCB
+-Gyruss_SND #(.ROM_INIT(ROM_INIT)) sound_pcb
++Gyruss_SND #(.ROM_INIT(ROM_INIT), .ALE_SYNC(ALE_SYNC)) sound_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+--- a/rtl/Gyruss_SND.sv
++++ b/rtl/Gyruss_SND.sv
+@@ -27,7 +27,10 @@
+ #(
+ 	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
+ 	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
+-	parameter ROM_INIT = 0
++	parameter ROM_INIT = 0,
++	// 1 (Basys 3): i8039 ROM address latch on clk_49m, loaded while ALE is high (a
++	// transparent latch). 0 (MiSTer): clocked by the falling edge of ALE.
++	parameter ALE_SYNC = 0
+ )
+ (
+ 	input                reset,
+@@ -411,9 +414,21 @@
+ 
+ //Latch address lines A[7:0] for MCU ROM
+ reg [7:0] i8039_rom_lat = 8'd0;
+-always_ff @(negedge i8039_ale) begin
+-	i8039_rom_lat <= i8039_Dout;
++generate
++if(ALE_SYNC) begin : ale_sync
++	//No logic-made clock: the register follows the data bus while ALE is high and holds
++	//its last value when ALE falls
++	always_ff @(posedge clk_49m) begin
++		if(i8039_ale)
++			i8039_rom_lat <= i8039_Dout;
++	end
++end
++else begin : ale_clock
++	always_ff @(negedge i8039_ale) begin
++		i8039_rom_lat <= i8039_Dout;
++	end
+ end
++endgenerate
+ assign eprom12_A[7:0] = i8039_rom_lat;
+ 
+ //Generate i8039 IRQ

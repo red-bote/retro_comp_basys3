@@ -1,0 +1,482 @@
+# ROMs built into the bitstream on the Basys 3: parameter ROM_INIT (default 0, MiSTer
+# unchanged) through Gyruss, Gyruss_CPU and Gyruss_SND to the ROM modules of
+# rom_loader.sv, which pass a contents name (gyruss_ep1-12, gyruss_cp, gyruss_tl,
+# gyruss_sl) as dpram_dc init_file with ROM_INIT, " " (upstream) without.
+--- a/rtl/Gyruss.sv
++++ b/rtl/Gyruss.sv
+@@ -25,6 +25,11 @@
+ 
+ //Module declaration, I/O ports
+ module Gyruss
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input                reset,
+ 	input                clk_49m,                  //Actual frequency: 49.152MHz
+@@ -94,7 +99,7 @@
+ );
+ 
+ //Instantiate main PCB
+-Gyruss_CPU main_pcb
++Gyruss_CPU #(.ROM_INIT(ROM_INIT)) main_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+@@ -147,7 +152,7 @@
+ );
+ 
+ //Instantiate sound PCB
+-Gyruss_SND sound_pcb
++Gyruss_SND #(.ROM_INIT(ROM_INIT)) sound_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+--- a/rtl/Gyruss_CPU.sv
++++ b/rtl/Gyruss_CPU.sv
+@@ -25,6 +25,11 @@
+ 
+ //Module declaration, I/O ports
+ module Gyruss_CPU
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input         reset,
+ 	input         clk_49m, //Actual frequency: 49.152MHz
+@@ -189,7 +194,7 @@
+ //Z80 ROMs
+ //ROM 1/3
+ wire [7:0] eprom1_D;
+-eprom_1 u11J
++eprom_1 #(.ROM_INIT(ROM_INIT)) u11J
+ (
+ 	.ADDR(z80_A[12:0]),
+ 	.CLK(clk_49m),
+@@ -202,7 +207,7 @@
+ );
+ //ROM 2/3
+ wire [7:0] eprom2_D;
+-eprom_2 u12J
++eprom_2 #(.ROM_INIT(ROM_INIT)) u12J
+ (
+ 	.ADDR(z80_A[12:0]),
+ 	.CLK(clk_49m),
+@@ -215,7 +220,7 @@
+ );
+ //ROM 3/3
+ wire [7:0] eprom3_D;
+-eprom_3 u13J
++eprom_3 #(.ROM_INIT(ROM_INIT)) u13J
+ (
+ 	.ADDR(z80_A[12:0]),
+ 	.CLK(clk_49m),
+@@ -367,7 +372,7 @@
+ 
+ //KONAMI-1 ROM
+ wire [7:0] eprom4_D;
+-eprom_4 u19E
++eprom_4 #(.ROM_INIT(ROM_INIT)) u19E
+ (
+ 	.ADDR(k1_A[12:0]),
+ 	.CLK(clk_49m),
+@@ -544,7 +549,7 @@
+ //Tilemap ROM
+ wire [12:0] tilerom_A;
+ wire [7:0] eprom5_D;
+-eprom_5 u2H
++eprom_5 #(.ROM_INIT(ROM_INIT)) u2H
+ (
+ 	.ADDR(tilerom_A),
+ 	.CLK(clk_49m),
+@@ -572,7 +577,7 @@
+ assign tile_lut_A[7:6] = 2'b00;
+ assign tile_lut_A[5:2] = tile_color;
+ wire [3:0] tile_D;
+-tile_lut_prom u3E
++tile_lut_prom #(.ROM_INIT(ROM_INIT)) u3E
+ (
+ 	.ADDR(tile_lut_A),
+ 	.CLK(clk_49m),
+@@ -677,7 +682,7 @@
+ wire [12:0] spriterom_A;
+ //ROM 1/4
+ wire [7:0] eprom6_D;
+-eprom_6 u9C
++eprom_6 #(.ROM_INIT(ROM_INIT)) u9C
+ (
+ 	.ADDR(spriterom_A),
+ 	.CLK(clk_49m),
+@@ -690,7 +695,7 @@
+ );
+ //ROM 2/4
+ wire [7:0] eprom7_D;
+-eprom_7 u8C
++eprom_7 #(.ROM_INIT(ROM_INIT)) u8C
+ (
+ 	.ADDR(spriterom_A),
+ 	.CLK(clk_49m),
+@@ -703,7 +708,7 @@
+ );
+ //ROM 3/4
+ wire [7:0] eprom8_D;
+-eprom_8 u7C
++eprom_8 #(.ROM_INIT(ROM_INIT)) u7C
+ (
+ 	.ADDR(spriterom_A),
+ 	.CLK(clk_49m),
+@@ -716,7 +721,7 @@
+ );
+ //ROM 4/4
+ wire [7:0] eprom9_D;
+-eprom_9 u6C
++eprom_9 #(.ROM_INIT(ROM_INIT)) u6C
+ (
+ 	.ADDR(spriterom_A),
+ 	.CLK(clk_49m),
+@@ -778,7 +783,7 @@
+ //Sprite lookup PROM
+ wire [7:0] sprite_lut_A;
+ wire [3:0] sprite_lut_D;
+-sprite_lut_prom u6F
++sprite_lut_prom #(.ROM_INIT(ROM_INIT)) u6F
+ (
+ 	.ADDR(sprite_lut_A),
+ 	.CLK(clk_49m),
+@@ -953,7 +958,7 @@
+ wire [4:0] color_A = pixel_D;
+ wire [2:0] prom_red, prom_green;
+ wire [1:0] prom_blue;
+-color_prom u2A
++color_prom #(.ROM_INIT(ROM_INIT)) u2A
+ (
+ 	.ADDR(color_A),
+ 	.CLK(clk_49m),
+--- a/rtl/Gyruss_SND.sv
++++ b/rtl/Gyruss_SND.sv
+@@ -24,6 +24,11 @@
+ //============================================================================
+ 
+ module Gyruss_SND
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input                reset,
+ 	input                clk_49m,         //Actual frequency: 49.152MHz
+@@ -151,7 +156,7 @@
+ //Sound ROMs
+ //ROM 1/2
+ wire [7:0] eprom10_D;
+-eprom_10 u6A
++eprom_10 #(.ROM_INIT(ROM_INIT)) u6A
+ (
+ 	.ADDR(sound_A[12:0]),
+ 	.CLK(clk_49m),
+@@ -164,7 +169,7 @@
+ );
+ //ROM 2/2
+ wire [7:0] eprom11_D;
+-eprom_11 u8A
++eprom_11 #(.ROM_INIT(ROM_INIT)) u8A
+ (
+ 	.ADDR(sound_A[12:0]),
+ 	.CLK(clk_49m),
+@@ -385,7 +390,7 @@
+ //i8039 ROM
+ wire [11:0] eprom12_A;
+ wire [7:0] eprom12_D;
+-eprom_12 u11H
++eprom_12 #(.ROM_INIT(ROM_INIT)) u11H
+ (
+ 	.ADDR(eprom12_A),
+ 	.CLK(clk_49m),
+--- a/rtl/ram_rom/rom_loader.sv
++++ b/rtl/ram_rom/rom_loader.sv
+@@ -23,6 +23,10 @@
+ //
+ //============================================================================
+ 
++// ROM_INIT = 1 (Basys 3): each ROM module passes its contents name as dpram_dc
++// init_file (make roms writes <name>.mem, the Basys 3 dpram_dc copy loads it).
++// ROM_INIT = 0 (MiSTer): init_file " " as before, contents from the download.
++
+ // Rom layout for Gyruss:
+ // 0x0000 - 0x1FFF = eprom_1
+ // 0x2000 - 0x3FFF = eprom_2
+@@ -87,7 +91,7 @@
+ // EPROMS //
+ ////////////
+ 
+-module eprom_1
++module eprom_1 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -98,7 +102,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_1
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep1" : " ")) eprom_1
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -111,7 +115,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_2
++module eprom_2 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -122,7 +126,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_2
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep2" : " ")) eprom_2
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -135,7 +139,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_3
++module eprom_3 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -146,7 +150,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_3
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep3" : " ")) eprom_3
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -159,7 +163,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_4
++module eprom_4 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -170,7 +174,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_4
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep4" : " ")) eprom_4
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -183,7 +187,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_5
++module eprom_5 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -194,7 +198,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_5
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep5" : " ")) eprom_5
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -207,7 +211,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_6
++module eprom_6 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -218,7 +222,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_6
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep6" : " ")) eprom_6
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -231,7 +235,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_7
++module eprom_7 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -242,7 +246,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_7
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep7" : " ")) eprom_7
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -255,7 +259,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_8
++module eprom_8 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -266,7 +270,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_8
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep8" : " ")) eprom_8
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -279,7 +283,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_9
++module eprom_9 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -290,7 +294,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_9
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep9" : " ")) eprom_9
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -303,7 +307,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_10
++module eprom_10 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -314,7 +318,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_10
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep10" : " ")) eprom_10
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -327,7 +331,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_11
++module eprom_11 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -338,7 +342,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_11
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "gyruss_ep11" : " ")) eprom_11
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -351,7 +355,7 @@
+ 	);
+ endmodule
+ 
+-module eprom_12
++module eprom_12 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -362,7 +366,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(12)) eprom_12
++	dpram_dc #(.widthad_a(12), .init_file(ROM_INIT ? "gyruss_ep12" : " ")) eprom_12
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[11:0]),
+@@ -379,7 +383,7 @@
+ // PROMS //
+ ///////////
+ 
+-module color_prom
++module color_prom #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -390,7 +394,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(5)) color_prom_1
++	dpram_dc #(.widthad_a(5), .init_file(ROM_INIT ? "gyruss_cp" : " ")) color_prom_1
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[4:0]),
+@@ -403,7 +407,7 @@
+ 	);
+ endmodule
+ 
+-module tile_lut_prom
++module tile_lut_prom #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -414,7 +418,7 @@
+ 	input logic        WR,
+ 	output logic [3:0] DATA
+ );
+-	dpram_dc #(.widthad_a(8)) tile_lut_prom
++	dpram_dc #(.widthad_a(8), .init_file(ROM_INIT ? "gyruss_tl" : " ")) tile_lut_prom
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[7:0]),
+@@ -427,7 +431,7 @@
+ 	);
+ endmodule
+ 
+-module sprite_lut_prom
++module sprite_lut_prom #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -438,7 +442,7 @@
+ 	input logic        WR,
+ 	output logic [3:0] DATA
+ );
+-	dpram_dc #(.widthad_a(8)) sprite_lut_prom
++	dpram_dc #(.widthad_a(8), .init_file(ROM_INIT ? "gyruss_sl" : " ")) sprite_lut_prom
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[7:0]),
