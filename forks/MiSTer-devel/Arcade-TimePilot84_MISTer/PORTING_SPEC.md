@@ -213,10 +213,11 @@ is available; build and hardware test by the user.
   `IS_SET3` constant in the generated `timepilot84_roms_pkg`, wrapper `is_set3 =>
   IS_SET3` (as Gaplus' DIP default in its package, no build generic).
 - Assumption: DIP switches and controls of tp84a, tp84b as tp84 (MAME uses the tp84
-  input ports for both, from memory, not checked against the source).
+  input ports for both, from memory, not checked against the source). Confirmed by
+  hardware test (user, 2026-12-13).
 - Checked: `make roms` for the three sets, 13 ROM files compared with their zip parts
   or halves, Set 1 files unchanged; `make elab` with the tp84 and tp84b packages;
-  `make check`. Build and hardware test of tp84a, tp84b by the user pending.
+  `make check`. Build and hardware test of tp84a, tp84b: pass (user, 2026-12-13).
 
 ## 4. Status
 
@@ -230,3 +231,5 @@ is available; build and hardware test by the user.
 | 2026-12-13 | hardware, `tp84`, CX78+ pad  | pass (user): both buttons work; committed |
 | 2026-12-13 | sets tp84a, tp84b (3b)       | roms, elab (tp84, tp84b), check; build by user |
 | 2026-12-13 | `vivado_declare_first` removed | check, elab; rebuild and test by user |
+| 2026-12-13 | hardware retest (user)       | pass; committed |
+| 2026-12-13 | hardware, tp84a, tp84b (user) | pass |

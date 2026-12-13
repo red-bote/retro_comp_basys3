@@ -220,7 +220,9 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   above: that failed DK, DK Jr, Robotron). Checked: no finding in the 9 local fork
   projects (all synthesized), the `mc6809is.v` case found with the file type
   Verilog. `verilog_lint.py unnamed-decl <directory>` surveys a source tree (.v as
-  Verilog). Refactoring: one shared check instead of a per-port review.
+  Verilog). Refactoring: one shared check instead of a per-port review. Scope (user,
+  2026-12-13): forks built from now on, through `make elab`; the forks without a local
+  tree are not surveyed retroactively.
 - `check` and `gowin` copy regular files only: a directory in the file list (e.g. a
   nested repository committed as a gitlink) is skipped (2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the

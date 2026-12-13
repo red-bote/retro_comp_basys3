@@ -176,6 +176,7 @@ Assumptions (confirmed by the user, 2026-11-24):
 |            |                              | SPEC section 17)             |
 | 2026-12-13 | `vivado_declare_first`       | check, elab passed; build    |
 |            | removed (section 2)          | and test by user             |
+| 2026-12-13 | hardware retest (user)       | pass; committed              |
 
 ## 5. Black screen: simulation (2026-11-24)
 
