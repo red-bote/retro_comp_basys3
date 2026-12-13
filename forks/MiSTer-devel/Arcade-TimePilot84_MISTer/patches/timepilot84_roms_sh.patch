@@ -1,31 +1,46 @@
 # Creates basys3/tools/make_timepilot84_roms.sh: ROM files of the Basys 3 build from
-# the romset (make roms), via make_timepilot84_roms.py.
+# the romset of SET (make roms), via make_timepilot84_roms.py.
 diff --git a/basys3/tools/make_timepilot84_roms.sh b/basys3/tools/make_timepilot84_roms.sh
 new file mode 100755
-index 0000000..411d82c
+index 0000000..04b923a
 --- /dev/null
 +++ b/basys3/tools/make_timepilot84_roms.sh
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,54 @@
 +#!/bin/bash
-+# Generate the ROM contents of the Basys 3 build from the romset into ../roms/:
-+#   1. MRA: releases/Time Pilot '84 (Set 1).mra.
-+#   2. make_timepilot84_roms.py finds each ROM of the MRA by CRC in ROMZIP
-+#      (comma-separated) or in the MRA's zips in ${ROMDIR:-~/roms}, and writes one
-+#      $readmemh file per ROM (tp84_*.mem) and the package timepilot84_roms_pkg.vhd
-+#      (ROM lengths). The core reads them with parameter ROM_INIT = 1.
-+#   3. Write ../roms/.done, a marker file the Makefile checks before a bitstream build.
++# Generate the ROM contents of the Basys 3 build from a romset into ../roms/:
++#   1. SET selects the game; the MRA is releases/Time Pilot '84 (Set 1).mra:
++#        tp84 (default)  Time Pilot '84 (set 1), the MRA
++#        tp84a           Time Pilot '84 (set 2)  \  the MRA with the parts of
++#        tp84b           Time Pilot '84 (set 3)  /  make_timepilot84_roms.py SUBST
++#   2. make_timepilot84_roms.py finds each ROM by CRC in ROMZIP (comma-separated) or
++#      in ${ROMDIR:-~/roms}: the MRA's zip (tp84.zip) and, for tp84a and tp84b, the
++#      clone's zip (MAME split set). It writes one $readmemh file per ROM (tp84_*.mem)
++#      and the package timepilot84_roms_pkg.vhd (ROM lengths, IS_SET3). The core reads
++#      the ROM files with parameter ROM_INIT = 1.
++#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
 +set -euo pipefail
 +
 +HERE="$(cd "$(dirname "$0")" && pwd)"
 +ROM_DIR="$HERE/../roms"
 +mra="$HERE/../../releases/Time Pilot '84 (Set 1).mra"
++SET="${SET:-tp84}"
++
++case "$SET" in
++    tp84) extra="" ;;
++    tp84a | tp84b) extra="$SET.zip" ;;
++    *)
++        echo "error: unknown SET=$SET (tp84, tp84a, tp84b)" >&2
++        exit 1
++        ;;
++esac
 +
 +if [ -n "${ROMZIP:-}" ]; then
 +    IFS=, read -r -a romzips <<< "$ROMZIP"
 +else
 +    # Zips named in the MRA index 0 (zip="a.zip|b.zip").
 +    zips="$(grep -o '<rom index="0"[^>]*zip="[^"]*"' "$mra" | sed 's/.*zip="//; s/"$//')"
-+    IFS='|' read -r -a names <<< "$zips"
++    IFS='|' read -r -a names <<< "$zips${extra:+|$extra}"
 +    romzips=()
 +    for n in "${names[@]}"; do
 +        romzips+=("${ROMDIR:-$HOME/roms}/$n")
@@ -40,8 +55,8 @@ index 0000000..411d82c
 +
 +rm -rf "$ROM_DIR"
 +mkdir -p "$ROM_DIR"
-+python3 -I "$HERE/make_timepilot84_roms.py" "$mra" "$ROM_DIR" "${romzips[@]}"
++python3 -I "$HERE/make_timepilot84_roms.py" "$mra" "$ROM_DIR" "$SET" "${romzips[@]}"
 +
-+touch "$ROM_DIR/.done"
-+echo "ROM files in $ROM_DIR:"
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files ($SET) in $ROM_DIR:"
 +ls -1 "$ROM_DIR"

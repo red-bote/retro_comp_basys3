@@ -2,10 +2,10 @@
 # Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..7a59b75
+index 0000000..084f939
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,148 @@
 +# Time Pilot '84 - Digilent Basys 3
 +
 +Time Pilot '84 (1984 Konami), FPGA core by Ace, ElectronAsh, Enforcer, loloC2C and
@@ -25,17 +25,31 @@ index 0000000..7a59b75
 +Requirements:
 +
 +- Vivado 2020.2, make, python3, openFPGALoader.
-+- The romset `tp84.zip` (the MRA `Time Pilot '84 (Set 1).mra` in `releases/`). The files are found by CRC-32, so
-+  the MAME names and the MRA names both work.
++- The romset `tp84.zip` (the MRA `Time Pilot '84 (Set 1).mra` in `releases/`), and
++  for the other sets the MAME clone zip as well (`tp84a.zip`, `tp84b.zip`). The files
++  are found by CRC-32, so the MAME names and the MRA names both work.
 +
 +```
 +make roms        # read ~/roms/tp84.zip, write the ROM files to basys3/roms/
-+make bitstream   # Vivado batch build, basys3/timepilot84_basys3.bit
++make bitstream   # Vivado batch build, basys3/timepilot84_basys3_tp84.bit
 +make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
 +make clean       # remove roms, ROM files, bitstreams and Vivado outputs
 +```
 +
-+- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
++- `SET=<game>` selects the game, one bitstream per set
++  (`basys3/timepilot84_basys3_<SET>.bit`, timing summary
++  `basys3/timepilot84_basys3_<SET>_timing.rpt`):
++
++  | SET            | Game                    | Romsets             |
++  |----------------|-------------------------|---------------------|
++  | tp84 (default) | Time Pilot '84 (set 1)  | tp84.zip            |
++  | tp84a          | Time Pilot '84 (set 2)  | tp84.zip, tp84a.zip |
++  | tp84b          | Time Pilot '84 (set 3)  | tp84.zip, tp84b.zip |
++
++  tp84a: two main CPU ROMs and the sprite lookup PROM differ. tp84b: other main and
++  sub CPU programs and the set 3 main CPU address map (core input `is_set3`). Same
++  controls and DIP switches.
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>,<zip>` the zips.
 +- `VIVADO=<path>` selects the Vivado binary.
 +
 +## IO

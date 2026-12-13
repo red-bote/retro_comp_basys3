@@ -1,8 +1,8 @@
 # Time Pilot '84 (MiSTer) Basys 3 port: porting specification
 
-Status: base port written (2026-12-11, assumptions A-I approved by the user: "give it
-a go"). `make roms`, `make elab`, `make audit`, `make check` pass; build and hardware
-test by the user pending.
+Status: passes on hardware (user, 2026-12-13): game runs, CX78+ shot and missile
+buttons work. Committed by the user. Assumptions A-I approved by the user (2026-12-11,
+"give it a go").
 
 ## 1. Upstream
 
@@ -161,12 +161,19 @@ is available; build and hardware test by the user.
   Quartus accepts it). A scan of the other `.v` sources found no other case.
   `make elab` did not show it: `xpr_elab.py` compiles every `.v` as SystemVerilog
   (comment there: "Vivado synthesis accepts SV constructs in .v files", not true for
-  this construct). Tooling gap, to the user.
+  this construct). Tooling gap, to the user; closed 2026-12-13: `make elab` runs
+  `verilog_lint.py unnamed-decl` (`forks/SPEC.md`).
 - Build 2 (user, 2026-12-13): synthesis completed (RAMB36E1 25, RAMB18E1 11, of 50
   RAMB36), write_bitstream stopped on DRC LUTLP-1. Two faults:
-  - Synth 8-992 on `mD_in`, `sD_in` (CPU) and `sound_Din` (SND): 8-bit CPU data buses
-    made 1-bit nets. Missed by the base-port scan (multi-line declarations); the
-    rescan finds only these three. Added to `vivado_declare_first`.
+  - Synth 8-992 on `mD_in`, `sD_in` (CPU) and `sound_Din` (SND), taken then as 8-bit
+    CPU data buses made 1-bit nets. Missed by the base-port scan (multi-line
+    declarations); the rescan finds only these three. Added to `vivado_declare_first`.
+    Correction (2026-12-13): no evidence that 8-992 cuts the width. Time Pilot
+    recorded unchanged cell counts with and without its `vivado_declare_first` ("8-992
+    not the cause"), and hardware-tested forks build with 8-992 on multi-bit buses
+    (Crystal Castles `rom_to_cpu` [7:0], `ic11Ahi`/`ic11Alo` [3:0]; Donkey Kong
+    `W_AREF` [2:0]; DK Jr `multsample` [2:0]). Whether `vivado_declare_first` stays:
+    to the user.
   - Combinational loop at the three SN76489 chip enables: `n_snX_ce = ~cs_snX &
     snX_ready`, `ready_o` is '1' while `ce_n_i` is '1' (`sn76489_latch_ctrl.vhd`): a
     latch that holds the chip selected after the CPU select ends until ready. User
@@ -184,7 +191,30 @@ is available; build and hardware test by the user.
   through an IOBUF, JXADC 6/5 (pins 9/8, `PULLDOWN`) = left/right = shot/missile,
   2-FF synchronized on `clock_49`; sw12 down = CX40, pin 7 fire = shot. Keyboard
   keys OR'd. Shell `LED_EXT`: led1 shot, led0 missile (adapter check). `make elab`,
-  `make check` pass; hardware test by the user pending.
+  `make check` pass; hardware: both buttons work (user, 2026-12-13).
+
+## 3b. Sets tp84a, tp84b (user, 2026-12-13)
+
+- No MRA upstream for sets 2 and 3. As Gaplus' Galaga 3 sets: `SET=<tp84 | tp84a |
+  tp84b>` in the Makefile, one bitstream and timing summary per set
+  (`timepilot84_basys3_<SET>.bit`), `.done` holds the set; `make_timepilot84_roms.py`
+  `SUBST` replaces Set 1 MRA parts by CRC with a clone ROM or its 8 KB half.
+- tp84a (MAME split set `tp84a.zip`): `388_f05.8j`, `388_f07.10j` for `388_05.8j`,
+  `388_07.10j` (7 and 2 bytes differ), sprite lookup PROM `388d17.16c` for
+  `388j17.16c` (5 bytes differ).
+- tp84b (`tp84b.zip`): 16 KB ROMs. `388j02.2j`, `388j09.12a`, `388j11.14a` halves are
+  byte-equal to the Set 1 tile and sprite ROMs (read from `tp84.zip`). `388j05.8j`
+  low/high = main CPU 0x8000/0xA000 (`tp84_ep1`/`ep2`), `388j07.10j` = 0xC000/0xE000
+  (`ep3`/`ep4`), `388j08.10d` = sub CPU (`ep5`). Evidence for the halves order: main
+  reset vector 0xB66D, its code writes 0x1C00 (set 3 main latch, `is_set3` decode)
+  where Set 1 writes 0x3000; sub reset vector 0xE000. Set 3 main CPU address map:
+  `IS_SET3` constant in the generated `timepilot84_roms_pkg`, wrapper `is_set3 =>
+  IS_SET3` (as Gaplus' DIP default in its package, no build generic).
+- Assumption: DIP switches and controls of tp84a, tp84b as tp84 (MAME uses the tp84
+  input ports for both, from memory, not checked against the source).
+- Checked: `make roms` for the three sets, 13 ROM files compared with their zip parts
+  or halves, Set 1 files unchanged; `make elab` with the tp84 and tp84b packages;
+  `make check`. Build and hardware test of tp84a, tp84b by the user pending.
 
 ## 4. Status
 
@@ -193,5 +223,7 @@ is available; build and hardware test by the user.
 | 2026-12-11 | fork clone, survey, plan     | assumptions A-I to the user  |
 | 2026-12-11 | base port (3a)               | roms, elab, audit, check; build by user |
 | 2026-12-12 | build 1 (user)               | Synth 8-1873 `mc6809is.v`; fix: SVerilog file type; elab, check; build by user |
-| 2026-12-13 | CX78+ pad on sw12            | elab, check; build and pad test by user |
 | 2026-12-13 | build 2 (user)               | Synth 8-992 data buses, LUTLP-1 SN76489 loop; fixes: declare_first, `vivado_sn_ce_reg`; elab, check; build by user |
+| 2026-12-13 | CX78+ pad on sw12            | elab, check; build and pad test by user |
+| 2026-12-13 | hardware, `tp84`, CX78+ pad  | pass (user): both buttons work; committed |
+| 2026-12-13 | sets tp84a, tp84b (3b)       | roms, elab (tp84, tp84b), check; build by user |
