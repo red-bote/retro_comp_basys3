@@ -130,13 +130,13 @@ is available; build and hardware test by the user.
   - `vivado_output_ports`: `jtframe_frac_cen` `cen` connected to a concatenation with
     `8'bZZZZZZZZ` (VRFC 10-3423, found by `make elab`).
   - `vivado_t80s_inputs`: sound Z80 `A9` `WAIT_n`, `NMI_n`, `BUSRQ_n` tied to 1.
-  - `vivado_declare_first`: signals used in a port connection or on the left of
-    `assign` before their declaration (Synth 8-992 risk, not shown by `make elab`),
-    found by a scan of the SystemVerilog sources (46 forward references, 10 in port
-    connections or assignments): `mirq`, `sirq`, `sprite_k083_flip`, `tilerom_A`,
-    `spriterom_A`, `tile_lut_A`, `sprite_lut_A`, `sprite_lbuff0_D`, `sprite_lbuff1_D`
-    (CPU), `n_irq` (SND). The other 36 are right-hand-side uses (resolved, Synth
-    8-6901).
+  - `vivado_declare_first` (removed 2026-12-13, see build 2): signals used in a port
+    connection or on the left of `assign` before their declaration (Synth 8-992 risk,
+    not shown by `make elab`), found by a scan of the SystemVerilog sources (46
+    forward references, 10 in port connections or assignments): `mirq`, `sirq`,
+    `sprite_k083_flip`, `tilerom_A`, `spriterom_A`, `tile_lut_A`, `sprite_lut_A`,
+    `sprite_lbuff0_D`, `sprite_lbuff1_D` (CPU), `n_irq` (SND). The other 36 are
+    right-hand-side uses (resolved, Synth 8-6901).
   - `vivado_sn_ce_reg`: see build 2 below.
   - `readme_basys3_section`, `fork_gitignore`; creation patches `fork_makefile`,
     `fork_license`, `timepilot84_build_tcl`, `timepilot84_roms_sh`,
@@ -172,8 +172,10 @@ is available; build and hardware test by the user.
     recorded unchanged cell counts with and without its `vivado_declare_first` ("8-992
     not the cause"), and hardware-tested forks build with 8-992 on multi-bit buses
     (Crystal Castles `rom_to_cpu` [7:0], `ic11Ahi`/`ic11Alo` [3:0]; Donkey Kong
-    `W_AREF` [2:0]; DK Jr `multsample` [2:0]). Whether `vivado_declare_first` stays:
-    to the user.
+    `W_AREF` [2:0]; DK Jr `multsample` [2:0]). User decision (2026-12-13): remove
+    `vivado_declare_first` (here and in Time Pilot), MiSTer core files as upstream
+    there. Removed: fork reverse-patched, `make check`, `make elab` pass; rebuild and
+    hardware test of tp84 by the user pending.
   - Combinational loop at the three SN76489 chip enables: `n_snX_ce = ~cs_snX &
     snX_ready`, `ready_o` is '1' while `ce_n_i` is '1' (`sn76489_latch_ctrl.vhd`): a
     latch that holds the chip selected after the CPU select ends until ready. User
@@ -227,3 +229,4 @@ is available; build and hardware test by the user.
 | 2026-12-13 | CX78+ pad on sw12            | elab, check; build and pad test by user |
 | 2026-12-13 | hardware, `tp84`, CX78+ pad  | pass (user): both buttons work; committed |
 | 2026-12-13 | sets tp84a, tp84b (3b)       | roms, elab (tp84, tp84b), check; build by user |
+| 2026-12-13 | `vivado_declare_first` removed | check, elab; rebuild and test by user |

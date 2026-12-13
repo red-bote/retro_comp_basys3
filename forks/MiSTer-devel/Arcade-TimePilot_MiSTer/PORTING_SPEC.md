@@ -78,6 +78,13 @@ Status: black screen (section 4) traced to Vivado tying unconnected T80s inputs 
   later declaration and does not show it. Forward references in expressions only
   (Synth 8-6901 without 8-992) are resolved by Vivado (as `sd_out` in
   `scandoubler_new.v`).
+  Correction (2026-12-13): the 1-bit claim was not confirmed. Cell counts were
+  unchanged with `vivado_declare_first` (status 2026-11-23), the black screen was the
+  T80s inputs (section 5), and Crystal Castles, Donkey Kong and DK Jr pass on hardware
+  with 8-992 on multi-bit buses. User decision (2026-12-13): `vivado_declare_first`
+  removed (also in Time Pilot '84), `TimePilot_CPU.sv` and `TimePilot_SND.sv`
+  declarations as upstream. Fork tree recreated by `make port` (clone at the pinned
+  commit), patch reversed, `make check` and `make elab` pass.
 
 ## 3. Plan and assumptions
 
@@ -111,7 +118,8 @@ Assumptions (confirmed by the user, 2026-11-24):
   `MMCM_O0=20`, `MMCM_O1=40`, `DERIVED=ram_rom/dpram_dc.vhd:dpram_dc_vivado.vhd`,
   `NEW_SRCS="rom_mem.v"`, `B3_SHELL=1`.
 - Core patches: `timepilot_rom_init` (assumption D), `t80_vector_widths`,
-  `vivado_declare_first` (the 13 signals declared after the port list),
+  `vivado_declare_first` (the 13 signals declared after the port list; removed
+  2026-12-13, section 2),
   `t80s_entity_keyword`, `snd_procedural_logic` (`wire` to `logic`),
   `vivado_output_ports` (vector wire on the port, used bits assigned; named to sort
   after `timepilot_rom_init`, whose lines its context holds), `readme_basys3_section`
@@ -166,6 +174,8 @@ Assumptions (confirmed by the user, 2026-11-24):
 |            | core changes bullet          | user                         |
 | 2026-11-26 | hardware retest (user)       | pass, top at the left (shell |
 |            |                              | SPEC section 17)             |
+| 2026-12-13 | `vivado_declare_first`       | check, elab passed; build    |
+|            | removed (section 2)          | and test by user             |
 
 ## 5. Black screen: simulation (2026-11-24)
 

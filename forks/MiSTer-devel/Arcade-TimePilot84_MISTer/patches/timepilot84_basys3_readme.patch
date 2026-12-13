@@ -2,10 +2,10 @@
 # Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..084f939
+index 0000000..8196e24
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,146 @@
 +# Time Pilot '84 - Digilent Basys 3
 +
 +Time Pilot '84 (1984 Konami), FPGA core by Ace, ElectronAsh, Enforcer, loloC2C and
@@ -117,10 +117,8 @@ index 0000000..084f939
 +  (`TimePilot84_SND.sv`), a T80 logical operator on vectors of different lengths
 +  (`T80.vhd`), T80 and SN76489 instances without the `entity` keyword (`T80s.vhd`,
 +  `sn76489_noise.vhd`, `sn76489_tone.vhd`, `sn76489_top.vhd`).
-+- Vivado reads differently from Quartus: signals used before their declaration
-+  become 1-bit nets, they are now declared first (`TimePilot84_CPU.sv`,
-+  `TimePilot84_SND.sv`). Unconnected T80 inputs are tied to 0 instead of their
-+  defaults, which would stop the sound Z80. They are now tied to 1
++- Vivado reads differently from Quartus: unconnected T80 inputs are tied to 0
++  instead of their defaults, which would stop the sound Z80. They are now tied to 1
 +  (`TimePilot84_SND.sv`).
 +- SN76489 chip enables: a combinational loop (chip held selected until ready),
 +  built by Quartus, rejected by Vivado (DRC LUTLP-1). A new parameter `SN_CE_REG`

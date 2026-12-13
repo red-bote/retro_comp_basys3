@@ -19,9 +19,9 @@
 +- ROMs built into the bitstream, selected by a new parameter ROM_INIT. The default 0
 +  keeps the MiSTer ROM download at start-up.
 +- Vivado synthesis errors fixed (accepted by Quartus): a procedural assignment to a
-+  wire, an output port connected to a concatenation with constant bits, signals used
-+  before their declaration, unconnected T80 inputs, a T80 logical operator on vectors
-+  of different lengths, T80 and SN76489 instances without the entity keyword.
++  wire, an output port connected to a concatenation with constant bits, unconnected
++  T80 inputs, a T80 logical operator on vectors of different lengths, T80 and SN76489
++  instances without the entity keyword.
 +- SN76489 chip enable hold: a combinational loop, rejected by Vivado, made a register
 +  by a new parameter SN_CE_REG. The default 0 keeps the loop.
 +
