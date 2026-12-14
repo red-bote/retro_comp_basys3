@@ -191,6 +191,7 @@ change).
     without default values, not allowed in Verilog mode). `make elab` compiles `.v`
     files as SystemVerilog and did not report it (`forks/SPEC.md` section 5,
     `elab`). No other core file has parameters without defaults.
+    Since 2026-12-14 `make elab` reports it (`verilog_lint.py no-default-param`).
 - Wrapper (build 2, 2026-12-14): `mario_top` was instantiated as `entity
   work.mario_top`; synthesis cannot type the literals (`"0000"`, `(others => '0')`,
   `'0'`) on the ports of a Verilog module (Synth 8-2396, 8-2398, 8-2784). Now a VHDL

@@ -7,13 +7,19 @@
 #                 the .xpr): Synth 8-1873, synthesis stops. Legal SystemVerilog, so
 #                 xvlog in sv mode (make elab) accepts it (Time Pilot '84 mc6809is.v,
 #                 2026-12-12). Exit status 1 on a finding (make elab).
+#   no-default-param
+#                 Module header parameter (#(parameter AW, ...)) without a default
+#                 value in a file that Vivado synthesis reads as Verilog: Synth 8-2510,
+#                 synthesis stops. Legal SystemVerilog, so xvlog in sv mode (make elab)
+#                 accepts it (Mario Bros mario_roms.v DLROM, 2026-12-14). Exit status 1
+#                 on a finding (make elab).
 #   fwdref        Identifier in an instance port connection or on the left of an
 #                 assign, declared later in the module: Vivado makes an implicit 1-bit
 #                 net at the first use (Synth 8-992 warning only), a wider bus is cut
 #                 to 1 bit (Time Pilot, Time Pilot '84 data buses). Lines marked CHECK
 #                 have a declared width over 1 bit. Exit status 0 (make audit).
 #
-# Usage: verilog_lint.py <unnamed-decl | fwdref> <.xpr | directory> ...
+# Usage: verilog_lint.py <unnamed-decl | no-default-param | fwdref> <.xpr | directory> ...
 #   .xpr: the Verilog files of the project and their file types. Directory: all .v and
 #   .sv files below it (.v read as Verilog).
 
@@ -133,6 +139,29 @@ def unnamed_decl(path):
         elif (t in DECL_LOCAL and paren == 0 and stack and stack[-1][0] == "block"
               and stack[-1][1] and not stack[-1][2]):
             found.append(line_of(text, off))
+    return found
+
+
+def no_default_param(path):
+    # (line, name) of module header parameters without a default value.
+    text = strip(open(path, errors="replace").read())
+    tk = tokens(text)
+    found = []
+    for i, (t, off) in enumerate(tk):
+        if t not in ("module", "macromodule") or i + 3 >= len(tk):
+            continue
+        if tk[i + 2][0] != "#" or tk[i + 3][0] != "(":
+            continue
+        e = balanced(tk, i + 3)
+        for part in split_commas(tk[i + 4:e - 1]):
+            words = [x for x in part if x[0] not in ("parameter", "localparam")]
+            if not words or any(x[0] == "=" for x in part):
+                continue
+            # Name: the last identifier, after an optional type and range.
+            ids = [x for x in names(words) if x[0] not in ("integer", "real", "signed",
+                                                          "unsigned", "time")]
+            if ids:
+                found.append((line_of(text, ids[-1][1]), ids[-1][0]))
     return found
 
 
@@ -264,8 +293,9 @@ def fwdref(path):
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("unnamed-decl", "fwdref"):
-        sys.exit("usage: verilog_lint.py <unnamed-decl | fwdref> <.xpr | directory> ...")
+    checks = ("unnamed-decl", "no-default-param", "fwdref")
+    if len(sys.argv) < 3 or sys.argv[1] not in checks:
+        sys.exit("usage: verilog_lint.py <%s> <.xpr | directory> ..." % " | ".join(checks))
     check = sys.argv[1]
     files = []
     for a in sys.argv[2:]:
@@ -281,6 +311,14 @@ def main():
                 print("ERROR: %s:%d: declaration in an unnamed block, file read as Verilog "
                       "by synthesis (Synth 8-1873): name the block or set the file type "
                       "SystemVerilog" % (path, ln))
+                status = 1
+        elif check == "no-default-param":
+            if is_sv:
+                continue
+            for ln, n in no_default_param(path):
+                print("ERROR: %s:%d: parameter %s without a default value, file read as "
+                      "Verilog by synthesis (Synth 8-2510): set the file type "
+                      "SystemVerilog" % (path, ln, n))
                 status = 1
         else:
             for ln, n, kind, dl, wide in fwdref(path):

@@ -223,6 +223,14 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   Verilog). Refactoring: one shared check instead of a per-port review. Scope (user,
   2026-12-13): forks built from now on, through `make elab`; the forks without a local
   tree are not surveyed retroactively.
+- `elab` also runs `verilog_lint.py no-default-param` (2026-12-14, user request after
+  Mario Bros build 1): a module header parameter without a default value
+  (`#(parameter AW, parameter DW)`) in a file synthesis reads as Verilog stops
+  synthesis (Synth 8-2510, `mario_roms.v`), while `xvlog` in sv mode accepts it.
+  Checked: no finding in the 26 local fork projects; the `mario_roms.v` case found
+  with the file type Verilog (directory mode). Not covered: a Verilog module
+  instantiated with `entity work.` from VHDL with untyped literals on its ports
+  (Synth 8-2396/8-2784, Mario Bros build 2), which `xelab` accepts.
 - `check` and `gowin` copy regular files only: a directory in the file list (e.g. a
   nested repository committed as a gitlink) is skipped (2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the
