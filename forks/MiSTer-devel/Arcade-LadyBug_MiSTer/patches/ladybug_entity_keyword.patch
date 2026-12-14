@@ -1,0 +1,49 @@
+# Entity keyword on the dpram and spram instances of ladybug_rams.vhd: Vivado does not
+# accept a direct instance without it (Quartus does).
+--- a/rtl/ladybug_rams.vhd
++++ b/rtl/ladybug_rams.vhd
+@@ -95,7 +95,7 @@
+ 	we1_s <= not cs1_n_i and not we1_n_i and clk_en1_i;
+ 	we2_s <= not cs2_n_i and not we2_n_i and clk_en2_i;
+ 
+-	ram1_inst: work.dpram generic map(10,8)
++	ram1_inst: entity work.dpram generic map(10,8)
+ 	port map
+ 	(
+ 		address_a		=> a1_i,
+@@ -163,7 +163,7 @@
+   -- during write cycle
+   we_s <= not cs_n_i and not we_n_i and clk_en_i;
+ 
+-	ram_inst: work.spram generic map(10,8)
++	ram_inst: entity work.spram generic map(10,8)
+ 	port map
+ 	(
+ 		address		=> a_i,
+@@ -222,7 +222,7 @@
+   -- during write cycle
+   we_s <= not cs_n_i and not we_n_i and clk_en_i;
+ 
+-	ram_inst: work.spram generic map(10,4)
++	ram_inst: entity work.spram generic map(10,4)
+ 	port map
+ 	(
+ 		address		=> a_i,
+@@ -283,7 +283,7 @@
+   -- during write cycle
+   we_s <= not cs_n_i and not we_n_i and clk_en_i;
+ 
+-	ram_inst: work.spram generic map(10,4)
++	ram_inst: entity work.spram generic map(10,4)
+ 	port map
+ 	(
+ 		address		=> a_i,
+@@ -353,7 +353,7 @@
+ 	we1_s <= not cs1_n_i and not we1_n_i and clk_en1_i;
+ 	we2_s <= not cs2_n_i and not we2_n_i and clk_en2_i;
+ 
+-	ram1_inst: work.dpram generic map(12,8)
++	ram1_inst: entity work.dpram generic map(12,8)
+ 	port map
+ 	(
+ 		address_a		=> a1_i,

@@ -1,8 +1,10 @@
 # Lady Bug (MiSTer) Basys 3 port: porting specification
 
-Status: survey (2026-12-14), decisions A-I proposed, open (user). Selected from
-`forks/MiSTer-devel/SURVEY.md` section 7.3, rank 12 (user, 2026-12-14: "so on to
-ladybug?").
+Status: base port written (2026-12-14): Basys 3 project, ROM generator, four sets;
+`make elab`, `make audit`, `make check` passed, ROM files equal the zip. Bitstream and
+hardware test open (user). Selected from `forks/MiSTer-devel/SURVEY.md` section 7.3,
+rank 12 (user, 2026-12-14: "so on to ladybug?"); decisions A-I approved as proposed
+(user, 2026-12-14: "go ahead with the base port").
 
 ## 1. Upstream
 
@@ -69,7 +71,9 @@ Fork tree: `MiSTer-devel/Arcade-LadyBug_MiSTer`, cloned 2026-12-14, branch
 - Vivado issues found by reading (to confirm with `make elab`): `altsyncram`
   wrappers (`dpram`, `spram`), T80 version (`T80a`) entity references.
 
-## 3. Plan and decisions (proposed, open)
+## 3. Plan and decisions
+
+Decisions (user, 2026-12-14, all as proposed):
 
 - A. Memory: Vivado models of `dpram`/`spram` (`NEW_SRCS`, as Mr. Do!), core patch
   adding a generic `INIT_FILE` (default "": MiSTer unchanged) to `dpram`, passed at
@@ -96,8 +100,76 @@ Fork tree: `MiSTer-devel/Arcade-LadyBug_MiSTer`, cloned 2026-12-14, branch
 - I. License: no upstream root `LICENSE`; port MIT `LICENSE` at the root, list of
   third-party licences (BSD-style Lady Bug VHDL, GPL-2.0 `sn76489`, T80).
 
+### 3a. Base port (2026-12-14)
+
+- Core patches (`patches/`):
+  - `ladybug_rom_init`: `dpram` generic `init_file` (default "", unused by the
+    Quartus `altsyncram` architecture), set at the 11 ROM, PROM and decrypt
+    instances (`ladybug_cpu1-3`, `ladybug_sprite_l/u`, `ladybug_char_l/u`,
+    `ladybug_prom_f4/k1/c4`, `ladybug_decrypt`); entity keyword on the seven
+    `ladybug.vhd` ROM instances.
+  - Deviation from A (refactoring, simpler): no `ROM_INIT` flag through the hierarchy
+    (Pengo has one). The names are passed on both boards; the MiSTer `dpram` does
+    not read `init_file`, so its build is unchanged. Saves a generic in six
+    entities (`ladybug`, `ladybug_machine`, `ladybug_cpu_unit`,
+    `ladybug_video_unit`, `ladybug_rgb`, `ladybug_sprite`).
+  - `ladybug_entity_keyword`: `ladybug_rams.vhd` (2 `dpram`, 3 `spram`).
+  - `ladybug_joyonedir` + creation patch `joyonedir_new`: decision E.
+  - `fork_gitignore`, `readme_basys3_section` (`README.txt`).
+  - Root files `Arcade-LadyBug.sv`, `files.qip`, `.gitignore` keep the upstream CRLF
+    line ends (the corepatch base of files outside `SRC_DIR` is not normalized).
+- Creation patches: `fork_makefile` (Gyruss form, `SET`), `fork_license` (root
+  `LICENSE`, decision I), `ladybug_basys3_readme`, `ladybug_build_tcl`,
+  `ladybug_roms_sh`, `ladybug_roms_py`.
+- ROM generator: MRA per `SET`, index 0 and 2 decoded as `dn_addr`/`dn_index`
+  (`ladybug.vhd`, `ladybug_sprite.vhd`, `ladybug_rgb.vhd`, `ladybug_cpu_unit.vhd`),
+  inline parts (fill, decrypt table) included. Package `ladybug_roms_pkg`:
+  `rom_depth`, `DIP_DEFAULT` (MRA switches default), `GAME` (MRA index 1).
+  Checked: all four sets generate; Lady Bug files equal the zip (identity decrypt
+  table).
+- `DERIVED`: `dpram_vivado.vhd` (Pengo copy, package `ladybug_roms_pkg`),
+  `spram_vivado.vhd` (inferred single-port RAM, write first). `B3_COMMON`
+  `rom_mem.v`.
+- Wrapper `ladybug_basys3.vhd`: `clk_wiz_0` 20 MHz to core and shell (`clk_vid` =
+  `clk_sys`), `SYS_MHZ` 20, audio 8 bits signed, syncs active low (shell default).
+  Inputs as the MiSTer top, player 2 on player 1, bomb on joy bit 8 (keyboard X)
+  and the CX78+ pad (3b), `joyonedir` used for `GAME` = 0. DIP bank 1 `not
+  (DIP_DEFAULT xor sw(7 downto 0))`. `dn_*`, `pause`, `hs_*` tied off.
+- XDC: master file as Pengo (single MMCM clock, no generated clocks); JXADC 5/6
+  `PULLDOWN` for the CX78+ pad (3b), same file as Time Pilot '84.
+- Project: `make project` (MMCM 20 MHz), `.xpr` from the Pengo form (58 sources).
+
+### 3b. CX78+ two-button pad (2026-12-14)
+
+- User rule (2026-12-14): "anytime there is a second button there should be a switch
+  option for cx78 controller compatibility as has been done previously." Second
+  button: bomb (Snap Jack, Cosmic Avenger; Lady Bug and Dorodon do not read it).
+- As Time Pilot '84 (`docs/cx78-two-button.md` section 4): sw12 up drives JXADC 4
+  (pin 7) high through an IOBUF, JXADC 6/5 (pins 9/8, `PULLDOWN`) = left/right =
+  fire/bomb, 2-FF synchronized on `clock_20`; sw12 down = CX40, pin 7 fire = fire.
+  Keyboard keys OR'd. Shell `LED_EXT`: led1 fire, led0 bomb (adapter check). JXADC
+  port `inout (6 downto 0)`, the shell reads `stick_in`. Applies to all four sets.
+- README IO table and hardware line updated.
+
+Open for the first build:
+
+- Timing (WNS, WHS) at 20 MHz.
+- Picture: 2-bit colour as MiSTer; sprite and tile alignment; scan doubler sampling
+  phase against `O_PIXCE` (both `clk_sys` / 4, phase not aligned).
+- Sets snapjack, cavenger, dorodon (Dorodon decrypt table) on hardware.
+- CX78+ fire/bomb (sw12 up) and CX40 fire (sw12 down) on hardware.
+- MAME clock rates against upstream (survey).
+- MiSTer build (`make quartus`): not run.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
 |------------|------------------------------|------------------------------|
 | 2026-12-14 | clone, survey, plan          | decisions A-I open           |
+| 2026-12-14 | decisions A-I                | approved as proposed (user)  |
+| 2026-12-14 | `make elab`                  | pass (timescale warnings)    |
+| 2026-12-14 | `make audit`                 | pass                         |
+| 2026-12-14 | `make roms`, four sets       | ladybug files equal the zip  |
+| 2026-12-14 | `make check`                 | pass                         |
+| 2026-12-14 | CX78+ pad on sw12 (3b)       | elab, audit, check pass      |
+| -          | bitstream, hardware (user)   | open                         |

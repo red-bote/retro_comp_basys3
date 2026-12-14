@@ -1,0 +1,126 @@
+# ROMs built into the bitstream on the Basys 3: dpram generic init_file (default "",
+# declared unused in rtl/dpram.vhd, read by the Basys 3 copy dpram_vivado.vhd), set to
+# a ROM contents name at the 11 ROM, PROM and decrypt table instances. The MiSTer
+# build ignores it and keeps the download at start-up. The seven ladybug.vhd ROM
+# instances also get the entity keyword (Vivado).
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents name (ROM and PROM instances), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd (<name>.mem from make roms).
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(
+--- a/rtl/ladybug.vhd
++++ b/rtl/ladybug.vhd
+@@ -220,7 +220,7 @@
+ 	rom_char_u_cs   <= '1' when dn_addr(15 downto 12)=X"9"  else '0';
+ 	rom_download    <= '1' when dn_wr = '1' and dn_index(7 downto 0) = "00000000" else '0';
+ 
+-	inst_rom_spritel : work.dpram generic map (12,8)
++	inst_rom_spritel : entity work.dpram generic map (12,8,"ladybug_sprite_l")
+ 	port map
+ 	(
+ 		clock_a   => clk_20mhz_s,
+@@ -233,7 +233,7 @@
+ 		q_b       => rom_sprite_d_s( 7 downto 0)
+ 	);
+ 
+-	inst_rom_spriteu : work.dpram generic map (12,8)
++	inst_rom_spriteu : entity work.dpram generic map (12,8,"ladybug_sprite_u")
+ 	port map
+ 	(
+ 		clock_a   => clk_20mhz_s,
+@@ -246,7 +246,7 @@
+ 		q_b       => rom_sprite_d_s( 15 downto 8)
+ 	);
+ 
+-	inst_rom_charl : work.dpram generic map (12,8)
++	inst_rom_charl : entity work.dpram generic map (12,8,"ladybug_char_l")
+ 	port map
+ 	(
+ 		clock_a   => clk_20mhz_s,
+@@ -259,7 +259,7 @@
+ 		q_b       => rom_char_d_s( 7 downto 0)
+ 	);
+ 
+-	inst_rom_charu : work.dpram generic map (12,8)
++	inst_rom_charu : entity work.dpram generic map (12,8,"ladybug_char_u")
+ 	port map
+ 	(
+ 		clock_a   => clk_20mhz_s,
+@@ -272,7 +272,7 @@
+ 		q_b       => rom_char_d_s(15 downto 8)
+ 	);
+ 
+-	inst_rom_cpu1 : work.dpram generic map (13,8)
++	inst_rom_cpu1 : entity work.dpram generic map (13,8,"ladybug_cpu1")
+ 	port map
+ 	(
+ 		clock_a   => clk_20mhz_s,
+@@ -285,7 +285,7 @@
+ 		q_b       => rom_cpu_d1
+ 	);
+ 	
+-	inst_rom_cpu2 : work.dpram generic map (13,8)
++	inst_rom_cpu2 : entity work.dpram generic map (13,8,"ladybug_cpu2")
+ 	port map
+ 	(
+ 		clock_a   => clk_20mhz_s,
+@@ -298,7 +298,7 @@
+ 		q_b       => rom_cpu_d2
+ 	);
+ 
+-	inst_rom_cpu3 : work.dpram generic map (13,8)
++	inst_rom_cpu3 : entity work.dpram generic map (13,8,"ladybug_cpu3")
+ 	port map
+ 	(
+ 		clock_a   => clk_20mhz_s,
+--- a/rtl/ladybug_cpu_unit.vhd
++++ b/rtl/ladybug_cpu_unit.vhd
+@@ -238,7 +238,7 @@
+ 
+   decrypt_prom_wr <= '1' when (dn_wr = '1' and dn_index(7 downto 0) = "00000010" and dn_addr(8) = '1') else '0';
+ 
+-  decrypt_prom : entity work.dpram generic map(8,8)
++  decrypt_prom : entity work.dpram generic map(8,8,"ladybug_decrypt")
+   port map (
+      clock_a   => clk_20mhz_i,
+      address_a => dn_addr(7 downto 0),
+--- a/rtl/ladybug_rgb.vhd
++++ b/rtl/ladybug_rgb.vhd
+@@ -107,7 +107,7 @@
+   
+   prom_wr <= '1' when (dn_wr = '1' and dn_index(7 downto 0) = "00000010" and dn_addr(8 downto 5) = "0001") else '0';
+ 
+-  rgb_prom_b : entity work.dpram generic map(5,8)
++  rgb_prom_b : entity work.dpram generic map(5,8,"ladybug_prom_k1")
+ 	port map (
+ 		clock_a   => clk_20mhz_i,
+ 		address_a => dn_addr(4 downto 0),
+--- a/rtl/ladybug_sprite.vhd
++++ b/rtl/ladybug_sprite.vhd
+@@ -515,7 +515,7 @@
+ 
+ 	prom_F4_wr <= '1' when (dn_wr = '1' and dn_index(7 downto 0) = "00000010" and dn_addr(8 downto 5) = "0000") else '0';
+ 
+-	prom_F4 : entity work.dpram generic map(5,8)
++	prom_F4 : entity work.dpram generic map(5,8,"ladybug_prom_f4")
+ 	port map (
+ 		clock_a   => clk_20mhz_i,
+ 		address_a => dn_addr(4 downto 0),
+@@ -539,7 +539,7 @@
+ 	ctrl_lu_a_s(4) <= h_i(1);
+ 
+ 	prom_C4_wr <= '1' when (dn_wr = '1' and dn_index(7 downto 0) = "00000010" and dn_addr(8 downto 5) = "0010") else '0';
+-	prom_C4 : entity work.dpram generic map(5,8)
++	prom_C4 : entity work.dpram generic map(5,8,"ladybug_prom_c4")
+ 	port map (
+ 		clock_a   => clk_20mhz_i,
+ 		address_a => dn_addr(4 downto 0),

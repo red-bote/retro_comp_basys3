@@ -47,6 +47,8 @@ FPGA pins per header layout:
 
 ## 4. Two-button port
 
+- Rule (user, 2026-12-14): every port of a game with a second button gets the CX78+
+  switch option below.
 - Controller mode on a spare switch (sw12 in the first port, user 2026-11-16):
   - Down (default), CX40 mode: Pmod 7 input with `PULLUP true`, fire active low.
     Nothing on the connector is driven at power-up. A CX78+ in its 2600 mode also
@@ -77,4 +79,6 @@ FPGA pins per header layout:
   `forks/MiSTer-devel/Arcade-Defender_MiSTer/PORTING_SPEC.md`.
 - `MiSTer-devel/Arcade-TimePilot84_MiSTer`: shot, missile (2026-12-13, as Defender):
   `forks/MiSTer-devel/Arcade-TimePilot84_MISTer/PORTING_SPEC.md`.
+- `MiSTer-devel/Arcade-LadyBug_MiSTer`: fire, bomb (2026-12-14, as Time Pilot '84):
+  `forks/MiSTer-devel/Arcade-LadyBug_MiSTer/PORTING_SPEC.md`.
 - `MiSTer-devel/Arcade-SEGASYS1_MiSTer` (larger).

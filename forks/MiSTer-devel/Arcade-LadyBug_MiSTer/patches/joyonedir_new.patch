@@ -1,0 +1,41 @@
+# Creates rtl/joyonedir.sv: the 4-way filter of the Lady Bug set, moved unchanged from
+# Arcade-LadyBug.sv (ladybug_joyonedir.patch), used by emu and the Basys 3 top.
+diff --git a/rtl/joyonedir.sv b/rtl/joyonedir.sv
+new file mode 100644
+index 0000000..9e7a1f6
+--- /dev/null
++++ b/rtl/joyonedir.sv
+@@ -0,0 +1,33 @@
++// 4-way joystick filter of the Lady Bug set (one direction at a time: the latest
++// pressed). Moved unchanged from Arcade-LadyBug.sv for the Basys 3 port, so the
++// MiSTer top (emu) and the Basys 3 top use one copy.
++
++module joyonedir
++(
++        input        clk,
++        input        dis,
++        input  [3:0] indir,
++        output [3:0] outdir
++);
++
++reg  [3:0] mask = 0;
++reg  [3:0] in1,in2;
++wire [3:0] innew = in1 & ~in2;
++
++assign outdir = in1 & mask;
++
++always @(posedge clk) begin
++
++        in1 <= indir;
++        in2 <= in1;
++
++        if(innew[0]) mask <= 1;
++        if(innew[1]) mask <= 2;
++        if(innew[2]) mask <= 4;
++        if(innew[3]) mask <= 8;
++
++        if(!(indir & mask) || dis) mask <= '1;
++end
++
++
++endmodule

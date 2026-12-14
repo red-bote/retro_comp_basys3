@@ -1,0 +1,49 @@
+# 4-way filter joyonedir moved unchanged from Arcade-LadyBug.sv to rtl/joyonedir.sv
+# (joyonedir_new.patch), added to files.qip: one copy for the MiSTer top and the
+# Basys 3 top.
+--- a/Arcade-LadyBug.sv
++++ b/Arcade-LadyBug.sv
+@@ -480,33 +480,3 @@
+ 
+ endmodule
+ 
+-
+-module joyonedir
+-(
+-        input        clk,
+-        input        dis,
+-        input  [3:0] indir,
+-        output [3:0] outdir
+-);
+-
+-reg  [3:0] mask = 0;
+-reg  [3:0] in1,in2;
+-wire [3:0] innew = in1 & ~in2;
+-
+-assign outdir = in1 & mask;
+-
+-always @(posedge clk) begin
+-
+-        in1 <= indir;
+-        in2 <= in1;
+-
+-        if(innew[0]) mask <= 1;
+-        if(innew[1]) mask <= 2;
+-        if(innew[2]) mask <= 4;
+-        if(innew[3]) mask <= 8;
+-
+-        if(!(indir & mask) || dis) mask <= '1;
+-end
+-
+-
+-endmodule
+--- a/files.qip
++++ b/files.qip
+@@ -37,6 +37,7 @@
+ set_global_assignment -name VHDL_FILE rtl/ladybug_char.vhd
+ set_global_assignment -name VHDL_FILE rtl/ladybug_addr_dec.vhd
+ set_global_assignment -name VHDL_FILE rtl/ladybug.vhd
++set_global_assignment -name SYSTEMVERILOG_FILE rtl/joyonedir.sv
+ set_global_assignment -name VERILOG_FILE rtl/pause.v
+ set_global_assignment -name VERILOG_FILE rtl/hiscore.v
+ set_global_assignment -name SYSTEMVERILOG_FILE "Arcade-LadyBug.sv"

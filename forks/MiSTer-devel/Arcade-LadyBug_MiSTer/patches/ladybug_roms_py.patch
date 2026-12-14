@@ -1,0 +1,180 @@
+# Creates basys3/tools/make_ladybug_roms.py: the MRA download images (index 0 and 2),
+# routed through a model of the core's download decode (dn_addr, dn_index) into one
+# $readmemh file per ROM; package ladybug_roms_pkg (ROM lengths, DIP_DEFAULT, GAME).
+diff --git a/basys3/tools/make_ladybug_roms.py b/basys3/tools/make_ladybug_roms.py
+new file mode 100644
+index 0000000..ac63dc7
+--- /dev/null
++++ b/basys3/tools/make_ladybug_roms.py
+@@ -0,0 +1,171 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA indexes are the MiSTer downloads. Each ROM part is found by CRC in the zips,
++# in the given order, as the MiSTer MRA loader does (fill parts and inline bytes
++# included). Each image byte goes to the ROM the core's download decode routes it to
++# (dn_addr, dn_index in rtl/), the last write to a ROM address wins:
++#
++#   index 0 (rtl/ladybug.vhd, dn_addr(15 downto 12)):
++#     ladybug_cpu1 - cpu3       0x0000-0x5FFF, 8 KB each: CPU
++#     ladybug_sprite_l, _u      0x6000, 0x7000, 4 KB each: sprite ROM low, high byte
++#     ladybug_char_l, _u        0x8000, 0x9000, 4 KB each: char ROM low, high byte
++#   index 2 (dn_addr(8 downto 0)):
++#     ladybug_prom_f4           0x000-0x01F  sprite PROM F4 (rtl/ladybug_sprite.vhd)
++#     ladybug_prom_k1           0x020-0x03F  RGB PROM K1 (rtl/ladybug_rgb.vhd)
++#     ladybug_prom_c4           0x040-0x05F  sprite PROM C4 (rtl/ladybug_sprite.vhd)
++#     ladybug_decrypt           0x100-0x1FF  opcode table (rtl/ladybug_cpu_unit.vhd)
++#   index 1: one byte, the set number (GAME; emu localparam mod_*).
++#
++# Each ROM must be written at every address the decode routes to it.
++#
++# DIP_DEFAULT: the MRA switches default, MRA convention (the core gets it inverted).
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line), and the VHDL
++# package ladybug_roms_pkg.vhd: rom_depth (ROM length by name, 0: no ROM),
++# DIP_DEFAULT, GAME.
++#
++# Usage: make_ladybug_roms.py <mra> <rom dir> <set> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, set_name = sys.argv[1:4]
++zips = [zipfile.ZipFile(z) for z in sys.argv[4:]]
++
++ROMS = {
++    "0": [("ladybug_cpu1", 0x2000), ("ladybug_cpu2", 0x2000), ("ladybug_cpu3", 0x2000),
++          ("ladybug_sprite_l", 0x1000), ("ladybug_sprite_u", 0x1000),
++          ("ladybug_char_l", 0x1000), ("ladybug_char_u", 0x1000)],
++    "2": [("ladybug_prom_f4", 0x20), ("ladybug_prom_k1", 0x20),
++          ("ladybug_prom_c4", 0x20), ("ladybug_decrypt", 0x100)],
++}
++# Download address range decoded per index (dn_addr bits the decode uses).
++DN_RANGE = {"0": 0x10000, "2": 0x200}
++
++
++def decode(index, a):
++    # ROM name and address of download address a of index, None: not decoded.
++    if index == "0":
++        sel = a >> 12
++        if sel < 6:
++            return "ladybug_cpu%d" % (sel // 2 + 1), a & 0x1FFF
++        names = {6: "ladybug_sprite_l", 7: "ladybug_sprite_u",
++                 8: "ladybug_char_l", 9: "ladybug_char_u"}
++        if sel in names:
++            return names[sel], a & 0xFFF
++        return None
++    if a & 0x100:
++        return "ladybug_decrypt", a & 0xFF
++    names = {0: "ladybug_prom_f4", 1: "ladybug_prom_k1", 2: "ladybug_prom_c4"}
++    sel = (a >> 5) & 0xF
++    if sel in names:
++        return names[sel], a & 0x1F
++    return None
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def part_data(part):
++    if not part.get("crc") or part.get("crc") == "none":
++        # Inline hex bytes, with or without spaces between them.
++        data = bytes.fromhex("".join(str(part.text or "").split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(crc)
++    if data is not None:
++        return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++if root.find("patch") is not None or root.find("rom/patch") is not None:
++    sys.exit("error: %s has <patch> entries, not supported" % mra)
++images = {}
++for rom in root.findall("rom"):
++    images[rom.get("index")] = b"".join(part_data(p) for p in rom.findall("part"))
++for index in ("0", "1", "2"):
++    if not images.get(index):
++        sys.exit("error: no index %s in %s" % (index, mra))
++if len(images["1"]) != 1:
++    sys.exit("error: index 1 is %d bytes, expected 1" % len(images["1"]))
++game = images["1"][0]
++dip = root.find("switches")
++if dip is None or not dip.get("default"):
++    sys.exit("error: no switches default in %s" % mra)
++dip_default = int(dip.get("default").split(",")[0], 16)
++
++data = {}
++for index, roms in ROMS.items():
++    image = images[index]
++    if len(image) > DN_RANGE[index]:
++        sys.exit("error: index %s is %d bytes, expected at most 0x%X"
++                 % (index, len(image), DN_RANGE[index]))
++    reach = {name: set() for name, _ in roms}
++    for a in range(DN_RANGE[index]):
++        t = decode(index, a)
++        if t:
++            reach[t[0]].add(t[1])
++    written = {name: set() for name, _ in roms}
++    for name, length in roms:
++        data[name] = bytearray(length)
++    for a, b in enumerate(image):
++        t = decode(index, a)
++        if t:
++            data[t[0]][t[1]] = b
++            written[t[0]].add(t[1])
++    for name, length in roms:
++        if written[name] != reach[name]:
++            sys.exit("error: %s: %d of %d bytes in the image"
++                     % (name, len(written[name]), len(reach[name])))
++
++all_roms = ROMS["0"] + ROMS["2"]
++for name, length in all_roms:
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join("%02x\n" % b for b in data[name]))
++
++lines = [
++    "-- Generated by basys3/tools/make_ladybug_roms.py: ROM lengths, set %s (no rom"
++    % set_name,
++    "-- data).",
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package ladybug_roms_pkg is",
++    "    -- DIP bank 1, all switches down (MRA default, not inverted).",
++    '    constant DIP_DEFAULT : std_logic_vector(7 downto 0) := x"%02X";' % dip_default,
++    "    -- Set number (MRA index 1, emu mod): 0 Lady Bug, 1 Snap Jack, 2 Cosmic",
++    "    -- Avenger, 4 Dorodon.",
++    "    constant GAME : natural := %d;" % game,
++    "    function rom_depth(name : string) return natural;",
++    "end package;",
++    "",
++    "package body ladybug_roms_pkg is",
++    "    function rom_depth(name : string) return natural is",
++    "    begin",
++]
++for name, length in all_roms:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, length))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "end package body;",
++]
++with open(os.path.join(rom_dir, "ladybug_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files (%s): %s" % (set_name, ", ".join(name for name, _ in all_roms)))
