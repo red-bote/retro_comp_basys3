@@ -1,0 +1,24 @@
+# Port connections accepted by Quartus, rejected by Vivado: mario_top connects
+# I_ANLG_VOL of mario_sound twice, the second time empty (VRFC 10-3633); the empty one
+# is removed. m58715ip connects .p2_low_imp_o() on t48_core, which has p2l_low_imp_o and
+# p2h_low_imp_o (VRFC 10-8333, as DK); removed (output left open).
+--- a/rtl/mario_top.v
++++ b/rtl/mario_top.v
+@@ -279,7 +279,6 @@
+    .I_SND_CTRL({W_4C_Q[1:0],W_7M_Q}),
+    .I_ANLG_VOL(I_ANLG_VOL),
+    .I_DS_FILTER(),
+-   .I_ANLG_VOL(),
+    .I_H_CNT(W_H_CNT[3:0]),
+    .I_DLADDR(dn_addr), 
+    .I_DLDATA(dn_data),
+--- a/rtl/m58715ip.v
++++ b/rtl/m58715ip.v
+@@ -121,7 +121,6 @@
+    .t1_i(I_T1),
+    .p2_i(I_P2),
+    .p2_o(O_P2),
+-   .p2_low_imp_o(),
+    .p1_i(I_P1),
+    .p1_o(O_P1),
+    .p1_low_imp_o(),

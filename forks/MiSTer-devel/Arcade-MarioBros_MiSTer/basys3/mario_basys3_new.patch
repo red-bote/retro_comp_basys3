@@ -1,0 +1,284 @@
+--- /dev/null
++++ b/basys3/mario_basys3.srcs/sources_1/new/mario_basys3.vhd
+@@ -0,0 +1,281 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Mario Bros.
++-- Core: mario_top, MiSTer core in the Katsumi Degawa Donkey Kong style
++--   (https://github.com/MiSTer-devel/Arcade-MarioBros_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/14/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): terms as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   left/right    arrows         stick
++--   jump          Left Ctrl      fire
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--   Player 2 controls are not connected (two-player games: player 2 idle).
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw0-sw7   DIP switches, down = default, up inverts the default bit (MRA default)
++--  Clock: 1 MMCM, 48 MHz (core), 24 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.mario_roms_pkg.all;
++use work.basys3_shell_pkg.all;
++---------------------------------------------------------------------------------
++entity mario_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end mario_basys3;
++------------------------------------------------------------------------------
++architecture struct of mario_basys3 is
++
++    signal clock_48        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    signal reset_n         : std_logic;
++    --
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal lr_in1          : std_logic_vector(1 downto 0) := "00";
++    signal lr_in2          : std_logic_vector(1 downto 0) := "00";
++    signal lr_last         : std_logic_vector(1 downto 0) := "00";
++    signal lr_out          : std_logic_vector(1 downto 0) := "00";
++    signal m_left          : std_logic;
++    signal m_right         : std_logic;
++    signal sw1             : std_logic_vector(7 downto 0);
++    signal sw2             : std_logic_vector(7 downto 0);
++    signal dipsw           : std_logic_vector(7 downto 0);
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs_n      : std_logic;
++    signal video_vs_n      : std_logic;
++    signal video_hbl0      : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_pix       : std_logic;
++    signal pix_old         : std_logic := '0';
++    signal hbl             : std_logic_vector(8 downto 0) := (others => '0');
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(15 downto 0);
++    signal hs_data_out     : std_logic_vector(7 downto 0);
++
++    -- Verilog core: declared as a component, so the port types of the literals in the
++    -- port map are known (Vivado, Synth 8-2396/8-2784 with entity instantiation).
++    component mario_top is
++        generic (
++            ROM_INIT : integer := 0
++        );
++        port (
++            I_CLK_48M    : in  std_logic;
++            I_RESETn     : in  std_logic;
++            I_ANLG_VOL   : in  std_logic_vector(3 downto 0);
++            I_SW1        : in  std_logic_vector(7 downto 0);
++            I_SW2        : in  std_logic_vector(7 downto 0);
++            I_DIPSW      : in  std_logic_vector(7 downto 0);
++            dn_addr      : in  std_logic_vector(16 downto 0);
++            dn_data      : in  std_logic_vector(7 downto 0);
++            dn_wr        : in  std_logic;
++            O_VGA_R      : out std_logic_vector(2 downto 0);
++            O_VGA_G      : out std_logic_vector(2 downto 0);
++            O_VGA_B      : out std_logic_vector(1 downto 0);
++            O_HBLANK     : out std_logic;
++            O_VBLANK     : out std_logic;
++            O_VGA_HSYNCn : out std_logic;
++            O_VGA_VSYNCn : out std_logic;
++            O_PIX        : out std_logic;
++            O_SOUND_DAT  : out std_logic_vector(15 downto 0);
++            pause        : in  std_logic;
++            hs_address   : in  std_logic_vector(15 downto 0);
++            hs_data_in   : in  std_logic_vector(7 downto 0);
++            hs_data_out  : out std_logic_vector(7 downto 0);
++            hs_write     : in  std_logic;
++            hs_access    : in  std_logic
++        );
++    end component;
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM 48 MHz (core clock, the MiSTer clk_sys) and 24 MHz (scan doubler,
++    -- 4 x the 6 MHz pixel rate).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_48,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- Left and right as the MiSTer top (joy2way): both pressed (keyboard) gives the
++    -- direction pressed last.
++    process (clock_48)
++    begin
++        if rising_edge(clock_48) then
++            lr_in1 <= joy_BBBBFRLDU(2) & joy_BBBBFRLDU(3);
++            lr_in2 <= lr_in1;
++            if lr_in1(0) = '1' and lr_in2(0) = '0' then
++                lr_last <= "01";
++            end if;
++            if lr_in1(1) = '1' and lr_in2(1) = '0' then
++                lr_last <= "10";
++            end if;
++            if lr_in1 = "11" then
++                lr_out <= lr_last;
++            else
++                lr_out <= lr_in1;
++            end if;
++        end if;
++    end process;
++    m_left  <= lr_out(1);
++    m_right <= lr_out(0);
++
++    -- Input bytes as the MiSTer top, active low: I_SW1 test, start 2, start 1, jump,
++    -- -, -, left, right; I_SW2 -, -, coin, player 2 jump, -, -, player 2 left, right.
++    -- Test and player 2 inactive (decision G).
++    sw1 <= '1' & not joy_BBBBFRLDU(6) & not joy_BBBBFRLDU(5) & not joy_BBBBFRLDU(4) &
++           "11" & not m_left & not m_right;
++    sw2 <= "11" & not joy_BBBBFRLDU(7) & '1' & "11" & "11";
++
++    -- DIP switches (one bank, not inverted, as the MiSTer top) on sw0-sw7, switch up
++    -- inverts the MRA default bit.
++    dipsw <= MARIO_SW0 xor sw(7 downto 0);
++
++    reset_n <= not reset;
++
++    mario : mario_top
++    generic map (
++        ROM_INIT => 1
++    )
++    port map (
++        I_CLK_48M    => clock_48,
++        I_RESETn     => reset_n,
++        I_ANLG_VOL   => "0000",
++        I_SW1        => sw1,
++        I_SW2        => sw2,
++        I_DIPSW      => dipsw,
++        dn_addr      => (others => '0'),
++        dn_data      => (others => '0'),
++        dn_wr        => '0',
++        O_VGA_R      => video_r,
++        O_VGA_G      => video_g,
++        O_VGA_B      => video_b,
++        O_HBLANK     => video_hbl0,
++        O_VBLANK     => video_vblank,
++        O_VGA_HSYNCn => video_hs_n,
++        O_VGA_VSYNCn => video_vs_n,
++        O_PIX        => video_pix,
++        O_SOUND_DAT  => audio,
++        pause        => '0',
++        hs_address   => (others => '0'),
++        hs_data_in   => (others => '0'),
++        hs_data_out  => hs_data_out,
++        hs_write     => '0',
++        hs_access    => '0'
++    );
++
++    -- Horizontal blank delayed by 8 pixels, as the MiSTer top (hbl).
++    process (clock_48)
++    begin
++        if rising_edge(clock_48) then
++            pix_old <= video_pix;
++            if pix_old = '0' and video_pix = '1' then
++                hbl <= hbl(7 downto 0) & video_hbl0;
++            end if;
++        end if;
++    end process;
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler and VGA output at 24 MHz (clk_vid, sampling at
++    -- clk_vid / 4 = 6 MHz, the pixel rate), keyboard, joystick and buttons, reset,
++    -- signed 16-bit audio at 48 MHz. Core syncs active low.
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 16,
++        AUDIO_SIGNED => true,
++        SYS_MHZ => 48
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_48,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs_n,
++        vs => video_vs_n,
++        hblank => hbl(8),
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;

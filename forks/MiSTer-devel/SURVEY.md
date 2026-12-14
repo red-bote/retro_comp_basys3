@@ -177,6 +177,7 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |      |                |          |        | 3 clocks, 2A03 sound                  |
 | 9    | MarioBros      | mario    | 65     | DK family, 8048 sound, samples (MRA   |
 |      |                |          |        | 80 KB)                                |
+|      |                |          |        | Ported (hardware pass, 2026-12-14)    |
 | 10   | BurningRubber  | brubber  | 52     | BurgerTime family, 6502, AY           |
 |      |                |          |        | Ported (hardware pass, 2026-12-14)    |
 | 11   | MrDo           | mrdo     | 56     | Z80, SN76489                          |

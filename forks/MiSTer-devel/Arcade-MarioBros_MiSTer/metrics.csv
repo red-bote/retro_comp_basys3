@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-14T16:01:10,a934eec+,2020.2,135,9,58,63,19,4940,1685,9,21,7,5.806,0.060,84,43,base port; hardware pass

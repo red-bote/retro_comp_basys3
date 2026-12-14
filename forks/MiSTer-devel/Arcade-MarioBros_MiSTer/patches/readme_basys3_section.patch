@@ -1,0 +1,23 @@
+# Adds a Basys 3 section to README.md: the branch, a pointer to basys3/README.md and
+# the core files the Basys 3 version changes.
+--- a/README.md
++++ b/README.md
+@@ -9,6 +9,18 @@
+ [T80](https://opencores.org/projects/t80)   Copyright (c) 2001-2002 Daniel Wallner (jesus@opencores.org) All rights reserved  
+ [T48](https://opencores.org/projects/t48)   Copyright (c) 2004, Arnim Laeuger (arniml@opencores.org) All rights reserved  
+ 
++#### Basys 3 port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`: see `basys3/README.md`. It
++changes core files shared with the MiSTer project (`rtl/mario_top.v`, `rtl/mario_main.v`,
++`rtl/mario_adec.v`, `rtl/mario_video.v`, `rtl/mario_vram.v`, `rtl/mario_obj.v`,
++`rtl/mario_col_pal.v`, `rtl/mario_sound.v`, `rtl/mario_sound_digital.v`,
++`rtl/mario_sound_analog.v`, `rtl/mario_roms.v`, `rtl/m58715ip.v`, `rtl/T80/T80.vhd`,
++`dpram.vhd`): ROMs built into the bitstream, selected by a new parameter `ROM_INIT`
++(the default 0 keeps the MiSTer download at start-up), the wave ROM enables connected
++to 1, the Z80 bus request tied inactive, a duplicate and a missing-port connection
++removed and a T80 mask padded to its vector width.
++
+ ## Description
+ 
+ This is an FPGA-based recreation of the Mario Bros Arcade system from 1983 for the MiSTer FPGA open source platform.

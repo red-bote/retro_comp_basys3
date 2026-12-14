@@ -1,0 +1,180 @@
+# Creates basys3/tools/make_mario_roms.py: the MRA download image (parts by CRC, inline
+# samples), routed through a model of the core's download decode into one $readmemh
+# file per ROM, and the package mario_roms_pkg (ROM depths and widths, MRA DIP default).
+diff --git a/basys3/tools/make_mario_roms.py b/basys3/tools/make_mario_roms.py
+new file mode 100755
+index 0000000..a7ddc07
+--- /dev/null
++++ b/basys3/tools/make_mario_roms.py
+@@ -0,0 +1,171 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does (fill parts and inline bytes
++# included). Each image byte goes to the ROM the core's download decode routes it to
++# (dn_addr, 17 bits, rtl/mario_roms.v), the last write to a ROM address wins:
++#
++#   mario_7f, 7e, 7d   dn_addr(16:13) = 0000, 0001, 0010      main program ROMs
++#   mario_3f, 3j       dn_addr(16:12) = 00110, 00111          tile ROMs
++#   mario_7c           dn_addr(16:12) = 01000                 main program ROM
++#   mario_7m ... 7u    dn_addr(16:12) = 01001 ... 01110       sprite ROMs
++#   mario_6k           dn_addr(16:12) = 01111                 sound program ROM
++#   mario_4p           dn_addr(16:9) = 10000000               colour PROM
++#   mario_5p           dn_addr(16:5) = 100000010000           address decoder PROM
++#   mario_wav          dn_addr(16) = 1, (15:12) /= 0000       samples, 16-bit words
++#
++# The wave ROM pairs bytes into little-endian words at word address
++# dn_addr(16:1) - 0x8800 (WAV_ROM). Its reader (mario_sound_analog.v) uses words
++# 0x0000-0x17FF, the length of the file.
++#
++# Each ROM must be written at every address the decode routes to it (the wave ROM up
++# to its file length).
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex word per line), and the VHDL
++# package mario_roms_pkg.vhd: rom_depth and rom_width (by name, 0: no ROM; read by
++# dpram_vivado.vhd for the wave ROM) and the MRA DIP switch default MARIO_SW0.
++#
++# Usage: make_mario_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++# Name, depth (words), width (bits).
++ROMS = [
++    ("mario_7f", 0x2000, 8),
++    ("mario_7e", 0x2000, 8),
++    ("mario_7d", 0x2000, 8),
++    ("mario_7c", 0x1000, 8),
++    ("mario_3f", 0x1000, 8),
++    ("mario_3j", 0x1000, 8),
++    ("mario_7m", 0x1000, 8),
++    ("mario_7n", 0x1000, 8),
++    ("mario_7p", 0x1000, 8),
++    ("mario_7s", 0x1000, 8),
++    ("mario_7t", 0x1000, 8),
++    ("mario_7u", 0x1000, 8),
++    ("mario_6k", 0x1000, 8),
++    ("mario_4p", 0x0200, 8),
++    ("mario_5p", 0x0020, 8),
++    ("mario_wav", 0x1800, 16),
++]
++DN_RANGE = 0x20000
++WAV_BASE = 0x8800
++
++
++def decode(a):
++    # ROM name and byte address of download address a, None when no ROM takes it.
++    main = {0: "mario_7f", 1: "mario_7e", 2: "mario_7d"}
++    if a >> 13 in main:
++        return main[a >> 13], a & 0x1FFF
++    k4 = {0x06: "mario_3f", 0x07: "mario_3j", 0x08: "mario_7c", 0x09: "mario_7m",
++          0x0A: "mario_7n", 0x0B: "mario_7p", 0x0C: "mario_7s", 0x0D: "mario_7t",
++          0x0E: "mario_7u", 0x0F: "mario_6k"}
++    if a >> 12 in k4:
++        return k4[a >> 12], a & 0xFFF
++    if a >> 9 == 0x80:
++        return "mario_4p", a & 0x1FF
++    if a >> 5 == 0x810:
++        return "mario_5p", a & 0x1F
++    if a >> 16 == 1 and (a >> 12) & 0xF != 0:
++        return "mario_wav", ((a >> 1) - WAV_BASE) * 2 + (a & 1)
++    return None
++
++
++def part_data(part):
++    if not part.get("crc"):
++        data = bytes(int(b, 16) for b in str(part.text).split())
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if not image:
++    sys.exit("error: no index 0 in %s" % mra)
++if len(image) > DN_RANGE:
++    sys.exit("error: image is %d bytes, expected at most 0x%X" % (len(image), DN_RANGE))
++
++size = {name: depth * width // 8 for name, depth, width in ROMS}
++data = {name: bytearray(size[name]) for name in size}
++written = {name: set() for name in size}
++for a, b in enumerate(image):
++    t = decode(a)
++    if t and t[1] < size[t[0]]:
++        data[t[0]][t[1]] = b
++        written[t[0]].add(t[1])
++for name in size:
++    if len(written[name]) != size[name]:
++        sys.exit("error: %s: %d of %d bytes in the image"
++                 % (name, len(written[name]), size[name]))
++
++for name, depth, width in ROMS:
++    n = width // 8
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        for i in range(depth):
++            word = int.from_bytes(data[name][i * n:(i + 1) * n], "little")
++            f.write("%0*x\n" % (2 * n, word))
++
++# DIP switch default of the MRA (one bank).
++sw = root.find("switches")
++dsw = 0
++if sw is not None and sw.get("default"):
++    dsw = int(str(sw.get("default")).split(",")[0], 16)
++
++lines = [
++    "-- Generated by basys3/tools/make_mario_roms.py: ROM depths and widths, DIP switch",
++    "-- default (no rom data).",
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package mario_roms_pkg is",
++    "    constant MARIO_SW0 : std_logic_vector(7 downto 0) := x\"%02X\";" % dsw,
++    "    function rom_depth(name : string) return natural;",
++    "    function rom_width(name : string) return natural;",
++    "end package;",
++    "",
++    "package body mario_roms_pkg is",
++    "    function rom_depth(name : string) return natural is",
++    "    begin",
++]
++for name, depth, _ in ROMS:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, depth))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "",
++    "    function rom_width(name : string) return natural is",
++    "    begin",
++]
++for name, _, width in ROMS:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, width))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "end package body;",
++]
++with open(os.path.join(rom_dir, "mario_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files: %s. MRA DIP default %02X"
++      % (", ".join(name for name, _, _ in ROMS), dsw))

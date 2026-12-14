@@ -1,0 +1,491 @@
+# ROM contents at build time for targets without the MiSTer download: mario_top
+# parameter ROM_INIT (default 0: MiSTer download unchanged), passed down to the ROM
+# modules of mario_roms.v. With 1, each DLROM gets parameter INIT_FILE, a $readmemh file
+# of make roms (default empty: no initial block, upstream array), and the wave ROM
+# dpram gets generic init_file. dpram.vhd declares init_file (unused, the Basys 3
+# project uses its own copy).
+--- a/rtl/mario_top.v
++++ b/rtl/mario_top.v
+@@ -7,6 +7,11 @@
+ //----------------------------------------------------------------------------
+ 
+ module mario_top
++#(
++   // 1 (Basys 3): ROM contents from the build (files of make roms).
++   // 0 (MiSTer): loaded at start-up through dn_addr / dn_wr.
++   parameter ROM_INIT = 0
++)
+ (
+    input         I_CLK_48M,
+    input         I_RESETn,
+@@ -161,7 +166,7 @@
+ wire   [7:0]W_7M_Q;
+ wire   [7:0]W_7J_Q;
+ 
+-mario_main maincpu
++mario_main #(.ROM_INIT(ROM_INIT)) maincpu
+ (
+    .I_CLK_48M(I_CLK_48M),
+    .I_CEN_12M(cen12p),
+@@ -217,7 +222,7 @@
+ wire  [2:0]W_G;
+ wire  [1:0]W_B;
+ 
+-mario_video vid
++mario_video #(.ROM_INIT(ROM_INIT)) vid
+ (
+    .I_CLK_48M(I_CLK_48M),
+    .I_CEN_24Mp(cen24p),
+@@ -264,7 +269,7 @@
+ 
+ wire signed [15:0]W_SND_OUT;
+ 
+-mario_sound sound
++mario_sound #(.ROM_INIT(ROM_INIT)) sound
+ (
+    .I_CLK_48M(I_CLK_48M),
+    .I_CEN_12M(cen12p),
+--- a/rtl/mario_main.v
++++ b/rtl/mario_main.v
+@@ -7,6 +7,9 @@
+ //----------------------------------------------------------------------------
+ 
+ module mario_main
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input        I_CLK_48M,
+    input        I_CEN_12M,
+@@ -120,7 +123,7 @@
+ wire  [7:0]W_7M_Q;
+ wire  [7:0]W_7J_Q;
+ 
+-mario_adec adec
++mario_adec #(.ROM_INIT(ROM_INIT)) adec
+ (
+    .I_CLK_48M(I_CLK_48M),
+    .I_CEN_12M(I_CEN_12M),
+@@ -177,7 +180,7 @@
+ 
+ wire  [7:0]W_MROM_DO;
+ 
+-MAIN_ROM mrom(I_CLK_48M, W_MCPU_A, W_MROM_CS_n, W_MCPU_RDn, W_MROM_DO, 
++MAIN_ROM #(.ROM_INIT(ROM_INIT)) mrom(I_CLK_48M, W_MCPU_A, W_MROM_CS_n, W_MCPU_RDn, W_MROM_DO, 
+               I_CLK_48M, I_DLADDR, I_DLDATA, I_DLWR);
+ 
+ //---------------------
+--- a/rtl/mario_adec.v
++++ b/rtl/mario_adec.v
+@@ -7,6 +7,9 @@
+ //----------------------------------------------------------------------------
+ 
+ module mario_adec
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input        I_CLK_48M,
+    input        I_CEN_12M,
+@@ -102,7 +105,7 @@
+ 
+ wire  [7:0]W_PROM5B_Q;
+ 
+-ADEC_PROM prom5b(I_CLK_48M, I_AB[15:11], W_PROM5B_Q, 
++ADEC_PROM #(.ROM_INIT(ROM_INIT)) prom5b(I_CLK_48M, I_AB[15:11], W_PROM5B_Q, 
+                  I_DLCLK, I_DLADDR, I_DLDATA, I_DLWR);
+ 
+ assign O_MROM_CSn = {W_PROM5B_Q[7],W_PROM5B_Q[2:0]};
+--- a/rtl/mario_video.v
++++ b/rtl/mario_video.v
+@@ -7,6 +7,9 @@
+ //----------------------------------------------------------------------------
+ 
+ module mario_video
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input        I_CLK_48M,
+    input        I_CEN_24Mp,
+@@ -52,7 +55,7 @@
+ wire        W_VRAMBUSYn;
+ wire        W_TROMn = I_2L_Q[0];
+ 
+-mario_vram vram
++mario_vram #(.ROM_INIT(ROM_INIT)) vram
+ (
+    .I_CLK_48M(I_CLK_48M),
+    .I_CEN_24Mp(I_CEN_24Mp),
+@@ -96,7 +99,7 @@
+ wire       W_L_CMPBLKn;
+ wire  [7:0]W_OBJ_DB;
+ 
+-mario_obj sprites
++mario_obj #(.ROM_INIT(ROM_INIT)) sprites
+ (
+    .I_CLK_48M(I_CLK_48M),
+    .I_CEN_24Mp(I_CEN_24Mp),
+@@ -137,7 +140,7 @@
+ wire   [2:0]W_G;
+ wire   [1:0]W_B;
+ 
+-mario_col_pal cpal
++mario_col_pal #(.ROM_INIT(ROM_INIT)) cpal
+ (
+    .I_CLK_48M(I_CLK_48M),
+    .I_CEN_24Mn(I_CEN_24Mn),
+--- a/rtl/mario_vram.v
++++ b/rtl/mario_vram.v
+@@ -18,7 +18,11 @@
+ //    1 VF     2 VF      4 VF      8 VF      16 VF     32 VF     64 VF    128 VF 
+ //-----------------------------------------------------------------------------------------
+ 
+-module mario_vram(
++module mario_vram
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
++(
+    input        I_CLK_48M,
+    input        I_CEN_24Mp,
+    input        I_CEN_24Mn,
+@@ -129,7 +133,7 @@
+ wire [11:0]W_VROM_AB = {I_GFXBANK,WO_DB[7:0],W_VF_CNT[2:0]};
+ wire [15:0]W_3FJ_DO;
+ 
+-VID_ROM roms3FJ(I_CLK_48M, W_VROM_AB, 1'b0, W_3FJ_DO,
++VID_ROM #(.ROM_INIT(ROM_INIT)) roms3FJ(I_CLK_48M, W_VROM_AB, 1'b0, W_3FJ_DO,
+                 I_DLCLK, I_DLADDR, I_DLDATA, I_DLWR);
+ 
+ //-------------------
+--- a/rtl/mario_obj.v
++++ b/rtl/mario_obj.v
+@@ -19,6 +19,9 @@
+ //-----------------------------------------------------------------------------------------
+ 
+ module mario_obj
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input        I_CLK_48M,
+    input        I_CEN_24Mp,
+@@ -419,7 +422,7 @@
+ assign W_ROM_OBJ_AB[11:4] = W_8K_Q;
+ wire [47:0]W_ROM_OBJ_D;
+ 
+-OBJ_ROM objrom(I_CLK_48M, W_ROM_OBJ_AB, W_ROM_OBJ_D, 
++OBJ_ROM #(.ROM_INIT(ROM_INIT)) objrom(I_CLK_48M, W_ROM_OBJ_AB, W_ROM_OBJ_D, 
+                I_CLK_48M, I_DLADDR, I_DLDATA, I_DLWR);
+ 
+ //-----------------------------
+--- a/rtl/mario_col_pal.v
++++ b/rtl/mario_col_pal.v
+@@ -8,6 +8,9 @@
+ //----------------------------------------------------------------------------
+ 
+ module mario_col_pal
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input        I_CLK_48M,
+    input        I_CEN_24Mn,
+@@ -68,7 +71,7 @@
+ wire   [8:0]W_PAL_AB = {CL2,W_6TU_Q[8:1]}; 
+ wire   [7:0]W_4P_DO;
+ 
+-CLUT_PROM_512_8 prom4p(I_CLK_48M, W_PAL_AB, W_4P_DO,
++CLUT_PROM_512_8 #(.ROM_INIT(ROM_INIT)) prom4p(I_CLK_48M, W_PAL_AB, W_4P_DO,
+                        I_DLCLK, I_DLADDR, I_DLDATA, I_DLWR);
+ 
+ assign {O_R, O_G, O_B} = W_4P_DO; // 3R:3G:2B
+--- a/rtl/mario_sound.v
++++ b/rtl/mario_sound.v
+@@ -7,6 +7,9 @@
+ //----------------------------------------------------------------------------
+ 
+ module mario_sound
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input         I_CLK_48M,
+    input         I_CEN_12M,
+@@ -31,7 +34,7 @@
+ 
+ wire   [15:0]W_D_S_DATA;
+ 
+-mario_sound_digital digital_sound
++mario_sound_digital #(.ROM_INIT(ROM_INIT)) digital_sound
+ (
+    .I_CLK_48M(I_CLK_48M),
+    .I_CEN_12M(I_CEN_12M),
+@@ -53,7 +56,7 @@
+ 
+ wire signed [15:0]W_WAVROM_DS[0:2];
+ 
+-mario_sound_analog analog_sound
++mario_sound_analog #(.ROM_INIT(ROM_INIT)) analog_sound
+ (
+    .I_CLK_48M(I_CLK_48M),
+    .I_RESETn(I_RESETn),
+--- a/rtl/mario_sound_digital.v
++++ b/rtl/mario_sound_digital.v
+@@ -7,6 +7,9 @@
+ //----------------------------------------------------------------------------
+ 
+ module mario_sound_digital
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input         I_CLK_48M,
+    input         I_CEN_12M,
+@@ -98,7 +101,7 @@
+ 
+ wire    [7:0]S_PROG_D;
+ 
+-SUB_EXT_ROM srom5k(I_CLK_48M, S_ROM_A, 1'b0, S_ROM_OE, S_PROG_D,
++SUB_EXT_ROM #(.ROM_INIT(ROM_INIT)) srom5k(I_CLK_48M, S_ROM_A, 1'b0, S_ROM_OE, S_PROG_D,
+                    I_CLK_48M, I_DLADDR, I_DLDATA, I_DLWR);
+ 
+ // M58715 Data Bus
+--- a/rtl/mario_sound_analog.v
++++ b/rtl/mario_sound_analog.v
+@@ -8,6 +8,9 @@
+ //----------------------------------------------------------------------------
+ 
+ module mario_sound_analog
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input          I_CLK_48M,
+    input          I_RESETn,
+@@ -32,7 +35,7 @@
+ reg   [12:0]WAVROM_ADDR;
+ wire  [15:0]W_WAVROM_DO;
+ 
+-WAV_ROM wavrom(I_CLK_48M, WAVROM_ADDR, W_WAVROM_DO,
++WAV_ROM #(.ROM_INIT(ROM_INIT)) wavrom(I_CLK_48M, WAVROM_ADDR, W_WAVROM_DO,
+                I_CLK_48M, I_DLADDR, I_DLDATA, I_DLWR);
+ 
+ wire signed [15:0]W_WAVROM_DS[0:3];
+--- a/rtl/mario_roms.v
++++ b/rtl/mario_roms.v
+@@ -29,7 +29,7 @@
+ // 0x13000 - 0x13FFF Luigi Run sound sample (4KB)
+ 
+ 
+-module DLROM #(parameter AW,parameter DW)
++module DLROM #(parameter AW,parameter DW,parameter INIT_FILE = "")
+ (
+    input                  CLK0,
+    input        [(AW-1):0]AD0,
+@@ -43,6 +43,11 @@
+ 
+ reg [DW-1:0] core[0:((2**AW)-1)];
+ 
++// Basys 3 (ROM_INIT): contents from INIT_FILE, a $readmemh file of make roms.
++generate if (INIT_FILE != "") begin : rom_init
++   initial $readmemh(INIT_FILE, core);
++end endgenerate
++
+ always @(posedge CLK0) DO0 <= core[AD0];
+ always @(posedge CLK1) if (WE1) core[AD1] <= DI1;
+ 
+@@ -80,6 +85,9 @@
+ //--------------------------------
+ 
+ module MAIN_ROM
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input         I_CLK,
+    input   [15:0]I_ADDR,
+@@ -95,19 +103,19 @@
+ 
+ wire  [7:0] dt7f, dt7e, dt7d, dt7c;
+ 
+-DLROM #(13,8) mrom7f(I_CLK, I_ADDR[12:0], dt7f,
++DLROM #(13,8,ROM_INIT ? "mario_7f.mem" : "") mrom7f(I_CLK, I_ADDR[12:0], dt7f,
+                      I_DLCLK, I_DLADDR[12:0], I_DLDATA,
+                      I_DLWR & (I_DLADDR[16:13]==4'b0_000));
+ 
+-DLROM #(13,8) mrom7e(I_CLK, I_ADDR[12:0], dt7e,
++DLROM #(13,8,ROM_INIT ? "mario_7e.mem" : "") mrom7e(I_CLK, I_ADDR[12:0], dt7e,
+                      I_DLCLK, I_DLADDR[12:0], I_DLDATA,
+                      I_DLWR & (I_DLADDR[16:13]==4'b0_001));
+ 
+-DLROM #(13,8) mrom7d(I_CLK, I_ADDR[12:0], dt7d,
++DLROM #(13,8,ROM_INIT ? "mario_7d.mem" : "") mrom7d(I_CLK, I_ADDR[12:0], dt7d,
+                      I_DLCLK, I_DLADDR[12:0], I_DLDATA, 
+                      I_DLWR & (I_DLADDR[16:13]==4'b0_010));
+ 
+-DLROM #(12,8) mrom7c(I_CLK, I_ADDR[11:0], dt7c,
++DLROM #(12,8,ROM_INIT ? "mario_7c.mem" : "") mrom7c(I_CLK, I_ADDR[11:0], dt7c,
+                      I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                      I_DLWR & (I_DLADDR[16:12]==5'b0_1000));
+ 
+@@ -126,6 +134,9 @@
+ //---------------------------------------
+ 
+ module OBJ_ROM
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input          I_CLK,
+    input    [11:0]I_ADDR,
+@@ -139,27 +150,27 @@
+ 
+ wire [7:0] dt7m, dt7n, dt7p, dt7s, dt7t, dt7u;
+ 
+-DLROM #(12,8) objrom7m(I_CLK, I_ADDR, dt7m,
++DLROM #(12,8,ROM_INIT ? "mario_7m.mem" : "") objrom7m(I_CLK, I_ADDR, dt7m,
+                        I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                        I_DLWR & (I_DLADDR[16:12]==5'b0_1001));
+ 
+-DLROM #(12,8) objrom7n(I_CLK, I_ADDR, dt7n,
++DLROM #(12,8,ROM_INIT ? "mario_7n.mem" : "") objrom7n(I_CLK, I_ADDR, dt7n,
+                        I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                        I_DLWR & (I_DLADDR[16:12]==5'b0_1010));
+ 
+-DLROM #(12,8) objrom7p(I_CLK, I_ADDR, dt7p,
++DLROM #(12,8,ROM_INIT ? "mario_7p.mem" : "") objrom7p(I_CLK, I_ADDR, dt7p,
+                        I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                        I_DLWR & (I_DLADDR[16:12]==5'b0_1011));
+ 
+-DLROM #(12,8) objrom7s(I_CLK, I_ADDR, dt7s,
++DLROM #(12,8,ROM_INIT ? "mario_7s.mem" : "") objrom7s(I_CLK, I_ADDR, dt7s,
+                        I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                        I_DLWR & (I_DLADDR[16:12]==5'b0_1100));
+ 
+-DLROM #(12,8) objrom7t(I_CLK, I_ADDR, dt7t,
++DLROM #(12,8,ROM_INIT ? "mario_7t.mem" : "") objrom7t(I_CLK, I_ADDR, dt7t,
+                        I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                        I_DLWR & (I_DLADDR[16:12]==5'b0_1101));
+ 
+-DLROM #(12,8) objrom7u(I_CLK, I_ADDR, dt7u,
++DLROM #(12,8,ROM_INIT ? "mario_7u.mem" : "") objrom7u(I_CLK, I_ADDR, dt7u,
+                        I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                        I_DLWR & (I_DLADDR[16:12]==5'b0_1110));
+ 
+@@ -174,6 +185,9 @@
+ //------------------------------------------
+ 
+ module VID_ROM
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input         I_CLK,
+    input   [11:0]I_ADDR,
+@@ -188,11 +202,11 @@
+ 
+ wire [7:0] dt3f, dt3j;
+ 
+-DLROM #(12,8) vidrom3f(I_CLK, I_ADDR, dt3f,
++DLROM #(12,8,ROM_INIT ? "mario_3f.mem" : "") vidrom3f(I_CLK, I_ADDR, dt3f,
+                        I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                        I_DLWR & (I_DLADDR[16:12]==5'b0_0110));
+ 
+-DLROM #(12,8) vidrom3j(I_CLK, I_ADDR, dt3j,
++DLROM #(12,8,ROM_INIT ? "mario_3j.mem" : "") vidrom3j(I_CLK, I_ADDR, dt3j,
+                        I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                        I_DLWR & (I_DLADDR[16:12]==5'b0_0111));
+ 
+@@ -207,6 +221,9 @@
+ //-----------------------------------
+ 
+ module CLUT_PROM_512_8
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input          I_CLK,
+    input     [8:0]I_ADDR,
+@@ -220,7 +237,7 @@
+ 
+ wire [7:0] dt;
+ 
+-DLROM #(9,8) prom4p(I_CLK, I_ADDR, dt,
++DLROM #(9,8,ROM_INIT ? "mario_4p.mem" : "") prom4p(I_CLK, I_ADDR, dt,
+                     I_DLCLK, I_DLADDR[8:0], I_DLDATA,
+                     I_DLWR & (I_DLADDR[16:9]==8'b1_0000_000));
+ 
+@@ -233,6 +250,9 @@
+ //-----------------------------------
+ 
+ module ADEC_PROM
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input          I_CLK,
+    input     [4:0]I_ADDR, //A15,A14,A13,A12,A11
+@@ -246,7 +266,7 @@
+ 
+ wire [7:0] dt;
+ 
+-DLROM #(5,8) prom5b(I_CLK, I_ADDR, dt,
++DLROM #(5,8,ROM_INIT ? "mario_5p.mem" : "") prom5b(I_CLK, I_ADDR, dt,
+                     I_DLCLK, I_DLADDR[4:0], I_DLDATA,
+                     I_DLWR & (I_DLADDR[16:5]==12'b1_0000_0010_000));
+ 
+@@ -259,6 +279,9 @@
+ //----------------------------------
+ 
+ module SUB_EXT_ROM
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input          I_CLK,
+    input    [11:0]I_ADDR,
+@@ -274,7 +297,7 @@
+ 
+ wire [7:0] dt;
+ 
+-DLROM #(12,8) srom5k(I_CLK, I_ADDR, dt,
++DLROM #(12,8,ROM_INIT ? "mario_6k.mem" : "") srom5k(I_CLK, I_ADDR, dt,
+                      I_DLCLK, I_DLADDR[11:0], I_DLDATA,
+                      I_DLWR & (I_DLADDR[16:12]==5'b0_1111));
+ 
+@@ -324,6 +347,9 @@
+ //--------------------------------------------------
+ 
+ module WAV_ROM
++#(
++   parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+    input          I_CLK,
+    input    [12:0]I_ADDR,
+@@ -352,7 +378,8 @@
+    end
+ end
+ 
+-dpram #(13, 16) wav_rom
++dpram #(.addr_width_g(13), .data_width_g(16),
++        .init_file(ROM_INIT ? "mario_wav" : "none")) wav_rom
+ (
+    .clock_a(I_DLCLK),
+    .wren_a(I_DLWR),
+--- a/dpram.vhd
++++ b/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (ROM_INIT in rtl/mario_top.v), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := "none"
+ 	); 
+ 	PORT
+ 	(

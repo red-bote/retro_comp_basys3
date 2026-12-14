@@ -1,0 +1,17 @@
+# Unconnected clock enables of the wave ROM dpram (VHDL default 1): Quartus applies the
+# default, Vivado ties an unconnected VHDL input of a Verilog instance to 0, so the
+# sample ROM is never read. enable_a and enable_b connected to 1 (as DK).
+--- a/rtl/mario_roms.v
++++ b/rtl/mario_roms.v
+@@ -385,9 +385,11 @@
+    .wren_a(I_DLWR),
+    .address_a(WAV_ADDR[12:0]),
+    .data_a(DA16),
++   .enable_a(1'b1),
+ 
+    .clock_b(I_CLK),
+    .address_b(I_ADDR),
++   .enable_b(1'b1),
+    .q_b(O_DATA)
+ );
+ 

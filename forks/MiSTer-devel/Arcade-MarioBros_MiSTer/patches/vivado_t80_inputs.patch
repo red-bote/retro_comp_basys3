@@ -1,0 +1,14 @@
+# Unconnected input of a VHDL entity in a Verilog instance: Quartus applies the VHDL
+# default, Vivado ties it to 0. T80pa BUSRQ_n was connected empty (default 1, inactive);
+# tied to 0 the Z80 grants the bus and stops. Tied to 1 (as Time Pilot).
+--- a/rtl/mario_main.v
++++ b/rtl/mario_main.v
+@@ -82,7 +82,7 @@
+ 	.WAIT_n(W_MCPU_WAITn && ~pause),
+ 	.INT_n(1'b1),
+ 	.NMI_n(W_MCPU_NMIn),
+-	.BUSRQ_n(),
++	.BUSRQ_n(1'b1),
+ 	.BUSAK_n(),
+ 	.M1_n(W_MCPU_M1n),
+ 	.IORQ_n(),
