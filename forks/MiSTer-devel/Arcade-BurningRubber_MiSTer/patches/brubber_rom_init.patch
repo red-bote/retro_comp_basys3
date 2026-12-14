@@ -1,0 +1,148 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on burnin_rubber and burnin_rubber_sound, and the ROM contents names
+# (rom_file) as dpram generic init_file, with the entity keyword (Vivado: VRFC
+# 10-2945) on the seven ROM instances. dpram.vhd declares init_file (unused, read by the
+# Basys 3 copy dpram_vivado.vhd).
+--- a/rtl/burnin_rubber.vhd
++++ b/rtl/burnin_rubber.vhd
+@@ -30,6 +30,12 @@
+ use ieee.numeric_std.all;
+ 
+ entity burnin_rubber is
++generic
++(
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++);
+ port
+ (
+ 	clock_12     : in std_logic;
+@@ -86,6 +92,13 @@
+ end burnin_rubber;
+ 
+ architecture syn of burnin_rubber is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
+ 
+   -- clocks, reset
+   signal clock_12n      : std_logic;
+@@ -744,7 +757,7 @@
+ );
+ 
+ -- program rom
+-program_rom : work.dpram generic map (14)
++program_rom : entity work.dpram generic map (14, 8, rom_file("brubber_prog"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -780,7 +793,7 @@
+ );
+ 
+ -- foreground and sprite graphix rom bit #1
+-fg_sp_graphx_1 : work.dpram generic map (13)
++fg_sp_graphx_1 : entity work.dpram generic map (13, 8, rom_file("brubber_fg1"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -794,7 +807,7 @@
+ );
+ 
+ -- foreground and sprite graphix rom bit #2
+-fg_sp_graphx_2 : work.dpram generic map (13)
++fg_sp_graphx_2 : entity work.dpram generic map (13, 8, rom_file("brubber_fg2"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -808,7 +821,7 @@
+ );
+ 
+ -- foreground and sprite graphix rom bit #3
+-fg_sp_graphx_3 : work.dpram generic map (13)
++fg_sp_graphx_3 : entity work.dpram generic map (13, 8, rom_file("brubber_fg3"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -855,7 +868,7 @@
+ );
+ 
+ -- background graphix rom bit #3&2
+-bg_graphx_1 : work.dpram generic map (12)
++bg_graphx_1 : entity work.dpram generic map (12, 8, rom_file("brubber_bg1"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -869,7 +882,7 @@
+ );
+ 
+ -- background graphix rom bit #1
+-bg_graphx_2 : work.dpram generic map (12)
++bg_graphx_2 : entity work.dpram generic map (12, 8, rom_file("brubber_bg2"))
+ port map
+ (
+ 	clock_a   => clock_12,
+@@ -884,6 +897,7 @@
+ 
+ -- burnin rubber sound part
+ burnin_rubber_sound: entity work.burnin_rubber_sound
++generic map (ROM_INIT => ROM_INIT)
+ port map(
+ 	clock_12  => clock_12 and not paused,
+ 	reset     => reset,
+--- a/rtl/burnin_rubber_sound.vhd
++++ b/rtl/burnin_rubber_sound.vhd
+@@ -30,6 +30,12 @@
+ use ieee.numeric_std.all;
+ 
+ entity burnin_rubber_sound is
++generic
++(
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++);
+ port
+ (
+ 	clock_12     : in std_logic;
+@@ -50,6 +56,13 @@
+ end burnin_rubber_sound;
+ 
+ architecture syn of burnin_rubber_sound is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
+ 
+   -- clocks, reset
+   signal clock_12n      : std_logic;
+@@ -358,7 +371,7 @@
+ rom_cs <= '1' when dn_addr(15 downto 12) = "1100" else '0';
+ 
+ -- program rom
+-program_rom : work.dpram generic map (12)
++program_rom : entity work.dpram generic map (12, 8, rom_file("brubber_snd"))
+ port map
+ (
+ 	clock_a   => clock_12,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in burnin_rubber.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(
