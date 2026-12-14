@@ -193,6 +193,7 @@ Open for the first build:
 | 2026-12-14 | `make audit`                 | pass (no unconnected inputs) |
 | 2026-12-14 | `make roms`                  | 13 files equal the zip       |
 | 2026-12-14 | `make check`                 | pass                         |
-| 2026-12-14 | bitstream, hardware (user)   | keyboard dead, rest working  |
+| 2026-12-14 | bitstream, hardware (user)   | picture, sound, stick pass;  |
+|            |                              | keyboard fail (3b)           |
 | 2026-12-14 | keyboard timeout (3b)        | elab, check pass             |
 | 2026-12-14 | rebuild, keyboard (user)     | pass                         |
