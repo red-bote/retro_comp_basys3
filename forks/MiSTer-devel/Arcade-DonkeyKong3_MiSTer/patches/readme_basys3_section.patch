@@ -1,0 +1,17 @@
+# README.txt: Basys 3 port section (branch, core files changed, basys3/ copies).
+--- a/README.txt
++++ b/README.txt
+@@ -9,6 +9,13 @@
+ -- 18 April 2018
+ -- 
+ ---------------------------------------------------------------------------------
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   It changes core files shared with the MiSTer project: the keyboard filter
++--   joy8way and the coin pulse shortpulse moved unchanged from
++--   Arcade-DonkeyKong3.sv to rtl/joy8way.sv and rtl/shortpulse.sv. The Basys 3
++--   build uses copies of rtl/dkong3_roms.v and rtl/dpram.vhd in basys3/.
++---------------------------------------------------------------------------------
+ -- 
+ -- dkong Copyright (c) 2003 - 2004 Katsumi Degawa
+ -- T80   Copyright (c) 2001-2002 Daniel Wallner (jesus@opencores.org) All rights reserved

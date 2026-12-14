@@ -173,6 +173,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |      |                |          |        | Ported (hardware pass, 2026-12-13):   |
 |      |                |          |        | KONAMI-1 6809, i8039, 5 AY            |
 | 8    | DonkeyKong3    | dkong3   | 73     | DK family                             |
+|      |                |          |        | Ported (hardware pass, 2026-12-14):   |
+|      |                |          |        | 3 clocks, 2A03 sound                  |
 | 9    | MarioBros      | mario    | 65     | DK family, 8048 sound, samples (MRA   |
 |      |                |          |        | 80 KB)                                |
 | 10   | BurningRubber  | brubber  | 52     | BurgerTime family, 6502, AY           |

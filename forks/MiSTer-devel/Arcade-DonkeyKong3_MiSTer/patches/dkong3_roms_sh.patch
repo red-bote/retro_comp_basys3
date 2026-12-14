@@ -1,0 +1,48 @@
+# Creates basys3/tools/make_dkong3_roms.sh: ROM files of the Basys 3 build from the
+# MRA and romset (make roms), via make_dkong3_roms.py.
+diff --git a/basys3/tools/make_dkong3_roms.sh b/basys3/tools/make_dkong3_roms.sh
+new file mode 100755
+index 0000000..9269590
+--- /dev/null
++++ b/basys3/tools/make_dkong3_roms.sh
+@@ -0,0 +1,40 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from the romset into ../roms/:
++#   1. The MRA releases/Donkey Kong 3 (US).mra names the zip (dkong3.zip).
++#   2. make_dkong3_roms.py finds each ROM by CRC in ROMZIP (comma-separated) or in
++#      the MRA's zip in ${ROMDIR:-~/roms}. It writes one $readmemh file per ROM
++#      (dkong3_*.mem) and the package dkong3_roms_pkg.vhd (DIP defaults). The Basys 3
++#      copy of rtl/dkong3_roms.v reads the ROM files.
++#   3. Write ../roms/.done, a marker file the Makefile checks before a bitstream
++#      build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++mra="$HERE/../../releases/Donkey Kong 3 (US).mra"
++
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    # Zips named in the MRA (zip="a.zip|b.zip" on the rom entries), each once.
++    zips="$(grep -o '<rom index="[0-9]*"[^>]*zip="[^"]*"' "$mra" |
++        sed 's/.*zip="//; s/"$//' | tr '|' '\n' | sort -u)"
++    romzips=()
++    while IFS= read -r n; do
++        romzips+=("${ROMDIR:-$HOME/roms}/$n")
++    done <<< "$zips"
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_dkong3_roms.py" "$mra" "$ROM_DIR" "${romzips[@]}"
++
++printf '%s\n' dkong3 > "$ROM_DIR/.done"
++echo "ROM files in $ROM_DIR:"
++ls -1 "$ROM_DIR"

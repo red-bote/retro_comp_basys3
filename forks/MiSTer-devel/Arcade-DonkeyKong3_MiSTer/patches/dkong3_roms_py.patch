@@ -1,0 +1,154 @@
+# Creates basys3/tools/make_dkong3_roms.py: the MRA download image (index 0), routed
+# through a model of the core's download decode (dkong3_roms.v, dn_addr) into one
+# $readmemh file per ROM and PROM; package dkong3_roms_pkg (DIP defaults).
+diff --git a/basys3/tools/make_dkong3_roms.py b/basys3/tools/make_dkong3_roms.py
+new file mode 100644
+index 0000000..6911221
+--- /dev/null
++++ b/basys3/tools/make_dkong3_roms.py
+@@ -0,0 +1,145 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zip.
++#
++# The MRA index 0 is the MiSTer download. Each ROM part is found by CRC in the zips,
++# in the given order, as the MiSTer MRA loader does. Each image byte goes to every
++# ROM whose download decode (rtl/dkong3_roms.v, dn_addr[16:0]) selects it:
++#
++#   dkong3_7b, _7c, _7d, _7e   0x00000, 0x02000, 0x04000, 0x08000  main CPU (8 KB)
++#   dkong3_3p, _3n             0x06000, 0x07000  tile ROM (4 KB)
++#   dkong3_obj_7c - _7f        0x0A000-0x0DFFF   sprite ROM (4 KB each)
++#   dkong3_5l, _6h             0x0E000, 0x10000  sound CPU 1, 2 (8 KB)
++#   dkong3_1d                  0x12000  CLUT PROM (512 x 8)
++#   dkong3_1c                  0x12200  CLUT PROM (512 x 4, low nibble)
++#   dkong3_2n                  0x12400  colour PROM (256 x 4, low nibble)
++#   dkong3_5e                  0x12500  address decoder PROM (32 x 8)
++#
++# Each ROM must be written at every address its decode reaches.
++#
++# DIP defaults: the MRA switches default, two banks (sw[0], sw[1] in emu, active
++# high to the core).
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex word per line, read by the
++# Basys 3 copy dkong3_roms_vivado.v), and the VHDL package dkong3_roms_pkg.vhd:
++# DIP_DEFAULT_1, DIP_DEFAULT_2.
++#
++# Usage: make_dkong3_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++# name, address bits, data bits, match: (shift, value) on dn_addr[16:0].
++ROMS = [
++    ("dkong3_7b", 13, 8, (13, 0x0)),
++    ("dkong3_7c", 13, 8, (13, 0x1)),
++    ("dkong3_7d", 13, 8, (13, 0x2)),
++    ("dkong3_7e", 13, 8, (13, 0x4)),
++    ("dkong3_3p", 12, 8, (12, 0x06)),
++    ("dkong3_3n", 12, 8, (12, 0x07)),
++    ("dkong3_obj_7c", 12, 8, (12, 0x0A)),
++    ("dkong3_obj_7d", 12, 8, (12, 0x0B)),
++    ("dkong3_obj_7e", 12, 8, (12, 0x0C)),
++    ("dkong3_obj_7f", 12, 8, (12, 0x0D)),
++    ("dkong3_5l", 13, 8, (13, 0x7)),
++    ("dkong3_6h", 13, 8, (13, 0x8)),
++    ("dkong3_1d", 9, 8, (9, 0x90)),
++    ("dkong3_1c", 9, 4, (9, 0x91)),
++    ("dkong3_2n", 8, 4, (8, 0x124)),
++    ("dkong3_5e", 5, 8, (5, 0x928)),
++]
++DN_RANGE = 0x20000
++
++
++def decode(a):
++    # ROMs and addresses that download address a writes.
++    out = []
++    for name, aw, dw, (shift, value) in ROMS:
++        if a >> shift == value:
++            out.append((name, a & ((1 << aw) - 1)))
++    return out
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def part_data(part):
++    if not part.get("crc") or part.get("crc") == "none":
++        # Inline hex bytes, with or without spaces between them.
++        data = bytes.fromhex("".join(str(part.text or "").split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(crc)
++    if data is not None:
++        return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++if root.find("patch") is not None or root.find("rom/patch") is not None:
++    sys.exit("error: %s has <patch> entries, not supported" % mra)
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if not image:
++    sys.exit("error: no index 0 in %s" % mra)
++if len(image) > DN_RANGE:
++    sys.exit("error: index 0 is %d bytes, expected at most 0x%X"
++             % (len(image), DN_RANGE))
++dip = root.find("switches")
++if dip is None or not dip.get("default"):
++    sys.exit("error: no switches default in %s" % mra)
++dip_default = [int(v, 16) for v in dip.get("default").split(",")]
++if len(dip_default) != 2:
++    sys.exit("error: switches default %s, expected two banks" % dip.get("default"))
++
++data = {name: bytearray(1 << aw) for name, aw, _, _ in ROMS}
++written = {name: set() for name, _, _, _ in ROMS}
++for a, b in enumerate(image):
++    for name, ra in decode(a):
++        data[name][ra] = b
++        written[name].add(ra)
++for name, aw, _, _ in ROMS:
++    if len(written[name]) != 1 << aw:
++        sys.exit("error: %s: %d of %d bytes in the image"
++                 % (name, len(written[name]), 1 << aw))
++
++for name, aw, dw, _ in ROMS:
++    fmt = "%02x\n" if dw == 8 else "%x\n"
++    mask = (1 << dw) - 1
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join(fmt % (b & mask) for b in data[name]))
++
++lines = [
++    "-- Generated by basys3/tools/make_dkong3_roms.py: DIP defaults (no rom data).",
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package dkong3_roms_pkg is",
++    "    -- DIP banks, all switches down (MRA default, active high to the core).",
++    '    constant DIP_DEFAULT_1 : std_logic_vector(7 downto 0) := x"%02X";'
++    % dip_default[0],
++    '    constant DIP_DEFAULT_2 : std_logic_vector(7 downto 0) := x"%02X";'
++    % dip_default[1],
++    "end package;",
++]
++with open(os.path.join(rom_dir, "dkong3_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files: %s" % ", ".join(name for name, _, _, _ in ROMS))

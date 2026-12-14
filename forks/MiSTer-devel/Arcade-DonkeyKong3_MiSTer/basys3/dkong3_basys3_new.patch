@@ -1,0 +1,393 @@
+--- /dev/null
++++ b/basys3/dkong3_basys3.srcs/sources_1/new/dkong3_basys3.vhd
+@@ -0,0 +1,390 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Donkey Kong 3
++-- Core: dkong3_top by gaz68, MiSTer port
++--   (https://github.com/MiSTer-devel/Arcade-DonkeyKong3_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/14/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): gaz68 and others, terms as stated in their headers (rtl/apu.sv:
++--    GPL-3.0)
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   spray         Left Ctrl      fire
++--   coin          5                             btnU
++--   start1/2      1, 2                          btnL, btnR
++--   test (held)   F2                            btnD
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw11      flip screen
++--   sw0-sw7   DIP switches (bank 1: lives, extra life, additional life,
++--             difficulty), down = MRA default
++--  Clock: 1 MMCM, 24.571 MHz (video, scandoubler), 21.5 MHz (sound), 20 MHz divided
++--   by 5 to 4 MHz (Z80)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++library unisim;
++use unisim.vcomponents.all;
++use work.basys3_shell_pkg.all;
++use work.dkong3_roms_pkg.all;
++---------------------------------------------------------------------------------
++entity dkong3_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end dkong3_basys3;
++------------------------------------------------------------------------------
++architecture struct of dkong3_basys3 is
++
++    -- The core is Verilog: component declaration for the instance.
++    component dkong3_top is
++        port (
++            I_CLK_24M     : in  std_logic;
++            I_CLK_4M      : in  std_logic;
++            I_SUBCLK      : in  std_logic;
++            I_RESETn      : in  std_logic;
++            I_SW1         : in  std_logic_vector(7 downto 0);
++            I_SW2         : in  std_logic_vector(7 downto 0);
++            I_DIP_SW1     : in  std_logic_vector(7 downto 0);
++            I_DIP_SW2     : in  std_logic_vector(7 downto 0);
++            dn_addr       : in  std_logic_vector(16 downto 0);
++            dn_data       : in  std_logic_vector(7 downto 0);
++            dn_wr         : in  std_logic;
++            flip_screen   : in  std_logic;
++            H_OFFSET      : in  std_logic_vector(8 downto 0);
++            V_OFFSET      : in  std_logic_vector(8 downto 0);
++            O_VGA_R       : out std_logic_vector(3 downto 0);
++            O_VGA_G       : out std_logic_vector(3 downto 0);
++            O_VGA_B       : out std_logic_vector(3 downto 0);
++            O_VGA_HSYNCn  : out std_logic;
++            O_VGA_VSYNCn  : out std_logic;
++            O_HBLANK      : out std_logic;
++            O_VBLANK      : out std_logic;
++            O_PIX         : out std_logic;
++            O_SOUND_DAT   : out std_logic_vector(15 downto 0)
++        );
++    end component;
++
++    -- MiSTer top helpers (rtl/joy8way.sv, rtl/shortpulse.sv).
++    component joy8way is
++        port (
++            clk    : in  std_logic;
++            indir  : in  std_logic_vector(3 downto 0);
++            outdir : out std_logic_vector(3 downto 0)
++        );
++    end component;
++
++    component shortpulse is
++        port (
++            clk   : in  std_logic;
++            inp   : in  std_logic;
++            pulse : out std_logic
++        );
++    end component;
++
++    signal clock_24        : std_logic;
++    signal clock_21        : std_logic;
++    signal clock_20        : std_logic;
++    signal clock_4         : std_logic;
++    signal clk_main_div    : std_logic := '0';
++    signal clk_main_cnt    : unsigned(2 downto 0) := (others => '0');
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal m_dir           : std_logic_vector(3 downto 0); -- up, down, left, right
++    signal dir             : std_logic_vector(3 downto 0);
++    signal m_fire          : std_logic;
++    signal m_start1        : std_logic;
++    signal m_start2        : std_logic;
++    signal m_coin          : std_logic;
++    signal coinpulse       : std_logic;
++    signal m_test          : std_logic;
++    signal btnd_meta       : std_logic := '0';
++    signal btnd_s          : std_logic := '0';
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of btnd_meta, btnd_s : signal is "TRUE";
++    signal m_sw1           : std_logic_vector(7 downto 0);
++    signal m_sw2           : std_logic_vector(7 downto 0);
++    --
++    signal video_r         : std_logic_vector(3 downto 0);
++    signal video_g         : std_logic_vector(3 downto 0);
++    signal video_b         : std_logic_vector(3 downto 0);
++    signal video_hs_n      : std_logic;
++    signal video_vs_n      : std_logic;
++    signal hblank0         : std_logic;
++    signal hbl             : std_logic_vector(8 downto 0) := (others => '0');
++    signal o_pix           : std_logic;
++    signal o_pix_r         : std_logic := '0';
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal sample          : std_logic_vector(15 downto 0);
++    signal xfer_cnt        : unsigned(4 downto 0) := (others => '0');
++    signal xfer_tog        : std_logic := '0';
++    signal sample_hold     : std_logic_vector(15 downto 0) := (others => '0');
++    signal tog_meta        : std_logic := '0';
++    signal tog_s           : std_logic := '0';
++    signal tog_s2          : std_logic := '0';
++    attribute ASYNC_REG of tog_meta, tog_s : signal is "TRUE";
++    signal sample_sys      : std_logic_vector(15 downto 0) := (others => '0');
++    signal audio           : std_logic_vector(15 downto 0);
++    signal mute_cnt        : unsigned(20 downto 0) := (others => '1');
++    signal muted           : std_logic := '1';
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM VCO 860 MHz. 24.571 MHz (I_CLK_24M, MiSTer clk_sys 24.576, also
++    -- the scandoubler), 21.5 MHz (I_SUBCLK, MiSTer clk_sub 21.461, NES NTSC 21.477),
++    -- 20 MHz for the Z80 clock.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_24,
++        clk_out2 => clock_21,
++        clk_out3 => clock_20,
++        locked   => pll_lock
++    );
++
++    -- Z80 clock I_CLK_4M (MiSTer clk_main, a PLL output): 20 MHz divided by 5, high 2
++    -- of 5 cycles, on a global buffer. An MMCM output cannot go below 4.69 MHz. XDC:
++    -- generated clock clk_main on clk_main_div_reg.
++    process(clock_20)
++    begin
++        if rising_edge(clock_20) then
++            if clk_main_cnt = 4 then
++                clk_main_cnt <= (others => '0');
++                clk_main_div <= '1';
++            else
++                clk_main_cnt <= clk_main_cnt + 1;
++                if clk_main_cnt = 1 then
++                    clk_main_div <= '0';
++                end if;
++            end if;
++        end if;
++    end process;
++
++    clk_main_bufg : BUFG
++    port map (
++        I => clk_main_div,
++        O => clock_4
++    );
++
++---------------------------------------------------------------------------
++    -- Inputs as the MiSTer top (active low to the core). Player 2 uses the player 1
++    -- controls. joy8way: opposite directions, the last pressed wins (keyboard).
++    m_dir    <= joy_BBBBFRLDU(0) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(2) &
++                joy_BBBBFRLDU(3);
++    m_fire   <= joy_BBBBFRLDU(4);
++    m_start1 <= joy_BBBBFRLDU(5);
++    m_start2 <= joy_BBBBFRLDU(6);
++    m_coin   <= joy_BBBBFRLDU(7);
++
++    joy : joy8way
++    port map (
++        clk    => clock_24,
++        indir  => m_dir,
++        outdir => dir
++    );
++
++    coin : shortpulse
++    port map (
++        clk   => clock_24,
++        inp   => m_coin,
++        pulse => coinpulse
++    );
++
++    -- Test (held several seconds): btnD and F2 (shell SPEC section 13). The shell maps
++    -- btnD to coin, so the top reads it.
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            btnd_meta <= btnD;
++            btnd_s <= btnd_meta;
++        end if;
++    end process;
++    m_test <= btnd_s or fn_pulse(1);
++
++    m_sw1 <= not (m_test & m_start2 & m_start1 & m_fire & dir(2) & dir(3) & dir(1) &
++                  dir(0));
++    m_sw2 <= "11" & not (coinpulse & m_fire & dir(2) & dir(3) & dir(1) & dir(0));
++
++---------------------------------------------------------------------------
++    -- ROMs built in (dkong3_roms_vivado.v), no download. DIP banks active high, as
++    -- the MiSTer top: bank 1 = MRA default xor sw0-sw7, bank 2 = MRA default.
++    dkong3 : dkong3_top
++    port map (
++        I_CLK_24M     => clock_24,
++        I_CLK_4M      => clock_4,
++        I_SUBCLK      => clock_21,
++        I_RESETn      => not reset,
++        I_SW1         => m_sw1,
++        I_SW2         => m_sw2,
++        I_DIP_SW1     => DIP_DEFAULT_1 xor sw(7 downto 0),
++        I_DIP_SW2     => DIP_DEFAULT_2,
++        dn_addr       => (others => '0'),
++        dn_data       => (others => '0'),
++        dn_wr         => '0',
++        flip_screen   => sw(11),
++        H_OFFSET      => (others => '0'),
++        V_OFFSET      => (others => '0'),
++        O_VGA_R       => video_r,
++        O_VGA_G       => video_g,
++        O_VGA_B       => video_b,
++        O_VGA_HSYNCn  => video_hs_n,
++        O_VGA_VSYNCn  => video_vs_n,
++        O_HBLANK      => hblank0,
++        O_VBLANK      => video_vblank,
++        O_PIX         => o_pix,
++        O_SOUND_DAT   => sample
++    );
++
++    -- Horizontal blanking delayed by 8 pixels, as the MiSTer top (hbl[8], shifted on
++    -- the rising edge of the pixel clock O_PIX).
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            o_pix_r <= o_pix;
++            if o_pix_r = '0' and o_pix = '1' then
++                hbl <= hbl(7 downto 0) & hblank0;
++            end if;
++        end if;
++    end process;
++    video_hblank <= hbl(8);
++
++    -- Audio sample from the sound clock (I_SUBCLK) to clk_sys (the shell audio):
++    -- held every 32 sound clocks (672 kHz) with a toggle; clk_sys takes the held
++    -- sample when the synchronized toggle changes, the sample then stable for 32
++    -- sound clocks. XDC: set_max_delay -datapath_only on sample_hold and xfer_tog.
++    process(clock_21)
++    begin
++        if rising_edge(clock_21) then
++            xfer_cnt <= xfer_cnt + 1;
++            if xfer_cnt = 0 then
++                sample_hold <= sample;
++                xfer_tog <= not xfer_tog;
++            end if;
++        end if;
++    end process;
++
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            tog_meta <= xfer_tog;
++            tog_s <= tog_meta;
++            tog_s2 <= tog_s;
++            if tog_s /= tog_s2 then
++                sample_sys <= sample_hold;
++            end if;
++        end if;
++    end process;
++
++    -- Audio muted for 2^21 clocks (85 ms) after reset, as the MiSTer top.
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            if reset = '1' then
++                mute_cnt <= (others => '1');
++            elsif mute_cnt /= 0 then
++                mute_cnt <= mute_cnt - 1;
++            end if;
++            if mute_cnt = 0 then
++                muted <= '0';
++            end if;
++        end if;
++    end process;
++    audio <= (others => '0') when muted = '1' else sample_sys;
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_sys / 4 = 6.14 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, signed 16-bit audio. The core's syncs are active
++    -- low.
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 16,
++        AUDIO_SIGNED => true,
++        SYS_MHZ => 24
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => '0',
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_24,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs_n,
++        vs => video_vs_n,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;

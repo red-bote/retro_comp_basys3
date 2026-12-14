@@ -1,0 +1,82 @@
+# Keyboard filter joy8way and coin pulse shortpulse moved unchanged from
+# Arcade-DonkeyKong3.sv to rtl/joy8way.sv and rtl/shortpulse.sv (joy8way_new.patch,
+# shortpulse_new.patch), added to files.qip: one copy for the MiSTer top and the
+# Basys 3 top.
+--- a/Arcade-DonkeyKong3.sv
++++ b/Arcade-DonkeyKong3.sv
+@@ -441,66 +441,3 @@
+ );
+ 
+ endmodule
+-
+-// Handle the case where Up and Down are pressed simultaneously
+-// and the same for Left and Right i.e. when using a keyboard.
+-module joy8way
+-(
+-   input        clk,
+-   input  [3:0] indir,
+-   output [3:0] outdir
+-);
+-
+-reg   [3:0] out = 0;
+-reg   [3:0] in1,in2;
+-wire  [3:0] innew = in1 & ~in2;
+-reg   [1:0] last_h,last_v;
+-
+-assign outdir = out;
+-
+-always @(posedge clk) begin
+-
+-   in1 <= indir;
+-   in2 <= in1;
+-
+-   if(innew[0]) last_h <= 2'b01; // R
+-   if(innew[1]) last_h <= 2'b10; // L
+-   if(innew[2]) last_v <= 2'b01; // D
+-   if(innew[3]) last_v <= 2'b10; // U
+-
+-   out[1:0] <= in1[1:0] == 2'b11 ? last_h : in1[1:0];
+-   out[3:2] <= in1[3:2] == 2'b11 ? last_v : in1[3:2];
+-end
+-
+-endmodule
+-
+-// Generates a short pulse at the
+-// end of the input signal.
+-module shortpulse
+-(
+-   input    clk,
+-   input    inp,
+-   output   pulse
+-);
+-
+-reg        out;
+-reg [19:0] pulse_cnt = 0;
+-
+-always_ff @(posedge clk) begin
+-
+-   reg old_inp;
+-   out <= 1'b0;
+-
+-   if (|pulse_cnt) begin
+-      pulse_cnt <= pulse_cnt - 1'b1;
+-      out <= 1'b1;
+-   end else begin
+-      old_inp <= inp;
+-      if (old_inp && !inp) pulse_cnt <= 20'hFFFFF;
+-   end
+-
+-end
+-
+-assign pulse = out;
+-
+-endmodule
+--- a/files.qip
++++ b/files.qip
+@@ -26,4 +26,6 @@
+ set_global_assignment -name VERILOG_FILE rtl/dkong3_video.v
+ set_global_assignment -name SYSTEMVERILOG_FILE rtl/apu.sv
+ set_global_assignment -name VHDL_FILE rtl/dpram.vhd
++set_global_assignment -name SYSTEMVERILOG_FILE rtl/joy8way.sv
++set_global_assignment -name SYSTEMVERILOG_FILE rtl/shortpulse.sv
+ set_global_assignment -name SYSTEMVERILOG_FILE "Arcade-DonkeyKong3.sv"

@@ -1,0 +1,44 @@
+# Creates rtl/joy8way.sv: the keyboard filter of opposite directions, moved unchanged
+# from Arcade-DonkeyKong3.sv (dkong3_input_helpers.patch), used by emu and the Basys 3
+# top.
+diff --git a/rtl/joy8way.sv b/rtl/joy8way.sv
+new file mode 100644
+index 0000000..21312c0
+--- /dev/null
++++ b/rtl/joy8way.sv
+@@ -0,0 +1,35 @@
++// Opposite directions on one input (e.g. a keyboard): the last pressed wins.
++// Moved unchanged from Arcade-DonkeyKong3.sv for the Basys 3 port, so the MiSTer
++// top (emu) and the Basys 3 top use one copy.
++
++// Handle the case where Up and Down are pressed simultaneously
++// and the same for Left and Right i.e. when using a keyboard.
++module joy8way
++(
++   input        clk,
++   input  [3:0] indir,
++   output [3:0] outdir
++);
++
++reg   [3:0] out = 0;
++reg   [3:0] in1,in2;
++wire  [3:0] innew = in1 & ~in2;
++reg   [1:0] last_h,last_v;
++
++assign outdir = out;
++
++always @(posedge clk) begin
++
++   in1 <= indir;
++   in2 <= in1;
++
++   if(innew[0]) last_h <= 2'b01; // R
++   if(innew[1]) last_h <= 2'b10; // L
++   if(innew[2]) last_v <= 2'b01; // D
++   if(innew[3]) last_v <= 2'b10; // U
++
++   out[1:0] <= in1[1:0] == 2'b11 ? last_h : in1[1:0];
++   out[3:2] <= in1[3:2] == 2'b11 ? last_v : in1[3:2];
++end
++
++endmodule
