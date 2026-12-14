@@ -180,7 +180,8 @@ Open for the first build:
 - Cause: `io_ps2_keyboard` timeout of 5000 ticks is 51 us at 98 MHz, shorter than a
   PS/2 bit (60 to 100 us). Fix in the shell: `forks/shell/SPEC.md` section 21
   (timeout 9800 ticks here, other ports unchanged).
-- `make elab`, `make check` passed (Mr. Do!, Gyruss). Rebuild and test by the user.
+- `make elab`, `make check` passed (Mr. Do!, Gyruss). Hardware (user, 2026-12-14):
+  keyboard works.
 
 ## 4. Status
 
@@ -194,4 +195,4 @@ Open for the first build:
 | 2026-12-14 | `make check`                 | pass                         |
 | 2026-12-14 | bitstream, hardware (user)   | keyboard dead, rest working  |
 | 2026-12-14 | keyboard timeout (3b)        | elab, check pass             |
-| -          | rebuild, keyboard (user)     | open                         |
+| 2026-12-14 | rebuild, keyboard (user)     | pass                         |

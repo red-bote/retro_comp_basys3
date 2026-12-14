@@ -921,4 +921,4 @@ shell, not wrapper). Safe clock startup (`CLK_SAFE`) is removed from all forks.
   (Centipede, CrystalCastles, DonkeyKong, DonkeyKongJunior, Druaga, Gaplus, Gyruss,
   MissileCommand, MrDo, Pengo, TimePilot84, TimePilot). Other shell forks get them at
   their next `make project`.
-
+- Hardware (user, 2026-12-14): Mr. Do! keyboard works.
