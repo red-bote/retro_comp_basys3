@@ -171,8 +171,8 @@ Open for the first build:
 - RGB register on `clk_5M` sampled by the shell at 98 MHz and the scan doubler at
   19.6 MHz (phase, Centipede 3c).
 - Protection (`secret_pal`): level start passes the check.
-- MiSTer build (`make quartus`, Quartus 17.0) of the split: not run (user decision on
-  the run time).
+- MiSTer build (`make quartus`, Quartus 17.0) of the split: skipped (user,
+  2026-12-14).
 
 ### 3b. Keyboard not working (user, hardware, 2026-12-14)
 
