@@ -26,6 +26,7 @@
 --  joy: BBBBFRLDU, active high, keyboard ORed with stick and buttons
 --  mouse (PS2_MOUSE): MiSTer ps2_mouse format, bit 24 toggles per packet, 23-16 Y,
 --   15-8 X, 7-0 status byte (buttons, signs). SYS_MHZ: clk_sys rate for its timing
+--   and the keyboard timeout
 --  Outline: white on the first and last displayed line and pixel (SPEC.md sections
 --   15 and 19.2, test of the monitor window). Keyboard: F5 on/off (keyboard mode)
 ---------------------------------------------------------------------------------
@@ -378,6 +379,16 @@ architecture struct of basys3_shell is
     signal mtr_avg : unsigned(14 downto 0) := (others => '0');
     signal mtr_led : std_logic_vector(15 downto 0) := (others => '0');
     --
+    -- Keyboard timeout (SPEC.md section 21): 100 us, at least the decoder default 5000
+    -- (clk_sys up to 50 MHz unchanged). A PS/2 bit takes 60 to 100 us.
+    function kbd_timeout_for(mhz : natural) return natural is
+    begin
+        if 100 * mhz > 5000 then
+            return 100 * mhz;
+        end if;
+        return 5000;
+    end function;
+    constant KBD_TIMEOUT : natural := kbd_timeout_for(SYS_MHZ);
     signal kbd_intr : std_logic;
     signal kbd_scancode : std_logic_vector(7 downto 0);
     signal kbd_joy_raw : std_logic_vector(9 downto 0);
@@ -600,6 +611,9 @@ begin
     kbd_dat_i <= ps2_dat_s when (not PS2_MOUSE) or (mouse_sw = '0') else '1';
 
     keyboard : entity work.io_ps2_keyboard
+    generic map (
+        TIMEOUT_TICKS => KBD_TIMEOUT
+    )
     port map (
         clk => clk_sys,
         kbd_clk => kbd_clk_i,

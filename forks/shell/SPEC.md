@@ -903,3 +903,22 @@ shell, not wrapper). Safe clock startup (`CLK_SAFE`) is removed from all forks.
   Defender, DigDug, DonkeyKongJr, DonkeyKong, Druaga,
   Galaga, Kangaroo, MissileCommand, MoonPatrol, NaughtyBoy, Pacman,
   Pengo, Pooyan, Robotron (joust), Scramble, TimePilot, Xevious, Zaxxon.
+
+## 21. Keyboard timeout scaled to clk_sys (user, 2026-12-14)
+
+- Symptom (user, hardware, Mr. Do!): joystick works, keyboard does not.
+- Cause: `io_ps2_keyboard` drops a partial frame after 5000 `clk` ticks without a
+  bit (100 us at 50 MHz, its comment). A PS/2 bit takes 60 to 100 us (10 to 16.7
+  kHz). Mr. Do! runs `clk_sys` at 98 MHz (`SYS_MHZ` 98, first port above 49): 51 us,
+  so the counter resets before every bit and no scan code completes. Ports at 10 to
+  49 MHz: 102 to 500 us, not affected.
+- Change: patch `third_party/syntiac/io_ps2_keyboard.patch` (original kept, as the
+  scan doubler fix, section 5), generic `TIMEOUT_TICKS` default 5000. Shell constant
+  `KBD_TIMEOUT` = max(5000, 100 x `SYS_MHZ`): 5000 for every port up to 50 MHz
+  (unchanged), 9800 for Mr. Do!.
+- Not changed: the decoder clock glitch filter (15 ticks, 150 ns at 98 MHz).
+- Distribution: shell and patched decoder copied into the 12 shell fork trees on disk
+  (Centipede, CrystalCastles, DonkeyKong, DonkeyKongJunior, Druaga, Gaplus, Gyruss,
+  MissileCommand, MrDo, Pengo, TimePilot84, TimePilot). Other shell forks get them at
+  their next `make project`.
+
