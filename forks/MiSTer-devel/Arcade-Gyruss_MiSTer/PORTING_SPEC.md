@@ -2,7 +2,7 @@
 
 Status: base port (section 3a), build and hardware test passed (user, 2026-12-13):
 9102 LUT, 32 block RAM, 61 DSP, WNS 1.240, WHS 0.030. Set gyrussce (section 3b):
-roms, elab, check; build and hardware test by the user. Assumptions A-J approved
+build and hardware test passed (user, 2026-12-13), WNS 1.793, WHS 0.026. Assumptions A-J approved
 (user, 2026-12-13). Selected from `forks/MiSTer-devel/SURVEY.md` section 7.3, rank 7 (user, 2026-12-13: "clone
 gyruss and survey it").
 
@@ -212,7 +212,9 @@ hardware test by the user.
 - Controls of gyrussce as gyruss (MAME `PORT_INCLUDE( gyruss )`).
 - Checked: `make roms` for both sets, 15 ROM files of each compared with their zip
   parts (gyrussce ep1-ep3 with `gya-1`-`gya-3` and different from gyruss, other files
-  equal to gyruss); `make elab` with the gyrussce package; `make check`.
+  equal to gyruss); `make elab` with the gyrussce package; `make check`. Build
+  (user, 2026-12-13): 9103 LUT, 32 block RAM, 61 DSP, WNS 1.793, WHS 0.026; hardware
+  test passed.
 
 ## 4. Status
 
@@ -222,3 +224,4 @@ hardware test by the user.
 | 2026-12-13 | base port (3a)               | roms, elab, audit, check; build by user |
 | 2026-12-13 | build, hardware test (user)  | pass, WNS 1.240, WHS 0.030   |
 | 2026-12-13 | set gyrussce (3b)            | roms, elab, check; build by user |
+| 2026-12-13 | hardware, gyrussce (user)    | pass, WNS 1.793, WHS 0.026   |
