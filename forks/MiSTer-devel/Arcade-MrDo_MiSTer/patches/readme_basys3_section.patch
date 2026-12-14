@@ -1,0 +1,30 @@
+# Upstream Readme.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes).
+--- a/Readme.md
++++ b/Readme.md
+@@ -6,6 +6,25 @@
+ 
+ A simulation model of Universal's Mr. Do! hardware.
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see
++[basys3/README.md](basys3/README.md).
++
++The Basys 3 version changes core files shared with the MiSTer project
++(Arcade-MrDo.sv, files.qip, new rtl/mrdo_core.sv, rtl/rom_8k.v, rtl/rom_4k.v,
++rtl/rom_32b.v, rtl/t80/T80.vhd, rtl/t80/T80pa.vhd):
++
++- The game logic moved unchanged from emu (Arcade-MrDo.sv) to a new module mrdo_core
++  (rtl/mrdo_core.sv), instantiated by emu and by the Basys 3 top level.
++- ROMs built into the bitstream, selected by a new parameter ROM_INIT of mrdo_core.
++  The default 0 keeps the MiSTer ROM download at start-up. The ROM modules get a
++  parameter INIT_FILE, not used on MiSTer.
++- Vivado synthesis errors fixed (accepted by Quartus): ports without a net type, a
++  register declared as wire, a connection to a T80 port that does not exist, T80
++  instances without the entity keyword, a T80 logical operator on vectors of
++  different lengths.
++
+ ## ROM Files Instructions
+ 
+ Please refer to https://github.com/MiSTer-devel/Main_MiSTer/wiki/Arcade-Roms for information on how to setup and use the environment.

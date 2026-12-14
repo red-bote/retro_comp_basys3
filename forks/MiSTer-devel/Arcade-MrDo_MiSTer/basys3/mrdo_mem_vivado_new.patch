@@ -1,0 +1,172 @@
+--- /dev/null
++++ b/basys3/mrdo_basys3.srcs/sources_1/new/mrdo_mem_vivado.v
+@@ -0,0 +1,169 @@
++//-------------------------------------------------------------------------------
++// Vivado models of the Quartus memory modules of Mr. Do!, for Basys 3 builds
++//-------------------------------------------------------------------------------
++//
++// 12/13/2026: initial Basys 3 release by Red~Bote
++//
++//-------------------------------------------------------------------------------
++// License: MIT (see basys3/LICENSE)
++//-------------------------------------------------------------------------------
++//
++// The upstream rtl/rom_8k.v, rom_4k.v, rom_32b.v, ram_dp_1k.v and ram_dp_4k.v are
++// Quartus altsyncram wrappers, which Vivado does not have. The Basys 3 project uses
++// these modules instead: same names and ports, inferable memories with the same
++// behaviour (address registered on the port clock, output not registered, new data
++// on read during write).
++//
++// ROMs (rom_*): INIT_FILE names a contents file that make roms writes
++// (basys3/roms/mrdo_<part>.mem, $readmemh); "" (MiSTer): no contents. The write
++// port is kept; the Basys 3 top level never writes (ioctl_wr 0), so Vivado builds a
++// ROM.
++//
++//-------------------------------------------------------------------------------
++
++`timescale 1 ps / 1 ps
++`default_nettype none
++
++// Simple dual-port memory: write port (wrclock), read port (rdclock).
++module mrdo_rom_sdp #(
++    parameter AW = 12,
++    parameter INIT_FILE = ""
++) (
++    input  wire [7:0]    data,
++    input  wire [AW-1:0] rdaddress,
++    input  wire          rdclock,
++    input  wire [AW-1:0] wraddress,
++    input  wire          wrclock,
++    input  wire          wren,
++    output reg  [7:0]    q
++);
++
++    reg [7:0] mem [0:(1<<AW)-1];
++
++    generate
++        if (INIT_FILE != "") begin : g_init
++            initial $readmemh(INIT_FILE, mem);
++        end
++    endgenerate
++
++    always @(posedge wrclock)
++        if (wren) mem[wraddress] <= data;
++
++    always @(posedge rdclock)
++        q <= mem[rdaddress];
++
++endmodule
++
++module rom_8k #(parameter INIT_FILE = "") (
++    input  wire [7:0]  data,
++    input  wire [12:0] rdaddress,
++    input  wire        rdclock,
++    input  wire [12:0] wraddress,
++    input  wire        wrclock,
++    input  wire        wren,
++    output wire [7:0]  q
++);
++    mrdo_rom_sdp #(.AW(13), .INIT_FILE(INIT_FILE)) mem (
++        .data(data), .rdaddress(rdaddress), .rdclock(rdclock),
++        .wraddress(wraddress), .wrclock(wrclock), .wren(wren), .q(q));
++endmodule
++
++module rom_4k #(parameter INIT_FILE = "") (
++    input  wire [7:0]  data,
++    input  wire [11:0] rdaddress,
++    input  wire        rdclock,
++    input  wire [11:0] wraddress,
++    input  wire        wrclock,
++    input  wire        wren,
++    output wire [7:0]  q
++);
++    mrdo_rom_sdp #(.AW(12), .INIT_FILE(INIT_FILE)) mem (
++        .data(data), .rdaddress(rdaddress), .rdclock(rdclock),
++        .wraddress(wraddress), .wrclock(wrclock), .wren(wren), .q(q));
++endmodule
++
++module rom_32b #(parameter INIT_FILE = "") (
++    input  wire [7:0]  data,
++    input  wire [4:0]  rdaddress,
++    input  wire        rdclock,
++    input  wire [4:0]  wraddress,
++    input  wire        wrclock,
++    input  wire        wren,
++    output wire [7:0]  q
++);
++    mrdo_rom_sdp #(.AW(5), .INIT_FILE(INIT_FILE)) mem (
++        .data(data), .rdaddress(rdaddress), .rdclock(rdclock),
++        .wraddress(wraddress), .wrclock(wrclock), .wren(wren), .q(q));
++endmodule
++
++// True dual-port RAM, one clock per port, write-first on each port.
++module mrdo_ram_tdp #(
++    parameter AW = 10
++) (
++    input  wire [AW-1:0] address_a,
++    input  wire [AW-1:0] address_b,
++    input  wire          clock_a,
++    input  wire          clock_b,
++    input  wire [7:0]    data_a,
++    input  wire [7:0]    data_b,
++    input  wire          wren_a,
++    input  wire          wren_b,
++    output reg  [7:0]    q_a,
++    output reg  [7:0]    q_b
++);
++
++    reg [7:0] mem [0:(1<<AW)-1];
++
++    always @(posedge clock_a)
++        if (wren_a) begin
++            mem[address_a] <= data_a;
++            q_a <= data_a;
++        end else
++            q_a <= mem[address_a];
++
++    always @(posedge clock_b)
++        if (wren_b) begin
++            mem[address_b] <= data_b;
++            q_b <= data_b;
++        end else
++            q_b <= mem[address_b];
++
++endmodule
++
++module ram_dp_1k (
++    input  wire [9:0] address_a,
++    input  wire [9:0] address_b,
++    input  wire       clock_a,
++    input  wire       clock_b,
++    input  wire [7:0] data_a,
++    input  wire [7:0] data_b,
++    input  wire       wren_a,
++    input  wire       wren_b,
++    output wire [7:0] q_a,
++    output wire [7:0] q_b
++);
++    mrdo_ram_tdp #(.AW(10)) mem (
++        .address_a(address_a), .address_b(address_b),
++        .clock_a(clock_a), .clock_b(clock_b), .data_a(data_a), .data_b(data_b),
++        .wren_a(wren_a), .wren_b(wren_b), .q_a(q_a), .q_b(q_b));
++endmodule
++
++module ram_dp_4k (
++    input  wire [11:0] address_a,
++    input  wire [11:0] address_b,
++    input  wire        clock_a,
++    input  wire        clock_b,
++    input  wire [7:0]  data_a,
++    input  wire [7:0]  data_b,
++    input  wire        wren_a,
++    input  wire        wren_b,
++    output wire [7:0]  q_a,
++    output wire [7:0]  q_b
++);
++    mrdo_ram_tdp #(.AW(12)) mem (
++        .address_a(address_a), .address_b(address_b),
++        .clock_a(clock_a), .clock_b(clock_b), .data_a(data_a), .data_b(data_b),
++        .wren_a(wren_a), .wren_b(wren_b), .q_a(q_a), .q_b(q_b));
++endmodule
++
++`default_nettype wire

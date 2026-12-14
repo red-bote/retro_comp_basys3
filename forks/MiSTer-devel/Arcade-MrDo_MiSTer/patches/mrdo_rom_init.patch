@@ -1,0 +1,46 @@
+# ROMs built into the bitstream on the Basys 3: parameter INIT_FILE (default "") on
+# the Quartus ROM modules, so that mrdo_core can pass a contents file name with
+# ROM_INIT = 1. Not used by the altsyncram (MiSTer unchanged); the Vivado models in
+# basys3/ (mrdo_mem_vivado.v) read it.
+--- a/rtl/rom_8k.v
++++ b/rtl/rom_8k.v
+@@ -46,6 +46,11 @@
+ 	wren,
+ 	q);
+ 
++	// Basys 3 port: name of the contents file of the Vivado model of this
++	// module (ROM_INIT in mrdo_core.sv). Not used here: MiSTer loads the ROM
++	// through the write port.
++	parameter INIT_FILE = "";
++
+ 	input	[7:0]  data;
+ 	input	[12:0]  rdaddress;
+ 	input	  rdclock;
+--- a/rtl/rom_4k.v
++++ b/rtl/rom_4k.v
+@@ -46,6 +46,11 @@
+ 	wren,
+ 	q);
+ 
++	// Basys 3 port: name of the contents file of the Vivado model of this
++	// module (ROM_INIT in mrdo_core.sv). Not used here: MiSTer loads the ROM
++	// through the write port.
++	parameter INIT_FILE = "";
++
+ 	input	[7:0]  data;
+ 	input	[11:0]  rdaddress;
+ 	input	  rdclock;
+--- a/rtl/rom_32b.v
++++ b/rtl/rom_32b.v
+@@ -46,6 +46,11 @@
+ 	wren,
+ 	q);
+ 
++	// Basys 3 port: name of the contents file of the Vivado model of this
++	// module (ROM_INIT in mrdo_core.sv). Not used here: MiSTer loads the ROM
++	// through the write port.
++	parameter INIT_FILE = "";
++
+ 	input	[7:0]  data;
+ 	input	[4:0]  rdaddress;
+ 	input	  rdclock;

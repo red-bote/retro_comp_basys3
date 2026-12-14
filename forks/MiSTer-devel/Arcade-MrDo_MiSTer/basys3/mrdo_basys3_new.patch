@@ -1,0 +1,262 @@
+--- /dev/null
++++ b/basys3/mrdo_basys3.srcs/sources_1/new/mrdo_basys3.vhd
+@@ -0,0 +1,259 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Mr. Do!
++-- Core: Mr. Do! by Darren Olafson, MiSTer port
++--   (https://github.com/MiSTer-devel/Arcade-MrDo_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/13/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see basys3/LICENSE)
++--  - Core (Arcade-MrDo.sv, rtl/*): (c) Darren Olafson and others, GPL-2.0 (see
++--    LICENSE) or the terms stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   fire          Left Ctrl      fire
++--   coin          5                             btnU
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw0-sw7   DIP switches (bank 1), down = set default (DSW1_DEFAULT)
++--  Clock: 1 MMCM, 98 MHz (core), 19.6 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++---------------------------------------------------------------------------------
++entity mrdo_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end mrdo_basys3;
++------------------------------------------------------------------------------
++architecture struct of mrdo_basys3 is
++
++    -- Core (SystemVerilog, rtl/mrdo_core.sv), bound by component declaration.
++    component mrdo_core is
++        generic (
++            ROM_INIT : integer := 0
++        );
++        port (
++            reset_clk       : in  std_logic;
++            clk_98M         : in  std_logic;
++            clk_sys         : in  std_logic;
++            reset           : in  std_logic;
++            clk_5M          : out std_logic;
++            hs_offset       : in  std_logic_vector(3 downto 0);
++            b_up            : in  std_logic;
++            b_down          : in  std_logic;
++            b_left          : in  std_logic;
++            b_right         : in  std_logic;
++            b_fire          : in  std_logic;
++            b_up_2          : in  std_logic;
++            b_down_2        : in  std_logic;
++            b_left_2        : in  std_logic;
++            b_right_2       : in  std_logic;
++            b_fire_2        : in  std_logic;
++            b_start1        : in  std_logic;
++            b_start2        : in  std_logic;
++            b_coin          : in  std_logic;
++            dsw1_in         : in  std_logic_vector(7 downto 0);
++            dsw2_in         : in  std_logic_vector(7 downto 0);
++            user_flip_in    : in  std_logic;
++            ioctl_wr        : in  std_logic;
++            ioctl_addr      : in  std_logic_vector(24 downto 0);
++            ioctl_dout      : in  std_logic_vector(7 downto 0);
++            rom_download    : in  std_logic;
++            pause_cpu       : in  std_logic;
++            hs_address      : in  std_logic_vector(11 downto 0);
++            hs_data_in      : in  std_logic_vector(7 downto 0);
++            hs_write_enable : in  std_logic;
++            hs_data_out     : out std_logic_vector(7 downto 0);
++            rgb_comp        : out std_logic_vector(11 downto 0);
++            hbl_hx          : out std_logic;
++            vbl             : out std_logic;
++            hsync           : out std_logic;
++            vsync           : out std_logic;
++            sound_mix       : out std_logic_vector(8 downto 0)
++        );
++    end component;
++
++    -- DIP switch bank 1 (DSW1) default: MAME's, upright cabinet (bit 5 = 0), 3 lives,
++    -- easy, rack test off. The MRA default FF selects cocktail. Bank 2 (DSW2):
++    -- coinage, 1 coin 1 credit on both slots.
++    constant DSW1_DEFAULT : std_logic_vector(7 downto 0) := x"DF";
++    constant DSW2_DEFAULT : std_logic_vector(7 downto 0) := x"FF";
++
++    signal clock_98        : std_logic;
++    signal clock_19        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal dsw1            : std_logic_vector(7 downto 0);
++    signal rgb_comp        : std_logic_vector(11 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal sound_mix       : std_logic_vector(8 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM 98 MHz (core, the MiSTer clk_98M) and 19.6 MHz (scan doubler, 4 x
++    -- the 4.9 MHz pixel rate).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_98,
++        clk_out2 => clock_19,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- DIP switches as read by the CPU (the MiSTer top passes the MRA bytes
++    -- unchanged): bank 1 = DSW1_DEFAULT xor sw0-sw7, bank 2 fixed.
++    dsw1 <= DSW1_DEFAULT xor sw(7 downto 0);
++
++    -- Core inputs active high, as the MiSTer joystick bits (the core inverts them).
++    -- Player 2 uses the player 1 controls, as the MiSTer top (joystick_0 |
++    -- joystick_1). ROM contents built in (ROM_INIT); the clock dividers run from
++    -- configuration (reset_clk 0); no download, high score, pause, H adjust or user
++    -- flip. clk_sys (download and high score ports, unused) is the core clock.
++    core : mrdo_core
++    generic map (
++        ROM_INIT => 1
++    )
++    port map (
++        reset_clk       => '0',
++        clk_98M         => clock_98,
++        clk_sys         => clock_98,
++        reset           => reset,
++        clk_5M          => open,
++        hs_offset       => "0000",
++        b_up            => joy_BBBBFRLDU(0),
++        b_down          => joy_BBBBFRLDU(1),
++        b_left          => joy_BBBBFRLDU(2),
++        b_right         => joy_BBBBFRLDU(3),
++        b_fire          => joy_BBBBFRLDU(4),
++        b_up_2          => joy_BBBBFRLDU(0),
++        b_down_2        => joy_BBBBFRLDU(1),
++        b_left_2        => joy_BBBBFRLDU(2),
++        b_right_2       => joy_BBBBFRLDU(3),
++        b_fire_2        => joy_BBBBFRLDU(4),
++        b_start1        => joy_BBBBFRLDU(5),
++        b_start2        => joy_BBBBFRLDU(6),
++        b_coin          => joy_BBBBFRLDU(7),
++        dsw1_in         => dsw1,
++        dsw2_in         => DSW2_DEFAULT,
++        user_flip_in    => '0',
++        ioctl_wr        => '0',
++        ioctl_addr      => (others => '0'),
++        ioctl_dout      => (others => '0'),
++        rom_download    => '0',
++        pause_cpu       => '0',
++        hs_address      => (others => '0'),
++        hs_data_in      => (others => '0'),
++        hs_write_enable => '0',
++        hs_data_out     => open,
++        rgb_comp        => rgb_comp,
++        hbl_hx          => video_hblank,
++        vbl             => video_vblank,
++        hsync           => video_hs,
++        vsync           => video_vs,
++        sound_mix       => sound_mix
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler and VGA output at 19.6 MHz (clk_vid, sampling at
++    -- clk_vid / 4, the pixel rate), keyboard, joystick and buttons, reset, audio
++    -- 8 bits unsigned (sound_mix[8:1], as the MiSTer top) at 98 MHz. RGB 4 bits per
++    -- channel, black in blanking. Core syncs active high.
++    video_r6 <= expand6(rgb_comp(11 downto 8));
++    video_g6 <= expand6(rgb_comp(7 downto 4));
++    video_b6 <= expand6(rgb_comp(3 downto 0));
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 8,
++        AUDIO_SIGNED => false,
++        SYNC_HIGH => true,
++        SYS_MHZ => 98
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => '0',
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_98,
++        clk_vid => clock_19,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => sound_mix(8 downto 1),
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;
