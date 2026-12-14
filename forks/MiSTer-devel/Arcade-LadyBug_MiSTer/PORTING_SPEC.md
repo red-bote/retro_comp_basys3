@@ -1,8 +1,8 @@
 # Lady Bug (MiSTer) Basys 3 port: porting specification
 
-Status: base port written (2026-12-14): Basys 3 project, ROM generator, four sets;
-`make elab`, `make audit`, `make check` passed, ROM files equal the zip. Bitstream and
-hardware test open (user). Selected from `forks/MiSTer-devel/SURVEY.md` section 7.3,
+Status: passes on hardware (user, 2026-12-14), four sets: picture, sound, DIP
+switches, Dorodon decrypt, CX78+ fire and bomb (sw12). Routed timing met (section 3c).
+MiSTer build (`make quartus`) not run. Selected from `forks/MiSTer-devel/SURVEY.md` section 7.3,
 rank 12 (user, 2026-12-14: "so on to ladybug?"); decisions A-I approved as proposed
 (user, 2026-12-14: "go ahead with the base port").
 
@@ -151,15 +151,27 @@ Decisions (user, 2026-12-14, all as proposed):
   port `inout (6 downto 0)`, the shell reads `stick_in`. Applies to all four sets.
 - README IO table and hardware line updated.
 
-Open for the first build:
+### 3c. Build and hardware test (user, 2026-12-14)
 
-- Timing (WNS, WHS) at 20 MHz.
-- Picture: 2-bit colour as MiSTer; sprite and tile alignment; scan doubler sampling
-  phase against `O_PIXCE` (both `clk_sys` / 4, phase not aligned).
-- Sets snapjack, cavenger, dorodon (Dorodon decrypt table) on hardware.
-- CX78+ fire/bomb (sw12 up) and CX40 fire (sw12 down) on hardware.
+- Routed timing (`basys3/ladybug_basys3_<SET>_timing.rpt`), no failing endpoints:
+
+  | Set      | WNS (ns) | WHS (ns) |
+  |----------|----------|----------|
+  | ladybug  | 16.116   | 0.100    |
+  | snapjack | 13.310   | 0.068    |
+  | cavenger | 16.904   | 0.071    |
+  | dorodon  | 16.963   | 0.078    |
+
+- Hardware (user, verbatim): "Picture good, all. Dorodon all good. Snap/Cosmic: fire
+  and bomb works as advertised. Sound/switches all good". Lady Bug and Dorodon
+  sideways (MRA vertical ccw), not rotated (decision C).
+
+Open:
+
 - MAME clock rates against upstream (survey).
 - MiSTer build (`make quartus`): not run.
+- Picture rotation: frame buffer `rotate_fb` discussed (2026-12-14), put aside
+  (user).
 
 ## 4. Status
 
@@ -172,4 +184,6 @@ Open for the first build:
 | 2026-12-14 | `make roms`, four sets       | ladybug files equal the zip  |
 | 2026-12-14 | `make check`                 | pass                         |
 | 2026-12-14 | CX78+ pad on sw12 (3b)       | elab, audit, check pass      |
-| -          | bitstream, hardware (user)   | open                         |
+| 2026-12-14 | bitstream, four sets (user)  | timing met (3c)              |
+| 2026-12-14 | hardware, four sets (user)   | pass: picture, sound, DIPs,  |
+|            |                              | Dorodon, CX78+ fire/bomb     |
