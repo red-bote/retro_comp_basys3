@@ -3,7 +3,8 @@
 Status: base port written (2026-12-14, sections 3a, 3b): `make elab`, `make audit`,
 `make check` passed, ROM files for all 17 sets. Build 2 (`galaxian`) timing met.
 Decisions A-L approved (user, 2026-12-14: "As proposed, shared input module for F").
-Hardware test open; MiSTer build (`make quartus`) not run (user: run only on
+Passes on hardware: Galaxian, Moon Cresta (user, 2026-12-15, section 3b); other
+sets not tested. MiSTer build (`make quartus`) not run (user: run only on
 request). Selected from
 `forks/MiSTer-devel/SURVEY.md` section 7.3, rank 13 (user, 2026-12-14: "go ahead with
 Galaxian"; rank 9 Mario Bros. done elsewhere, user: "coming from across the street").
@@ -251,7 +252,12 @@ Fork files (uncommitted):
   decision E amended (sw11 inverted for the counter-clockwise sets). Then the axes
   swapped with the monitor upright: decision M (sw12 control rotation). Galaxian and
   Moon Cresta: controls right (sw12 rotated, sw11 both positions), "sound and
-  switches good". sw12 inverted afterwards; rebuild open.
+  switches good". sw12 inverted afterwards.
+- Rebuild (user, 2026-12-15): "rebuilt, sw12 down correct, moon cresta graphics
+  good". Routed WNS/WHS (ns): galaxian 30.516/0.049, mooncrgx 30.026/0.039; azurian
+  29.872/0.108 (built 07:14, before the sw12 inversion; not reported tested). The
+  Synth 8-5796 warning (`bank`, 3b) has no visible effect: Moon Cresta graphics
+  good. Other 15 sets: not tested on hardware.
 
 ## 4. Status
 
@@ -272,5 +278,6 @@ Fork files (uncommitted):
 | 2026-12-15 | hardware (user): galaxian,   | sw12 up mapping right on     |
 |            | mooncrgx                     | both, sw11 up right; sound,  |
 |            |                              | switches good                |
-| 2026-12-15 | sw12 inverted (down rotated) | elab, check pass; rebuild    |
-|            |                              | open                         |
+| 2026-12-15 | sw12 inverted (down rotated) | elab, check pass             |
+| 2026-12-15 | rebuild, hardware (user)     | galaxian, mooncrgx pass;     |
+|            |                              | WNS >= 30.026, WHS >= 0.039  |
