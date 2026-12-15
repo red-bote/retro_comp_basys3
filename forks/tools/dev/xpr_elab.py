@@ -25,8 +25,9 @@ for n, v in re.findall(r'<Define Name="([^"]+)" Val="([^"]*)"/>', open(xpr).read
     defines += ["-d", n + "=" + v]
 for p in re.findall(r'<File Path="([^"]+)"', open(xpr).read()):
     p = p.replace("$PPRDIR", ppr).replace("$PSRCDIR", psrc)
-    # Extensions in any case (Vivado reads Graphics.VHD as VHDL).
-    if p.lower().endswith((".vhd", ".v", ".sv")) and not p.lower().endswith("_tb.vhd"):
+    # Extensions in any case (Vivado reads Graphics.VHD as VHDL), .vhdl as .vhd.
+    if (p.lower().endswith((".vhd", ".vhdl", ".v", ".sv"))
+            and not p.lower().endswith(("_tb.vhd", "_tb.vhdl"))):
         files.append(os.path.normpath(p))
 os.makedirs(work, exist_ok=True)
 work_abs = os.path.abspath(work)
@@ -35,7 +36,7 @@ missing = [f for f in files if not os.path.exists(f)]
 for f in missing:
     print("missing:", f)
 ver = [f for f in files if f.lower().endswith((".v", ".sv")) and f not in missing]
-vhd = [f for f in files if f.lower().endswith(".vhd") and f not in missing]
+vhd = [f for f in files if f.lower().endswith((".vhd", ".vhdl")) and f not in missing]
 # Synthesis skips "pragma translate_off" ... "translate_on" regions (e.g. the T48 test
 # bench hooks, whose package some projects do not ship), xvhdl does not: compile a copy
 # of such files with those lines blanked (line numbers kept).

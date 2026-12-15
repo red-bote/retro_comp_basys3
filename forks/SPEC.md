@@ -212,6 +212,9 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   root): files compiled as Verilog instead (2026-11-20, first use: Centipede
   `rtl/centipede.v`, the T65 port `do` is an SV keyword). A tried change to Verilog
   for all `.v` files failed DK, DK Jr and Robotron and was reverted.
+- `elab` compiles VHDL files with the extension `.vhd` or `.vhdl` (any case), as
+  Vivado does (2026-12-15, first use: Atari Tetris POKEY files; before, `.vhdl` files
+  were skipped without notice).
 - `elab` also runs `verilog_lint.py unnamed-decl` on the `.xpr` (2026-12-13, user
   request after Time Pilot '84 build 1): a declaration in an unnamed procedural
   `begin`-`end` block of a file synthesis reads as Verilog (`.v` without
