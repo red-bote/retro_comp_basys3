@@ -1,0 +1,172 @@
+# Creates basys3/README.md: build, sets, IO, DIP switches per set, clock and core
+# changes of the Basys 3 version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..331ba80
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,164 @@
++# Rush'n Attack / Green Beret - Digilent Basys 3
++
++Green Beret / Rush'n Attack (1985 Konami) and Mr. Goemon (1986 Konami), FPGA core by
++MiSTer-X, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-RushnAttack_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick (CX40) or Atari CX78+ gamepad on Pmod JXADC,
++  Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the set (files found by CRC-32, so the MAME names and the MRA names
++  both work):
++
++| SET                | Game                                | Romset                     |
++|--------------------|-------------------------------------|----------------------------|
++| `gberet` (default) | Green Beret / Rush'n Attack (MRA    | `gberet.zip`               |
++|                    | `Rush'n Attack - Green Beret.mra`)  |                            |
++| `rushatck`         | Rush'n Attack (US), MAME clone of   | `rushatck.zip` and         |
++|                    | gberet (no MRA upstream; the gberet | `gberet.zip`               |
++|                    | MRA with the rushatck ROMs)         |                            |
++| `mrgoemon`         | Mr. Goemon (MRA `Mr. Goemon.mra`)   | `mrgoemon.zip`             |
++
++```
++make roms SET=gberet       # read ~/roms/gberet.zip, write the ROM files to basys3/roms/
++make bitstream SET=gberet  # Vivado batch build, basys3/rushnattack_basys3_gberet.bit
++make load SET=gberet       # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean                 # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++- Timing summary of the build: `basys3/rushnattack_basys3_<SET>_timing.rpt`.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move (8-way)                                        |
++| Left Ctrl       | knife (Mr. Goemon: weapon)                          |
++| X               | shoot (special weapon)                              |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| JXADC 7         | sw12 down: CX40 fire (knife); sw12 up: CX78+ button |
++|                 | supply (driven high)                                |
++| JXADC 9 / 8     | sw12 up: CX78+ left button (knife) / right button   |
++|                 | (shoot)                                             |
++| sw0-sw7         | DIP switches (down = MRA default, see below)        |
++| sw12            | joystick mode: down CX40, up CX78+ two buttons      |
++|                 | (`retro_comp_basys3/docs/cx78-two-button.md`)       |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls. The LEDs 1 and 0 show the pad knife and shoot
++buttons (adapter check) when no other LED display is active. High scores are not
++saved. No flip (the core has none).
++
++## DIP switches
++
++sw0-sw7 are the first eight DIP bits the set's MRA defines, in ascending bit order. A
++switch down gives the MRA default bit, up inverts it. The other bits (coinage) keep
++the MRA default (1 coin 1 credit). For a setting over two switches the letters are in
++switch order.
++
++Green Beret / Rush'n Attack (`gberet`, `rushatck`):
++
++| Switches | Setting            | Values: switch positions (d down, u up)        |
++|----------|--------------------|------------------------------------------------|
++| sw0 sw1  | Lives              | 2 ud, 3 dd, 5 uu, 7 du                         |
++| sw2 sw3  | Bonus              | 30K 70K every 70K ud, 40K 80K every 80K dd,    |
++|          |                    | 50K 100K every 100K uu, 50K 200K every 200K du |
++| sw4 sw5  | Difficulty         | Easy ud, Normal dd, Difficult uu,              |
++|          |                    | Very Difficult du                              |
++| sw6      | Demo Sounds        | Off u, On d                                    |
++| sw7      | Upright Controls   | Single d, Dual u                               |
++
++Mr. Goemon (`mrgoemon`):
++
++| Switches | Setting            | Values: switch positions (d down, u up)        |
++|----------|--------------------|------------------------------------------------|
++| sw0 sw1  | Lives              | 2 ud, 3 dd, 5 uu, 7 du                         |
++| sw2 sw3  | Bonus Life         | 20K & every 60K dd, 30K & every 70K ud,        |
++|          |                    | 40K & every 80K du, 50K & every 90K uu         |
++| sw4 sw5  | Difficulty         | Easy ud, Normal dd, Difficult uu,              |
++|          |                    | Very Difficult du                              |
++| sw6      | Demo Sounds        | Off u, On d                                    |
++| sw7      | Upright Controls   | Single d, Dual u                               |
++
++## Clock
++
++One MMCM, VCO 1180 MHz (100 / 5 x 59):
++
++- 49.167 MHz: the core master clock (MiSTer 48 MHz). The core divides it with a
++  counter to 24.6, 12.3, 6.15 (pixel) and 3.07 MHz (Z80), and by 32 to 1.536 MHz
++  (SN76489). These are the rates of the 18.432 MHz crystal of the arcade board, 0.03 %
++  fast.
++- 24.583 MHz: scan doubler and shell (4 x the pixel rate).
++
++The XDC declares the clocks made in the core as generated clocks.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- `rtl/ROMS.v`: `DLROM` parameter `INIT_FILE` (default "", unused by MiSTer) and
++  defaults for `AW`, `DW`; each ROM instance names its contents.
++- `rtl/FPGA_GreenBeret.v`, `rtl/GreenBeret_SOUND.v`: parameter `SND_DIV32` (default
++  0: the sound clock as before, about 1.64 MHz at 48 MHz). The Basys 3 build sets 1:
++  the master clock divided by 32, the 1.536 MHz of the arcade board.
++
++The Basys 3 build replaces core files by copies in
++`basys3/rushnattack_basys3.srcs/sources_1/new/` (the MiSTer build keeps the originals):
++
++- `ROMS_vivado.v` (`rtl/ROMS.v`): on MiSTer the framework downloads the ROMs into the
++  core at start-up. The Basys 3 has no such download, so `DLROM` reads them from the
++  files that `make roms` writes, one per ROM and PROM.
++- `DPRAM1024_4_vivado.v` (`rtl/DPRAM1024_4.v`): the sprite line buffer as block RAM
++  inferable by Vivado (the original uses the Quartus `altsyncram`).
++- `hvgen.v` (`Arcade-RshnAtk.sv`): the sync generator `HVGEN` of the MiSTer top,
++  unchanged, without the MiSTer framework module `emu`.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/rushnattack_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `rushnattack_basys3.vhd`
++holds the clocks, the core, the sync generator, the CX78+ pad and the input and DIP
++switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++
++## License
++
++- The core and `hvgen.v`: GPL-3.0 (`LICENSE`), (c) MiSTer-X and others; T80 as stated
++  in its headers.
++- The other additions and changes made for the Basys 3 port are MIT licensed.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

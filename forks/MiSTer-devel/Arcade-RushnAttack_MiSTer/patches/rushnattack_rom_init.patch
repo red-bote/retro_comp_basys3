@@ -1,0 +1,72 @@
+# ROMs built into the bitstream on the Basys 3: DLROM parameter INIT_FILE (default "",
+# unused in rtl/ROMS.v, read by the Basys 3 copy ROMS_vivado.v) and defaults for AW, DW
+# (a parameter without a default is SystemVerilog, the file is Verilog). The seven ROM
+# instances name their contents (gberet_*). The MiSTer build ignores INIT_FILE and
+# keeps the download at start-up.
+--- a/rtl/ROMS.v
++++ b/rtl/ROMS.v
+@@ -1,6 +1,8 @@
+ // Copyright (c) 2019 MiSTer-X
+ 
+-module DLROM #(parameter AW,parameter DW)
++// INIT_FILE: contents name for builds that load the ROM from a file (Basys 3
++// copy ROMS_vivado.v); unused here, the ROM is written by the download.
++module DLROM #(parameter AW=8,parameter DW=8,parameter INIT_FILE="")
+ (
+ 	input							CL0,
+ 	input [(AW-1):0]			AD0,
+@@ -38,8 +40,8 @@
+ wire [14:0] AD1 = (AD[15:11] == 5'b11111) ? {1'b1,BK,AD[10:0]} : {1'b0,AD[13:0]};
+ 
+ wire  [7:0] DT0, DT1;
+-DLROM #(15,8) r0(CL,AD[14:0],DT0, DLCL,DLAD,DLDT,DLEN & (DLAD[17:15]==3'b00_0));
+-DLROM #(15,8) r1(CL,     AD1,DT1, DLCL,DLAD,DLDT,DLEN & (DLAD[17:15]==3'b00_1));
++DLROM #(15,8,"gberet_main0") r0(CL,AD[14:0],DT0, DLCL,DLAD,DLDT,DLEN & (DLAD[17:15]==3'b00_0));
++DLROM #(15,8,"gberet_main1") r1(CL,     AD1,DT1, DLCL,DLAD,DLDT,DLEN & (DLAD[17:15]==3'b00_1));
+ 
+ assign DV = ((AD[15:11] == 5'b11111)|(AD[15:14] != 2'b11)) & MX;
+ assign DT = AD[15] ? DT1 : DT0;
+@@ -58,7 +60,7 @@
+ 	input	 [7:0]	DLDT,
+ 	input				DLEN
+ );
+-DLROM #(16,8) r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:16]==2'b01));
++DLROM #(16,8,"gberet_sp") r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:16]==2'b01));
+ endmodule
+ 
+ 
+@@ -73,7 +75,7 @@
+ 	input	 [7:0]	DLDT,
+ 	input				DLEN
+ );
+-DLROM #(14,8) r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:14]==4'b10_00));
++DLROM #(14,8,"gberet_bg") r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:14]==4'b10_00));
+ endmodule
+ 
+ 
+@@ -88,7 +90,7 @@
+ 	input	 [7:0]	DLDT,
+ 	input				DLEN
+ );
+-DLROM #(8,8) r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:8]==10'b10_0100_0000));
++DLROM #(8,8,"gberet_spclut") r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:8]==10'b10_0100_0000));
+ endmodule
+ 
+ 
+@@ -103,7 +105,7 @@
+ 	input	 [7:0]	DLDT,
+ 	input				DLEN
+ );
+-DLROM #(8,8) r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:8]==10'b10_0100_0001));
++DLROM #(8,8,"gberet_bgclut") r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:8]==10'b10_0100_0001));
+ endmodule
+ 
+ 
+@@ -118,6 +120,6 @@
+ 	input	 [7:0]	DLDT,
+ 	input				DLEN
+ );
+-DLROM #(5,8) r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:5]==13'b10_0100_0010_000));
++DLROM #(5,8,"gberet_pal") r(CL,AD,DT, DLCL,DLAD,DLDT,DLEN & (DLAD[17:5]==13'b10_0100_0010_000));
+ endmodule
+ 

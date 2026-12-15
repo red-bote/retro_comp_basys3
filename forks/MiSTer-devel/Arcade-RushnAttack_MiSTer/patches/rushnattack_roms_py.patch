@@ -1,0 +1,150 @@
+# Creates basys3/tools/make_rushnattack_roms.py: the MRA download image (index 0),
+# split at the core download decode (rtl/ROMS.v) into one $readmemh file per ROM;
+# rushatck ROMs by MAME CRC; package rushnattack_roms_pkg (DIP defaults and switch
+# map, TITLE).
+diff --git a/basys3/tools/make_rushnattack_roms.py b/basys3/tools/make_rushnattack_roms.py
+new file mode 100644
+index 0000000..253bde5
+--- /dev/null
++++ b/basys3/tools/make_rushnattack_roms.py
+@@ -0,0 +1,140 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download. Each ROM part is found by CRC in the zips,
++# in the given order, as the MiSTer MRA loader does. Each image byte goes to the ROM
++# that the download decode (rtl/ROMS.v, DLAD[17:0], releases/rommap.txt) selects:
++#
++#   gberet_main0    0x00000-0x07FFF   main CPU 0x0000-0x7FFF
++#   gberet_main1    0x08000-0x0FFFF   main CPU 0x8000-0xBFFF and the ROM banks
++#   gberet_sp       0x10000-0x1FFFF   sprites
++#   gberet_bg       0x20000-0x23FFF   tiles
++#   gberet_spclut   0x24000-0x240FF   sprite CLUT PROM
++#   gberet_bgclut   0x24100-0x241FF   tile CLUT PROM
++#   gberet_pal      0x24200-0x2421F   palette PROM
++#
++# Set rushatck (Rush'n Attack (US), MAME clone of gberet, no MRA upstream): the gberet
++# MRA with the five ROMs that differ in MAME (konami/gberet.cpp, ROM_START( rushatck ))
++# taken by their CRCs; same layout, title and DIP switches.
++#
++# DIP_DEFAULT: the MRA switches default, three bytes (MiSTer dsw[0], dsw[1], dsw[2]).
++# DIP_SW_BIT: the DIP bit of slide switch 0-7: the first 8 bits the MRA defines, in
++# ascending order (24: none). TITLE: MRA index 1 (core title).
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line, read by the
++# Basys 3 copy ROMS_vivado.v), and the VHDL package rushnattack_roms_pkg.vhd.
++#
++# Usage: make_rushnattack_roms.py <mra> <rom dir> <set> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, set_name = sys.argv[1:4]
++zips = [zipfile.ZipFile(z) for z in sys.argv[4:]]
++
++# name, first download address, length.
++ROMS = [
++    ("gberet_main0", 0x00000, 0x8000),
++    ("gberet_main1", 0x08000, 0x8000),
++    ("gberet_sp", 0x10000, 0x10000),
++    ("gberet_bg", 0x20000, 0x4000),
++    ("gberet_spclut", 0x24000, 0x100),
++    ("gberet_bgclut", 0x24100, 0x100),
++    ("gberet_pal", 0x24200, 0x20),
++]
++DN_END = 0x24220
++
++# rushatck: gberet MRA part CRC -> rushatck ROM CRC (MAME).
++CLONE_CRC = {
++    "rushatck": {
++        0xae29e4ff: 0x4d276b52,  # 577l03.10c -> 577h03.10c
++        0x240836a5: 0xb5802806,  # 577l02.8c  -> 577h02.8c
++        0x41fa3e1f: 0xda7c8f3d,  # 577l01.7c  -> 577h01.7c
++        0x4da7bd1b: 0x03f9815f,  # 577l07.3f  -> 577h07.3f
++        0x523a8b66: 0x9d028e8f,  # 577l05.4e  -> 577h05.4e
++    },
++}
++subst = CLONE_CRC.get(set_name, {})
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def part_data(part):
++    if not part.get("crc") or part.get("crc") == "none":
++        # Inline hex bytes, with or without spaces between them.
++        data = bytes.fromhex("".join(str(part.text or "").split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    crc = subst.get(crc, crc)
++    data = find_crc(crc)
++    if data is not None:
++        return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++if root.find("patch") is not None or root.find("rom/patch") is not None:
++    sys.exit("error: %s has <patch> entries, not supported" % mra)
++images = {}
++for rom in root.findall("rom"):
++    if rom.get("index") in ("0", "1"):
++        images[rom.get("index")] = b"".join(part_data(p) for p in rom.findall("part"))
++image = images.get("0", b"")
++if len(image) != DN_END:
++    sys.exit("error: index 0 is 0x%X bytes, expected 0x%X" % (len(image), DN_END))
++if len(images.get("1", b"")) != 1:
++    sys.exit("error: index 1 is not one byte in %s" % mra)
++title = images["1"][0]
++
++sws = root.find("switches")
++if sws is None or not sws.get("default"):
++    sys.exit("error: no switches default in %s" % mra)
++dbytes = [int(x, 16) for x in sws.get("default").split(",")]
++if len(dbytes) != 3:
++    sys.exit("error: switches default has %d bytes, expected 3" % len(dbytes))
++dip_default = dbytes[0] | (dbytes[1] << 8) | (dbytes[2] << 16)
++bits = sorted({int(b) for d in sws.findall("dip") for b in d.get("bits").split(",")})
++if any(b > 23 for b in bits):
++    sys.exit("error: DIP bits %s beyond bit 23" % bits)
++sw_bit = (bits[:8] + [24] * 8)[:8]
++
++for name, start, length in ROMS:
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join("%02x\n" % b for b in image[start:start + length]))
++
++lines = [
++    "-- Generated by basys3/tools/make_rushnattack_roms.py: set %s (no rom data)."
++    % set_name,
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package rushnattack_roms_pkg is",
++    "    -- DIP banks dsw[0], dsw[1], dsw[2] (bits 7-0, 15-8, 23-16), all slide",
++    "    -- switches down (MRA default).",
++    '    constant DIP_DEFAULT : std_logic_vector(23 downto 0) := x"%06X";' % dip_default,
++    "    -- DIP bit of slide switch 0-7 (24: none).",
++    "    type dip_map_t is array(0 to 7) of natural;",
++    "    constant DIP_SW_BIT : dip_map_t := (%s);" % ", ".join(str(b) for b in sw_bit),
++    "    -- Core title (MRA index 1): 1 Green Beret / Rush'n Attack, 2 Mr. Goemon.",
++    "    constant TITLE : natural := %d;" % title,
++    "end package;",
++]
++with open(os.path.join(rom_dir, "rushnattack_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files (%s, title %d, DIP switches on bits %s)"
++      % (set_name, title, ", ".join(str(b) for b in sw_bit if b < 24)))

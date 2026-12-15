@@ -1,0 +1,55 @@
+# Sound clock at the PCB rate on the Basys 3: parameter SND_DIV32 (default 0, MiSTer
+# unchanged: sndclkgen, about 1.64 MHz at 48 MHz) on FPGA_GreenBeret and SOUND. 1: the
+# master clock / 32, 1.536 MHz at 49.152 MHz (MAME SN76489A 18.432 MHz / 12).
+--- a/rtl/FPGA_GreenBeret.v
++++ b/rtl/FPGA_GreenBeret.v
+@@ -3,7 +3,8 @@
+ ********************************************************/
+ // Copyright (c) 2013,19 MiSTer-X
+ 
+-module FPGA_GreenBeret
++// SND_DIV32: sound clock select of SOUND (default 0, MiSTer).
++module FPGA_GreenBeret #(parameter SND_DIV32=0)
+ (
+ 	input				clk48M,
+ 	input				reset,
+@@ -96,7 +97,7 @@
+ 
+ 
+ // Sound
+-SOUND snd
++SOUND #(SND_DIV32) snd
+ (
+ 	clk48M, reset,
+ 	SND,
+--- a/rtl/GreenBeret_SOUND.v
++++ b/rtl/GreenBeret_SOUND.v
+@@ -3,7 +3,9 @@
+ *********************************************************/
+ // Copyright (c) 2013 MiSTer-X
+ 
+-module SOUND
++// SND_DIV32: 0 (default), sound clock from sndclkgen (about 1.64 MHz at 48 MHz);
++// 1, dacclk / 32 (1.536 MHz at 49.152 MHz, the PCB 18.432 MHz / 12; Basys 3 build).
++module SOUND #(parameter SND_DIV32=0)
+ (
+ 	input				dacclk,
+ 	input				reset,
+@@ -31,7 +33,16 @@
+ end
+ 
+ wire sndclk;
+-sndclkgen scgen( dacclk, sndclk );
++generate
++if (SND_DIV32) begin : g_div32
++	reg [4:0] sdiv = 0;
++	always @( posedge dacclk ) sdiv <= sdiv + 5'd1;
++	assign sndclk = sdiv[4];
++end
++else begin : g_frac
++	sndclkgen scgen( dacclk, sndclk );
++end
++endgenerate
+ 
+ 
+ wire [3:0] sndmask = pause ? 4'b0000 : 4'b1111;

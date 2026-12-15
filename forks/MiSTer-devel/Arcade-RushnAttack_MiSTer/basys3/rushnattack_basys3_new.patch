@@ -1,0 +1,344 @@
+--- /dev/null
++++ b/basys3/rushnattack_basys3.srcs/sources_1/new/rushnattack_basys3.vhd
+@@ -0,0 +1,341 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Rush'n Attack / Green Beret and Mr. Goemon (SET at make roms)
++-- Core: FPGA_GreenBeret by MiSTer-X
++--   (https://github.com/MiSTer-devel/Arcade-RushnAttack_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/15/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (Basys 3 additions, see basys3/README.md)
++--  - Core (rtl/*) and hvgen.v: (c) MiSTer-X, GPL-3.0 (see LICENSE); T80 as stated in
++--    its headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4 = right/left/down/up.
++--    sw12 down: CX40 joystick, fire on pin 7 = knife.
++--    sw12 up: Atari CX78+ gamepad (7800 two-button mode), pin 7 driven high, pin 9 =
++--    left button (knife), pin 8 = right button (shoot)
++--    (retro_comp_basys3/docs/cx78-two-button.md).
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       gamepad        button
++--   move          arrows         stick
++--   knife         Left Ctrl      fire / left
++--   shoot         X              right (CX78+)
++--   coin          5                             btnU, btnD
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw12      joystick mode, down = CX40, up = CX78+ two buttons
++--   sw0-sw7   DIP switches: the bits the set's MRA defines, in ascending order,
++--             down = MRA default (basys3/README.md)
++--  Set: make roms SET= (rushnattack_roms_pkg: ROM files, DIP defaults, TITLE)
++--  Clock: 1 MMCM, 49.167 MHz (core clk48M, divided in the core), 24.583 MHz
++--   (scandoubler, shell)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++library unisim;
++use unisim.vcomponents.all;
++use work.basys3_shell_pkg.all;
++use work.rushnattack_roms_pkg.all;
++---------------------------------------------------------------------------------
++entity rushnattack_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : inout std_logic_vector(6 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end rushnattack_basys3;
++------------------------------------------------------------------------------
++architecture struct of rushnattack_basys3 is
++
++    component FPGA_GreenBeret is
++        generic (
++            SND_DIV32 : integer := 0
++        );
++        port (
++            clk48M      : in  std_logic;
++            reset       : in  std_logic;
++            INP0        : in  std_logic_vector(5 downto 0);
++            INP1        : in  std_logic_vector(5 downto 0);
++            INP2        : in  std_logic_vector(3 downto 0);
++            DSW0        : in  std_logic_vector(7 downto 0);
++            DSW1        : in  std_logic_vector(7 downto 0);
++            DSW2        : in  std_logic_vector(7 downto 0);
++            PH          : in  std_logic_vector(8 downto 0);
++            PV          : in  std_logic_vector(8 downto 0);
++            PCLK        : out std_logic;
++            POUT        : out std_logic_vector(11 downto 0);
++            SND         : out std_logic_vector(7 downto 0);
++            ROMCL       : in  std_logic;
++            ROMAD       : in  std_logic_vector(17 downto 0);
++            ROMDT       : in  std_logic_vector(7 downto 0);
++            ROMEN       : in  std_logic;
++            title       : in  std_logic_vector(7 downto 0);
++            pause       : in  std_logic;
++            hs_address  : in  std_logic_vector(15 downto 0);
++            hs_data_in  : in  std_logic_vector(7 downto 0);
++            hs_data_out : out std_logic_vector(7 downto 0);
++            hs_write    : in  std_logic;
++            hs_access   : in  std_logic
++        );
++    end component;
++
++    -- Sync generator of the MiSTer top (hvgen.v, copy of Arcade-RshnAtk.sv).
++    component HVGEN is
++        port (
++            HPOS  : out std_logic_vector(8 downto 0);
++            VPOS  : out std_logic_vector(8 downto 0);
++            PCLK  : in  std_logic;
++            iRGB  : in  std_logic_vector(11 downto 0);
++            oRGB  : out std_logic_vector(11 downto 0);
++            HBLK  : out std_logic;
++            VBLK  : out std_logic;
++            HSYN  : out std_logic;
++            VSYN  : out std_logic;
++            HOFFS : in  std_logic_vector(4 downto 0);
++            VOFFS : in  std_logic_vector(3 downto 0)
++        );
++    end component;
++
++    signal clock_49        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal knife           : std_logic;
++    signal shoot           : std_logic;
++    signal inp0            : std_logic_vector(5 downto 0);
++    signal inp2            : std_logic_vector(3 downto 0);
++    signal dip             : std_logic_vector(23 downto 0);
++    signal jxadc4_in       : std_logic;
++    signal stick_in        : std_logic_vector(4 downto 0);
++    signal pad_meta        : std_logic_vector(2 downto 0) := (others => '0');
++    signal pad_s           : std_logic_vector(2 downto 0) := (others => '0');
++    signal pad_a           : std_logic;
++    signal pad_b           : std_logic;
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of pad_meta, pad_s : signal is "TRUE";
++    signal led_in          : std_logic_vector(15 downto 0);
++    --
++    signal pclk            : std_logic;
++    signal hpos, vpos      : std_logic_vector(8 downto 0);
++    signal pout            : std_logic_vector(11 downto 0);
++    signal rgb             : std_logic_vector(11 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(7 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal hs_data_out     : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM VCO 1180 MHz (100 / 5 x 59). 49.167 MHz (core clk48M, the PCB
++    -- 18.432 MHz x 8/3, +298 ppm), 24.583 MHz (scandoubler, shell, 4 x pixel).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_49,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- JXADC gamepad (TP84 form). Pins 1/2/3/4 (JXADC 0-3) = R/L/D/U, active low,
++    -- pull-ups (read by the shell). Pin 7 (JXADC 4): sw12 down (CX40) fire input,
++    -- active low, pull-up. sw12 up (CX78+) driven high, the button supply (7800
++    -- mode). Pins 8 and 9 (JXADC 5, 6) = right and left button, active high,
++    -- pull-downs, read with sw12 up. Pin 7 through an explicit IOBUF (Defender,
++    -- Opt 31-430).
++    process(clock_24)
++    begin
++        if rising_edge(clock_24) then
++            pad_meta <= JXADC(6 downto 5) & jxadc4_in;
++            pad_s <= pad_meta;
++        end if;
++    end process;
++
++    JXADC(3 downto 0) <= (others => 'Z');
++    JXADC(6 downto 5) <= (others => 'Z');
++    jxadc4_buf : IOBUF
++    port map (
++        I  => '1',
++        T  => not sw(12),
++        O  => jxadc4_in,
++        IO => JXADC(4)
++    );
++    stick_in <= jxadc4_in & JXADC(3 downto 0);
++
++    -- Pad buttons: sw12 up CX78+ left (pin 9) = knife, right (pin 8) = shoot. sw12
++    -- down CX40 fire (pin 7) = knife. The shell's fire 1 holds the CX40 fire (pin 7
++    -- reads high with sw12 up).
++    pad_a <= pad_s(2) when sw(12) = '1' else not pad_s(0);
++    pad_b <= pad_s(1) when sw(12) = '1' else '0';
++
++    -- Pad knife on led1, shoot on led0, for the adapter check.
++    led_in <= "00000000000000" & pad_a & pad_b;
++
++---------------------------------------------------------------------------
++    -- Inputs as the MiSTer top (active high): {button 2, button 1, left, down, right,
++    -- up}. Player 2 uses the player 1 controls (one joystick, one keyboard map).
++    knife <= joy_BBBBFRLDU(4) or pad_a;     -- Left Ctrl
++    shoot <= joy_BBBBFRLDU(8) or pad_b;     -- X
++    inp0 <= shoot & knife & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(3) &
++            joy_BBBBFRLDU(0);
++    -- {coin 2, coin 1, start 2, start 1}
++    inp2 <= '0' & joy_BBBBFRLDU(7) & joy_BBBBFRLDU(6) & joy_BBBBFRLDU(5);
++
++    -- DIP banks dsw[0..2] of the MiSTer top: the MRA default, slide switch i inverts
++    -- bit DIP_SW_BIT(i). The core reads them inverted (~dsw), as the MiSTer top.
++    process(sw)
++        variable v : std_logic_vector(23 downto 0);
++    begin
++        v := DIP_DEFAULT;
++        for i in 0 to 7 loop
++            if DIP_SW_BIT(i) < 24 then
++                v(DIP_SW_BIT(i)) := v(DIP_SW_BIT(i)) xor sw(i);
++            end if;
++        end loop;
++        dip <= v;
++    end process;
++
++---------------------------------------------------------------------------
++    -- ROMs built in (ROMS_vivado.v), no download. Sound clock at the PCB rate
++    -- (SND_DIV32). No pause, no high scores.
++    core : FPGA_GreenBeret
++    generic map (
++        SND_DIV32 => 1
++    )
++    port map (
++        clk48M      => clock_49,
++        reset       => reset,
++        INP0        => inp0,
++        INP1        => inp0,
++        INP2        => inp2,
++        DSW0        => not dip(7 downto 0),
++        DSW1        => not dip(15 downto 8),
++        DSW2        => not dip(23 downto 16),
++        PH          => hpos,
++        PV          => vpos,
++        PCLK        => pclk,
++        POUT        => pout,
++        SND         => audio,
++        ROMCL       => clock_49,
++        ROMAD       => (others => '0'),
++        ROMDT       => (others => '0'),
++        ROMEN       => '0',
++        title       => std_logic_vector(to_unsigned(TITLE, 8)),
++        pause       => '0',
++        hs_address  => (others => '0'),
++        hs_data_in  => (others => '0'),
++        hs_data_out => hs_data_out,
++        hs_write    => '0',
++        hs_access   => '0'
++    );
++
++    sync_gen : HVGEN
++    port map (
++        HPOS  => hpos,
++        VPOS  => vpos,
++        PCLK  => pclk,
++        iRGB  => pout,
++        oRGB  => rgb,
++        HBLK  => video_hblank,
++        VBLK  => video_vblank,
++        HSYN  => video_hs,
++        VSYN  => video_vs,
++        HOFFS => (others => '0'),
++        VOFFS => (others => '0')
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = 6.146 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, 8-bit unsigned audio. Colour {b, g, r}, 4 bits
++    -- each; syncs active high (HVGEN).
++    video_r6 <= expand6(rgb(3 downto 0));
++    video_g6 <= expand6(rgb(7 downto 4));
++    video_b6 <= expand6(rgb(11 downto 8));
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 8,
++        AUDIO_SIGNED => false,
++        SYNC_HIGH => true,
++        SYS_MHZ => 25,
++        LED_EXT => true
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => stick_in,
++        led => led,
++        clk_sys => clock_24,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        led_in => led_in
++    );
++
++------------------------------------------------------------------------
++end struct;

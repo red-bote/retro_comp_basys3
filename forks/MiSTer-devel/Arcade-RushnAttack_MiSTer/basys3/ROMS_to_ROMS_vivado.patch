@@ -1,0 +1,30 @@
+--- a/rtl/ROMS.v
++++ b/basys3/rushnattack_basys3.srcs/sources_1/new/ROMS_vivado.v
+@@ -1,7 +1,12 @@
+ // Copyright (c) 2019 MiSTer-X
++//
++// Copy of rtl/ROMS.v for the Basys 3 build. The MiSTer build uses the original.
++//
++// Changes (Basys 3 port, Red~Bote, 12/15/2026):
++//   - DLROM: contents from INIT_FILE.mem (basys3/roms/, written by make roms,
++//     $readmemh). The download write port stays (not driven in the Basys 3 build).
+ 
+-// INIT_FILE: contents name for builds that load the ROM from a file (Basys 3
+-// copy ROMS_vivado.v); unused here, the ROM is written by the download.
++// INIT_FILE: contents name, read from basys3/roms/<INIT_FILE>.mem.
+ module DLROM #(parameter AW=8,parameter DW=8,parameter INIT_FILE="")
+ (
+ 	input							CL0,
+@@ -16,6 +21,12 @@
+ 
+ reg [(DW-1):0] core[0:((2**AW)-1)];
+ 
++generate
++if (INIT_FILE != "") begin : g_init
++	initial $readmemh({INIT_FILE, ".mem"}, core);
++end
++endgenerate
++
+ always @(posedge CL0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+ 
