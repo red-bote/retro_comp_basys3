@@ -77,7 +77,7 @@ FPGA pins per header layout:
 - `MiSTer-devel/Arcade-Defender_MiSTer` (Dar): Defender, button A fire, button B with
   up or down for hyperspace or smart bomb. Second port (2026-11-16):
   `forks/MiSTer-devel/Arcade-Defender_MiSTer/PORTING_SPEC.md`.
-- `MiSTer-devel/Arcade-TimePilot84_MiSTer`: shot, missile (2026-12-13, as Defender):
+- `MiSTer-devel/Arcade-TimePilot84_MISTer`: shot, missile (2026-12-13, as Defender):
   `forks/MiSTer-devel/Arcade-TimePilot84_MISTer/PORTING_SPEC.md`.
 - `MiSTer-devel/Arcade-LadyBug_MiSTer`: fire, bomb (2026-12-14, as Time Pilot '84):
   `forks/MiSTer-devel/Arcade-LadyBug_MiSTer/PORTING_SPEC.md`.

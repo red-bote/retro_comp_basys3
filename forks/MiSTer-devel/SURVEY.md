@@ -169,7 +169,11 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 | 4    | Xevious        | sxevious | 87     | Namco Z80 x3, samples, cloned locally |
 |      |                |          |        | Ported (hardware pass, 2026-12-04)    |
 | 5    | Gaplus         | gaplus   | 98     | 6809 (Druaga), cloned locally         |
+|      |                |          |        | Ported (hardware pass, 2026-12-11,    |
+|      |                |          |        | rebuild 2026-12-15): gaplus, galaga3  |
 | 6    | TimePilot84    | tp84     | 97     | Time Pilot family, audit fix known    |
+|      |                |          |        | Ported (hardware pass, 2026-12-13):   |
+|      |                |          |        | repo Arcade-TimePilot84_MISTer        |
 | 7    | Gyruss         | gyruss   | 93     | Konami, AY (Time Pilot sound)         |
 |      |                |          |        | Ported (hardware pass, 2026-12-13):   |
 |      |                |          |        | KONAMI-1 6809, i8039, 5 AY            |
@@ -194,10 +198,14 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |      |                |          |        | Ported (hardware pass, 2026-12-15)    |
 | 15   | IremM62        | ldrun    | 98     | Z80, AY, new MSM5205 ADPCM, 11 sets   |
 | 16   | ATetris        | atetris  | 128    | 6502, POKEY                           |
+|      |                |          |        | Spec started (2026-12-15)             |
 | 17   | RushnAttack    | gberet   | 129    | Konami Z80, SN76489                   |
 
 - Outside the shortlist (by ROM size and reuse, user selection 2026-12-15): RallyX
   (`nrallyx`, 21 KB, Z80, Namco wave sound): Ported (hardware pass, 2026-12-15).
+- Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
+  metadata and fork tree directories use it (`env.sh` derives `META` from the remote
+  URL).
 - Controls not covered yet: dual joysticks (Crazy Climber), light gun (Turkey Shoot),
   paddles (Pong, Breakout, Super Breakout: `docs/cx30-paddle.md`), spinners on the
   mouse (Arkanoid, MCR1/2, Sega System 1 and G80, Q*bert family).

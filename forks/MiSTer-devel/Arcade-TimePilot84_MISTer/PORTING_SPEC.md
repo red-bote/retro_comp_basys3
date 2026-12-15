@@ -17,9 +17,11 @@ buttons work. Committed by the user. Assumptions A-I approved by the user (2026-
 | License    | MIT headers (Ace et al.); SN76489 GPL-2.0 (`rtl/sound/SN76489/COPYING`); |
 |            | no root `LICENSE` file                                                 |
 
-Fork tree: `MiSTer-devel/Arcade-TimePilot84_MiSTer`, branch `Port-to-Basys-3` at the
-pinned commit (local name with `_MiSTer`). The meta directory keeps the upstream
-repository name `Arcade-TimePilot84_MISTer` (`env.sh` derives `META` from the remote URL).
+Fork tree: `MiSTer-devel/Arcade-TimePilot84_MISTer`, branch `Port-to-Basys-3` at the
+pinned commit. Fork tree, meta directory and `machine.conf` keep the upstream
+repository name `Arcade-TimePilot84_MISTer` (GitHub spelling; `env.sh` derives `META`
+from the remote URL, `ZIP_ROOT` is the archive root). Corrected 2026-12-15: the
+fork tree was recorded as `_MiSTer`.
 
 ## 2. Survey (2026-12-11)
 

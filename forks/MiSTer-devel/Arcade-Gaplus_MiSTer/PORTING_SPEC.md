@@ -1,6 +1,7 @@
 # Gaplus (MiSTer) Basys 3 port: porting specification
 
-Status: base port (set `gaplus`) passes on hardware (2026-12-11). Galaga 3 sets
+Status: base port (set `gaplus`) passes on hardware (2026-12-11; rebuild passed
+2026-12-15, `metrics.csv`). Galaga 3 sets
 (section 6): `galaga3` passes on hardware (2026-12-11); `galaga3a`, `galaga3c`,
 `galaga3m` not tested.
 
@@ -245,3 +246,4 @@ Plan:
 | 2026-12-11 | Galaga 3 survey (section 6) | 4 sets complete by CRC; no core change |
 | 2026-12-11 | Galaga 3 sets (section 6, plan 1-3) | `make roms` all 5 sets, `make elab`, `make check` pass |
 | 2026-12-11 | hardware, `galaga3`         | pass (user)                    |
+| 2026-12-15 | rebuild `gaplus` (user)     | hardware pass; WNS 1.459, WHS 0.051, 8580 LUT, 40.5 BRAM; no_clock 0 |
