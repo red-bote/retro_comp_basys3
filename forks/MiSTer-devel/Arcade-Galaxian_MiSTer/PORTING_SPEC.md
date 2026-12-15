@@ -1,10 +1,10 @@
 # Galaxian (MiSTer) Basys 3 port: porting specification
 
-Status: base port written (2026-12-14, sections 3a, 3b; build 1 failed in T80,
-patched): `make elab`, `make audit`,
-`make check` passed, ROM files for all 17 sets. Decisions A-L approved (user,
-2026-12-14: "As proposed, shared input module for F"). Bitstream and hardware test
-open; MiSTer build (`make quartus`) not run (user: run only on request). Selected from
+Status: base port written (2026-12-14, sections 3a, 3b): `make elab`, `make audit`,
+`make check` passed, ROM files for all 17 sets. Build 2 (`galaxian`) timing met.
+Decisions A-L approved (user, 2026-12-14: "As proposed, shared input module for F").
+Hardware test open; MiSTer build (`make quartus`) not run (user: run only on
+request). Selected from
 `forks/MiSTer-devel/SURVEY.md` section 7.3, rank 13 (user, 2026-12-14: "go ahead with
 Galaxian"; rank 9 Mario Bros. done elsewhere, user: "coming from across the street").
 
@@ -107,7 +107,7 @@ including `Arcade-Galaxian.sv`, `files.qip`, `.gitignore`, the `rtl/*.vhd` files
   (`galaxian.vhd`, `mc_video.vhd`, `mc_col_pal.vhd`, `mc_bram.vhd`,
   `kb_synth.vhd`), VHDL-2008 files, `FIR`/`HIT` as VHDL constants (synthesis time).
 
-## 3. Plan and decisions (approved, user, 2026-12-14)
+## 3. Plan and decisions (approved, user, 2026-12-14; E amended, M added 2026-12-15)
 
 - A. Memory: Vivado copies of `dpram`/`spram` (`DERIVED`, Lady Bug copies: same
   upstream files except the Lady Bug `init_file` patch). Core patch: `dpram` generic
@@ -127,7 +127,29 @@ including `Arcade-Galaxian.sv`, `files.qip`, `.gitignore`, the `rtl/*.vhd` files
 - D. Video: `expand6` on 3-bit colour (`abc` to `abcabc`), sync polarity per the
   core (check at port time), shell `clk_vid` 24.576 MHz.
 - E. Picture sideways (not rotated, `rotate_fb` put aside). Flip (`Flip_Vertical`)
-  on sw11.
+  on sw11. Amended (user, 2026-12-15, after the Moon Cresta test: "invert sw11 for
+  all five ccw sets"): `Flip_Vertical` flips both axes (`mc_adec.vhd` `O_H_FLIP`,
+  `O_V_FLIP`, `mc_video.vhd` `W_H_POSI`), a 180 degree turn; the sets MiSTer rotates
+  counter-clockwise (`rotate_ccw_orig`: Moon Cresta, Devil Fish, Orbitron, Victory,
+  Lucky Today; Omega has no MRA) came out upside down against the clockwise sets.
+  The wrapper drives `Flip_Vertical` = sw11 xor `rotate_ccw_orig` (same set list as
+  `emu`), so with sw11 down every set is upright with the monitor turned the same
+  way. Wrapper only, core unchanged.
+- M. Control rotation (user, 2026-12-15: "monitor upright; rotate controls on sw12,
+  Galaxian only for now"). With the monitor upright the picture is sideways and the
+  directions are 90 degrees off the screen (user: "L/R and U/D axes are swapped").
+  MiSTer rotates the controls on VGA output (upstream `README.txt`). sw12 up: the
+  wrapper maps screen directions to game directions; sw12 down: as pressed (monitor
+  turned). Mapping, assumed from the MRA convention ("vertical (cw)": the picture
+  turned clockwise to stand, game up at the screen's left) and the sw11 inversion
+  of E (every set in the clockwise orientation with sw11 down): sw11 down, screen
+  up/down/left/right = game right/left/up/down; sw11 up (180 degrees), screen
+  up/down/left/right = game left/right/down/up. Hardware (user, 2026-12-15, "Moon
+  Cresta and Galaxian both require F12 up to get the right mapping", F12 read as
+  sw12 as before): the mapping is right with sw12 up on both sets; "sw11 up also
+  correct". Then sw12 inverted (user, 2026-12-15: "invert sw12 so down is the
+  correct mapping"): sw12 down = rotated (default, upright monitor), sw12 up = as
+  pressed. Other vertical ports: not changed (user).
 - F. Inputs per set: core patch moving the `emu` mapping (`sw0_*`, `sw1_*`, the
   `mod_*` multiplexer, the set decode) unchanged into a new `rtl/galaxian_inputs.sv`,
   used by `emu` and the wrapper (one copy, as Lady Bug `joyonedir`); `mod_porter`
@@ -213,7 +235,23 @@ Fork files (uncommitted):
   Donkey Kong, Pooyan, Scramble, Mr. Do! and TP84 carry the same fix. Core patch
   `t80_vector_widths` (as Mr. Do!): mask `"000000111"`. A scan of the other core
   files for logical operators on vectors of different lengths found none.
-  `make elab`, `make check` passed. Rebuild open.
+  `make elab`, `make check` passed.
+- Build 2 (user, 2026-12-14, `SET=galaxian`): "rebuilt, timing met". Routed WNS
+  29.496 ns, WHS 0.069 ns, 0 failing endpoints (2809). 2615 LUTs, 1192 registers, 17
+  BRAM tiles, 1 DSP (shell gain). Synthesis 6 min: the `FIR`/`HIT` constant tables
+  are no issue (risk in 3a closed). The speech ROM RAM of non-King and Balloon sets
+  is removed by constant propagation (Synth 8-5785), as intended.
+- Critical warning Synth 8-5796 "RAM (mc_vidi_19) has conflicting writes using
+  multiple ports": the 4-byte `bank` register array in `mc_video.vhd` (one write
+  port, `I_DRIVER_WR`; reads at fixed indexes 0-2 for the Moon Cresta sprite/tile
+  bank). Vivado reports it on a RAM with several read ports; Pengo has the same
+  warning (`u_audio`) and passed on hardware. Core unchanged. Galaxian does not use
+  `bank`; to confirm with the Moon Cresta set (`mooncrgx`) on hardware.
+- Hardware (user, 2026-12-15): Moon Cresta sw11 of opposite sense to Galaxian;
+  decision E amended (sw11 inverted for the counter-clockwise sets). Then the axes
+  swapped with the monitor upright: decision M (sw12 control rotation). Galaxian and
+  Moon Cresta: controls right (sw12 rotated, sw11 both positions), "sound and
+  switches good". sw12 inverted afterwards; rebuild open.
 
 ## 4. Status
 
@@ -225,5 +263,14 @@ Fork files (uncommitted):
 | 2026-12-14 | decisions A-L                | approved, F shared module    |
 | 2026-12-14 | base port (3a)               | elab, audit, check pass;     |
 |            |                              | bitstream open               |
-| 2026-12-14 | build 1 (user): Synth 8-509  | T80 patch (3b), check pass;  |
-|            |                              | rebuild open                 |
+| 2026-12-14 | build 1 (user): Synth 8-509  | T80 patch (3b), check pass   |
+| 2026-12-14 | build 2 (user), galaxian     | WNS 29.496, WHS 0.069;       |
+|            |                              | hardware open                |
+| 2026-12-15 | sw11 inverted for ccw sets   | elab, check pass; rebuild    |
+|            | (E amended)                  | open                         |
+| 2026-12-15 | sw12 control rotation (M)    | elab, check pass             |
+| 2026-12-15 | hardware (user): galaxian,   | sw12 up mapping right on     |
+|            | mooncrgx                     | both, sw11 up right; sound,  |
+|            |                              | switches good                |
+| 2026-12-15 | sw12 inverted (down rotated) | elab, check pass; rebuild    |
+|            |                              | open                         |
