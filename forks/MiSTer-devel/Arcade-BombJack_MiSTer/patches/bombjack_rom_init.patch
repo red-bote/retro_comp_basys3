@@ -1,0 +1,288 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on bombjack_top, passed to BOMB_JACK, PROG_ROMS and audio; the ROM contents
+# names (rom_file) as dpram generic init_file on the 16 ROM instances, with the entity
+# keyword (Vivado VRFC 10-2945). dpram.vhd declares init_file (unused, read by the
+# Basys 3 copy dpram_vivado.vhd). As Xevious.
+--- a/rtl/bombjack_top.vhd
++++ b/rtl/bombjack_top.vhd
+@@ -26,6 +26,11 @@
+ 	use ieee.numeric_std.all;
+ 
+ entity bombjack_top is
++generic (
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++	);
+ port 	(
+ 		-- Clock
+ 		clk_48M			: in std_logic;
+@@ -72,6 +77,14 @@
+ end bombjack_top;
+ 
+ architecture RTL of bombjack_top is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
++
+ 
+ 	signal clk_4M_en		: std_logic := '0';
+ 	signal clk_6M_en		: std_logic := '0';
+@@ -138,6 +151,7 @@
+ 	clk_6M	 	<= ctr_even(2);
+ 
+ 	bombjack_inst : entity work.BOMB_JACK
++	generic map (ROM_INIT => ROM_INIT)
+ 	port map(
+ 		-- player 1 controls
+ 		I_P1(7 downto 5)	=> "000",		-- P1 unused
+@@ -253,7 +267,7 @@
+ 	-- page 4 schematic - sprite ROMS
+ 	---------------------------------
+ 	
+-	ROM_7J : work.dpram generic map (13,8)
++	ROM_7J : entity work.dpram generic map (13,8, rom_file("bombjack_7j"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -267,7 +281,7 @@
+ 		q_b       => i_rom_7JLM_data(23 downto 16)
+ 	);
+ 
+-	ROM_7L : work.dpram generic map (13,8)
++	ROM_7L : entity work.dpram generic map (13,8, rom_file("bombjack_7l"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -281,7 +295,7 @@
+ 		q_b       => i_rom_7JLM_data(15 downto 8)
+ 	);
+ 
+-	ROM_7M : work.dpram generic map (13,8)
++	ROM_7M : entity work.dpram generic map (13,8, rom_file("bombjack_7m"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -299,7 +313,7 @@
+ 	-- page 6 schematic - character generator ROMs
+ 	----------------------------------------------
+ 
+-	ROM_8K : work.dpram generic map (13,8)
++	ROM_8K : entity work.dpram generic map (13,8, rom_file("bombjack_8k"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -313,7 +327,7 @@
+ 		q_b       => i_rom_8KHE_data(23 downto 16)
+ 	);
+ 	
+-	ROM_8H : work.dpram generic map (13,8)
++	ROM_8H : entity work.dpram generic map (13,8, rom_file("bombjack_8h"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -327,7 +341,7 @@
+ 		q_b       => i_rom_8KHE_data(15 downto 8)
+ 	);
+ 
+-	ROM_8E : work.dpram generic map (13,8)
++	ROM_8E : entity work.dpram generic map (13,8, rom_file("bombjack_8e"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -345,7 +359,7 @@
+ 	-- page 7 schematic - background tiles ROMs
+ 	-------------------------------------------
+ 
+-	ROM_4P : work.dpram generic map (13,8)
++	ROM_4P : entity work.dpram generic map (13,8, rom_file("bombjack_4p"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -359,7 +373,7 @@
+ 		q_b       => i_rom_4P_data
+ 	);
+ 
+-	ROM_8R : work.dpram generic map (13,8)
++	ROM_8R : entity work.dpram generic map (13,8, rom_file("bombjack_8r"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -373,7 +387,7 @@
+ 		q_b       => i_rom_8RNL_data(23 downto 16)
+ 	);
+ 
+-	ROM_8N : work.dpram generic map (13,8)
++	ROM_8N : entity work.dpram generic map (13,8, rom_file("bombjack_8n"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -387,7 +401,7 @@
+ 		q_b       => i_rom_8RNL_data(15 downto 8)
+ 	);
+ 
+-	ROM_8L : work.dpram generic map (13,8)
++	ROM_8L : entity work.dpram generic map (13,8, rom_file("bombjack_8l"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+--- a/rtl/bombjack/bombjack.vhd
++++ b/rtl/bombjack/bombjack.vhd
+@@ -43,6 +43,11 @@
+ 	use ieee.numeric_std.all;
+ 
+ entity BOMB_JACK is
++	generic (
++		-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++		-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++		ROM_INIT : boolean := false
++	);
+ 	port(
+ 		I_P1					: in		std_logic_vector( 7 downto 0);		-- input switches player 1
+ 		I_P2					: in		std_logic_vector( 7 downto 0);		-- input switches player 2
+@@ -392,6 +397,7 @@
+ 
+ 	-- chips 1J, 1L, 1M, 1N, 1R page 1
+ 	prog_roms : entity work.PROG_ROMS
++	generic map (ROM_INIT => ROM_INIT)
+ 	port map (
+ 		clk_48M     => clk_48M,
+ 		dn_addr     => dn_addr,
+@@ -746,6 +752,7 @@
+ 	-- page 9 schematic - audio CPU, ROM, RAM
+ 	-----------------------------------------
+ 	p9 : entity work.audio
++	generic map (ROM_INIT => ROM_INIT)
+ 	port map (
+ 		clk_48M           => clk_48M,
+ 		dn_addr           => dn_addr,
+--- a/rtl/bombjack/prog_roms_ramb.vhd
++++ b/rtl/bombjack/prog_roms_ramb.vhd
+@@ -16,6 +16,11 @@
+ 	use ieee.numeric_std.all;
+ 
+ entity PROG_ROMS is
++	generic (
++		-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++		-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++		ROM_INIT : boolean := false
++	);
+ 	port (
+ 		clk_48M     : in  std_logic;
+ 		dn_addr     : in  std_logic_vector(16 downto 0);
+@@ -31,6 +36,14 @@
+ end;
+ 
+ architecture RTL of PROG_ROMS is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
++
+ 	signal ROMD_1J : std_logic_vector( 7 downto 0) := (others => '0');
+ 	signal ROMD_1L : std_logic_vector( 7 downto 0) := (others => '0');
+ 	signal ROMD_1M : std_logic_vector( 7 downto 0) := (others => '0');
+@@ -52,7 +65,7 @@
+ 	ROM_1N_cs <= '1' when dn_addr(16 downto 13) = X"B" else '0';
+ 	ROM_1R_cs <= '1' when dn_addr(16 downto 13) = X"C" else '0';
+ 
+-	ROM_1J : work.dpram generic map (13,8)
++	ROM_1J : entity work.dpram generic map (13,8, rom_file("bombjack_1j"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -65,7 +78,7 @@
+ 		q_b       => ROMD_1J
+ 	);
+ 
+-	ROM_1L : work.dpram generic map (13,8)
++	ROM_1L : entity work.dpram generic map (13,8, rom_file("bombjack_1l"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -78,7 +91,7 @@
+ 		q_b       => ROMD_1L
+ 	);
+ 
+-	ROM_1M : work.dpram generic map (13,8)
++	ROM_1M : entity work.dpram generic map (13,8, rom_file("bombjack_1m"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -91,7 +104,7 @@
+ 		q_b       => ROMD_1M
+ 	);
+ 
+-	ROM_1N : work.dpram generic map (13,8)
++	ROM_1N : entity work.dpram generic map (13,8, rom_file("bombjack_1n"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+@@ -104,7 +117,7 @@
+ 		q_b       => ROMD_1N
+ 	);
+ 	
+-	ROM_1R : work.dpram generic map (13,8)
++	ROM_1R : entity work.dpram generic map (13,8, rom_file("bombjack_1r"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+--- a/rtl/bombjack/p9_audio_cpu.vhd
++++ b/rtl/bombjack/p9_audio_cpu.vhd
+@@ -22,6 +22,11 @@
+ --use work.bj_package.all;
+ 
+ entity audio is
++	generic (
++		-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++		-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++		ROM_INIT : boolean := false
++	);
+ 	port (
+ 		clk_48M     : in  std_logic;
+ 		dn_addr     : in  std_logic_vector(16 downto 0);
+@@ -47,6 +52,14 @@
+ end audio;
+ 
+ architecture RTL of audio is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
++
+ 	signal cpu_addr			: std_logic_vector(15 downto 0) := (others => '0');
+ 	signal cpu_data_in		: std_logic_vector( 7 downto 0) := (others => '0');
+ 	signal cpu_data_out		: std_logic_vector( 7 downto 0) := (others => '0');
+@@ -189,7 +202,7 @@
+ 
+ 	ROM_3H_cs <= '1' when dn_addr(16 downto 13) = X"0" else '0';
+ 
+-	ROM_3H : work.dpram generic map (13,8)
++	ROM_3H : entity work.dpram generic map (13,8, rom_file("bombjack_3h"))
+ 	port map
+ 	(
+ 		clock_a   => clk_48M,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (ROM_INIT in rtl/bombjack_top.vhd), unused here.
++		 -- Read by the Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(

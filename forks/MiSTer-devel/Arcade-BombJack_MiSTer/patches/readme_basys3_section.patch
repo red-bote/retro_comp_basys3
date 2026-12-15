@@ -1,0 +1,19 @@
+# Adds a Basys 3 section to README.txt: the branch, a pointer to basys3/README.md and
+# the core files the Basys 3 version changes.
+--- a/README.txt
++++ b/README.txt
+@@ -7,6 +7,14 @@
+ -- Bomb Jack implementation in FPGA. Author: Alex 
+ -- http://papilio.cc/index.php?n=Playground.BombJack
+ ---------------------------------------------------------------------------------
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   It changes core files shared with the MiSTer project (rtl/bombjack_top.vhd,
++--   rtl/bombjack/bombjack.vhd, rtl/bombjack/prog_roms_ramb.vhd,
++--   rtl/bombjack/p9_audio_cpu.vhd, rtl/dpram.vhd): ROMs built into the bitstream,
++--   selected by a new generic ROM_INIT (the default false keeps the MiSTer download
++--   at start-up).
++---------------------------------------------------------------------------------
+ -- 
+ -- Support screen and controls rotation on HDMI output.
+ -- Only controls are rotated on VGA output.

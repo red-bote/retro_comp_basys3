@@ -167,6 +167,7 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |      |                |          |        | Ported (hardware pass, 2026-12-01):   |
 |      |                |          |        | darfpga VHDL, T80, no samples         |
 | 4    | Xevious        | sxevious | 87     | Namco Z80 x3, samples, cloned locally |
+|      |                |          |        | Ported (hardware pass, 2026-12-04)    |
 | 5    | Gaplus         | gaplus   | 98     | 6809 (Druaga), cloned locally         |
 | 6    | TimePilot84    | tp84     | 97     | Time Pilot family, audit fix known    |
 | 7    | Gyruss         | gyruss   | 93     | Konami, AY (Time Pilot sound)         |
@@ -190,6 +191,7 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |      |                |          |        | Base port (2026-12-14): bitstream     |
 |      |                |          |        | open                                  |
 | 14   | BombJack       | bombjack | 112    | Z80, AY                               |
+|      |                |          |        | Ported (hardware pass, 2026-12-15)    |
 | 15   | IremM62        | ldrun    | 98     | Z80, AY, new MSM5205 ADPCM, 11 sets   |
 | 16   | ATetris        | atetris  | 128    | 6502, POKEY                           |
 | 17   | RushnAttack    | gberet   | 129    | Konami Z80, SN76489                   |

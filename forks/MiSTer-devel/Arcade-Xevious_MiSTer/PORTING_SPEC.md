@@ -1,6 +1,7 @@
 # Xevious Basys 3 port: porting specification
 
-Status: plan agreed (user, 2026-12-01), base port in progress. Selected from
+Status: passes on hardware (user): `sxevious` 2026-12-03, `xevious` 2026-12-04;
+current tree (`8fda1c4`) rebuilt for `xevious` and passed 2026-12-15. Selected from
 `forks/MiSTer-devel/SURVEY.md` section 7.3, rank 4 (user, 2026-12-01).
 
 ## 1. Upstream
@@ -214,7 +215,8 @@ combination works on the merged controls (keyboard Left Ctrl with Down too). D a
   were made through shell here-docs (python), contrary to the no here-doc rule.
   Results equal direct edits.
 
-## 3d. Double POST after configuration (2026-12-02, open)
+## 3d. Double POST after configuration (2026-12-02, closed 2026-12-04: reset hold in the
+shell, section 4)
 
 - User: after programming, POST, title screen briefly, POST again, then normal
   operation. btnC: one POST. MAME: one POST. MiSTer: not available.
@@ -329,3 +331,5 @@ combination works on the merged controls (keyboard Left Ctrl with Down too). D a
 |            | hardware (user)              | POST, pass                   |
 | 2026-12-04 | btnC reset, shell hold       | single POST, pass            |
 |            | (user)                       |                              |
+| 2026-12-15 | rebuild, current tree        | pass; WNS 8.830, WHS 0.084,  |
+|            | `8fda1c4`, `xevious` (user)  | 6407 LUT, 28.5 BRAM tiles    |
