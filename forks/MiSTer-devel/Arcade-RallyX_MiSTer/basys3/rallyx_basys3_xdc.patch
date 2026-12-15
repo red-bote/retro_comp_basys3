@@ -1,6 +1,6 @@
 --- a/third_party/digilent/Basys-3-Master.xdc
 +++ b/basys3/rallyx_basys3.srcs/constrs_1/imports/digilent-xdc-master/Basys-3-Master.xdc
-@@ -4,46 +4,54 @@
+@@ -4,46 +4,58 @@
  ## - rename the used ports (in each line, after get_ports) according to the top level signal names in the project
  
  ## Clock signal
@@ -15,6 +15,10 @@
 +## Video VCLKx2 12.288 MHz and pixel clock VCLK (PCLK) 6.144 MHz: sprites, colour, HVGEN.
 +create_generated_clock -name vclkx2 -source [get_pins rallyx/video/VCLKx2_reg/C] -divide_by 2 [get_pins rallyx/video/VCLKx2_reg/Q]
 +create_generated_clock -name vclk -source [get_pins rallyx/video/VCLK_reg/C] -divide_by 2 [get_pins rallyx/video/VCLK_reg/Q]
++## Sprite engine clocks from its own counter on VCLKx4 (rtl/nrx_sprite.v): VCLKx2
++## 12.288 MHz (clkcnt(0)) and VCLK 6.144 MHz (clkcnt(1)).
++create_generated_clock -name spclkx2 -source [get_pins {rallyx/video/speng/clkcnt_reg[0]/C}] -divide_by 2 [get_pins {rallyx/video/speng/clkcnt_reg[0]/Q}]
++create_generated_clock -name spclk -source [get_pins {rallyx/video/speng/clkcnt_reg[1]/C}] -divide_by 4 [get_pins {rallyx/video/speng/clkcnt_reg[1]/Q}]
 +## Sound SCLKx8 768 kHz (ccnt(4), wave ROM) and SCLK 96 kHz (ccnt(7), voices, mixer).
 +create_generated_clock -name sclkx8 -source [get_pins {rallyx/sound/ccnt_reg[4]/C}] -divide_by 32 [get_pins {rallyx/sound/ccnt_reg[4]/Q}]
 +create_generated_clock -name sclk -source [get_pins {rallyx/sound/ccnt_reg[7]/C}] -divide_by 256 [get_pins {rallyx/sound/ccnt_reg[7]/Q}]
@@ -90,7 +94,7 @@
  
  
  ##7 Segment Display
-@@ -64,18 +72,18 @@
+@@ -64,18 +76,18 @@
  
  
  ##Buttons
@@ -118,7 +122,7 @@
  #set_property -dict { PACKAGE_PIN H1   IOSTANDARD LVCMOS33 } [get_ports {JA[4]}];#Sch name = JA7
  #set_property -dict { PACKAGE_PIN K2   IOSTANDARD LVCMOS33 } [get_ports {JA[5]}];#Sch name = JA8
  #set_property -dict { PACKAGE_PIN H2   IOSTANDARD LVCMOS33 } [get_ports {JA[6]}];#Sch name = JA9
-@@ -102,31 +110,31 @@
+@@ -102,31 +114,31 @@
  #set_property -dict { PACKAGE_PIN R18   IOSTANDARD LVCMOS33 } [get_ports {JC[7]}];#Sch name = JC10
  
  ##Pmod Header JXADC
@@ -169,7 +173,7 @@
  
  
  ##USB-RS232 Interface
-@@ -135,8 +143,8 @@
+@@ -135,8 +147,8 @@
  
  
  ##USB HID (PS/2)

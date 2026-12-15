@@ -1,9 +1,9 @@
 # Rally-X (MiSTer) Basys 3 port: porting specification
 
-Status: base port written (section 3a, 2026-12-15): `make roms` (both sets), `make
-elab`, `make audit`, `make check` passed; synthesis and hardware test open. Decisions
-A-K approved as proposed (user, 2026-12-15: "cloned, go ahead with the base port");
-J changed in the base port (section 3a). Selected from `forks/MiSTer-devel/survey.csv` (class A, outside the section 7.3
+Status: ported, hardware pass both sets (user, 2026-12-15); timing clean with the
+sprite clocks (section 3a, section 4). Decisions A-K approved as proposed (user,
+2026-12-15: "cloned, go ahead with the base port"); J changed in the base port
+(section 3a). Selected from `forks/MiSTer-devel/survey.csv` (class A, outside the section 7.3
 shortlist; user, 2026-12-15: "yes, start the RallyX spec").
 
 ## 1. Upstream
@@ -170,7 +170,11 @@ audit`, the synthesis check.
 - XDC: Mario Bros constraints plus 5 generated clocks: `cclk` (`rallyx/_CCLK_reg[2]`,
   /8), `vclkx2` (`rallyx/video/VCLKx2_reg`, /2), `vclk` (`rallyx/video/VCLK_reg`, /2 of
   `vclkx2`), `sclkx8` (`rallyx/sound/ccnt_reg[4]`, /32), `sclk` (`ccnt_reg[7]`,
-  /256). Register names to confirm in synthesis (`check_timing`).
+  /256). Register names confirmed by the first build (2026-12-15).
+- XDC fix (2026-12-15, user approved): first build `check_timing` no_clock 145, the
+  sprite engine counter clocks (`rtl/nrx_sprite.v`, own `clkcnt` on `VCLKx4`) not
+  declared. Added `spclkx2` (`rallyx/video/speng/clkcnt_reg[0]`, /2) and `spclk`
+  (`clkcnt_reg[1]`, /4). Rebuild: no_clock 0, unconstrained endpoints 0.
 - `.xpr` (from the Mario Bros `.xpr`, source list replaced): shell, clk_wiz, T80 (6
   files, `T80s`), 6 ROM files and `rallyx_roms_pkg.vhd`, `linebuf_vivado.v`,
   `hvgen.v`, `rams.v` (SVerilog), `nrx_bang.v`, `nrx_sound.v`, `nrx_sprite.v`,
@@ -184,8 +188,7 @@ audit`, the synthesis check.
 - Checks (2026-12-15): `make elab` passed (warnings: upstream `ROMAD` widths on
   `DLROM` `AD1`, missing timescales), `make audit` no finding, `make check` passed.
 
-Open: synthesis (generated clock names, block RAM, timing), hardware test of both
-sets.
+Open: none.
 
 ## 4. Status
 
@@ -194,3 +197,12 @@ sets.
 | 2026-12-15 | survey, spec, plan          | decisions A-K open (user)    |
 | 2026-12-15 | base port (3a)              | roms (2 sets), elab, audit,  |
 |            |                             | check passed                 |
+| 2026-12-15 | first build `nrallyx` (user)| hardware pass; WNS 9.774,    |
+|            |                             | WHS 0.020; 2304 LUT, 1142    |
+|            |                             | FF, 9 BRAM, 1 DSP; no_clock  |
+|            |                             | 145 (sprite clocks)          |
+| 2026-12-15 | XDC: sprite clocks          | check passed                 |
+| 2026-12-15 | rebuild `nrallyx` (user)    | hardware pass both sets;     |
+|            |                             | WNS 9.846, WHS 0.070; 2308   |
+|            |                             | LUT, 1142 FF, 9 BRAM, 1 DSP; |
+|            |                             | no_clock 0 (metrics.csv)     |

@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-15T09:08:20,abd3c38+,2020.2,61,8,10,52,17,2308,1142,84,9,1,9.846,0.070,48,15,nrallyx; sprite clocks in XDC; hardware pass both sets
