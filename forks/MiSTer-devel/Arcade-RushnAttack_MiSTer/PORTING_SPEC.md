@@ -3,7 +3,8 @@
 Status: base port (2026-12-15), decisions A-M approved (user, 2026-12-15: "As
 proposed with the exact sound clock, and ROMs for rushatck are in as well": D1, and
 rushatck as a third set). `make elab`, `make audit`, `make check` pass; ROM files
-for gberet and rushatck. Not built. Selected from
+for gberet and rushatck. Build gberet: timing met, hardware pass (user, 2026-12-15:
+"works as expected"); rushatck, mrgoemon not built. Selected from
 `forks/MiSTer-devel/SURVEY.md` section 7.3, rank 17 (user, 2026-12-15: "go for Rush'n
 Attack").
 
@@ -143,6 +144,16 @@ Fork tree: `MiSTer-devel/Arcade-RushnAttack_MiSTer`, cloned 2026-12-15, branch
 - `make roms`: gberet (`DIP_DEFAULT` 0x0000A9, `TITLE` 1) and rushatck pass;
   mrgoemon: `mrgoemon.zip` not present.
 
+## 3b. Build and hardware (2026-12-15)
+
+- Build gberet (user): WNS 0.793 ns, WHS 0.081 ns; `check_timing` no_clock 0,
+  unconstrained internal endpoints 0 (the generated clock names of the XDC match).
+  2046 LUTs, 1041 FFs, 40.5 block RAM tiles of 50, 1 DSP (`metrics.csv`).
+- Worst setup path: `core/vid/mram/core_reg` (port B read on the falling edge of the
+  49.167 MHz clock, `~VCLKx8` upstream) to `core/vid/spr/sat3_reg[4]/CE`, a half
+  period (10.17 ns). Upstream structure, no change.
+- Hardware (user): "works as expected".
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -152,3 +163,4 @@ Fork tree: `MiSTer-devel/Arcade-RushnAttack_MiSTer`, cloned 2026-12-15, branch
 | 2026-12-15 | decisions A-M                | approved, D1, rushatck added |
 | 2026-12-15 | base port (3a)               | elab, audit, check pass;     |
 |            |                              | roms gberet, rushatck        |
+| 2026-12-15 | build gberet, hardware       | WNS 0.793, WHS 0.081; pass   |
