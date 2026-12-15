@@ -1,0 +1,13 @@
+# 4D C07_SYNCGEN instance: clken_posegde_o associated twice (open, then the signal).
+# Vivado synthesis stops (Synth 8-258, duplicate port association); Quartus and xsim
+# accept it. The open association is removed; the signal association is kept.
+--- a/rtl/bosconian.vhd
++++ b/rtl/bosconian.vhd
+@@ -740,7 +740,6 @@
+     vsync_l => open,
+     vblank_l => vblank_n,
+     vcount_o => vcnt,
+-    clken_posegde_o => open,
+     --clken_negegde_o => open
+     clken_posegde_o => c07_clken_posedge_s,
+     clken_negegde_o => c07_clken_negedge_s

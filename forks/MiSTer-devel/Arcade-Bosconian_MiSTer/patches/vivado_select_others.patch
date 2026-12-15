@@ -1,0 +1,13 @@
+# n03xx shift select: the 8 choices "000"-"111" do not cover std_ulogic metavalues, an
+# error in VHDL (xsim VRFC 10-2335; Quartus accepts it). The last choice "111" becomes
+# others: the same output for all 0/1 inputs.
+--- a/rtl/namco/namco_03xx/n03xx.vhd
++++ b/rtl/namco/namco_03xx/n03xx.vhd
+@@ -59,6 +59,6 @@
+               queue(1) when "100",
+               queue(1) when "101",
+               queue(1) when "110",
+-              queue(1) when "111";
++              queue(1) when others; -- "111"; others: metavalues (VHDL coverage)
+ 
+ end rtl;

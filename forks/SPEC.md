@@ -234,6 +234,16 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   with the file type Verilog (directory mode). Not covered: a Verilog module
   instantiated with `entity work.` from VHDL with untyped literals on its ports
   (Synth 8-2396/8-2784, Mario Bros build 2), which `xelab` accepts.
+- `elab` also runs `vhdl_lint.py dup-assoc` (2026-12-15, user request after
+  Bosconian build 1): a formal associated twice in one VHDL port or generic map, or
+  whole and by part, stops synthesis (Synth 8-258, `bosconian.vhd` `C07_SYNCGEN`
+  `clken_posegde_o => open` and `=> signal`), while `xvhdl`/`xelab` accept it. Only
+  named associations at the top level of the map count (aggregates such as `(others
+  => '0')` are skipped). Checked: the Bosconian case found in the upstream file, no
+  finding in the 32 local fork projects. `vhdl_lint.py dup-assoc <directory>`
+  surveys a source tree. Not covered: Verilog instances (`.port()` twice).
+  Refactoring: one shared check instead of a per-port review; a new `vhdl_lint.py`
+  beside `verilog_lint.py` for VHDL rules.
 - `check` and `gowin` copy regular files only: a directory in the file list (e.g. a
   nested repository committed as a gitlink) is skipped (2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the

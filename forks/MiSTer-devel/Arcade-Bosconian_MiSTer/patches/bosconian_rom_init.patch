@@ -1,0 +1,217 @@
+# ROMs built into the bitstream on the Basys 3: generic ROM_INIT (default false, MiSTer
+# unchanged) on bosconian and bosconian_video, the ROM contents names (rom_file) as dpram
+# generic init_file on the 15 ROM instances (both 50xx read one file). dpram.vhd declares
+# init_file (unused, read by the Basys 3 copy dpram_vivado.vhd). As Galaga.
+--- a/rtl/bosconian.vhd
++++ b/rtl/bosconian.vhd
+@@ -84,6 +84,11 @@
+ use ieee.numeric_std.all;
+ 
+ entity bosconian is
++generic (
++	-- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++	-- False (MiSTer): ROMs loaded at start-up through dn_addr / dn_wr / dn_data.
++	ROM_INIT : boolean := false
++);
+ port(
+ 	clock_18       : in std_logic;
+ 	reset          : in std_logic;
+@@ -136,6 +141,14 @@
+ use work.C07_SYNCGEN_PACK.all;
+ 
+ architecture struct of bosconian is
++	-- Contents name of a ROM instance, passed as dpram generic init_file.
++	-- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++	-- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++	function rom_file(name : string) return string is
++	begin
++		if ROM_INIT then return name; else return ""; end if;
++	end function;
++
+ 
+  signal reset_n: std_logic;
+  signal clock_18n : std_logic;
+@@ -457,6 +470,9 @@
+ 
+ -- REWORK
+ bosconian_video : entity work.bosconian_video
++generic map (
++  ROM_INIT => ROM_INIT
++)
+ port map (
+   -- inputs: clock/reset
+   clk_i => clock_18,
+@@ -936,7 +952,7 @@
+ );
+ 
+ -- cs51xx program ROM
+-cs51xx_prog : entity work.dpram generic map (10,8)
++cs51xx_prog : entity work.dpram generic map (10,8, rom_file("bosconian_51xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -999,7 +1015,7 @@
+ );
+ 
+ -- cs50xx #0 program ROM
+-cs50xx_0_prog : entity work.dpram generic map (11,8)
++cs50xx_0_prog : entity work.dpram generic map (11,8, rom_file("bosconian_50xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1054,7 +1070,7 @@
+ );
+ 
+ -- cs50xx #1 program ROM
+-cs50xx_1_prog : entity work.dpram generic map (11,8)
++cs50xx_1_prog : entity work.dpram generic map (11,8, rom_file("bosconian_50xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1110,7 +1126,7 @@
+ );
+ 
+ -- cs54xx program ROM
+-cs54xx_prog : entity work.dpram generic map (10,8)
++cs54xx_prog : entity work.dpram generic map (10,8, rom_file("bosconian_54xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1190,7 +1206,7 @@
+ end process;
+ 
+ -- cs52xx program ROM
+-cs52xx_prog : entity work.dpram generic map (10,8)
++cs52xx_prog : entity work.dpram generic map (10,8, rom_file("bosconian_52xx"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1204,7 +1220,7 @@
+ );
+ 
+ -- cs52xx data (digitized speech) ROMs
+-romvoice0 : entity work.dpram generic map (12,8)
++romvoice0 : entity work.dpram generic map (12,8, rom_file("bosconian_voice0"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1216,7 +1232,7 @@
+ 	address_b => romvoice_addr(11 downto 0),
+ 	q_b       => romvoice0_do
+ );
+-romvoice1 : entity work.dpram generic map (12,8)
++romvoice1 : entity work.dpram generic map (12,8, rom_file("bosconian_voice1"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1228,7 +1244,7 @@
+ 	address_b => romvoice_addr(11 downto 0),
+ 	q_b       => romvoice1_do
+ );
+-romvoice2 : entity work.dpram generic map (12,8)
++romvoice2 : entity work.dpram generic map (12,8, rom_file("bosconian_voice2"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1330,7 +1346,7 @@
+ romradar_wren  <= '1' when dn_wr = '1' and dn_addr(15 downto  8) = "11100101" else '0';
+ 
+ -- cpu1 program ROM
+-rom_cpu1 : entity work.dpram generic map (14,8)
++rom_cpu1 : entity work.dpram generic map (14,8, rom_file("bosconian_cpu1"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1344,7 +1360,7 @@
+ );
+ 
+ -- cpu2 program ROM
+-rom_cpu2 : entity work.dpram generic map (13,8)
++rom_cpu2 : entity work.dpram generic map (13,8, rom_file("bosconian_cpu2"))
+ port map
+ (
+ 	clock_a   => clock_18,
+@@ -1358,7 +1374,7 @@
+ );
+ 
+ -- cpu3 program ROM
+-rom_cpu3 : entity work.dpram generic map (12,8)
++rom_cpu3 : entity work.dpram generic map (12,8, rom_file("bosconian_cpu3"))
+ port map
+ (
+ 	clock_a   => clock_18,
+--- a/rtl/bosco_video_render.vhd
++++ b/rtl/bosco_video_render.vhd
+@@ -16,7 +16,13 @@
+ USE ieee.std_logic_1164.ALL;
+ USE ieee.numeric_std.ALL;
+ 
+-entity bosconian_video is port (
++entity bosconian_video is
++generic (
++  -- True (Basys 3): ROM contents built into the bitstream (see rom_file).
++  -- False (MiSTer): ROMs loaded at start-up through a_i / d_i and the wren inputs.
++  ROM_INIT : boolean := false
++);
++port (
+   -- input: clock/reset
+   clk_i      : in    std_ulogic;
+   clkn_i     : in    std_ulogic;
+@@ -68,6 +74,14 @@
+ use work.C07_SYNCGEN_PACK.all;
+ 
+ architecture rtl of bosconian_video is
++  -- Contents name of a ROM instance, passed as dpram generic init_file.
++  -- ROM_INIT true: the name. make roms writes <name>.mem, the Basys 3 dpram copy loads it.
++  -- ROM_INIT false: "". No contents, the MiSTer dpram ignores init_file.
++  function rom_file(name : string) return string is
++  begin
++    if ROM_INIT then return name; else return ""; end if;
++  end function;
++
+   -- horizontal counter
+   signal hcount_07xx_s : std_ulogic_vector(8 downto 0);
+   signal hcount_07xx_s_lv : std_logic_vector(hcount_07xx_s'range);
+@@ -604,7 +618,7 @@
+ 
+   -- 5D: 2732 EPROM (ROM section BS-P) - 12-bit addr, 8-bit data
+   -- Contains tile layout data, 2bpp.
+-  i_5D : entity work.dpram generic map (12,8)
++  i_5D : entity work.dpram generic map (12,8, rom_file("bosconian_chr"))
+   port map
+   (
+     -- port A: initial load
+@@ -621,7 +635,7 @@
+ 
+   -- 5D: 2732 EPROM (ROM section BS-N) - 12-bit addr, 8-bit data
+   -- Contains sprite layout data, 2bpp.
+-  i_5E : entity work.dpram generic map (12,8)
++  i_5E : entity work.dpram generic map (12,8, rom_file("bosconian_spr"))
+   port map
+   (
+     -- port A: initial load
+@@ -917,7 +931,7 @@
+   -- Only uses the first half of the address space; hence, the top bit of the
+   -- address is grounded. Also only uses the lower 3 bits of the data.
+   rom_2D_addr <= std_logic_vector('0' & reg_1D_Q43218 & hcount_s(1 downto 0));
+-  i_2D : entity work.dpram generic map (8,3)
++  i_2D : entity work.dpram generic map (8,3, rom_file("bosconian_radar"))
+   port map
+   (
+     -- port A: initial load
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,8 +7,11 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
+-	); 
++		 data_width_g : integer := 8;
++		 -- ROM contents file name (rom_file in bosconian.vhd), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
++	);
+ 	PORT
+ 	(
+ 		address_a	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);

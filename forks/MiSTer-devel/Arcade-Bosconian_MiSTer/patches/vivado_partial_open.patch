@@ -1,0 +1,24 @@
+# 4N n03xx instance: data_o(5) => open with data_o(4 downto 0) to a signal is a partially
+# associated formal with actual open, illegal in VHDL (xsim VRFC 10-3628; Quartus accepts
+# it). The signal is widened to 6 bits and associated whole; bit 5 stays unused.
+--- a/rtl/bosco_video_render.vhd
++++ b/rtl/bosco_video_render.vhd
+@@ -217,7 +217,7 @@
+   signal color_smallobj : std_ulogic_vector(1 downto 0);
+   signal color_sprite : std_ulogic_vector(3 downto 0);
+   signal rom_4M_do : std_ulogic_vector(3 downto 0);
+-  signal buffer_03xx_4N_do : std_ulogic_vector(4 downto 0); -- output from 4N (03xx custom buffer)
++  signal buffer_03xx_4N_do : std_ulogic_vector(5 downto 0); -- output from 4N (03xx custom buffer), bit 5 unused
+   signal palette_playfield_n : std_ulogic; -- palette needs to know if it is in the playfield or not
+   signal color_tile : std_ulogic_vector(3 downto 0);
+   signal pal_hblankn_s : std_ulogic;
+@@ -765,8 +765,7 @@
+     data_i(5)           => '0',
+     data_i(4)           => palette_color(5),
+     data_i(3 downto 0)  => rom_4M_do,
+-    data_o(5)           => open,
+-    data_o(4 downto 0)  => buffer_03xx_4N_do
++    data_o              => buffer_03xx_4N_do
+   );
+ 
+   color_tile <= buffer_03xx_4N_do(3 downto 0);
