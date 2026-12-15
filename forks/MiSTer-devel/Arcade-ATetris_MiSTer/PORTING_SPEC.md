@@ -1,9 +1,10 @@
 # Atari Tetris (MiSTer) Basys 3 port: porting specification
 
-Status: survey and plan (sections 2-3), decisions A-L proposed, open for the user.
-Selected from `forks/MiSTer-devel/SURVEY.md` section 7.3 (rank 16; user, 2026-12-15:
-`atetris.zip` supplied after the recommendation). No fork tree, `machine.conf` or
-patches yet.
+Status: ported, hardware pass (user, 2026-12-15): game runs, F5 outline complete
+with vertical offset 2 (section 3a); timing clean (`metrics.csv`). Decisions A-L approved
+as proposed (user, 2026-12-15: "cloned, go ahead with the base port"). Selected from
+`forks/MiSTer-devel/SURVEY.md` section 7.3 (rank 16; user, 2026-12-15: `atetris.zip`
+supplied after the recommendation).
 
 ## 1. Upstream
 
@@ -25,7 +26,8 @@ patches yet.
 
 Survey clone: `~/tmp/atetris_survey` (2026-12-15, full history, not tracked). Last
 core (`rtl/`) change upstream: 2021-04-05 ("Add nvram save/load and pause"); later
-commits change `emu`, the MRA and `sys/`.
+commits change `emu`, the MRA and `sys/`. Fork tree: `MiSTer-devel/Arcade-ATetris_MiSTer`,
+cloned by the user 2026-12-15, branch `Port-to-Basys-3` at the commit above.
 
 ## 2. Survey (2026-12-15)
 
@@ -87,10 +89,10 @@ commits change `emu`, the MRA and `sys/`.
   shell (about 2-3): about 36-38 of 50 tiles. Program ROM is the largest single use;
   QSPI not needed.
 
-## 3. Plan (proposal, for user decision)
+## 3. Plan (approved as proposed, user, 2026-12-15)
 
 Approach as RallyX (same author, same `DLROM` and `HVGEN` pattern), on the shared
-shell (`B3_SHELL=1`). Decisions proposed by the agent, open for the user:
+shell (`B3_SHELL=1`). Decisions proposed by the agent, approved by the user:
 
 - A. Fork tree `MiSTer-devel/Arcade-ATetris_MiSTer`, branch `Port-to-Basys-3` from the
   commit of section 1; clone by the user (agent git policy).
@@ -131,8 +133,72 @@ shell (`B3_SHELL=1`). Decisions proposed by the agent, open for the user:
 Expected core patches: `atetris_rom_init` (E). Others to confirm by `make elab`,
 `make audit`, the synthesis check.
 
+## 3a. Base port (2026-12-15)
+
+- `machine.conf`: `CLK_MHZ=14.3155`, `CLK2_MHZ=28.631`, `MMCM_D=7`, `MMCM_M=60.125`,
+  `MMCM_O0=60`, `MMCM_O1=30` (clk_wiz: 14.31548, 28.63095 MHz), `PRJ=TOP=
+  atetris_basys3`, `DERIVED="../Arcade-AtariTetris.sv:hvgen.v"`, `ELAB_VERILOG=
+  "rtl/FPGA_ATetris.v"` (T65 port `do`, an SV keyword; Centipede precedent).
+- Core patch `atetris_rom_init` (decision E): `FPGA_ATETRIS` parameter `ROM_INIT`
+  (default 0); `DLROM` parameter `INIT_FILE` (default empty, `generate` branch with
+  `$readmemh`, RallyX text); `prom` `atetris_prg.mem`, `crom` `atetris_chr.mem`.
+- Core patch `atetris_pokey_inputs` (agent, 2026-12-15, `make audit` CHECK): `PokeyW`
+  left `SIO_CLOCKIN_IN` unconnected (VHDL default 1; Vivado ties it to 0). Tied to
+  `1'b1` in the instance: same value as Quartus, no change on MiSTer, no parameter
+  needed. `keyboard_scan_enable` (default 0) left as is.
+- `DPRAMs.v`: SystemVerilog in the `.xpr` (decision F).
+- `hvgen.v` (decision G): header lines and module `HVGEN` unchanged; module `emu` and
+  the `` `include "rtl/fourWay/controls_top.sv" `` line removed.
+- `make roms` (`make_atetris_roms.sh`, `.py`, BombJack form): MRA parts by CRC, image
+  split at 0x10000. Checked against the zip (2026-12-15): both files equal.
+- Wrapper `atetris_basys3.vhd`: clk_wiz `clk_out1` 14.3155 MHz to `MCLK`, `ROMCL`,
+  shell `clk_sys` (`SYS_MHZ => 14`); `clk_out2` 28.631 MHz to shell `clk_vid`;
+  `FPGA_ATETRIS` and `HVGEN` as components; `INP` as `emu` (decision H, I); `HOFFS`,
+  `VOFFS` 0; 3/3/2 to the shell; `AUDIO_BITS => 16`, `AUDIO_SIGNED => false`; `pause`,
+  `hs_write` 0 (decision J).
+- XDC: Mario Bros constraints plus generated clocks `pclk`
+  (`atetris/cgen/clkdiv_reg[0]`, /2) and `cpucl` (`clkdiv_reg[2]`, /8). Register
+  names to confirm in synthesis (`check_timing` no_clock 0).
+- `.xpr` (from the RallyX `.xpr`, source list replaced): shell, clk_wiz, T65 (4),
+  POKEY (12 files), 2 ROM files, `hvgen.v`, `DPRAMs.v` (SVerilog),
+  `ATARI_SLAPSTIK1.v`, `FPGA_ATetris.v`, wrapper. Not in the project: `rtl/fourWay`,
+  `rtl/pll*`.
+- Tooling (refactoring, agent, 2026-12-15): `xpr_elab.py` skipped `.vhdl` files, so
+  `make elab` reported `Module <pokey> not found`. It now compiles `.vhd` and `.vhdl`
+  (`forks/SPEC.md` section 5). No other local project has `.vhdl` sources.
+- Fork files: `Makefile` (BombJack form), `basys3/build.tcl`, `basys3/README.md`
+  (POKEY license note, decision L), `basys3/LICENSE`, `README.txt` section,
+  `.gitignore` entries (upstream file LF, `make corepatch` patch applies).
+- Checks (2026-12-15): `make elab` passed (warnings: upstream port widths, the T65
+  24-bit address, POKEY `keyboard_scan` and T65 `sync` outputs open), `make audit` no
+  CHECK, `make check` passed.
+
+- First build (user, 2026-12-15, 10:32): WNS 22.319 ns, WHS 0.047 ns, no failing
+  endpoint, no_clock 0 (generated clock names confirmed), unconstrained 0; 1737 LUT,
+  36 BRAM, 1 DSP. Hardware: bottom line(s) lost, F5 outline bottom edge not visible.
+- Vertical position (user decision 2026-12-15, "Fixed 2"): `HVGEN` starts `VSYN` on
+  the line after the last active line (`VS_B = 240 + 2 x VOFFS`, front porch 0). VGA
+  output from the vsync leading edge: sync 6, back porch 38, active 480 (44-523),
+  front porch 0; VGA 640x480 active 35-514 (shell SPEC section on the F5 outline:
+  Moon Patrol, active to 525, bottom lost). Wrapper `VOFFS` 2 (MiSTer OSD
+  "Analog Video V-Pos", default 0): front porch 8, back porch 30, active 36-515. No
+  core or `hvgen.v` change. `make elab`, `make check` passed.
+
+- Rebuild (user, 2026-12-15, 10:56): bottom edge of the F5 outline visible. WNS
+  23.267 ns, WHS 0.084 ns, no failing endpoint, no_clock 0, unconstrained 0; 1733
+  LUT, 1338 FF, 36 BRAM, 1 DSP.
+
+Open: none.
+
 ## 4. Status
 
 | Date       | Step                        | Result                       |
 |------------|-----------------------------|------------------------------|
 | 2026-12-15 | survey, spec, plan          | decisions A-L open (user)    |
+| 2026-12-15 | base port (3a)              | roms, elab, audit, check     |
+|            |                             | passed                       |
+| 2026-12-15 | first build, hardware (user)| WNS 22.319, WHS 0.047, 36    |
+|            |                             | BRAM; bottom lines lost      |
+| 2026-12-15 | VOFFS 2 in the wrapper      | elab, check passed           |
+| 2026-12-15 | rebuild, hardware (user)    | pass, bottom edge visible;   |
+|            |                             | WNS 23.267, WHS 0.084        |

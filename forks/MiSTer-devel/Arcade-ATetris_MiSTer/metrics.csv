@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-15T10:56:43,e40df87+,2020.2,54,7,20,43,15,1733,1338,0,36,1,23.267,0.084,51,17,VOFFS 2; hardware pass; bottom edge visible

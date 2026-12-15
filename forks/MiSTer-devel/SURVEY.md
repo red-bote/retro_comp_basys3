@@ -198,7 +198,7 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |      |                |          |        | Ported (hardware pass, 2026-12-15)    |
 | 15   | IremM62        | ldrun    | 98     | Z80, AY, new MSM5205 ADPCM, 11 sets   |
 | 16   | ATetris        | atetris  | 128    | 6502, POKEY                           |
-|      |                |          |        | Spec started (2026-12-15)             |
+|      |                |          |        | Ported (hardware pass, 2026-12-15)    |
 | 17   | RushnAttack    | gberet   | 129    | Konami Z80, SN76489                   |
 |      |                |          |        | Base port (2026-12-15): not built     |
 

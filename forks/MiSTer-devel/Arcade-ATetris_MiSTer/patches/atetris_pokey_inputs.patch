@@ -1,0 +1,13 @@
+# POKEY input SIO_CLOCKIN_IN omitted in PokeyW: VHDL default 1, used by xsim and
+# Quartus; Vivado synthesis ties an omitted input to 0 (make audit CHECK). Tied to 1:
+# no change on MiSTer.
+--- a/rtl/FPGA_ATetris.v
++++ b/rtl/FPGA_ATetris.v
+@@ -423,6 +423,7 @@
+ 	.DATA_OUT(RD),
+ 	.WR_EN(WE & CS),
+ 	.ENABLE_179(1'b1),
++	.SIO_CLOCKIN_IN(1'b1), // VHDL default; tied for Vivado (ties omitted inputs to 0)
+ 	.POT_IN(P),
+ 	
+ 	.CHANNEL_0_OUT(ch0),

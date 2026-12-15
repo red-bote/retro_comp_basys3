@@ -1,0 +1,50 @@
+# ROM contents at build time for targets without the MiSTer download: FPGA_ATETRIS
+# parameter ROM_INIT (default 0: MiSTer download unchanged). With 1, both DLROMs get
+# parameter INIT_FILE, a $readmemh file of make roms (default empty: no initial block,
+# upstream array). As RallyX.
+--- a/rtl/FPGA_ATetris.v
++++ b/rtl/FPGA_ATetris.v
+@@ -4,6 +4,9 @@
+ 					Copyright (c) 2019 MiSTer-X
+ *********************************************/
+ module FPGA_ATETRIS
++#(
++	parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+ 	input 			MCLK,		// 14.318MHz
+ 	input				RESET,
+@@ -57,8 +60,8 @@
+ wire [15:0] CRAD;
+ wire  [7:0] CRDT;
+ 
+-DLROM #(16,8) prom(DEVCL,PRAD,PRDT, ROMCL,ROMAD,ROMDT,ROMEN & ~ROMAD[16]);
+-DLROM #(16,8) crom( CRCL,CRAD,CRDT, ROMCL,ROMAD,ROMDT,ROMEN &  ROMAD[16]);
++DLROM #(16,8,ROM_INIT ? "atetris_prg.mem" : "") prom(DEVCL,PRAD,PRDT, ROMCL,ROMAD,ROMDT,ROMEN & ~ROMAD[16]);
++DLROM #(16,8,ROM_INIT ? "atetris_chr.mem" : "") crom( CRCL,CRAD,CRDT, ROMCL,ROMAD,ROMDT,ROMEN &  ROMAD[16]);
+ 
+ 
+ // ROM Bank Control
+--- a/rtl/DPRAMs.v
++++ b/rtl/DPRAMs.v
+@@ -89,7 +89,7 @@
+ 
+ endmodule
+ 
+-module DLROM #(parameter AW,parameter DW)
++module DLROM #(parameter AW,parameter DW,parameter INIT_FILE = "")
+ (
+ 	input							CL0,
+ 	input [(AW-1):0]			AD0,
+@@ -103,6 +103,11 @@
+ 
+ reg [(DW-1):0] core[0:((2**AW)-1)];
+ 
++// Basys 3 (ROM_INIT): contents from INIT_FILE, a $readmemh file of make roms.
++generate if (INIT_FILE != "") begin : rom_init
++	initial $readmemh(INIT_FILE, core);
++end endgenerate
++
+ always @(posedge CL0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+ 

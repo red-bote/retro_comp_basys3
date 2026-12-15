@@ -1,0 +1,18 @@
+# Adds a Basys 3 section to README.txt: the branch, a pointer to basys3/README.md and
+# the core files the Basys 3 version changes.
+--- a/README.txt
++++ b/README.txt
+@@ -5,6 +5,13 @@
+ -- From: https://github.com/MrX-8B/MiSTer-Arcade-AtariTetris
+ -- 
+ -------------------------------------------------------------------------------------------
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   It changes core files shared with the MiSTer project (rtl/FPGA_ATetris.v,
++--   rtl/DPRAMs.v): ROMs built into the bitstream, selected by a new parameter
++--   ROM_INIT (the default 0 keeps the MiSTer download at start-up); POKEY input
++--   SIO_CLOCKIN_IN tied to its VHDL default 1.
++-------------------------------------------------------------------------------------------
+ -- 65xx compatible microprocessor core
+ ----------------------------------------------
+ -- FPGAARCADE SVN: $Id: T65.vhd 1347 2015-05-27 20:07:34Z wolfgang.scherr $

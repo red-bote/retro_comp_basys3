@@ -1,0 +1,23 @@
+# Upstream .gitignore: entries for the Basys 3 build (roms, ROM files, Vivado outputs).
+--- a/.gitignore
++++ b/.gitignore
+@@ -8,3 +8,19 @@
+ *.bak
+ /*.qws
+ greybox_tmp/cbx_args.txt
++
++# Basys 3 build: roms, files generated from them, Vivado outputs
++*.zip
++/basys3/tools/unzip/
++/basys3/roms/
++/basys3/*.cache/
++/basys3/*.gen/
++/basys3/*.hw/
++/basys3/*.ip_user_files/
++/basys3/*.runs/
++/basys3/*.sim/
++/basys3/*.bit
++.Xil/
++*.jou
++*.log
++*.str
