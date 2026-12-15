@@ -2,10 +2,10 @@
 # changes of the Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..aa2fc0c
+index 0000000..12900be
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,306 @@
+@@ -0,0 +1,307 @@
 +# Galaxian - Digilent Basys 3
 +
 +Galaxian (1979 Namco) and 16 other sets on Galaxian and Moon Cresta hardware, FPGA
@@ -261,9 +261,10 @@ index 0000000..aa2fc0c
 +
 +## Clock
 +
-+One MMCM, VCO 725 MHz: 24.576 MHz (scan doubler, shell), 12.288 MHz (core clock) and
-+6.144 MHz (pixel clock; the CPU runs at 3.072 MHz on a clock enable). These are the
-+rates of the 18.432 MHz crystal of the arcade board; MiSTer runs 12 and 6 MHz.
++One MMCM, VCO 614.29 MHz (100 / 7 x 43): 24.571 MHz (scan doubler, shell), 12.286 MHz
++(core clock) and 6.143 MHz (pixel clock; the CPU runs at 3.071 MHz on a clock
++enable). These are the rates of the 18.432 MHz crystal of the arcade board, 0.019 %
++slow (an integer multiplier, for low clock jitter); MiSTer runs 12 and 6 MHz.
 +
 +## Core changes for the Basys 3 port
 +

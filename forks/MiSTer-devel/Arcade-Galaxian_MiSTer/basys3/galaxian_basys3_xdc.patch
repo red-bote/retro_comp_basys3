@@ -9,7 +9,7 @@
 +set_property -dict { PACKAGE_PIN W5   IOSTANDARD LVCMOS33 } [get_ports clk]
 +create_clock -add -name sys_clk_pin -period 10.00 -waveform {0 5} [get_ports clk]
  
-+## Core clocks 12.288 MHz (W_CLK_12M, clk_out2) to 6.144 MHz (W_CLK_6M, clk_out3), as
++## Core clocks 12.286 MHz (W_CLK_12M, clk_out2) to 6.143 MHz (W_CLK_6M, clk_out3), as
 +## the upstream rtl/galaxian.sdc: setup over two 12 MHz cycles, hold one.
 +set_multicycle_path -start -setup 2 -from [get_clocks clk_out2_clk_wiz_0] -to [get_clocks clk_out3_clk_wiz_0]
 +set_multicycle_path -start -hold 1 -from [get_clocks clk_out2_clk_wiz_0] -to [get_clocks clk_out3_clk_wiz_0]

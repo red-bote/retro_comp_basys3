@@ -41,8 +41,8 @@
 +--   sw0-sw7   DIP switches: the bits the set's MRA defines, in ascending order,
 +--             down = MRA default (basys3/README.md)
 +--  Set: make roms SET= (galaxian_roms_pkg: ROM files, DIP defaults, GAME)
-+--  Clock: 1 MMCM, 24.576 MHz (scandoubler, shell), 12.288 MHz (core W_CLK_12M),
-+--   6.144 MHz (pixel, CPU clock enable)
++--  Clock: 1 MMCM, 24.571 MHz (scandoubler, shell), 12.286 MHz (core W_CLK_12M),
++--   6.143 MHz (pixel, CPU clock enable)
 +--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
 +--
 +-- Other details: see basys3/README.md
@@ -170,9 +170,9 @@
 +begin
 +
 +---------------------------------------------------------------------------
-+    -- Clocks: MMCM VCO 725 MHz. 24.576 MHz (scandoubler, shell), 12.288 MHz
-+    -- (W_CLK_12M, MiSTer clk_sys 12), 6.144 MHz (W_CLK_6M, MiSTer 6): the PCB
-+    -- 18.432 MHz XTAL rates.
++    -- Clocks: MMCM VCO 614.29 MHz (100 / 7 x 43). 24.571 MHz (scandoubler, shell),
++    -- 12.286 MHz (W_CLK_12M, MiSTer clk_sys 12), 6.143 MHz (W_CLK_6M, MiSTer 6): the
++    -- PCB 18.432 MHz XTAL rates, -186 ppm (integer multiplier, lower jitter).
 +    clk_wiz_0 : entity work.clk_wiz_0
 +    port map (
 +        reset    => mmcm_reset,
@@ -334,7 +334,7 @@
 +                              unsigned("00" & audio_c & '0'));
 +
 +------------------------------------------------------------------------------
-+    -- Board side: scan doubler (clk_vid / 4 = 6.144 MHz, the pixel rate), keyboard,
++    -- Board side: scan doubler (clk_vid / 4 = 6.143 MHz, the pixel rate), keyboard,
 +    -- joystick and buttons, reset, 11-bit unsigned audio. The core's syncs are
 +    -- active low.
 +    video_r6 <= expand6(video_r);

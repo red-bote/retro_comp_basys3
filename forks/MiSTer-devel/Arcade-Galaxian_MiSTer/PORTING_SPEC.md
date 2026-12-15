@@ -125,6 +125,13 @@ including `Arcade-Galaxian.sv`, `files.qip`, `.gitignore`, the `rtl/*.vhd` files
   (`W_CLK_6M`), each +11 ppm of the PCB 18.432 MHz XTAL rates (MiSTer 12/6 MHz, 2.3 %
   slow). XDC: the SDC multicycle 12 to 6 MHz. Logic-made clocks: as Donkey Kong
   (after the first build).
+  Changed (user, 2026-12-15, option 2 of three): VCO 614.29 MHz (100 / 7 x 43):
+  O0 25 = 24.571 MHz, O1 50 = 12.286 MHz, O2 100 = 6.143 MHz, -186 ppm (0.019 %).
+  Cause: rebuild after the joystick fix, WHS -0.085 ns on one 12 to 6 MHz path
+  (`mc_adec/W_9N_Q_reg[6]` to `mc_vid/W_6P_Q_reg[5]`, fast corner), clock
+  uncertainty 0.248 ns mostly MMCM discrete jitter of the fractional multiplier
+  7.25. Not taken: post-route `phys_opt_design -directive ExploreWithHoldFix` (keeps
+  the jitter), no change (breaks the no negative WHS rule).
 - D. Video: `expand6` on 3-bit colour (`abc` to `abcabc`), sync polarity per the
   core (check at port time), shell `clk_vid` 24.576 MHz.
 - E. Picture sideways (not rotated, `rotate_fb` put aside). Flip (`Flip_Vertical`)
@@ -290,5 +297,12 @@ Fork files (uncommitted):
 | 2026-12-15 | sw12 inverted (down rotated) | elab, check pass             |
 | 2026-12-15 | rebuild, hardware (user)     | galaxian, mooncrgx pass;     |
 |            |                              | WNS >= 30.026, WHS >= 0.039  |
-| 2026-12-15 | joystick bit order fixed,    | elab, check pass; rebuild    |
-|            | sw12 dropped (M superseded)  | and up/down test pending     |
+| 2026-12-15 | joystick bit order fixed,    | elab, check pass             |
+|            | sw12 dropped (M superseded)  |                              |
+| 2026-12-15 | rebuild, hardware (user)     | porter up/down good; galaxian|
+|            |                              | WNS 29.966, WHS -0.085 (fail)|
+|            |                              | porter WNS 30.105, WHS 0.060 |
+| 2026-12-15 | MMCM 100 / 7 x 43 (C)        | elab, check pass             |
+| 2026-12-15 | rebuild galaxian (user)      | WNS 29.716, WHS 0.074 (12 to |
+|            |                              | 6 MHz WHS 0.074); porter not |
+|            |                              | rebuilt (725 MHz build)      |
