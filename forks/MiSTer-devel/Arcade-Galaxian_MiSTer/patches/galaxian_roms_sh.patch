@@ -1,0 +1,73 @@
+# Creates basys3/tools/make_galaxian_roms.sh: ROM files of the Basys 3 build for SET
+# (MRA setname) from its MRA and romset (make roms), via make_galaxian_roms.py.
+diff --git a/basys3/tools/make_galaxian_roms.sh b/basys3/tools/make_galaxian_roms.sh
+new file mode 100755
+index 0000000..e81c035
+--- /dev/null
++++ b/basys3/tools/make_galaxian_roms.sh
+@@ -0,0 +1,65 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from the romset into ../roms/:
++#   1. SET selects the game: the MRA setname in releases/ (default galaxian):
++#        galaxian    Galaxian (Namco, Set 1)    mooncrgx    Moon Cresta (Galaxian)
++#        azurian     Azurian Attack             blkhole     Black Hole
++#        catacomb    Catacomb                   porter      Port Man
++#        devilfsg    Devil Fish                 kingball    King and Balloon
++#        mrdonight   Mr. Do Nightmare           cleansweept Clean Sweep
++#        orbitron    Orbitron                   pisces      Pisces
++#        uniwars     UniWar S                   victorycb   Victory
++#        warofbug    War of the Bugs            moonqsr     Moon Quasar
++#        luctoday    Lucky Today
++#   2. make_galaxian_roms.py finds each ROM by CRC in ROMZIP (comma-separated) or in
++#      the MRA's zips in ${ROMDIR:-~/roms} (mrdonight and cleansweept: data in the
++#      MRA, no zip). It writes one $readmemh file per ROM (galaxian_*.mem) and the
++#      package galaxian_roms_pkg.vhd (ROM lengths, DIP defaults and switch map, GAME).
++#      The Basys 3 copy of rtl/dpram.vhd reads the ROM files.
++#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++SET="${SET:-galaxian}"
++
++mra="$(grep -l "<setname>$SET</setname>" "$HERE"/../../releases/*.mra 2>/dev/null |
++    head -1 || true)"
++if [ -z "$mra" ]; then
++    echo "error: unknown SET=$SET (MRA setname in releases/, see $0)" >&2
++    exit 1
++fi
++
++romzips=()
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    # Zips named in the MRA (zip="a.zip|b.zip" on the rom entries), each once. A zip
++    # that is not there is skipped: the parts are looked up by CRC in the others.
++    zips="$(grep -o '<rom index="[0-9]*"[^>]*zip="[^"]*"' "$mra" |
++        sed 's/.*zip="//; s/"$//' | tr '|' '\n' | sort -u || true)"
++    while IFS= read -r n; do
++        [ -n "$n" ] || continue
++        z="${ROMDIR:-$HOME/roms}/$n"
++        if [ -f "$z" ]; then romzips+=("$z"); fi
++    done <<< "$zips"
++    if [ -n "$zips" ] && [ ${#romzips[@]} -eq 0 ]; then
++        echo "error: no romset of $SET found in ${ROMDIR:-$HOME/roms} ($(echo $zips))" \
++            "(set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_galaxian_roms.py" "$mra" "$ROM_DIR" "$SET" ${romzips[@]+"${romzips[@]}"}
++
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files ($SET) in $ROM_DIR:"
++ls -1 "$ROM_DIR"

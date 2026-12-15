@@ -1,0 +1,175 @@
+# Creates basys3/tools/make_galaxian_roms.py: the MRA download image (index 0),
+# routed through a model of the core's download decode (dn_addr, Port Man offsets)
+# into one $readmemh file per ROM; package galaxian_roms_pkg (ROM lengths, DIP
+# defaults and switch map, GAME).
+diff --git a/basys3/tools/make_galaxian_roms.py b/basys3/tools/make_galaxian_roms.py
+new file mode 100644
+index 0000000..ec95383
+--- /dev/null
++++ b/basys3/tools/make_galaxian_roms.py
+@@ -0,0 +1,165 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA indexes are the MiSTer downloads. Each ROM part is found by CRC in the zips,
++# in the given order, as the MiSTer MRA loader does (fill parts and inline bytes
++# included). Each byte of the index 0 image goes to every ROM the core's download
++# decode (dn_addr in rtl/) routes it to:
++#
++#   galaxian_cpu      0x0000-0x7FFF, 32 KB: program (rtl/galaxian.vhd mc_roms,
++#                     dn_addr(15) = 0; the gfx and palette bytes land there too)
++#   galaxian_gfx_h    0x4000-0x4FFF (Port Man 0x5000): tile/sprite ROM (mc_video.vhd)
++#   galaxian_gfx_k    0x5000-0x5FFF (Port Man 0x6000): tile/sprite ROM (mc_video.vhd)
++#   galaxian_clut     0x6000-0x601F (Port Man 0x7000): palette PROM (mc_col_pal.vhd)
++#   galaxian_speech   0x7000-0x8FFF: King and Balloon speech ROM (kb_synth.vhd),
++#                     address bit 12 inverted
++#
++# Index 1: one byte, the set number (mod; empty: 0, Galaxian). Port Man: mod 5.
++# A ROM's length is its highest written address + 1; the bytes below it that the
++# image does not write are 0, as the MiSTer block RAM after power-up. A ROM without
++# bytes (length 0) is not built (the speech ROM outside King and Balloon and Port
++# Man).
++#
++# DIP_DEFAULT: the MRA switches default, three bytes (MiSTer sw[0], sw[1], sw[2]):
++# sw[0], sw[1] mask the inputs, sw[2] is the DIP port. DIP_SW_BIT: the DIP vector bit
++# of slide switch 0-7, the bits the MRA defines in ascending order (24: none).
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line), and the VHDL
++# package galaxian_roms_pkg.vhd: rom_depth (ROM length by name, 0: no ROM),
++# DIP_DEFAULT, DIP_SW_BIT, GAME.
++#
++# Usage: make_galaxian_roms.py <mra> <rom dir> <set> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, set_name = sys.argv[1:4]
++zips = [zipfile.ZipFile(z) for z in sys.argv[4:]]
++
++ROMS = [("galaxian_cpu", 0x8000), ("galaxian_gfx_h", 0x1000),
++        ("galaxian_gfx_k", 0x1000), ("galaxian_clut", 0x20),
++        ("galaxian_speech", 0x2000)]
++PORTER = 5
++
++
++def decode(a, game):
++    # (ROM name, ROM address) pairs of download address a.
++    out = []
++    sel = a >> 12
++    if a < 0x8000:
++        out.append(("galaxian_cpu", a))
++    if sel == (5 if game == PORTER else 4):
++        out.append(("galaxian_gfx_h", a & 0xFFF))
++    if sel == (6 if game == PORTER else 5):
++        out.append(("galaxian_gfx_k", a & 0xFFF))
++    if (a >> 5) == (0x380 if game == PORTER else 0x300):
++        out.append(("galaxian_clut", a & 0x1F))
++    if sel in (7, 8):
++        out.append(("galaxian_speech", (((sel & 1) ^ 1) << 12) | (a & 0xFFF)))
++    return out
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def part_data(part):
++    if not part.get("crc") or part.get("crc") == "none":
++        # Inline hex bytes, with or without spaces between them.
++        data = bytes.fromhex("".join(str(part.text or "").split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(crc)
++    if data is not None:
++        return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++if root.find("patch") is not None or root.find("rom/patch") is not None:
++    sys.exit("error: %s has <patch> entries, not supported" % mra)
++images = {}
++for rom in root.findall("rom"):
++    if rom.get("index") in ("0", "1"):
++        images[rom.get("index")] = b"".join(part_data(p) for p in rom.findall("part"))
++if not images.get("0"):
++    sys.exit("error: no index 0 in %s" % mra)
++if len(images.get("1", b"")) > 1:
++    sys.exit("error: index 1 is %d bytes, expected at most 1" % len(images["1"]))
++game = images["1"][0] if images.get("1") else 0
++
++sws = root.find("switches")
++if sws is None or not sws.get("default"):
++    sys.exit("error: no switches default in %s" % mra)
++dbytes = [int(x, 16) for x in sws.get("default").split(",")]
++if len(dbytes) != 3:
++    sys.exit("error: switches default has %d bytes, expected 3" % len(dbytes))
++dip_default = dbytes[0] | (dbytes[1] << 8) | (dbytes[2] << 16)
++bits = sorted({int(b) for d in sws.findall("dip") for b in d.get("bits").split(",")})
++if len(bits) > 8 or any(b > 23 for b in bits):
++    sys.exit("error: DIP bits %s: more than 8, or beyond bit 23" % bits)
++sw_bit = bits + [24] * (8 - len(bits))
++
++image = images["0"]
++if len(image) > 0x10000:
++    sys.exit("error: index 0 is %d bytes, expected at most 0x10000" % len(image))
++data = {name: bytearray(length) for name, length in ROMS}
++depth = {name: 0 for name, _ in ROMS}
++for a, b in enumerate(image):
++    for name, ra in decode(a, game):
++        data[name][ra] = b
++        depth[name] = max(depth[name], ra + 1)
++
++# Every file is written (the project lists all five); a ROM of length 0 gets one
++# placeholder byte, unused (rom_depth 0).
++for name, _ in ROMS:
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join("%02x\n" % b for b in data[name][:max(depth[name], 1)]))
++
++lines = [
++    "-- Generated by basys3/tools/make_galaxian_roms.py: ROM lengths, set %s (no rom"
++    % set_name,
++    "-- data).",
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package galaxian_roms_pkg is",
++    "    -- DIP bytes sw[0], sw[1], sw[2] (bits 7-0, 15-8, 23-16), all slide switches",
++    "    -- down (MRA default).",
++    '    constant DIP_DEFAULT : std_logic_vector(23 downto 0) := x"%06X";' % dip_default,
++    "    -- DIP bit of slide switch 0-7 (24: none).",
++    "    type dip_map_t is array(0 to 7) of natural;",
++    "    constant DIP_SW_BIT : dip_map_t := (%s);" % ", ".join(str(b) for b in sw_bit),
++    "    -- Set number (MRA index 1, emu mod).",
++    "    constant GAME : natural := %d;" % game,
++    "    function rom_depth(name : string) return natural;",
++    "end package;",
++    "",
++    "package body galaxian_roms_pkg is",
++    "    function rom_depth(name : string) return natural is",
++    "    begin",
++]
++for name, _ in ROMS:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, depth[name]))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "end package body;",
++]
++with open(os.path.join(rom_dir, "galaxian_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files (%s, mod %d): %s" % (set_name, game, ", ".join(
++    "%s %d" % (name, depth[name]) for name, _ in ROMS if depth[name])))

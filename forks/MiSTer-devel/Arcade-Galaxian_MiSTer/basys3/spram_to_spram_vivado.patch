@@ -1,0 +1,78 @@
+--- a/rtl/spram.vhd
++++ b/basys3/galaxian_basys3.srcs/sources_1/new/spram_vivado.vhd
+@@ -1,14 +1,21 @@
++-- Copy of rtl/spram.vhd for the Basys 3 build. The MiSTer build uses the original.
++--
++-- The original is a Quartus altsyncram, which Vivado does not have.
++--
++-- Changes:
++--   - The altsyncram is replaced by an inferable single-port RAM with the same
++--     behaviour (registered address, clock enable, unregistered output, new data on
++--     read during write).
++
+ LIBRARY ieee;
+ USE ieee.std_logic_1164.all;
+-
+-LIBRARY altera_mf;
+-USE altera_mf.altera_mf_components.all;
++USE ieee.numeric_std.all;
+ 
+ ENTITY spram IS
+ 	generic (
+ 		 addr_width_g : integer := 8;
+ 		 data_width_g : integer := 8
+-	); 
++	);
+ 	PORT
+ 	(
+ 		address	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);
+@@ -22,34 +29,20 @@
+ 
+ 
+ ARCHITECTURE SYN OF spram IS
+-
++	type ram_t is array(0 to 2**addr_width_g-1) of std_logic_vector(data_width_g-1 downto 0);
++	signal ram : ram_t := (others => (others => '0'));
+ BEGIN
+-	altsyncram_component : altsyncram
+-	GENERIC MAP (
+-		clock_enable_input_a => "NORMAL",
+-		clock_enable_output_a => "BYPASS",
+-		intended_device_family => "Cyclone V",
+-		lpm_hint => "ENABLE_RUNTIME_MOD=NO",
+-		lpm_type => "altsyncram",
+-		numwords_a => 2**addr_width_g,
+-		operation_mode => "SINGLE_PORT",
+-		outdata_aclr_a => "NONE",
+-		outdata_reg_a => "UNREGISTERED",
+-		power_up_uninitialized => "FALSE",
+-		read_during_write_mode_port_a => "NEW_DATA_NO_NBE_READ",
+-		widthad_a => addr_width_g,
+-		width_a => data_width_g,
+-		width_byteena_a => 1
+-	)
+-	PORT MAP (
+-		address_a => address,
+-		clock0 => clock,
+-		clocken0 => clken,
+-		data_a => data,
+-		wren_a => wren,
+-		q_a => q
+-	);
+-
+-
+-
++	process(clock)
++	begin
++		if rising_edge(clock) then
++			if clken = '1' then
++				if wren = '1' then
++					ram(to_integer(unsigned(address))) <= data;
++					q <= data;
++				else
++					q <= ram(to_integer(unsigned(address)));
++				end if;
++			end if;
++		end if;
++	end process;
+ END SYN;

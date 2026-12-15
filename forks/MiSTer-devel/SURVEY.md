@@ -187,6 +187,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |      |                |          |        | Ported (hardware pass, 2026-12-14):   |
 |      |                |          |        | four sets, CX78+ pad                  |
 | 13   | Galaxian       | galaxian | 14     | Galaxian family, 17 sets              |
+|      |                |          |        | Base port (2026-12-14): bitstream     |
+|      |                |          |        | open                                  |
 | 14   | BombJack       | bombjack | 112    | Z80, AY                               |
 | 15   | IremM62        | ldrun    | 98     | Z80, AY, new MSM5205 ADPCM, 11 sets   |
 | 16   | ATetris        | atetris  | 128    | 6502, POKEY                           |

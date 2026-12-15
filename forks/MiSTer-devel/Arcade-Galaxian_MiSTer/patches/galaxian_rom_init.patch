@@ -1,0 +1,72 @@
+# ROMs built into the bitstream on the Basys 3: dpram generic init_file (default "",
+# declared unused in rtl/dpram.vhd, read by the Basys 3 copy dpram_vivado.vhd), set to
+# a ROM contents name at the five ROM and PROM instances (program, two gfx, palette,
+# King and Balloon speech). The MiSTer build ignores it and keeps the download at
+# start-up. These instances also get the entity keyword (Vivado).
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents name (ROM and PROM instances), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd (<name>.mem from make roms).
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(
+--- a/rtl/galaxian.vhd
++++ b/rtl/galaxian.vhd
+@@ -417,7 +417,7 @@
+ 
+ --------- ROM           -------------------------------------------------------
+ 
+-	mc_roms : work.dpram generic map (15,8)
++	mc_roms : entity work.dpram generic map (15,8,"galaxian_cpu")
+ 	port map
+ 	(
+ 		clock_a   => W_CLK_12M,
+--- a/rtl/mc_video.vhd
++++ b/rtl/mc_video.vhd
+@@ -254,7 +254,7 @@
+ 	);
+ 
+ 	-- 1K VID-Rom
+-	k_rom : work.dpram generic map (12,8)
++	k_rom : entity work.dpram generic map (12,8,"galaxian_gfx_k")
+ 	port map
+ 	(
+ 		clock_a   => I_CLK_12M,
+@@ -268,7 +268,7 @@
+ 	);
+ 
+ 	-- 1H VID-Rom
+-	h_rom : work.dpram generic map (12,8)
++	h_rom : entity work.dpram generic map (12,8,"galaxian_gfx_h")
+ 	port map
+ 	(
+ 		clock_a   => I_CLK_12M,
+--- a/rtl/mc_col_pal.vhd
++++ b/rtl/mc_col_pal.vhd
+@@ -93,7 +93,7 @@
+         --clut_cs  <= '1' when dn_addr(15 downto 12) = X"6" else '0';
+ 		  clut_cs  <= '1' when dn_addr(15 downto 5) = "01100000000" and mod_porter='0' else '1' when dn_addr(15 downto 5) = "01110000000" and mod_porter='1' else '0';  -- 6000-601F only
+ 
+-        clut : work.dpram generic map (5,8)
++        clut : entity work.dpram generic map (5,8,"galaxian_clut")
+         port map
+         (
+                 clock_a   => I_CLK_12M,
+--- a/rtl/kb_synth.vhd
++++ b/rtl/kb_synth.vhd
+@@ -109,7 +109,7 @@
+ 	Rom_ld <= '1' when dn_addr(15 downto 12) = X"7" or dn_addr(15 downto 12) = X"8" else '0';
+ 	rom_ce <= '1' when rd_n = '0' and mreq_n = '0' and cpu_addr(13) = '0' else '0';
+ 	
+-	soundrom : work.dpram generic map (13,8)
++	soundrom : entity work.dpram generic map (13,8,"galaxian_speech")
+ 	port map
+ 	(
+ 			 clock_a   => clk,

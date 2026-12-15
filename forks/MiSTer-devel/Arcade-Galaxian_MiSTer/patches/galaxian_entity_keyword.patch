@@ -1,0 +1,40 @@
+# Entity keyword on the dpram instances of mc_bram.vhd: Vivado does not accept a
+# direct instance without it (Quartus does).
+--- a/rtl/mc_bram.vhd
++++ b/rtl/mc_bram.vhd
+@@ -46,7 +46,7 @@
+ begin
+ 	O_D <= W_D when I_OE ='1' else (others=>'0');
+ 
+-	ram_inst : work.dpram generic map(11,8)
++	ram_inst : entity work.dpram generic map(11,8)
+ 	port map
+ 	(
+ 		address_a  => I_ADDR,
+@@ -90,7 +90,7 @@
+ architecture RTL of MC_OBJ_RAM is
+ begin
+ 
+-	ram_inst : work.dpram generic map(8,8)
++	ram_inst : entity work.dpram generic map(8,8)
+ 	port map
+ 	(
+ 		clock_a		=> I_CLKA,
+@@ -135,7 +135,7 @@
+ 
+ architecture RTL of MC_VID_RAM is
+ begin
+-	ram_inst : work.dpram generic map(10,8)
++	ram_inst : entity work.dpram generic map(10,8)
+ 	port map
+ 	(
+ 		clock_a		=> I_CLKA,
+@@ -173,7 +173,7 @@
+ architecture RTL of MC_LRAM is
+ begin
+ 
+-	ram_inst : work.dpram generic map(8,5)
++	ram_inst : entity work.dpram generic map(8,5)
+ 	port map
+ 	(
+ 		clock_a		=> I_WCLK,

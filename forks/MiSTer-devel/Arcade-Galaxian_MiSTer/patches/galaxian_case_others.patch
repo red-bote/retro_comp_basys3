@@ -1,0 +1,13 @@
+# Devil Fish address remap in galaxian.vhd: 'when others' in the case on a
+# std_logic_vector (VRFC 10-2335; Quartus accepts the case without it). The eight
+# '0'/'1' choices are unchanged.
+--- a/rtl/galaxian.vhd
++++ b/rtl/galaxian.vhd
+@@ -476,6 +476,7 @@
+ 							  when "101" => W_A_R(13 downto 11) <= "010";
+ 							  when "110" => W_A_R(13 downto 11) <= "100";
+ 							  when "111" => W_A_R(13 downto 11) <= "110";
++							  when others => null;
+ 			end case;
+ 	
+ 			-- Porter
