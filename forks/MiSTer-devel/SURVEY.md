@@ -200,8 +200,7 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 | 16   | ATetris        | atetris  | 128    | 6502, POKEY                           |
 |      |                |          |        | Ported (hardware pass, 2026-12-15)    |
 | 17   | RushnAttack    | gberet   | 129    | Konami Z80, SN76489                   |
-|      |                |          |        | Ported (hardware pass, 2026-12-15):   |
-|      |                |          |        | gberet; rushatck, mrgoemon not built  |
+|      |                |          |        | Base port (2026-12-15): not built     |
 
 - Outside the shortlist (by ROM size and reuse, user selection 2026-12-15): RallyX
   (`nrallyx`, 21 KB, Z80, Namco wave sound): Ported (hardware pass, 2026-12-15).

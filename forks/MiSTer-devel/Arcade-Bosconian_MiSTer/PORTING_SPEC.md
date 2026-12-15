@@ -183,7 +183,7 @@ Answered (user, 2026-12-15): A-F as proposed. C: fork tree cloned by the user.
   `check_timing` no_clock 0, unconstrained internal endpoints 0 (no_input_delay 27,
   no_output_delay 31: board I/O, as the other ports). 7317 LUT, 2679 FF, 17.5 block
   RAM (estimate 21), 43 DSP (54xx filters, Galaga 42). `metrics.csv` row. Hardware
-  test: pass (user, 2026-12-15).
+  test passed (user, 2026-12-15).
 
 ## 4. Status
 
