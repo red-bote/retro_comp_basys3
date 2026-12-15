@@ -1,0 +1,18 @@
+# Adds a Basys 3 section to README.md: the branch, a pointer to basys3/README.md and
+# the core files the Basys 3 version changes.
+--- a/README.md
++++ b/README.md
+@@ -3,6 +3,13 @@
+ by [MiSTer-X](https://twitter.com/mrx_8b)  
+ From: https://github.com/MrX-8B/MiSTer-Arcade-RallyX
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`: see `basys3/README.md`. It
++changes core files shared with the MiSTer project (`rtl/fpga_nrx.v`, `rtl/nrx_video.v`,
++`rtl/nrx_sound.v`, `rtl/rams.v`): ROMs built into the bitstream, selected by a new
++parameter `ROM_INIT` (the default 0 keeps the MiSTer download at start-up).
++
+ ## Description
+ 
+ A simulation model of the Midway Manufacturing Rally-X arcade hardware. Click the wikipedia link in the title for more information or search "Rally-X Arcade" in your favorite search engine to learn more.

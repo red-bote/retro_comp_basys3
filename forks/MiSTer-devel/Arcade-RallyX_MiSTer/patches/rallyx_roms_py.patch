@@ -1,0 +1,148 @@
+# Creates basys3/tools/make_rallyx_roms.py: the MRA download image (parts by CRC,
+# offset and length), routed through the core's download decode into one $readmemh
+# file per ROM, and the package rallyx_roms_pkg (DIP default of the MRA).
+diff --git a/basys3/tools/make_rallyx_roms.py b/basys3/tools/make_rallyx_roms.py
+new file mode 100755
+index 0000000..079f84b
+--- /dev/null
++++ b/basys3/tools/make_rallyx_roms.py
+@@ -0,0 +1,139 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zip.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does (offset and length
++# attributes included). Each image byte goes to the ROM the core's download decode
++# routes it to (ROMAD, 16 bits; rtl/fpga_nrx.v, rtl/nrx_video.v, rtl/nrx_sound.v,
++# releases/rommap.txt):
++#
++#   rallyx_cpu    ROMAD(15:14) = 00            0000-3FFF  program, 16 KB
++#   rallyx_chr    ROMAD(15:12) = 0100          4000-4FFF  background/sprite patterns
++#   rallyx_dot    ROMAD(15:8)  = 0x50          5000-50FF  radar dots
++#   rallyx_wav    ROMAD(15:8)  = 0x51          5100-51FF  sound waves, 4 bits
++#   rallyx_clut   ROMAD(15:8)  = 0x52          5200-52FF  colour lookup, 4 bits
++#   rallyx_pal    ROMAD(15:5)  = 0x298         5300-531F  palette
++#
++# 4-bit ROMs keep the low 4 bits of each byte (ROMDT[3:0]), as the core.
++# Each ROM must be written at every address.
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex word per line), read by DLROM
++# (parameter INIT_FILE) with parameter ROM_INIT = 1, and the VHDL package
++# rallyx_roms_pkg.vhd: RALLYX_DIPS, the DIP byte of the MiSTer OSD default of the MRA
++# (switches default attribute, else the first option of each dip, mapped through its
++# values attribute; New Rally-X difficulty: 6).
++#
++# Usage: make_rallyx_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++# Name, depth (words), width (bits).
++ROMS = [
++    ("rallyx_cpu", 0x4000, 8),
++    ("rallyx_chr", 0x1000, 8),
++    ("rallyx_dot", 0x0100, 8),
++    ("rallyx_wav", 0x0100, 4),
++    ("rallyx_clut", 0x0100, 4),
++    ("rallyx_pal", 0x0020, 8),
++]
++DN_RANGE = 0x10000
++
++
++def decode(a):
++    # ROM name and address of download address a, None when no ROM takes it.
++    if a >> 14 == 0:
++        return "rallyx_cpu", a & 0x3FFF
++    if a >> 12 == 0x4:
++        return "rallyx_chr", a & 0xFFF
++    by8 = {0x50: "rallyx_dot", 0x51: "rallyx_wav", 0x52: "rallyx_clut"}
++    if a >> 8 in by8:
++        return by8[a >> 8], a & 0xFF
++    if a >> 5 == 0x298:
++        return "rallyx_pal", a & 0x1F
++    return None
++
++
++def part_data(part):
++    if not part.get("crc"):
++        data = bytes(int(b, 16) for b in str(part.text).split())
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                off = int(str(part.get("offset", "0")), 0)
++                length = int(str(part.get("length", str(len(data) - off))), 0)
++                return data[off:off + length]
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if not image:
++    sys.exit("error: no index 0 in %s" % mra)
++if len(image) > DN_RANGE:
++    sys.exit("error: image is %d bytes, expected at most 0x%X" % (len(image), DN_RANGE))
++
++data = {name: [0] * depth for name, depth, _ in ROMS}
++written = {name: set() for name, _, _ in ROMS}
++for a, b in enumerate(image):
++    t = decode(a)
++    if t:
++        data[t[0]][t[1]] = b
++        written[t[0]].add(t[1])
++
++for name, depth, width in ROMS:
++    if len(written[name]) != depth:
++        sys.exit("error: %s: %d of %d words in the image"
++                 % (name, len(written[name]), depth))
++    digits = (width + 3) // 4
++    mask = (1 << width) - 1
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        for w in data[name]:
++            f.write("%0*x\n" % (digits, w & mask))
++
++# DIP byte of the OSD default: per dip, the option of the default attribute (else
++# 0), its value (values attribute, else the option index) at the dip bits.
++dips = 0
++sw = root.find("switches")
++if sw is not None:
++    defaults = [int(x, 16) for x in str(sw.get("default", "")).split(",") if x]
++    base = defaults[0] if defaults else 0
++    for dip in sw.findall("dip"):
++        bits = [int(b) for b in str(dip.get("bits")).split(",")]
++        lo, hi = bits[0], bits[-1]
++        mask = (1 << (hi - lo + 1)) - 1
++        index = (base >> lo) & mask if defaults else 0
++        values = dip.get("values")
++        value = int(str(values).split(",")[index]) if values else index
++        dips |= (value & mask) << lo
++
++lines = [
++    "-- Generated by basys3/tools/make_rallyx_roms.py: DIP switch default of the MRA",
++    "-- (no rom data).",
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package rallyx_roms_pkg is",
++    "    constant RALLYX_DIPS : std_logic_vector(7 downto 0) := x\"%02X\";" % dips,
++    "end package;",
++]
++with open(os.path.join(rom_dir, "rallyx_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files: %s. DIP default %02X" % (", ".join(name for name, _, _ in ROMS), dips))

@@ -196,6 +196,9 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 | 16   | ATetris        | atetris  | 128    | 6502, POKEY                           |
 | 17   | RushnAttack    | gberet   | 129    | Konami Z80, SN76489                   |
 
+- Outside the shortlist (by ROM size and reuse, user selection 2026-12-15): RallyX
+  (`nrallyx`, 21 KB, Z80, Namco wave sound): base port (2026-12-15), elab and check
+  passed, build open.
 - Controls not covered yet: dual joysticks (Crazy Climber), light gun (Turkey Shoot),
   paddles (Pong, Breakout, Super Breakout: `docs/cx30-paddle.md`), spinners on the
   mouse (Arkanoid, MCR1/2, Sega System 1 and G80, Q*bert family).

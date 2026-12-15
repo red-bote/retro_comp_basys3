@@ -1,0 +1,150 @@
+# ROM contents at build time for targets without the MiSTer download: fpga_NRX
+# parameter ROM_INIT (default 0: MiSTer download unchanged), passed to NRX_VIDEO,
+# NRX_SOUND and NPSG_WAV. With 1, each DLROM gets parameter INIT_FILE, a $readmemh file
+# of make roms (default empty: no initial block, upstream array). As Mario Bros.
+--- a/rtl/fpga_nrx.v
++++ b/rtl/fpga_nrx.v
+@@ -2,6 +2,9 @@
+ 	FPGA New Rally-X (Main part)
+ ***************************************************************/
+ module fpga_NRX
++#(
++	parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+ 	input				RESET,		// RESET
+ 	input				CLK24M,		// Clock 24.576MHz
+@@ -104,7 +107,7 @@
+ 
+ 
+ wire  [7:0]	romdata;
+-DLROM #(14,8) cpurom(CCLK,ad[13:0],romdata, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:14]==2'b00));
++DLROM #(14,8,ROM_INIT ? "rallyx_cpu.mem" : "") cpurom(CCLK,ad[13:0],romdata, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:14]==2'b00));
+ 
+ // Work RAM (2KB)
+ wire [7:0] ramdata;
+@@ -140,7 +143,7 @@
+ //--------------------------------------------------
+ //  VIDEO
+ //--------------------------------------------------
+-NRX_VIDEO video( 
++NRX_VIDEO #(.ROM_INIT(ROM_INIT)) video( 
+ 	.VCLKx4(CLK),  .HPOSi(HP), .VPOSi(VP), .PCLK(PCLK), .POUT(POUT), 
+ 	.CPUCLK(CCLK), .CPUADDR(ad),
+ 	.CPUDI(odt),   .CPUDO(viddata),
+@@ -158,7 +161,7 @@
+ //--------------------------------------------------
+ //  SOUND
+ //--------------------------------------------------
+-NRX_SOUND	sound(
++NRX_SOUND #(.ROM_INIT(ROM_INIT)) sound(
+ 	.CLK24M(CLK), .CCLK(CCLK), .RESET(RESET), .SND(SND),
+ 	.AD(ad[4:0]), .DI(odt[3:0]),.WR(snd_Wce),
+ 	.BANG(bang),
+--- a/rtl/nrx_video.v
++++ b/rtl/nrx_video.v
+@@ -2,6 +2,9 @@
+ 	FPGA New Rally-X (Video Part)
+ ***************************************************************/
+ module NRX_VIDEO
++#(
++	parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+ 	input				 VCLKx4,		// 24.976MHz
+ 
+@@ -132,7 +135,7 @@
+ wire	[11:0]	CHRA = oHB ? SPCHRADR : { CHRC, ( HP[2] ^ BGFX ), ( VP[2:0] ^ BGFY ) };
+ 
+ wire	[7:0]		CHRO;
+-DLROM #(12,8)  chrrom(VCLKx4,CHRA,CHRO, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:12]==4'h4));
++DLROM #(12,8,ROM_INIT ? "rallyx_chr.mem" : "")  chrrom(VCLKx4,CHRA,CHRO, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:12]==4'h4));
+ 
+ 
+ //----------------------------------------
+@@ -140,7 +143,7 @@
+ //----------------------------------------
+ wire  [7:0] 	DROMAD;
+ wire  [7:0] 	DROMDT;
+-DLROM #(8,8)	dotrom(VCLKx4,DROMAD,DROMDT, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:8]==8'h50));
++DLROM #(8,8,ROM_INIT ? "rallyx_dot.mem" : "")	dotrom(VCLKx4,DROMAD,DROMDT, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:8]==8'h50));
+ 
+ 
+ //----------------------------------------
+@@ -174,11 +177,11 @@
+ 
+ wire	[7:0]		OUTCOL = ( bBGOPAQUE | bSPTRANSP ) ? BGCOL : SPCOL[7:0];
+ wire	[3:0]		CLUT;
+-DLROM #(8,4)	colorlt(~VCLKx4,OUTCOL,CLUT, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:8]==8'h52));
++DLROM #(8,4,ROM_INIT ? "rallyx_clut.mem" : "")	colorlt(~VCLKx4,OUTCOL,CLUT, ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:8]==8'h52));
+ 
+ wire	[4:0]		PALA = SPCOL[8] ? SPCOL[4:0] : { 1'b0, CLUT };
+ wire	[7:0]		PALO;
+-DLROM #(5,8)	palette(VCLKx4,PALA,PALO,  ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:5]=={8'h53,3'b000}));
++DLROM #(5,8,ROM_INIT ? "rallyx_pal.mem" : "")	palette(VCLKx4,PALA,PALO,  ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[15:5]=={8'h53,3'b000}));
+ 
+ 
+ //----------------------------------------
+--- a/rtl/nrx_sound.v
++++ b/rtl/nrx_sound.v
+@@ -29,6 +29,9 @@
+ 
+ 
+ module NPSG_WAV
++#(
++	parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+ 	input			clk,
+ 	input [7:0] a0,
+@@ -49,7 +52,7 @@
+ 
+ reg  [7:0] ad;
+ wire [3:0] dt;
+-DLROM #(8,4) wrom(clk,ad,dt, ROMCL,ROMAD,ROMDT,ROMEN);
++DLROM #(8,4,ROM_INIT ? "rallyx_wav.mem" : "") wrom(clk,ad,dt, ROMCL,ROMAD,ROMDT,ROMEN);
+ 
+ always @(negedge clk) begin
+ 	case (ph)
+@@ -64,6 +67,9 @@
+ 
+ 
+ module NRX_SOUND
++#(
++	parameter ROM_INIT = 0 // 1: ROM contents from the build (Basys 3), 0: MiSTer download
++)
+ (
+ 	input					CLK24M,
+ 	input					CCLK,
+@@ -90,7 +96,7 @@
+ 
+ wire  [7:0]		wa0, wa1, wa2;
+ wire  [3:0]		wd0, wd1, wd2;
+-NPSG_WAV waverom(
++NPSG_WAV #(.ROM_INIT(ROM_INIT)) waverom(
+ 	SCLKx8, wa0, wa1, wa2, wd0, wd1, wd2,
+ 	ROMCL,ROMAD[7:0],ROMDT[3:0],ROMEN & (ROMAD[15:8]==8'h51)
+ );
+--- a/rtl/rams.v
++++ b/rtl/rams.v
+@@ -89,7 +89,7 @@
+ endmodule
+ 
+ 
+-module DLROM #(parameter AW,parameter DW)
++module DLROM #(parameter AW,parameter DW,parameter INIT_FILE = "")
+ (
+ 	input							CL0,
+ 	input [(AW-1):0]			AD0,
+@@ -103,6 +103,11 @@
+ 
+ reg [(DW-1):0] core[0:((2**AW)-1)];
+ 
++// Basys 3 (ROM_INIT): contents from INIT_FILE, a $readmemh file of make roms.
++generate if (INIT_FILE != "") begin : rom_init
++	initial $readmemh(INIT_FILE, core);
++end endgenerate
++
+ always @(posedge CL0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+ 
