@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/galaxian_basys3.srcs/sources_1/new/galaxian_basys3.vhd
-@@ -0,0 +1,391 @@
+@@ -0,0 +1,382 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Galaxian and the Galaxian/Moon Cresta hardware sets
 +-- Core: galaxian by Katsumi Degawa, MiSTer port by Sorgelig and others
@@ -34,12 +34,10 @@
 +--   sw15      audio off
 +--   sw14      scanlines off
 +--   sw13      15 kHz RGB
-+--   sw12      controls: down = rotated to the screen, for an upright monitor
-+--             (picture sideways); up = as pressed, for a monitor turned to the
-+--             picture
 +--   sw11      flip (MiSTer "Flip Vertical", 180 degrees), inverted for the
 +--             counter-clockwise sets: down = upright with the monitor turned
-+--             the same way for every set
++--             the same way (portrait) for every set; up = picture and
++--             controls turned 180 degrees
 +--   sw0-sw7   DIP switches: the bits the set's MRA defines, in ascending order,
 +--             down = MRA default (basys3/README.md)
 +--  Set: make roms SET= (galaxian_roms_pkg: ROM files, DIP defaults, GAME)
@@ -188,33 +186,26 @@
 +---------------------------------------------------------------------------
 +    -- Inputs as the MiSTer top (active high, masked by the DIP bytes sw[0], sw[1] in
 +    -- galaxian_inputs). Player 2 uses the player 1 controls.
-+    s_right  <= joy_BBBBFRLDU(0);
-+    s_left   <= joy_BBBBFRLDU(1);
-+    s_down   <= joy_BBBBFRLDU(2);
-+    s_up     <= joy_BBBBFRLDU(3);
++    s_up     <= joy_BBBBFRLDU(0);
++    s_down   <= joy_BBBBFRLDU(1);
++    s_left   <= joy_BBBBFRLDU(2);
++    s_right  <= joy_BBBBFRLDU(3);
 +
-+    -- Controls rotated to the screen (sw12 down), for an upright monitor with the
-+    -- picture sideways (MiSTer rotates the controls on VGA output, upstream
-+    -- README.txt). sw11 down: game up at the screen's left for every set (the
-+    -- counter-clockwise sets flipped, see flip); sw11 up: game up at the right.
-+    -- sw12 up: directions as pressed (monitor turned to the picture).
++    -- Monitor in portrait, game upright (sw11 down): directions as pressed. sw11 up
++    -- turns the picture 180 degrees (see flip), so all four directions are
++    -- inverted to follow the screen.
 +    process(sw, s_up, s_down, s_left, s_right)
 +    begin
-+        if sw(12) = '1' then
++        if sw(11) = '0' then
 +            m_up    <= s_up;
 +            m_down  <= s_down;
 +            m_left  <= s_left;
 +            m_right <= s_right;
-+        elsif sw(11) = '0' then
-+            m_up    <= s_left;
-+            m_down  <= s_right;
-+            m_left  <= s_down;
-+            m_right <= s_up;
 +        else
-+            m_up    <= s_right;
-+            m_down  <= s_left;
-+            m_left  <= s_up;
-+            m_right <= s_down;
++            m_up    <= s_down;
++            m_down  <= s_up;
++            m_left  <= s_right;
++            m_right <= s_left;
 +        end if;
 +    end process;
 +    m_fire   <= joy_BBBBFRLDU(4);

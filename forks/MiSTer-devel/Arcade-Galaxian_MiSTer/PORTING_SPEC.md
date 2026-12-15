@@ -151,6 +151,15 @@ including `Arcade-Galaxian.sv`, `files.qip`, `.gitignore`, the `rtl/*.vhd` files
   correct". Then sw12 inverted (user, 2026-12-15: "invert sw12 so down is the
   correct mapping"): sw12 down = rotated (default, upright monitor), sw12 up = as
   pressed. Other vertical ports: not changed (user).
+  Superseded (2026-12-15, user: "yes portrait, apply the fix and drop sw12"): the
+  wrapper read the shell joystick bits in the wrong order (bit 0 as right; shell
+  and `kbd_joystick.vhd`: 0 up, 1 down, 2 left, 3 right). That mislabel was the
+  reported axis swap; "sw12 down" undid it for left/right only and inverted up/down
+  (wrong in the seven sets that read up/down: azurian, orbitron, devilfsh,
+  mrdonigh, victory, warofbug, porter). The user's monitor is portrait with the game
+  upright, so no rotation is needed. Now: bits read in shell order, sw12 option
+  removed; sw11 down = as pressed, sw11 up (180 degrees) = all four directions
+  inverted. Galaxian and Moon Cresta left/right unchanged against the hardware pass.
 - F. Inputs per set: core patch moving the `emu` mapping (`sw0_*`, `sw1_*`, the
   `mod_*` multiplexer, the set decode) unchanged into a new `rtl/galaxian_inputs.sv`,
   used by `emu` and the wrapper (one copy, as Lady Bug `joyonedir`); `mod_porter`
@@ -281,3 +290,5 @@ Fork files (uncommitted):
 | 2026-12-15 | sw12 inverted (down rotated) | elab, check pass             |
 | 2026-12-15 | rebuild, hardware (user)     | galaxian, mooncrgx pass;     |
 |            |                              | WNS >= 30.026, WHS >= 0.039  |
+| 2026-12-15 | joystick bit order fixed,    | elab, check pass; rebuild    |
+|            | sw12 dropped (M superseded)  | and up/down test pending     |

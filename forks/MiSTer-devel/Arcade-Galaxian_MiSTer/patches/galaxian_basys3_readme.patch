@@ -2,10 +2,10 @@
 # changes of the Basys 3 version.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..bc8e9ef
+index 0000000..aa2fc0c
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,306 @@
 +# Galaxian - Digilent Basys 3
 +
 +Galaxian (1979 Namco) and 16 other sets on Galaxian and Moon Cresta hardware, FPGA
@@ -80,11 +80,8 @@ index 0000000..bc8e9ef
 +| btnC            | reset                                               |
 +| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
 +| sw0-sw7         | DIP switches (down = MRA default, see below)        |
-+| sw11 up         | flip, 180 degrees (MiSTer "Flip Vertical")          |
-+| sw12 down       | controls rotated for an upright monitor (sideways   |
-+|                 | picture)                                            |
-+| sw12 up         | controls as pressed, for a monitor turned to the    |
-+|                 | picture                                             |
++| sw11 up         | flip, 180 degrees (MiSTer "Flip Vertical"), with    |
++|                 | the controls                                        |
 +| sw13 down       | 31 kHz VGA                                          |
 +| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
 +| sw14 up         | scanlines off (down: on, 31 kHz only)               |
@@ -92,14 +89,11 @@ index 0000000..bc8e9ef
 +
 +Player 2 uses the player 1 controls. One fire button in every set (Azurian: the second
 +button of the MRA is the cocktail player's fire, MAME). The picture is not rotated:
-+turn the monitor. MiSTer rotates Moon Cresta, Devil Fish, Orbitron, Victory and Lucky
-+Today counter-clockwise, the other sets clockwise; sw11 is inverted for these five,
-+so with sw11 down every set is upright with the monitor turned the same way.
-+
-+With the monitor upright the picture is sideways and the game's directions are 90
-+degrees off the screen's. With sw12 down the joystick and arrow keys are rotated to
-+the screen (as MiSTer on VGA output); the rotation follows sw11. sw12 up: directions
-+as pressed, for a monitor turned to the picture.
++turn the monitor to portrait. MiSTer rotates Moon Cresta, Devil Fish, Orbitron,
++Victory and Lucky Today counter-clockwise, the other sets clockwise; sw11 is inverted
++for these five, so with sw11 down every set is upright with the monitor turned the
++same way, and the directions are as pressed. With sw11 up the picture is turned 180
++degrees and the four directions are inverted with it.
 +
 +Service (F2, btnD) reaches the game only with the set's Service DIP switch on: the
 +MiSTer top masks the input with that DIP bit.
