@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/iremm62_basys3.srcs/sources_1/new/m62_roms.v
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,207 @@
 +// Irem M62 ROMs for the Basys 3 build, in place of the ROM side of the MiSTer emu
 +// (Arcade-IremM62.sv: SDRAM controller rtl/sdram.sv, sound ROM dpram, download).
 +//
@@ -20,6 +20,13 @@
 +// iremm62_roms_pkg gives the widths per set); the address is truncated to them. The
 +// MRA repeats each ROM over its region, so the truncation reads the same data. AW 0:
 +// region not used by the set, data 0.
++//
++// Main and sound ROMs are paged (m62_paged_rom): the 2**AW bytes are 8 KB pages
++// (fewer when AW < 13); a page map (iremm62_main_map.mem, iremm62_snd_map.mem) gives
++// the physical page of each, so a page the MRA repeats is stored once and a page
++// with fill only (bit 7 of the map entry) is not stored and reads 0xFF, as the
++// MiSTer download leaves it. The ROM holds *_PAGES pages. Lode Runner II: main 6 of
++// 8 pages (1d repeated), sound 3 of 4 (0xA000-0xFFFF).
 +//
 +// Graphics words: the SDRAM returned 32 bits {byte 3, byte 2, byte 1, byte 0} of the
 +// image; the core uses bytes 0-2 (rtl/platform.vhd, tile_d and sprite d 23-0), so the
@@ -43,7 +50,9 @@
 +
 +module m62_roms #(
 +    parameter MAIN_AW = 15,
++    parameter MAIN_PAGES = 4,
 +    parameter SND_AW  = 14,
++    parameter SND_PAGES = 2,
 +    parameter GFX1_AW = 13,
 +    parameter GFX2_AW = 13,
 +    parameter GFX3_AW = 0
@@ -66,19 +75,23 @@
 +);
 +
 +    // Main CPU ROM.
-+    (* rom_style = "block" *) reg [7:0] main_rom [0:(1 << MAIN_AW) - 1];
-+    initial $readmemh("iremm62_main.mem", main_rom);
-+    always @(posedge clk_sys) cpu_rom_do <= main_rom[cpu_rom_addr[MAIN_AW-1:0]];
++    wire [7:0] main_q;
++    m62_paged_rom #(.AW(MAIN_AW), .PAGES(MAIN_PAGES), .MEM_FILE("iremm62_main.mem"),
++        .MAP_FILE("iremm62_main_map.mem")) main (
++        .clk(clk_sys), .addr(cpu_rom_addr[MAIN_AW-1:0]), .q(main_q));
++    always @(*) cpu_rom_do = main_q;
 +
 +    // Sound ROM: address as emu (the 6803 address while VMA, else the last one).
-+    (* rom_style = "block" *) reg [7:0] snd_rom [0:(1 << SND_AW) - 1];
-+    initial $readmemh("iremm62_snd.mem", snd_rom);
 +    reg  [15:0] snd_rom_addr2 = 16'd0;
 +    wire [15:0] snd_a = snd_vma ? snd_rom_addr : snd_rom_addr2;
++    wire  [7:0] snd_q;
 +    always @(posedge clk_aud) begin
 +        if (snd_vma) snd_rom_addr2 <= snd_rom_addr;
-+        snd_rom_do <= snd_rom[snd_a[SND_AW-1:0]];
 +    end
++    m62_paged_rom #(.AW(SND_AW), .PAGES(SND_PAGES), .MEM_FILE("iremm62_snd.mem"),
++        .MAP_FILE("iremm62_snd_map.mem")) snd (
++        .clk(clk_aud), .addr(snd_a[SND_AW-1:0]), .q(snd_q));
++    always @(*) snd_rom_do = snd_q;
 +
 +    // Graphics ROMs.
 +    m62_gfx_rom #(.AW(GFX1_AW), .MEM_FILE("iremm62_gfx1.mem")) gfx1 (
@@ -88,6 +101,36 @@
 +    m62_gfx_rom #(.AW(GFX3_AW), .MEM_FILE("iremm62_gfx3.mem")) gfx3 (
 +        .clk(clk_sys), .ce(vid_ce), .addr(gfx3_addr), .q(gfx3_do));
 +
++endmodule
++
++// Paged 8-bit ROM: 2**AW addresses, PAGES physical pages of 2**PB bytes, page map
++// from MAP_FILE (physical page, bit 7: fill page, reads 0xFF). One clock latency.
++module m62_paged_rom #(
++    parameter AW = 15,
++    parameter PAGES = 4,
++    parameter MEM_FILE = "",
++    parameter MAP_FILE = ""
++) (
++    input              clk,
++    input     [AW-1:0] addr,
++    output       [7:0] q
++);
++    localparam PB = AW < 13 ? AW : 13;
++    localparam NV = 1 << (AW - PB);
++
++    (* rom_style = "distributed" *) reg [7:0] map [0:NV - 1];
++    (* rom_style = "block" *) reg [7:0] rom [0:PAGES * (1 << PB) - 1];
++    initial $readmemh(MAP_FILE, map);
++    initial $readmemh(MEM_FILE, rom);
++
++    wire [7:0] m = map[addr >> PB];
++    reg  [7:0] r;
++    reg        fill = 1'b0;
++    always @(posedge clk) begin
++        r <= rom[{m[6:0], addr[PB-1:0]}];
++        fill <= m[7];
++    end
++    assign q = fill ? 8'hFF : r;
 +endmodule
 +
 +// One graphics ROM, 24-bit words, {8'h00, word} out; AW 0: no ROM, 0 out. Address

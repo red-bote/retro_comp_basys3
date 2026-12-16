@@ -4,7 +4,8 @@ Status: base port (2026-12-15), decisions A-P approved (user, 2026-12-15: "As
 proposed, with the integer MMCM clocks": D1, I1). `make elab`, `make audit`, `make
 check` pass; ROM files for ldrun (and ldrun2, not buildable yet). Build ldrun:
 timing met, hardware pass after the graphics ROM latency fix (user, 2026-12-16:
-"rebuilt, sprites look right now"). Selected from
+"sprites look right now"); ldrun2 with paged ROMs (3c): hardware pass (user,
+2026-12-16: "works as expected"). Selected from
 `forks/MiSTer-devel/SURVEY.md` section 7.3, rank 15 (user, 2026-12-15: "go for Irem
 M62").
 
@@ -215,8 +216,8 @@ Fork tree: `MiSTer-devel/Arcade-IremM62_MiSTer`, cloned 2026-12-15, branch
 - Build ldrun (user): WNS 5.685 ns, WHS 0.022 ns; `check_timing` no_clock 0,
   unconstrained internal endpoints 0 (`clock_e` name matches). 9960 LUTs, 32.5 block
   RAM tiles.
-- Hardware (user): "sprites may be doing something quirky". Cause (analysis, not yet
-  confirmed on hardware): graphics ROM latency. MiSTer `rtl/sdram.sv` port 2 runs
+- Hardware (user): "sprites may be doing something quirky". Cause (analysis,
+  confirmed by the rebuild): graphics ROM latency. MiSTer `rtl/sdram.sv` port 2 runs
   one 9-clock cycle at 72 MHz per pixel enable, locked to `clkref` (`vid_clk_en`),
   and latches the address at RAS1 on the `clk_sys` edge that ends the enable, the
   edge where the core changes `row_a`: it takes the previous address; the data is
@@ -229,10 +230,34 @@ Fork tree: `MiSTer-devel/Arcade-IremM62_MiSTer`, cloned 2026-12-15, branch
   latency of the SDRAM. Applies to gfx1-3 (tiles see the MiSTer latency too). Not
   modelled: SDRAM order when sprite and tile addresses change in the same enable
   (sprite first, tile one cycle later). `make elab`, `make check` pass.
-- Rebuild ldrun (user): WNS 5.915 ns, WHS 0.013 ns (positive, small margin);
-  no_clock 0, unconstrained internal endpoints 0; 9960 LUTs, 7225 FFs, 32.5 block
-  RAM tiles, 1 DSP (`metrics.csv`). Hardware (user): "rebuilt, sprites look right
-  now": the cause is confirmed.
+- Rebuild ldrun (user): WNS 5.915 ns, WHS 0.013 ns; no_clock 0, unconstrained
+  internal endpoints 0. 9960 LUTs, 7225 FFs, 32.5 block RAM tiles, 1 DSP
+  (`metrics.csv`). Hardware: "sprites look right now".
+
+## 3c. ldrun2: paged ROMs (2026-12-16)
+
+- User, 2026-12-16: "sure give ldrun2 a spin" (decision A, second step).
+- MRA image, main region (64 KB mirror): 8 pages of 8 KB, pages 6 and 7 repeat page 5
+  (`lr2-h-1d.a`): 48 KB unique. Sound region (32 KB mirror): page 0 fill, pages 1-3
+  = 0xA000-0xFFFF (`lr2-a-3e`, `3f`, `3h`): 24 KB.
+- `m62_roms.v`: `m62_paged_rom` for main and sound: page map (`$readmemh`
+  `iremm62_main_map.mem`, `iremm62_snd_map.mem`, distributed ROM) to the physical
+  page; bit 7 = fill page, reads 0xFF (the MiSTer download leaves 0xFF). Depth
+  `*_PAGES` x 8 KB. Generator: duplicate pages stored once, fill pages not stored;
+  package `MAIN_PAGES`, `SND_PAGES`. Graphics ROMs unchanged (exact powers of two).
+- Page maps: ldrun main 00 01 02 03, sound 00 01 (no change); ldrun2 main 00 01 02
+  03 04 05 05 05, sound 80 00 01 02.
+- Block RAM estimate ldrun2: main 12, sound 6, gfx1 6, gfx2 12, PROM 1 = 37 for ROM;
+  ldrun build 32.5 with 25 for ROM: about 44.5 of 50.
+- Build ldrun2 (user): WNS 5.976 ns, WHS 0.020 ns; no_clock 0, unconstrained
+  internal endpoints 0. 10097 LUTs (96 LUT RAM), 7288 FFs, 49 block RAM tiles of 50
+  (47 RAMB36, 4 RAMB18), 1 DSP (`metrics.csv`). 4.5 tiles above the estimate, cause
+  not analysed (Vivado mapping of the 48 KB and 24 KB depths or the 24-bit
+  graphics width): 1 tile margin, no room for larger sets. Hardware (user): "works
+  as expected".
+- Not modelled: sound ROM reads at 0x4000-0x7FFF (mirror of 0xC000-0xFFFF here,
+  0xFF on MiSTer); the 6803 program does not read there (not verified).
+- `make elab`, `make check` pass; `make roms` ldrun and ldrun2 pass.
 
 ## 4. Status
 
@@ -247,3 +272,6 @@ Fork tree: `MiSTer-devel/Arcade-IremM62_MiSTer`, cloned 2026-12-15, branch
 |            |                              | sprites wrong: ROM latency   |
 |            |                              | fix (3b)                     |
 | 2026-12-16 | rebuild ldrun, hardware      | WNS 5.915, WHS 0.013; pass   |
+| 2026-12-16 | ldrun2 paged ROMs (3c)       | elab, check pass             |
+| 2026-12-16 | build ldrun2, hardware       | WNS 5.976, WHS 0.020, 49 of  |
+|            |                              | 50 block RAM; pass           |

@@ -1,13 +1,14 @@
 # Creates basys3/tools/make_iremm62_roms.py: the MRA download image (index 0, with
 # interleaves) cut by region into one $readmemh file per ROM at the smallest mirror
-# length, the PROM bytes for the loader; package iremm62_roms_pkg (ROM widths, DIP
-# defaults and switch map, HWSEL).
+# length, main and sound ROMs as 8 KB pages with page maps, the PROM bytes for the
+# loader; package iremm62_roms_pkg (ROM widths and pages, DIP defaults and switch
+# map, HWSEL).
 diff --git a/basys3/tools/make_iremm62_roms.py b/basys3/tools/make_iremm62_roms.py
 new file mode 100644
-index 0000000..8b00a15
+index 0000000..64c6c81
 --- /dev/null
 +++ b/basys3/tools/make_iremm62_roms.py
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,237 @@
 +#!/usr/bin/env python3
 +# Write the ROM files of the Basys 3 build from the MRA and its zips.
 +#
@@ -28,6 +29,11 @@ index 0000000..8b00a15
 +# equals the byte at its address modulo that length; the Basys 3 ROM truncates the
 +# address to it. Bytes from fill parts (no CRC) are don't-care in that test. A region
 +# with fill only: width 0, no ROM.
++#
++# Main and sound ROMs (8 bit) are paged: the 2**AW bytes in 8 KB pages (2**AW when
++# smaller); identical pages are stored once, pages with fill bytes only are not
++# stored (map bit 7: reads 0xFF). <name>_map.mem: the physical page of each page;
++# *_PAGES: the stored page count.
 +#
 +# DIP_DEFAULT: the MRA switches default, two bytes (MiSTer sw[0], sw[1]). DIP_SW_BIT:
 +# the DIP bit of slide switch 0-7: the first 8 bits the MRA defines, in ascending
@@ -126,6 +132,7 @@ index 0000000..8b00a15
 +hwsel = hwsel_data[0]
 +
 +widths = {}
++pages = {}
 +for name, start, length, bpw in REGIONS:
 +    keep = min(bpw, 3)
 +    n = length // bpw
@@ -158,6 +165,34 @@ index 0000000..8b00a15
 +                content[j] = words[i]
 +                filled[j] = True
 +    widths[name] = aw
++    if bpw == 1:
++        # Paged: content and mask of the 2**aw bytes, folded as above.
++        size = 1 << aw
++        pb = min(aw, 13)
++        psize = 1 << pb
++        cmask = [False] * size
++        for i in range(n):
++            if real[i]:
++                cmask[i % size] = True
++        phys = []
++        pmap = []
++        for pg in range(size // psize):
++            lo = pg * psize
++            if not any(cmask[lo:lo + psize]):
++                pmap.append(0x80)
++                continue
++            data = content[lo:lo + psize]
++            if data in phys:
++                pmap.append(phys.index(data))
++            else:
++                pmap.append(len(phys))
++                phys.append(data)
++        if not phys:
++            phys = [content[:psize]]
++        pages[name] = len(phys)
++        content = [w for pgd in phys for w in pgd]
++        with open(os.path.join(rom_dir, "iremm62_%s_map.mem" % name), "w") as f:
++            f.write("".join("%02x\n" % m for m in pmap))
 +    with open(os.path.join(rom_dir, "iremm62_%s.mem" % name), "w") as f:
 +        f.write("".join(w[::-1].hex() + "\n" for w in content))
 +
@@ -189,6 +224,9 @@ index 0000000..8b00a15
 +]
 +for name, _, _, _ in REGIONS:
 +    lines.append("    constant %s_AW : natural := %d;" % (name.upper(), widths[name]))
++lines.append("    -- Stored 8 KB pages of the paged ROMs (main, sound).")
++for name in ("main", "snd"):
++    lines.append("    constant %s_PAGES : natural := %d;" % (name.upper(), pages[name]))
 +lines += [
 +    "    -- DIP bytes sw[0], sw[1] (bits 7-0, 15-8), all slide switches down (MRA",
 +    "    -- default).",
@@ -204,6 +242,7 @@ index 0000000..8b00a15
 +    f.write("\n".join(lines) + "\n")
 +print("ROM files (%s, hwsel %d): %s; DIP switches on bits %s" % (
 +    set_name, hwsel,
-+    ", ".join("%s %d" % (n, (1 << widths[n]) if widths[n] else 0)
++    ", ".join("%s %d" % (n, pages[n] * (1 << min(widths[n], 13)) if n in pages
++                         else (1 << widths[n]) if widths[n] else 0)
 +              for n, _, _, _ in REGIONS),
 +    ", ".join(str(b) for b in sw_bit if b < 16)))

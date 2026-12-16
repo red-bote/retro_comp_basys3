@@ -1,6 +1,6 @@
 --- a/basys3/iremm62_basys3.xpr
 +++ b/basys3/iremm62_basys3.xpr
-@@ -74,13 +74,397 @@
+@@ -74,13 +74,411 @@
    <FileSets Version="1" Minor="31">
      <FileSet Name="sources_1" Type="DesignSrcs" RelSrcDir="$PSRCDIR/sources_1" RelGenDir="$PGENDIR/sources_1">
        <Filter Type="Srcs"/>
@@ -368,6 +368,20 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
++      <File Path="$PPRDIR/roms/iremm62_main_map.mem">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
++      <File Path="$PPRDIR/roms/iremm62_snd_map.mem">
++        <FileInfo>
++          <Attr Name="UsedIn" Val="synthesis"/>
++          <Attr Name="UsedIn" Val="implementation"/>
++          <Attr Name="UsedIn" Val="simulation"/>
++        </FileInfo>
++      </File>
 +      <File Path="$PPRDIR/roms/iremm62_roms_pkg.vhd">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
@@ -399,7 +413,7 @@
        <Config>
          <Option Name="ConstrsType" Val="XDC"/>
        </Config>
-@@ -88,7 +472,7 @@
+@@ -88,7 +486,7 @@
      <FileSet Name="sim_1" Type="SimulationSrcs" RelSrcDir="$PSRCDIR/sim_1" RelGenDir="$PGENDIR/sim_1">
        <Config>
          <Option Name="DesignMode" Val="RTL"/>

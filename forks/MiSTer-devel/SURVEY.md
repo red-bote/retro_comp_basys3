@@ -198,7 +198,7 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 |      |                |          |        | Ported (hardware pass, 2026-12-15)    |
 | 15   | IremM62        | ldrun    | 98     | Z80, AY, new MSM5205 ADPCM, 11 sets   |
 |      |                |          |        | Ported (hardware pass, 2026-12-16):   |
-|      |                |          |        | ldrun; ldrun2 needs ROM packing       |
+|      |                |          |        | ldrun, ldrun2 (49 of 50 block RAM)    |
 | 16   | ATetris        | atetris  | 128    | 6502, POKEY                           |
 |      |                |          |        | Ported (hardware pass, 2026-12-15)    |
 | 17   | RushnAttack    | gberet   | 129    | Konami Z80, SN76489                   |
@@ -207,12 +207,6 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
 
 - Outside the shortlist (by ROM size and reuse, user selection 2026-12-15): RallyX
   (`nrallyx`, 21 KB, Z80, Namco wave sound): Ported (hardware pass, 2026-12-15).
-<<<<<<< Updated upstream
-  Bosconian (`bosco`, 55 KB, Namco Z80 x3, Galaga board): Ported (hardware pass,
-  2026-12-15). ZigZag (`zigzagb`, 24 KB, Z80, AY, Galaxian model): Ported
-  (hardware pass, 2026-12-16).
-=======
->>>>>>> Stashed changes
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

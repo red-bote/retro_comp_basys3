@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/iremm62_basys3.srcs/sources_1/new/iremm62_basys3.vhd
-@@ -0,0 +1,425 @@
+@@ -0,0 +1,429 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Irem M62 (Lode Runner; set at make roms)
 +-- Core: target_top, PACE by Mark McDougall, M62 by Gyorgy Szombathelyi
@@ -82,7 +82,9 @@
 +    component m62_roms is
 +        generic (
 +            MAIN_AW : integer := 15;
++            MAIN_PAGES : integer := 4;
 +            SND_AW  : integer := 14;
++            SND_PAGES : integer := 2;
 +            GFX1_AW : integer := 13;
 +            GFX2_AW : integer := 13;
 +            GFX3_AW : integer := 0
@@ -293,7 +295,9 @@
 +    roms : m62_roms
 +    generic map (
 +        MAIN_AW => MAIN_AW,
++        MAIN_PAGES => MAIN_PAGES,
 +        SND_AW  => SND_AW,
++        SND_PAGES => SND_PAGES,
 +        GFX1_AW => GFX1_AW,
 +        GFX2_AW => GFX2_AW,
 +        GFX3_AW => GFX3_AW

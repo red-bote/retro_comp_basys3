@@ -2,10 +2,10 @@
 # files and core change, licenses.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..bf0f22f
+index 0000000..86bd862
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,176 @@
 +# Irem M62 (Lode Runner) - Digilent Basys 3
 +
 +Lode Runner (1984 Irem) on the Irem M62 FPGA core of the MiSTer project
@@ -31,8 +31,8 @@ index 0000000..bf0f22f
 +| SET               | Game                                 | Romset       | Block RAM     |
 +|-------------------|--------------------------------------|--------------|---------------|
 +| `ldrun` (default) | Lode Runner (Set 1)                  | `ldrun.zip`  | fits          |
-+| `ldrun2`          | Lode Runner II - The Bungeling       | `ldrun2.zip` | not yet (ROM  |
-+|                   | Strikes Back                         |              | packing)      |
++| `ldrun2`          | Lode Runner II - The Bungeling       | `ldrun2.zip` | fits (49 of   |
++|                   | Strikes Back                         |              | 50 tiles)     |
 +
 +The other games of the core (Kung-Fu Master, Horizon, Lode Runner III and IV, Battle
 +Road, Spelunker, Spelunker II, Kid Niki, Youjyuden) need more ROM than the block RAM
@@ -138,7 +138,10 @@ index 0000000..bf0f22f
 +  CX78+ pad, the input and DIP switch mapping, the shell.
 +- `m62_roms.v`: on MiSTer the main CPU and graphics ROMs are downloaded into SDRAM and
 +  the sound ROM into block RAM. The Basys 3 has no download and no SDRAM: the ROMs are
-+  block RAM with contents from the files that `make roms` writes. The PROMs (colour,
++  block RAM with contents from the files that `make roms` writes; main and sound
++  ROMs hold each 8 KB page once (a page map skips repeated and empty pages). The
++  graphics ROMs read with the timing of the MiSTer SDRAM controller (address taken on
++  the pixel enable), which the sprite logic depends on. The PROMs (colour,
 +  sprite height) go into the core through its download port after reset, as on
 +  MiSTer; the core waits in reset until then.
 +- `dpram_vivado.vhd`, `spram_vivado.vhd` (`rtl/dpram.vhd`, `rtl/spram.vhd`): the RAMs
