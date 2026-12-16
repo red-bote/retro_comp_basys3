@@ -1,0 +1,240 @@
+# Creates basys3/tools/make_tenyard_roms.py: the MRA download image (index 0, with
+# interleaves) cut by region into one $readmemh file per ROM (graphics at the
+# smallest mirror length), main and sound ROMs as 8 KB pages with page maps, the
+# PROM bytes for the loader; package tenyard_roms_pkg (ROM widths and pages, DIP
+# defaults, IN1_B4).
+diff --git a/basys3/tools/make_tenyard_roms.py b/basys3/tools/make_tenyard_roms.py
+new file mode 100644
+index 0000000..b77b244
+--- /dev/null
++++ b/basys3/tools/make_tenyard_roms.py
+@@ -0,0 +1,229 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image (Arcade-10YardFight.sv, "ROM
++# structure"). From make_iremm62_roms.py of the IremM62 port (same core base).
++# Each ROM part is found by CRC in the zips, in the given order, as the MiSTer MRA
++# loader does; <interleave> entries are expanded as the loader does (map digit k: the
++# part's byte goes to byte k of the output word). The image is cut by region:
++#
++#   tenyard_main   0x00000-0x1FFFF   main CPU, 8 bit
++#   tenyard_snd    0x20000-0x2FFFF   sound CPU, 8 bit
++#   tenyard_gfx1   0x30000-0x4FFFF   tiles, 32-bit words, bytes 0-2 kept (24 bit)
++#   tenyard_gfx2   0x50000-0x8FFFF   sprites, as gfx1
++#   tenyard_prom   0xA0000-0xA07FF   PROMs and fill, replayed into the core download
++#                                    port (the MiSTer top writes 0xA0000-0xA0FFF)
++#
++# The MRAs repeat each graphics ROM over its region. Each graphics region is stored at
++# the smallest power-of-two length (address width *_AW) at which every ROM byte of
++# the region equals the byte at its address modulo that length; the Basys 3 ROM
++# truncates the address to it. Bytes from fill parts (no CRC) are don't-care in that test. A region
++# with fill only: width 0, no ROM.
++#
++# Main and sound ROMs (8 bit) are paged over their whole region (AW 17 and 16): 8 KB
++# pages; identical pages are stored once, pages with fill bytes only are not
++# stored (map bit 7: reads 0xFF). <name>_map.mem: the physical page of each page;
++# *_PAGES: the stored page count.
++#
++# DIP_DEFAULT: the MRA switches default, two bytes (MiSTer sw[0], sw[1]). IN1_B4:
++# IN1 bit 4 (core switches_i bit 8): bit 0 of the MRA index 1 byte (Vs 10-Yard Fight
++# (World): 0), 1 without index 1, as the MiSTer top (in1_b4).
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex word per line) and the VHDL
++# package tenyard_roms_pkg.vhd.
++#
++# Usage: make_tenyard_roms.py <mra> <rom dir> <set> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, set_name = sys.argv[1:4]
++zips = [zipfile.ZipFile(z) for z in sys.argv[4:]]
++
++# name, first image address, region length, bytes per word (gfx: 4, 3 kept).
++REGIONS = [
++    ("main", 0x00000, 0x20000, 1),
++    ("snd", 0x20000, 0x10000, 1),
++    ("gfx1", 0x30000, 0x20000, 4),
++    ("gfx2", 0x50000, 0x40000, 4),
++]
++PROM = (0xA0000, 0x800)
++DN_END = 0xA0800
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def part_data(part):
++    if not part.get("crc") or part.get("crc") == "none":
++        data = bytes.fromhex("".join(str(part.text or "").split()))
++        return data * int(str(part.get("repeat", "1")), 0), False
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(crc)
++    if data is None:
++        sys.exit("error: %s (CRC %08x) not found in %s"
++                 % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++    return data, True
++
++
++def build(rom):
++    """Image bytes and a mask: 1 where the byte comes from a ROM part."""
++    img = bytearray()
++    msk = bytearray()
++    for el in rom:
++        if el.tag == "part":
++            data, real = part_data(el)
++            img += data
++            msk += bytes([1 if real else 0]) * len(data)
++        elif el.tag == "interleave":
++            width = int(str(el.get("output"))) // 8
++            parts = el.findall("part")
++            datas = [part_data(p)[0] for p in parts]
++            n = len(datas[0])
++            if any(len(d) != n for d in datas):
++                sys.exit("error: interleave parts of different lengths in %s" % mra)
++            buf = bytearray(n * width)
++            for p, d in zip(parts, datas):
++                for k, ch in enumerate(reversed(str(p.get("map")))):
++                    if ch != "0":
++                        buf[k::width] = d
++            img += buf
++            msk += b"\1" * len(buf)
++        elif el.tag == "patch":
++            sys.exit("error: %s has <patch> entries, not supported" % mra)
++    return img, msk
++
++
++root = ET.parse(mra).getroot()
++rom0 = [r for r in root.findall("rom") if r.get("index") == "0"]
++rom1 = [r for r in root.findall("rom") if r.get("index") == "1"]
++if not rom0:
++    sys.exit("error: no index 0 in %s" % mra)
++image, mask = build(rom0[0])
++if len(image) != DN_END:
++    sys.exit("error: index 0 is 0x%X bytes, expected 0x%X" % (len(image), DN_END))
++in1_b4 = 1
++if rom1:
++    idx1 = build(rom1[0])[0]
++    if len(idx1) != 1:
++        sys.exit("error: index 1 is not one byte in %s" % mra)
++    in1_b4 = idx1[0] & 1
++
++widths = {}
++pages = {}
++for name, start, length, bpw in REGIONS:
++    keep = min(bpw, 3)
++    n = length // bpw
++    words = [bytes(image[start + i * bpw:start + i * bpw + keep]) for i in range(n)]
++    real = [any(mask[start + i * bpw:start + i * bpw + keep]) for i in range(n)]
++    if not any(real):
++        aw = 0
++        content = [b"\0" * keep]
++    else:
++        aw = n.bit_length() - 1
++        # Paged ROMs keep the whole region (fill pages are not stored and read 0xFF,
++        # as the MiSTer download leaves them: the sound board decodes its ROM at
++        # 0x4000-0xFFFF, 0x4000-0x7FFF is fill).
++        while aw > 0 and bpw != 1:
++            half = 1 << (aw - 1)
++            seen = {}
++            ok = True
++            for i in range(n):
++                if real[i]:
++                    j = i % half
++                    if seen.setdefault(j, words[i]) != words[i]:
++                        ok = False
++                        break
++            if not ok:
++                break
++            aw -= 1
++        size = 1 << aw
++        content = [b"\xff" * keep] * size
++        filled = [False] * size
++        for i in range(n):
++            j = i % size
++            if real[i] and not filled[j]:
++                content[j] = words[i]
++                filled[j] = True
++    widths[name] = aw
++    if bpw == 1:
++        # Paged: content and mask of the 2**aw bytes, folded as above.
++        size = 1 << aw
++        pb = min(aw, 13)
++        psize = 1 << pb
++        cmask = [False] * size
++        for i in range(n):
++            if real[i]:
++                cmask[i % size] = True
++        phys = []
++        pmap = []
++        for pg in range(size // psize):
++            lo = pg * psize
++            if not any(cmask[lo:lo + psize]):
++                pmap.append(0x80)
++                continue
++            data = content[lo:lo + psize]
++            if data in phys:
++                pmap.append(phys.index(data))
++            else:
++                pmap.append(len(phys))
++                phys.append(data)
++        if not phys:
++            phys = [content[:psize]]
++        pages[name] = len(phys)
++        content = [w for pgd in phys for w in pgd]
++        with open(os.path.join(rom_dir, "tenyard_%s_map.mem" % name), "w") as f:
++            f.write("".join("%02x\n" % m for m in pmap))
++    with open(os.path.join(rom_dir, "tenyard_%s.mem" % name), "w") as f:
++        f.write("".join(w[::-1].hex() + "\n" for w in content))
++
++with open(os.path.join(rom_dir, "tenyard_prom.mem"), "w") as f:
++    f.write("".join("%02x\n" % b for b in image[PROM[0]:PROM[0] + PROM[1]]))
++
++sws = root.find("switches")
++if sws is None or not sws.get("default"):
++    sys.exit("error: no switches default in %s" % mra)
++dbytes = [int(x, 16) for x in str(sws.get("default")).split(",")]
++dbytes = (dbytes + [0xFF, 0xFF])[:2]
++dip_default = dbytes[0] | (dbytes[1] << 8)
++lines = [
++    "-- Generated by basys3/tools/make_tenyard_roms.py: set %s (no rom data)." % set_name,
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package tenyard_roms_pkg is",
++    "    -- ROM address widths (tenyard_roms.v): 2**width entries; 0: no ROM.",
++]
++for name, _, _, _ in REGIONS:
++    lines.append("    constant %s_AW : natural := %d;" % (name.upper(), widths[name]))
++lines.append("    -- Stored 8 KB pages of the paged ROMs (main, sound).")
++for name in ("main", "snd"):
++    lines.append("    constant %s_PAGES : natural := %d;" % (name.upper(), pages[name]))
++lines += [
++    "    -- DIP bytes sw[0], sw[1] (bits 7-0, 15-8), all slide switches down (MRA",
++    "    -- default).",
++    '    constant DIP_DEFAULT : std_logic_vector(15 downto 0) := x"%04X";' % dip_default,
++    "    -- IN1 bit 4 (core switches_i bit 8; MiSTer top in1_b4, MRA index 1).",
++    "    constant IN1_B4 : std_logic := '%d';" % in1_b4,
++    "end package;",
++]
++with open(os.path.join(rom_dir, "tenyard_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files (%s, IN1 bit 4 %d): %s" % (
++    set_name, in1_b4,
++    ", ".join("%s %d" % (n, pages[n] * (1 << min(widths[n], 13)) if n in pages
++                         else (1 << widths[n]) if widths[n] else 0)
++              for n, _, _, _ in REGIONS)))

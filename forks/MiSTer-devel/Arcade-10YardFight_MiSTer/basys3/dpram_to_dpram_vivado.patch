@@ -1,0 +1,282 @@
+--- a/rtl/dpram.vhd
++++ b/basys3/tenyard_basys3.srcs/sources_1/new/dpram_vivado.vhd
+@@ -1,14 +1,27 @@
++-- Copy of rtl/dpram.vhd for the Basys 3 build. The MiSTer build uses the original.
++--
++-- The original is a Quartus altsyncram (BIDIR_DUAL_PORT), which Vivado does not have.
++--
++-- Changes:
++--   - The altsyncram is replaced by inferable dual-port RAMs with the same behaviour:
++--     registered address, output unregistered or registered (outdata_reg_a/b
++--     "CLOCK0"/"CLOCK1"), new data on read during write on the same port.
++--   - Mixed widths (width_a /= width_b, the same total size; textram, Horizon scroll
++--     RAM): the RAM is RATIO banks of the narrow width, one symmetric dual-port RAM
++--     each. Bank k holds the narrow words at addresses with the low address bits = k,
++--     so the wide word i is {narrow word RATIO*i+RATIO-1, ..., narrow word RATIO*i},
++--     the altsyncram little-endian order. The wide port accesses all banks, the narrow
++--     port the bank its low address bits select.
++--   - init_file: not used by the core (all instances ""), ignored.
++
+ LIBRARY ieee;
+ USE ieee.std_logic_1164.all;
+-
+-LIBRARY altera_mf;
+-USE altera_mf.all;
++USE ieee.numeric_std.all;
+ 
+ ENTITY dpram IS
+ 	GENERIC
+ 	(
+ 		init_file     : string := "";
+-		--numwords_a		: natural;
+ 		widthad_a     : natural;
+ 		width_a       : natural := 8;
+ 		widthad_b     : natural;
+@@ -34,100 +47,155 @@
+ 
+ ARCHITECTURE SYN OF dpram IS
+ 
+-	SIGNAL sub_wire0	: STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
+-	SIGNAL sub_wire1	: STD_LOGIC_VECTOR (width_b-1 DOWNTO 0);
+-
+-
+-
+-	COMPONENT altsyncram
+-	GENERIC (
+-		address_reg_b		: STRING;
+-		clock_enable_input_a		: STRING;
+-		clock_enable_input_b		: STRING;
+-		clock_enable_output_a		: STRING;
+-		clock_enable_output_b		: STRING;
+-		indata_reg_b		: STRING;
+-		init_file		: STRING;
+-		intended_device_family		: STRING;
+-		lpm_type		: STRING;
+-		numwords_a		: NATURAL;
+-		numwords_b		: NATURAL;
+-		operation_mode		: STRING;
+-		outdata_aclr_a		: STRING;
+-		outdata_aclr_b		: STRING;
+-		outdata_reg_a		: STRING;
+-		outdata_reg_b		: STRING;
+-		power_up_uninitialized		: STRING;
+-		read_during_write_mode_port_a		: STRING;
+-		read_during_write_mode_port_b		: STRING;
+-		widthad_a		: NATURAL;
+-		widthad_b		: NATURAL;
+-		width_a		: NATURAL;
+-		width_b		: NATURAL;
+-		width_byteena_a		: NATURAL;
+-		width_byteena_b		: NATURAL;
+-		wrcontrol_wraddress_reg_b		: STRING
+-	);
+-	PORT (
+-			wren_a	: IN STD_LOGIC ;
+-			clock0	: IN STD_LOGIC ;
+-			wren_b	: IN STD_LOGIC ;
+-			clock1	: IN STD_LOGIC ;
+-			address_a	: IN STD_LOGIC_VECTOR (widthad_a-1 DOWNTO 0);
+-			address_b	: IN STD_LOGIC_VECTOR (widthad_b-1 DOWNTO 0);
+-			q_a	: OUT STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
+-			q_b	: OUT STD_LOGIC_VECTOR (width_b-1 DOWNTO 0);
+-			data_a	: IN STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
+-			data_b	: IN STD_LOGIC_VECTOR (width_b-1 DOWNTO 0)
+-	);
+-	END COMPONENT;
++	-- Narrow width, bank count, bank address width.
++	function min(a, b : natural) return natural is
++	begin
++		if a < b then return a; else return b; end if;
++	end function;
++	constant WN     : natural := min(width_a, width_b);
++	constant A_WIDE : boolean := width_a > width_b;
++	constant RBITS  : natural := abs(widthad_a - widthad_b);
++	constant RATIO  : natural := 2**RBITS;
++	constant BAW    : natural := min(widthad_a, widthad_b);
++
++	type q_t is array(0 to RATIO-1) of std_logic_vector(WN-1 downto 0);
++	signal qa, qb   : q_t;
++	signal sel_a    : natural range 0 to RATIO-1 := 0;
++	signal sel_b    : natural range 0 to RATIO-1 := 0;
++	signal ra_q     : std_logic_vector(width_a-1 DOWNTO 0);
++	signal rb_q     : std_logic_vector(width_b-1 DOWNTO 0);
++
++	-- Bank address, write enable and data of a port: wide (all banks) or narrow (the
++	-- bank of the low address bits).
++	function bank_addr(a : std_logic_vector; narrow : boolean) return std_logic_vector is
++	begin
++		if narrow then
++			return a(a'left downto a'right + RBITS);
++		end if;
++		return a;
++	end function;
++	function bank_we(we : std_logic; a : std_logic_vector; narrow : boolean; k : natural)
++		return std_logic is
++	begin
++		if narrow and RBITS > 0 then
++			if to_integer(unsigned(a(a'right + RBITS - 1 downto a'right))) /= k then
++				return '0';
++			end if;
++		end if;
++		return we;
++	end function;
++	function bank_data(d : std_logic_vector; narrow : boolean; k : natural)
++		return std_logic_vector is
++	begin
++		if narrow then
++			return d;
++		end if;
++		return d(d'right + WN*k + WN-1 downto d'right + WN*k);
++	end function;
+ 
+ BEGIN
+-	q_a    <= sub_wire0(width_a-1 DOWNTO 0);
+-	q_b    <= sub_wire1(width_b-1 DOWNTO 0);
+-
+-	altsyncram_component : altsyncram
+-	GENERIC MAP (
+-		address_reg_b => "CLOCK1",
+-		clock_enable_input_a => "BYPASS",
+-		clock_enable_input_b => "BYPASS",
+-		clock_enable_output_a => "BYPASS",
+-		clock_enable_output_b => "BYPASS",
+-		indata_reg_b => "CLOCK1",
+-		init_file => init_file,
+-		intended_device_family => "Cyclone III",
+-		lpm_type => "altsyncram",
+-		numwords_a => 2**widthad_a,
+-		numwords_b => 2**widthad_b,
+-		operation_mode => "BIDIR_DUAL_PORT",
+-		outdata_aclr_a => "NONE",
+-		outdata_aclr_b => "NONE",
+-		outdata_reg_a => outdata_reg_a,
+-		outdata_reg_b => outdata_reg_b,
+-		power_up_uninitialized => "FALSE",
+-		read_during_write_mode_port_a => "NEW_DATA_NO_NBE_READ",
+-		read_during_write_mode_port_b => "NEW_DATA_NO_NBE_READ",
+-		widthad_a => widthad_a,
+-		widthad_b => widthad_b,
+-		width_a => width_a,
+-		width_b => width_b,
+-		width_byteena_a => 1,
+-		width_byteena_b => 1,
+-		wrcontrol_wraddress_reg_b => "CLOCK1"
+-	)
+-	PORT MAP (
+-		wren_a => wren_a,
+-		clock0 => clock_a,
+-		wren_b => wren_b,
+-		clock1 => clock_b,
+-		address_a => address_a,
+-		address_b => address_b,
+-		data_a => data_a,
+-		data_b => data_b,
+-		q_a => sub_wire0,
+-		q_b => sub_wire1
+-	);
+-
+ 
++	assert width_a * 2**widthad_a = width_b * 2**widthad_b
++		report "dpram: port sizes differ" severity failure;
++	assert (width_a + width_b - WN) = WN * RATIO
++		report "dpram: width ratio is not 2**(address width difference)" severity failure;
++
++	gen_bank : for k in 0 to RATIO-1 generate
++		type ram_t is array(0 to 2**BAW-1) of std_logic_vector(WN-1 downto 0);
++		shared variable ram : ram_t := (others => (others => '0'));
++		constant NA : boolean := not A_WIDE and RATIO > 1;
++		constant NB : boolean := A_WIDE and RATIO > 1;
++	begin
++		process(clock_a)
++			variable aa : std_logic_vector(BAW-1 downto 0);
++			variable da : std_logic_vector(WN-1 downto 0);
++		begin
++			if rising_edge(clock_a) then
++				aa := bank_addr(address_a, NA);
++				da := bank_data(data_a, NA, k);
++				if bank_we(wren_a, address_a, NA, k) = '1' then
++					ram(to_integer(unsigned(aa))) := da;
++					qa(k) <= da;
++				else
++					qa(k) <= ram(to_integer(unsigned(aa)));
++				end if;
++			end if;
++		end process;
++
++		process(clock_b)
++			variable ab : std_logic_vector(BAW-1 downto 0);
++			variable db : std_logic_vector(WN-1 downto 0);
++		begin
++			if rising_edge(clock_b) then
++				ab := bank_addr(address_b, NB);
++				db := bank_data(data_b, NB, k);
++				if bank_we(wren_b, address_b, NB, k) = '1' then
++					ram(to_integer(unsigned(ab))) := db;
++					qb(k) <= db;
++				else
++					qb(k) <= ram(to_integer(unsigned(ab)));
++				end if;
++			end if;
++		end process;
++	end generate;
++
++	-- Read data: the wide port joins the banks, the narrow port takes the bank of its
++	-- registered low address bits.
++	gen_sel : if RATIO > 1 generate
++		process(clock_a)
++		begin
++			if rising_edge(clock_a) and not A_WIDE then
++				sel_a <= to_integer(unsigned(address_a(RBITS-1 downto 0)));
++			end if;
++		end process;
++		process(clock_b)
++		begin
++			if rising_edge(clock_b) and A_WIDE then
++				sel_b <= to_integer(unsigned(address_b(RBITS-1 downto 0)));
++			end if;
++		end process;
++	end generate;
++
++	process(qa, qb, sel_a, sel_b)
++	begin
++		if A_WIDE or RATIO = 1 then
++			for k in 0 to RATIO-1 loop
++				ra_q(WN*k+WN-1 downto WN*k) <= qa(k);
++			end loop;
++		else
++			ra_q <= qa(sel_a);
++		end if;
++		if not A_WIDE or RATIO = 1 then
++			for k in 0 to RATIO-1 loop
++				rb_q(WN*k+WN-1 downto WN*k) <= qb(k);
++			end loop;
++		else
++			rb_q <= qb(sel_b);
++		end if;
++	end process;
++
++	gen_qa_reg : if outdata_reg_a = "CLOCK0" generate
++		process(clock_a)
++		begin
++			if rising_edge(clock_a) then
++				q_a <= ra_q;
++			end if;
++		end process;
++	end generate;
++	gen_qa : if outdata_reg_a /= "CLOCK0" generate
++		q_a <= ra_q;
++	end generate;
++
++	gen_qb_reg : if outdata_reg_b = "CLOCK1" generate
++		process(clock_b)
++		begin
++			if rising_edge(clock_b) then
++				q_b <= rb_q;
++			end if;
++		end process;
++	end generate;
++	gen_qb : if outdata_reg_b /= "CLOCK1" generate
++		q_b <= rb_q;
++	end generate;
+ 
+ END SYN;

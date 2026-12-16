@@ -1,0 +1,22 @@
+# Upstream .gitignore: Basys 3 build outputs (roms/ and *.log upstream already).
+--- a/.gitignore
++++ b/.gitignore
+@@ -42,3 +42,18 @@
+ ref/
+ roms/
+ *.log
++
++# Basys 3 build: roms, files generated from them, Vivado outputs (roms/, *.log above)
++*.zip
++/basys3/tools/unzip/
++/basys3/*.cache/
++/basys3/*.gen/
++/basys3/*.hw/
++/basys3/*.ip_user_files/
++/basys3/*.runs/
++/basys3/*.sim/
++/basys3/*.bit
++/basys3/*_timing.rpt
++.Xil/
++*.jou
++*.str

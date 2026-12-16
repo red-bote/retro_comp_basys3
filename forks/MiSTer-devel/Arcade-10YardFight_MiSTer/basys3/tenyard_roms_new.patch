@@ -1,0 +1,201 @@
+--- /dev/null
++++ b/basys3/tenyard_basys3.srcs/sources_1/new/tenyard_roms.v
+@@ -0,0 +1,198 @@
++// Irem M58 (10-Yard Fight) ROMs for the Basys 3 build, in place of the ROM side of the
++// MiSTer emu (Arcade-10YardFight.sv: SDRAM controller rtl/sdram.sv, sound ROM dpram,
++// download). From m62_roms.v of the IremM62 port (same core base), without gfx3.
++//
++// The MiSTer framework downloads the MRA image (index 0) at start-up: main CPU ROM,
++// graphics into SDRAM, sound ROM into a block RAM, PROMs through the core download
++// port. The Basys 3 has no download: make roms writes one $readmemh file per ROM,
++// cut from the same image (basys3/tools/make_tenyard_roms.py):
++//
++//   tenyard_main.mem   image 0x00000-0x1FFFF   8 bit, address cpu_rom_addr
++//   tenyard_snd.mem    image 0x20000-0x2FFFF   8 bit, address snd_rom_addr
++//   tenyard_gfx1.mem   image 0x30000-0x4FFFF   24 bit words, address gfx1_addr
++//   tenyard_gfx2.mem   image 0x50000-0x8FFFF   24 bit words, address gfx2_addr
++//   tenyard_prom.mem   image 0xA0000-0xA07FF   8 bit, replayed by tenyard_prom_loader
++//
++// Each ROM holds the low 2**AW entries of its region (the package tenyard_roms_pkg
++// gives the widths); the address is truncated to them. The MRA repeats each graphics
++// ROM over its region, so the truncation reads the same data.
++//
++// Main and sound ROMs are paged (tenyard_paged_rom) over their whole region (AW 17
++// and 16): 8 KB pages; a page map (tenyard_main_map.mem, tenyard_snd_map.mem) gives
++// the physical page of each, so a page with fill only (bit 7 of the map entry) is not
++// stored and reads 0xFF, as the MiSTer download leaves it. Main: 3 of 16 pages (24
++// KB), sound: 4 of 8 (0x8000-0xFFFF; the sound board decodes its ROM at
++// 0x4000-0xFFFF).
++//
++// Graphics words: the SDRAM returned 32 bits {byte 3, byte 2, byte 1, byte 0} of the
++// image; the core uses bytes 0-2 (rtl/platform.vhd, tile_d and sprite d 23-0), so the
++// ROM holds 24 bits and byte 3 is 0.
++//
++// Timing (IremM62 port, PORTING_SPEC.md 3b):
++//   - Graphics ROMs as the MiSTer SDRAM (rtl/sdram.sv, port 2): its cycle (12 clocks
++//     at 73.728 MHz) is locked to the core's pixel enable (clkref = vid_clk_en) and
++//     latches the address (RAS1) on the clk_sys edge that ends the enable, the edge
++//     where the core changes the address: it takes the previous address. The data is
++//     complete before the next enable and held until the next read. So the core
++//     reads, at enable n, the data of the address it set at enable n-2. Here: the
++//     address is registered with vid_ce (old value at that edge), the ROM read
++//     follows one clk_sys later and holds: the same two-enable latency.
++//   - Main CPU ROM: one clock read latency on clk_sys.
++//   - Sound ROM: one clock on clk_aud, with the address latch of emu.
++
++module tenyard_roms #(
++    parameter MAIN_AW = 15,
++    parameter MAIN_PAGES = 4,
++    parameter SND_AW  = 14,
++    parameter SND_PAGES = 2,
++    parameter GFX1_AW = 13,
++    parameter GFX2_AW = 14
++) (
++    input             clk_sys,
++    input             vid_ce,
++    input      [16:0] cpu_rom_addr,
++    output reg  [7:0] cpu_rom_do,
++    input      [17:2] gfx1_addr,
++    output     [31:0] gfx1_do,
++    input      [17:2] gfx2_addr,
++    output     [31:0] gfx2_do,
++
++    input             clk_aud,
++    input      [15:0] snd_rom_addr,
++    input             snd_vma,
++    output reg  [7:0] snd_rom_do
++);
++
++    // Main CPU ROM.
++    wire [7:0] main_q;
++    tenyard_paged_rom #(.AW(MAIN_AW), .PAGES(MAIN_PAGES), .MEM_FILE("tenyard_main.mem"),
++        .MAP_FILE("tenyard_main_map.mem")) main (
++        .clk(clk_sys), .addr(cpu_rom_addr[MAIN_AW-1:0]), .q(main_q));
++    always @(*) cpu_rom_do = main_q;
++
++    // Sound ROM: address as emu (the 6803 address while VMA, else the last one).
++    reg  [15:0] snd_rom_addr2 = 16'd0;
++    wire [15:0] snd_a = snd_vma ? snd_rom_addr : snd_rom_addr2;
++    wire  [7:0] snd_q;
++    always @(posedge clk_aud) begin
++        if (snd_vma) snd_rom_addr2 <= snd_rom_addr;
++    end
++    tenyard_paged_rom #(.AW(SND_AW), .PAGES(SND_PAGES), .MEM_FILE("tenyard_snd.mem"),
++        .MAP_FILE("tenyard_snd_map.mem")) snd (
++        .clk(clk_aud), .addr(snd_a[SND_AW-1:0]), .q(snd_q));
++    always @(*) snd_rom_do = snd_q;
++
++    // Graphics ROMs.
++    tenyard_gfx_rom #(.AW(GFX1_AW), .MEM_FILE("tenyard_gfx1.mem")) gfx1 (
++        .clk(clk_sys), .ce(vid_ce), .addr(gfx1_addr), .q(gfx1_do));
++    tenyard_gfx_rom #(.AW(GFX2_AW), .MEM_FILE("tenyard_gfx2.mem")) gfx2 (
++        .clk(clk_sys), .ce(vid_ce), .addr(gfx2_addr), .q(gfx2_do));
++
++endmodule
++
++// Paged 8-bit ROM: 2**AW addresses, PAGES physical pages of 2**PB bytes, page map
++// from MAP_FILE (physical page, bit 7: fill page, reads 0xFF). One clock latency.
++module tenyard_paged_rom #(
++    parameter AW = 15,
++    parameter PAGES = 4,
++    parameter MEM_FILE = "",
++    parameter MAP_FILE = ""
++) (
++    input              clk,
++    input     [AW-1:0] addr,
++    output       [7:0] q
++);
++    localparam PB = AW < 13 ? AW : 13;
++    localparam NV = 1 << (AW - PB);
++
++    (* rom_style = "distributed" *) reg [7:0] map [0:NV - 1];
++    (* rom_style = "block" *) reg [7:0] rom [0:PAGES * (1 << PB) - 1];
++    initial $readmemh(MAP_FILE, map);
++    initial $readmemh(MEM_FILE, rom);
++
++    wire [7:0] m = map[addr >> PB];
++    reg  [7:0] r;
++    reg        fill = 1'b0;
++    always @(posedge clk) begin
++        r <= rom[{m[6:0], addr[PB-1:0]}];
++        fill <= m[7];
++    end
++    assign q = fill ? 8'hFF : r;
++endmodule
++
++// One graphics ROM, 24-bit words, {8'h00, word} out; AW 0: no ROM, 0 out. Address
++// registered on the pixel enable (SDRAM timing, see above).
++module tenyard_gfx_rom #(
++    parameter AW = 13,
++    parameter MEM_FILE = ""
++) (
++    input             clk,
++    input             ce,
++    input      [17:2] addr,
++    output     [31:0] q
++);
++    generate
++        if (AW > 0) begin : g_rom
++            (* rom_style = "block" *) reg [23:0] rom [0:(1 << AW) - 1];
++            reg [23:0] r;
++            reg [AW-1:0] a_q = 0;
++            initial $readmemh(MEM_FILE, rom);
++            always @(posedge clk) begin
++                if (ce) a_q <= addr[AW+1:2];
++                r <= rom[a_q];
++            end
++            assign q = {8'h00, r};
++        end else begin : g_none
++            assign q = 32'h0;
++        end
++    endgenerate
++endmodule
++
++// PROM loader: after reset, replays the PROM bytes (image 0xA0000-0xA07FF, fill bytes
++// included) into the core download port, the path of the MiSTer download (emu:
++// dl_addr = ioctl_addr(11:0), dl_wr = ioctl_wr for index 0 within 0xA0000-0xA0FFF).
++// One byte per 4 clocks, 2048 bytes: about 333 us at 24.576 MHz. busy holds the core
++// in reset meanwhile (emu: rom_loaded).
++module tenyard_prom_loader (
++    input             clk,
++    input             reset,
++    output     [11:0] dl_addr,
++    output      [7:0] dl_data,
++    output reg        dl_wr,
++    output reg        busy
++);
++    localparam N = 12'h800;
++
++    (* rom_style = "block" *) reg [7:0] prom [0:4095];
++    initial $readmemh("tenyard_prom.mem", prom);
++
++    reg [11:0] a = 12'd0;
++    reg  [1:0] ph = 2'd0;
++    reg  [7:0] d;
++
++    assign dl_addr = a;
++    assign dl_data = d;
++
++    initial begin
++        dl_wr = 1'b0;
++        busy = 1'b1;
++    end
++
++    always @(posedge clk) begin
++        d <= prom[a];
++        dl_wr <= 1'b0;
++        if (reset) begin
++            a <= 12'd0;
++            ph <= 2'd0;
++            busy <= 1'b1;
++        end else if (busy) begin
++            ph <= ph + 2'd1;
++            // ph 0: address set, 1: data read, 2: write, 3: next address
++            if (ph == 2'd2) dl_wr <= 1'b1;
++            if (ph == 2'd3) begin
++                if (a == N - 12'd1) busy <= 1'b0;
++                else a <= a + 12'd1;
++            end
++        end
++    end
++endmodule

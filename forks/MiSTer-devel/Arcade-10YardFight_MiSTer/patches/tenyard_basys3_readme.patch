@@ -1,0 +1,171 @@
+# Creates basys3/README.md: build, sets, IO, DIP switches, clock, Basys 3 files and
+# core change, licenses.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..7b06f30
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,163 @@
++# Irem M58 (10-Yard Fight) - Digilent Basys 3
++
++10-Yard Fight (1983 Irem) on the Irem M58 FPGA core of the MiSTer project
++(<https://github.com/MiSTer-devel/Arcade-10YardFight_MiSTer>), derived from the Irem
++M62 core: PACE code by Mark McDougall, M62 by Gyorgy Szombathelyi.
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick (CX40) or Atari CX78+ gamepad on Pmod JXADC,
++  Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the set (files found by CRC-32, so the MAME names and the MRA names
++  both work). The clones also need `10yard.zip` (MAME parent).
++
++| SET                | Game                              | Romset                       |
++|--------------------|-----------------------------------|------------------------------|
++| `10yard` (default) | 10-Yard Fight (World, set 1)      | `10yard.zip`                 |
++| `10yardj`          | 10-Yard Fight (Japan)             | `10yardj.zip`, `10yard.zip`  |
++| `10yard85`         | 10-Yard Fight '85 (US)            | `10yard85.zip`, `10yard.zip` |
++| `vs10yard`         | Vs 10-Yard Fight (World)          | `vs10yard.zip`, `10yard.zip` |
++| `vs10yardj`        | Vs 10-Yard Fight (Japan)          | `vs10yardj.zip`, `10yard.zip`|
++| `vs10yardu`        | Vs 10-Yard Fight (US)             | `vs10yardu.zip`, `10yard.zip`|
++
++All sets have the same ROM sizes (main 24 KB, sound 32 KB, tiles 24 KB, sprites 48
++KB).
++
++```
++make roms SET=10yard       # read ~/roms/10yard.zip, write the ROM files to basys3/roms/
++make bitstream SET=10yard  # Vivado batch build, basys3/tenyard_basys3_10yard.bit
++make load SET=10yard       # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean                 # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++- Timing summary of the build: `basys3/tenyard_basys3_<SET>_timing.rpt`.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move                                                |
++| Left Ctrl       | sideways pass                                       |
++| X, Space        | forward pass                                        |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| JXADC 7         | sw12 down: CX40 fire (sideways pass); sw12 up:      |
++|                 | CX78+ button supply (driven high)                   |
++| JXADC 9 / 8     | sw12 up: CX78+ left button (sideways pass) / right  |
++|                 | button (forward pass)                               |
++| sw0-sw9         | DIP switches (down = MRA default, see below)        |
++| sw10 up         | audio filter (MiSTer LM358 model; down: off)        |
++| sw11 up         | ADPCM gain 2x (MiSTer "sample level"; down: 1x)     |
++| sw12            | joystick mode: down CX40, up CX78+ two buttons      |
++|                 | (`retro_comp_basys3/docs/cx78-two-button.md`)       |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls (alternating play). The LEDs 1 and 0 show the pad
++buttons (sideways, forward) for an adapter check when no other LED display is active.
++High scores are not saved. No pause.
++
++## DIP switches
++
++A switch down gives the MRA default bit, up inverts it. The MRA default (`FF,FD`) is
++the same in all sets: normal timer, 1 coin 1 player (coin mode 1), upright, cheats and
++test mode off.
++
++| Switch | DIP bit | Setting (up)                                       |
++|--------|---------|----------------------------------------------------|
++| sw0    | 2       | Timer speed: sw1 sw0 dd normal, du x1.3, ud x1.5,  |
++| sw1    | 3       | uu x1.8                                            |
++| sw2    | 8       | screen inversion on                                |
++| sw3    | 9       | cabinet: cocktail (default upright)                |
++| sw4    | 10      | coin mode 2 (default mode 1)                       |
++| sw5    | 11      | slow motion (cheat)                                |
++| sw6    | 12      | freeze picture                                     |
++| sw7    | 13      | level select (cheat)                               |
++| sw8    | 14      | hit mode: no hit (cheat)                           |
++| sw9    | 15      | test mode                                          |
++
++Coinage (bits 4-7) stays at 1 coin 1 player. Bits 0-1 (10yard85 and Vs sets:
++continue, defensive man pause) stay at the MRA default.
++
++## Clock
++
++One MMCM, VCO 801.79 MHz (100 / 7 x 56.125):
++
++- 24.5758 MHz (divide 32.625): the core clock (MiSTer `clk_sys` 24.576 MHz, -8 ppm).
++  The core makes the pixel rate (6.144 MHz) and the CPU rates with clock enables. Also
++  the scan doubler clock (4 x the pixel rate).
++- 14.318 MHz (divide 56), divided by 16 in logic: 894.85 kHz, the sound board clock
++  (6803 E clock, AY-3-8910, MSM5205; the board's 3.579545 MHz / 4, -40 ppm).
++
++## Basys 3 files
++
++The MiSTer top (`Arcade-10YardFight.sv`) is not used. In its place, in
++`basys3/tenyard_basys3.srcs/sources_1/new/`:
++
++- `tenyard_basys3.vhd`: clocks, the core (`target_top`), the PROM loader and ROMs, the
++  CX78+ pad, the input and DIP switch mapping, the audio options, the shell.
++- `tenyard_roms.v`: on MiSTer the main CPU and graphics ROMs are downloaded into SDRAM
++  and the sound ROM into block RAM. The Basys 3 has no download and no SDRAM: the ROMs
++  are block RAM with contents from the files that `make roms` writes; main and sound
++  ROMs hold each 8 KB page once (a page map skips repeated and empty pages). The
++  graphics ROMs read with the timing of the MiSTer SDRAM controller (address taken on
++  the pixel enable), which the sprite logic depends on. The PROMs (colour, sprite
++  height) go into the core through its download port after reset, as on MiSTer; the
++  core waits in reset until then.
++- `dpram_vivado.vhd`, `spram_vivado.vhd` (`rtl/dpram.vhd`, `rtl/spram.vhd`): the RAMs
++  as block RAM inferable by Vivado (the originals use the Quartus `altsyncram`), with
++  the mixed port widths of the text RAM.
++
++Change to a core file in `rtl/` (shared with the MiSTer project):
++
++- `rtl/T80/T80.vhd`: the mask of the block I/O flag computation written with the width
++  of its operand (`"000000111"` for `x"7"`), which Vivado requires; same logic.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/tenyard_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++
++## License
++
++- The core is GPL-3.0 (`../LICENSE`); its files keep the terms of their headers:
++  `rtl/Sound_Board.vhd` (Dar): educational use only, do not redistribute synthesized
++  files with roms, do not redistribute roms whatever the form; `rtl/6800/cpu68.vhd`
++  GPL (John E. Kent); `rtl/jt5205/` GPL-3.0 (Jose Tejada); `rtl/YM2149.sv` BSD-style
++  (MikeJ, Sorgelig); `rtl/T80/` BSD-style (Daniel Wallner).
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`LICENSE`).
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

@@ -1,0 +1,16 @@
+# Upstream README.md: Basys 3 port note (branch Port-to-Basys-3, link to
+# basys3/README.md, the core change).
+--- a/README.md
++++ b/README.md
+@@ -9,6 +9,11 @@
+ An FPGA implementation of the Irem M58 arcade board, which ran 10-Yard Fight
+ (1983) and its variants.
+ 
++Basys 3 port: Digilent Basys 3 version on branch Port-to-Basys-3, see
++basys3/README.md. It changes one core file shared with the MiSTer project:
++rtl/T80/T80.vhd (a vector width, so that Vivado compiles it; MiSTer behaviour
++unchanged).
++
+ Credits and provenance
+ ----------------------
+ 
