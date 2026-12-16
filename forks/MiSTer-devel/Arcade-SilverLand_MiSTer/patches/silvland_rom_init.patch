@@ -1,0 +1,79 @@
+# ROMs built into the bitstream on the Basys 3: the contents names as dpram generic
+# init_file (silvland_prog, silvland_tile0/1, silvland_bspr0/1), with the entity
+# keyword (Vivado: VRFC 10-2945) on the six dpram instances (sample ROM without
+# contents: its output is unused upstream). dpram.vhd declares init_file (unused,
+# read by the Basys 3 copy dpram_vivado.vhd). The MiSTer build is unchanged.
+--- a/rtl/crazy_climber.vhd
++++ b/rtl/crazy_climber.vhd
+@@ -670,7 +670,7 @@
+ 
+ 
+ -- program rom
+-program : work.dpram generic map (15,8)
++program : entity work.dpram generic map (15,8,"silvland_prog")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -743,7 +743,7 @@
+ -- sprite and background graphics rom
+ tile_graph_rom_addr_mod <=  tile_graph_rom_addr(12) & tile_graph_rom_addr(10 downto 0); 
+ 
+-tile_bit0 : work.dpram generic map (12,8)
++tile_bit0 : entity work.dpram generic map (12,8,"silvland_tile0")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -757,7 +757,7 @@
+ );
+ 
+ -- sprite and background graphics rom 
+-tile_bit1 : work.dpram generic map (12,8)
++tile_bit1 : entity work.dpram generic map (12,8,"silvland_tile1")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -771,7 +771,7 @@
+ );
+ 
+ -- big sprite graphics rom 
+-big_sprite_tile_bit0 : work.dpram generic map (11,8)
++big_sprite_tile_bit0 : entity work.dpram generic map (11,8,"silvland_bspr0")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -785,7 +785,7 @@
+ );
+ 
+ -- big sprite graphics rom 
+-big_sprite_tile_bit1 : work.dpram generic map (11,8)
++big_sprite_tile_bit1 : entity work.dpram generic map (11,8,"silvland_bspr1")
+ port map
+ (
+ 	clock_a   => dn_clk,
+--- a/rtl/crazy_climber_sound.vhd
++++ b/rtl/crazy_climber_sound.vhd
+@@ -133,7 +133,7 @@
+ --sound_sample <= std_logic_vector(( "00" & unsigned(ym_2149_audio) & "000000") + unsigned("0" & sample_data & "00000000000"));
+ ------
+ 
+-sample_rom : work.dpram generic map (13,8)
++sample_rom : entity work.dpram generic map (13,8)
+ port map
+ (
+ 	clock_a   => dn_clk,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,8 +7,11 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
+-	); 
++		 data_width_g : integer := 8;
++		 -- ROM contents name (make roms on the Basys 3), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
++	);
+ 	PORT
+ 	(
+ 		address_a	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);

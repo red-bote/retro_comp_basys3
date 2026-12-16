@@ -215,6 +215,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   pass, 2026-12-16). Juno First (`junofrst`, 104 KB, KONAMI-1 6809, Z80, AY,
   i8039): Ported (hardware pass, 2026-12-16). CrazyKong (`ckong`, 49 KB, Z80, AY,
   samples, Bagman family): Ported (hardware pass, 2026-12-16).
+  SilverLand (`silvland`, 36 KB, Z80, AY, Crazy Climber core): Ported (hardware
+  pass, 2026-12-16).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).
