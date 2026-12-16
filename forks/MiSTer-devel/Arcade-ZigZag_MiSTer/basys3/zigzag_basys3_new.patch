@@ -1,0 +1,242 @@
+--- /dev/null
++++ b/basys3/zigzag_basys3.srcs/sources_1/new/zigzag_basys3.vhd
+@@ -0,0 +1,239 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Zig Zag
++-- Core: galaxian by Katsumi Degawa, ZigZag MiSTer port by Sorgelig
++--   (https://github.com/MiSTer-devel/Arcade-ZigZag_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/16/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): (c) 2004 Katsumi Degawa, "freeware for non-commercial use";
++--    others as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move (4-way)  arrows         stick
++--   fire          Left Ctrl      fire
++--   coin          5                             btnU
++--   start1/2      1, 2                          btnL, btnR
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw11      flip (MiSTer "Flip Video", 180 degrees); up: controls inverted to
++--             follow the picture
++--   sw2-sw3   bonus life (1k/6k, 2k/6k, 3k/6k, 4k/6k)
++--   sw1       cabinet cocktail (up)
++--   sw0       lives 4 (up), 3 (down)
++--  Picture sideways (vertical game), monitor in portrait
++--  Clock: 1 MMCM, 24.571 MHz (scandoubler, shell), 12.286 MHz (core W_CLK_12M),
++--   6.143 MHz (pixel, CPU clock enable)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++---------------------------------------------------------------------------------
++entity zigzag_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end zigzag_basys3;
++------------------------------------------------------------------------------
++architecture struct of zigzag_basys3 is
++
++    signal clock_24        : std_logic;
++    signal clock_12        : std_logic;
++    signal clock_6         : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal m_up, m_down, m_left, m_right : std_logic;
++    signal s_up, s_down, s_left, s_right : std_logic;
++    signal m_fire          : std_logic;
++    signal m_start1        : std_logic;
++    signal m_start2        : std_logic;
++    signal m_coin          : std_logic;
++    signal dip             : std_logic_vector(7 downto 0);
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(2 downto 0);
++    signal video_hs_n      : std_logic;
++    signal video_vs_n      : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(9 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM VCO 614.29 MHz (100 / 7 x 43), as the Galaxian port. 24.571 MHz
++    -- (scandoubler, shell), 12.286 MHz (W_CLK_12M, MiSTer clk_sys 12), 6.143 MHz
++    -- (W_CLK_6M, MiSTer 6): the PCB 18.432 MHz XTAL rates, -186 ppm.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_24,
++        clk_out2 => clock_12,
++        clk_out3 => clock_6,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- Inputs as the MiSTer top (active high). Player 2 uses the player 1 controls.
++    s_up     <= joy_BBBBFRLDU(0);
++    s_down   <= joy_BBBBFRLDU(1);
++    s_left   <= joy_BBBBFRLDU(2);
++    s_right  <= joy_BBBBFRLDU(3);
++
++    -- Monitor in portrait, game upright (sw11 down): directions as pressed. sw11 up
++    -- turns the picture 180 degrees, so all four directions are inverted to follow
++    -- the screen (as the Galaxian port).
++    process(sw, s_up, s_down, s_left, s_right)
++    begin
++        if sw(11) = '0' then
++            m_up    <= s_up;
++            m_down  <= s_down;
++            m_left  <= s_left;
++            m_right <= s_right;
++        else
++            m_up    <= s_down;
++            m_down  <= s_up;
++            m_left  <= s_right;
++            m_right <= s_left;
++        end if;
++    end process;
++    m_fire   <= joy_BBBBFRLDU(4);
++    m_start1 <= joy_BBBBFRLDU(5);
++    m_start2 <= joy_BBBBFRLDU(6);
++    m_coin   <= joy_BBBBFRLDU(7);
++
++    -- DIP byte of the MiSTer top: m_dip = {4'b0000, status[9:8], ~status[12],
++    -- status[10]}, OSD defaults all 0: 3 lives, upright, bonus 1k/6k.
++    -- sw0: lives 4, sw1: cocktail, sw2-sw3: bonus (status[8], status[9]).
++    dip <= "0000" & sw(3) & sw(2) & (not sw(1)) & sw(0);
++
++---------------------------------------------------------------------------
++    -- ROMs built in (dpram_vivado.vhd), no download.
++    galaxian : entity work.galaxian
++    port map (
++        W_CLK_12M  => clock_12,
++        W_CLK_6M   => clock_6,
++        I_RESET    => reset,
++        I_COIN1    => m_coin,
++        I_COIN2    => '0',
++        I_LEFT     => m_left,
++        I_RIGHT    => m_right,
++        I_UP       => m_up,
++        I_DOWN     => m_down,
++        I_FIRE     => m_fire,
++        I_LEFT_2   => m_left,
++        I_RIGHT_2  => m_right,
++        I_UP_2     => m_up,
++        I_DOWN_2   => m_down,
++        I_FIRE_2   => m_fire,
++        I_1P_START => m_start1,
++        I_2P_START => m_start2,
++        I_DIP      => dip,
++        dn_addr    => (others => '0'),
++        dn_data    => (others => '0'),
++        dn_wr      => '0',
++        W_R        => video_r,
++        W_G        => video_g,
++        W_B        => video_b,
++        HBLANK     => video_hblank,
++        VBLANK     => video_vblank,
++        W_H_SYNC   => video_hs_n,
++        W_V_SYNC   => video_vs_n,
++        O_AUDIO    => audio,
++        I_FLIP     => sw(11)
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = 6.143 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, 10-bit unsigned audio. The core's syncs are
++    -- active low (galaxian.vhd inverts the counter syncs), blanks active high.
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 10,
++        AUDIO_SIGNED => false,
++        SYS_MHZ => 24
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_24,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs_n,
++        vs => video_vs_n,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;

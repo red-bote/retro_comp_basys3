@@ -1,0 +1,69 @@
+# ROMs built into the bitstream on the Basys 3: dpram generic init_file (default "",
+# unused by the MiSTer dpram, which keeps the download), the ROM contents names on the
+# five ROM instances (program, the two gfx ROMs, the SPRITE2 copies of their upper
+# halves), with the entity keyword (Vivado). Read by the Basys 3 copy dpram_vivado.vhd.
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,8 +7,11 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
+-	); 
++		 data_width_g : integer := 8;
++		 -- ROM contents file name, unused here (the MiSTer download loads the ROMs).
++		 -- Read by the Basys 3 copy dpram_vivado.vhd (<name>.mem from make roms).
++		 init_file : string := ""
++	);
+ 	PORT
+ 	(
+ 		address_a	: IN STD_LOGIC_VECTOR (addr_width_g-1 DOWNTO 0);
+--- a/rtl/galaxian.vhd
++++ b/rtl/galaxian.vhd
+@@ -292,7 +292,7 @@
+ 	);
+ 
+ --------- ROM           -------------------------------------------------------
+-	mc_roms : work.dpram generic map (14,8)
++	mc_roms : entity work.dpram generic map (14,8, "zigzag_cpu")
+ 	port map
+ 	(
+ 		clock_a   => W_CLK_12M,
+--- a/rtl/mc_video.vhd
++++ b/rtl/mc_video.vhd
+@@ -206,7 +206,7 @@
+ 	);
+ 
+ 	-- 1H VID-Rom
+-	h_rom : work.dpram generic map (12,8)
++	h_rom : entity work.dpram generic map (12,8, "zigzag_gfx_h")
+ 	port map
+ 	(
+ 		clock_a   => I_CLK_12M,
+@@ -220,7 +220,7 @@
+ 	);
+ 
+ 	-- 1K VID-Rom
+-	k_rom : work.dpram generic map (12,8)
++	k_rom : entity work.dpram generic map (12,8, "zigzag_gfx_k")
+ 	port map
+ 	(
+ 		clock_a   => I_CLK_12M,
+@@ -584,7 +584,7 @@
+ 	);
+ 
+ 	-- 1H VID-Rom
+-	h_rom : work.dpram generic map (11,8)
++	h_rom : entity work.dpram generic map (11,8, "zigzag_gfx_h2")
+ 	port map
+ 	(
+ 		clock_a   => I_CLK_12M,
+@@ -598,7 +598,7 @@
+ 	);
+ 
+ 	-- 1K VID-Rom
+-	k_rom : work.dpram generic map (11,8)
++	k_rom : entity work.dpram generic map (11,8, "zigzag_gfx_k2")
+ 	port map
+ 	(
+ 		clock_a   => I_CLK_12M,

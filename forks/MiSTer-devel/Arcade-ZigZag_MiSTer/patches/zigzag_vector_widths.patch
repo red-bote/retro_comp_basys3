@@ -1,0 +1,14 @@
+# Logical operator on vectors of different lengths, accepted by Quartus, rejected by
+# Vivado (Synth 8-509, first build 2026-12-16): SPRITE2 object RAM address I_A (10
+# bits) xor x"20" (8 bits); mask widened to 10 bits on the left, the same bit 5.
+--- a/rtl/mc_video.vhd
++++ b/rtl/mc_video.vhd
+@@ -445,7 +445,7 @@
+ 		I_V_FLIP     => I_V_FLIP,
+ 		I_V_BLn      => I_V_BLn,
+ 		I_C_BLn      => I_C_BLn,
+-		I_A          => I_A xor x"20",
++		I_A          => I_A xor "00" & x"20", -- 10 bits (Vivado Synth 8-509)
+ 		I_BD         => I_BD,
+ 		I_OBJ_RAM_RQ => I_OBJ_RAM_RQ,
+ 		I_OBJ_RAM_WR => I_OBJ_RAM_WR,

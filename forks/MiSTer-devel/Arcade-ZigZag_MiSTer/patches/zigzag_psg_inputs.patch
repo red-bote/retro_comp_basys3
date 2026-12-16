@@ -1,0 +1,34 @@
+# ym2149 inputs SEL, MODE, IOA_in, IOB_in absent from the component in galaxian.vhd:
+# Quartus ties them to 0, xelab rejects a Verilog input without actual (VRFC 10-3353).
+# Declared and tied to 0: no change on MiSTer.
+--- a/rtl/galaxian.vhd
++++ b/rtl/galaxian.vhd
+@@ -136,7 +136,11 @@
+ 		DO        : out std_logic_vector(7 downto 0);
+ 		CHANNEL_A : out std_logic_vector(7 downto 0);
+ 		CHANNEL_B : out std_logic_vector(7 downto 0);
+-		CHANNEL_C : out std_logic_vector(7 downto 0)
++		CHANNEL_C : out std_logic_vector(7 downto 0);
++		SEL       : in  std_logic;
++		MODE      : in  std_logic;
++		IOA_in    : in  std_logic_vector(7 downto 0);
++		IOB_in    : in  std_logic_vector(7 downto 0)
+ 	);
+ 	end component;
+ 
+@@ -358,7 +362,14 @@
+ 
+ 		CHANNEL_A => PSG_A,
+ 		CHANNEL_B => PSG_B,
+-		CHANNEL_C => PSG_C
++		CHANNEL_C => PSG_C,
++
++		-- Inputs absent from the upstream component: tied to 0 here, as Quartus
++		-- ties them (xelab rejects a Verilog input without actual).
++		SEL       => '0',
++		MODE      => '0',
++		IOA_in    => (others => '0'),
++		IOB_in    => (others => '0')
+ 	);
+ 
+ end RTL;

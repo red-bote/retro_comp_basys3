@@ -1,0 +1,128 @@
+# CPU, PSG and CPU RAM on clock enables, as the Galaxian upstream: the CPU (T80sed, in
+# place of T80as) and the PSG and its data latch on W_CLK_6M with W_CPU_CLK_EN = not
+# W_H_CNT(0), in place of the logic-made clock W_CPU_CLK; mc_adec wait flip-flop on
+# I_CLK_6M; the CPU RAM on W_CLK_12M with its chip select as clock enable (new port
+# I_CS), in place of the gated clock W_CLK_12M and W_CPU_RAM_CS (entity keyword there).
+--- a/rtl/galaxian.vhd
++++ b/rtl/galaxian.vhd
+@@ -114,7 +114,7 @@
+ 	signal W_CPU_ROM_DOB      : std_logic_vector( 7 downto 0) := (others => '0');
+ 	signal W_BDO              : std_logic_vector( 7 downto 0) := (others => '0');
+ 	signal W_BDI              : std_logic_vector( 7 downto 0) := (others => '0');
+-	signal W_CPU_RAM_CLK      : std_logic := '0';
++	signal W_CPU_CLK_EN       : std_logic := '0';
+ 
+ 	signal W_COL              : std_logic_vector( 2 downto 0) := (others => '0');
+ 	signal W_VID              : std_logic_vector( 1 downto 0) := (others => '0');
+@@ -171,10 +171,13 @@
+ 		O_COL         => W_COL
+ 	);
+ 
+-	cpu : entity work.T80as
++	-- CPU on W_CLK_6M with the clock enable W_CPU_CLK_EN (3 MHz), as the Galaxian
++	-- upstream, in place of T80as on the logic-made clock W_CPU_CLK.
++	cpu : entity work.T80sed
+ 	port map (
+ 		RESET_n       => W_RESETn,
+-		CLK_n         => W_CPU_CLK,
++		CLK_n         => W_CLK_6M,
++		CLKEN         => W_CPU_CLK_EN,
+ 		WAIT_n        => W_CPU_WAITn,
+ 		INT_n         => '1',
+ 		NMI_n         => W_CPU_NMIn,
+@@ -189,13 +192,15 @@
+ 		M1_n          => open,
+ 		IORQ_n        => open,
+ 		HALT_n        => open,
+-		BUSAK_n       => open,
+-		DOE           => open
++		BUSAK_n       => open
+ 	);
+ 
++	-- CPU RAM on W_CLK_12M with the chip select as clock enable, in place of the
++	-- gated clock W_CLK_12M and W_CPU_RAM_CS.
+ 	mc_cpu_ram : entity work.MC_CPU_RAM
+ 	port map (
+-		I_CLK         => W_CPU_RAM_CLK,
++		I_CLK         => W_CLK_12M,
++		I_CS          => W_CPU_RAM_CS,
+ 		I_ADDR        => W_A(9 downto 0),
+ 		I_D           => W_BDI,
+ 		I_WE          => W_CPU_WR,
+@@ -316,7 +321,8 @@
+ -----  CPU I/F  -------------------------------------
+ 
+ 	W_CPU_CLK     <= W_H_CNT(0);
+-	W_CPU_RAM_CLK <= W_CLK_12M and W_CPU_RAM_CS;
++	-- One W_CLK_6M cycle before each rising edge of W_CPU_CLK (W_H_CNT(0) 0 to 1).
++	W_CPU_CLK_EN  <= not W_H_CNT(0);
+ 
+ 	W_CPU_ROM_DOB <= W_CPU_ROM_DO when W_CPU_ROM_CS = '1' else (others=>'0');
+ 
+@@ -328,10 +334,10 @@
+ 
+ 	PSG_EN <= '1' when W_A(15 downto 11) = "01001" and W_A(9) = '0' and W_CPU_MREQn = '0' and W_CPU_WRn = '0' else '0';
+ 	
+-	process(W_CPU_CLK)
++	process(W_CLK_6M)
+ 	begin
+-		if rising_edge(W_CPU_CLK) then
+-			if PSG_EN = '1' and W_A(8) = '1' then
++		if rising_edge(W_CLK_6M) then
++			if W_CPU_CLK_EN = '1' and PSG_EN = '1' and W_A(8) = '1' then
+ 				PSG_D <= W_A(7 downto 0);
+ 			end if;
+ 		end if;
+@@ -342,8 +348,8 @@
+ 	psg : ym2149
+ 	port map
+ 	(
+-		CLK       => W_CPU_CLK,
+-		CE        => '1',
++		CLK       => W_CLK_6M,
++		CE        => W_CPU_CLK_EN,
+ 		RESET     => I_RESET,
+ 
+ 		BDIR      => PSG_EN and W_A(0) and not W_A(8),
+--- a/rtl/mc_bram.vhd
++++ b/rtl/mc_bram.vhd
+@@ -27,6 +27,7 @@
+ entity MC_CPU_RAM is
+ 	port (
+ 		I_CLK  : in  std_logic;
++		I_CS   : in  std_logic; -- clock enable (the CPU RAM chip select)
+ 		I_ADDR : in  std_logic_vector(9 downto 0);
+ 		I_D    : in  std_logic_vector(7 downto 0);
+ 		I_WE   : in  std_logic;
+@@ -40,10 +41,11 @@
+ begin
+ 	O_D <= W_D when I_OE ='1' else (others=>'0');
+ 
+-	ram_inst : work.spram generic map(10,8)
++	ram_inst : entity work.spram generic map(10,8)
+ 	port map
+ 	(
+ 		address  => I_ADDR,
++		clken    => I_CS,
+ 		clock    => I_CLK,
+ 		data     => I_D,
+ 		wren		=> I_WE,
+--- a/rtl/mc_adec.vhd
++++ b/rtl/mc_adec.vhd
+@@ -116,12 +116,14 @@
+ --		O_WAITn <= '1' ; -- No Wait
+ 		O_WAITn <= W_6S1_Qn;
+ 
+-	process(I_CPU_CLK, I_V_BLn)
++	-- On I_CLK_6M, as the Galaxian upstream, in place of the logic-made CPU clock
++	-- I_CPU_CLK (I_CPU_CLK now unused).
++	process(I_CLK_6M, I_V_BLn)
+ 	begin
+ 		if (I_V_BLn = '0') then
+ --			W_6S1_Q  <= '0';
+ 			W_6S1_Qn <= '1';
+-		elsif rising_edge(I_CPU_CLK) then
++		elsif rising_edge(I_CLK_6M) then
+ --			W_6S1_Q  <= not (I_H_BL or W_8P_Q(2));
+ 			W_6S1_Qn <=      I_H_BL or W_8P_Q(2);
+ 		end if;
