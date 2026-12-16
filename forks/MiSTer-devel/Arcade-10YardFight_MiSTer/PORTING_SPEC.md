@@ -1,6 +1,6 @@
 # 10YardFight (MiSTer) Basys 3 port: porting specification
 
-Status: base port done (section 3a), build and hardware test by the user pending.
+Status: ported, hardware pass (`10yard`, user, 2026-12-16: "works as advertised").
 Romsets `10yard.zip`, `10yardj.zip`, `10yard85.zip`, `vs10yard.zip` in `ROMDIR`.
 
 Selected outside the shortlist of `forks/MiSTer-devel/SURVEY.md` 7.3 (user,
@@ -160,3 +160,6 @@ Checks (2026-12-16):
 | 2026-12-16 | plan                         | approved (user)              |
 | 2026-12-16 | base port (agent)            | roms, elab, audit, check     |
 |            |                              | passed (section 3a)          |
+| 2026-12-16 | build (user, `10yard`, fork  | WNS 15.373, WHS 0.039; 8199  |
+|            | `c0af7ea`)                   | LUT, 5499 FF, 43 BRAM, 1 DSP |
+| 2026-12-16 | hardware test (user)         | pass: "works as advertised"  |
