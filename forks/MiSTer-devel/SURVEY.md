@@ -211,6 +211,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   2026-12-15). ZigZag (`zigzagb`, 24 KB, Z80, AY, Galaxian model): Ported
   (hardware pass, 2026-12-16). TraverseUSA (`travrusa`, 89 KB, Z80, 6803,
   2 AY, MSM5205): Ported (hardware pass, 2026-12-16; 50 Hz, see its spec 3d).
+  Tutankham (`tutankhm`, 68 KB, 6809, Time Pilot sound board): Ported (hardware
+  pass, 2026-12-16).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

@@ -1,0 +1,194 @@
+# ROMs built into the bitstream on the Basys 3: parameter ROM_INIT (default 0, MiSTer
+# unchanged) through Tutankham, Tutankham_CPU and TimePilot_SND to the ROM instances,
+# which pass a contents name (tut_m1-tut_m6, tut_c1-tut_c9 by the eprom_4k INIT_FILE
+# parameter, tut_s in eprom_7) as dpram_dc init_file with ROM_INIT, " " (upstream)
+# without.
+--- a/rtl/Tutankham.sv
++++ b/rtl/Tutankham.sv
+@@ -25,6 +25,11 @@
+ 
+ //Module declaration, I/O ports
+ module Tutankham
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input                reset,
+ 	input                clk_49m,                  //Actual frequency: 49.152MHz
+@@ -104,7 +109,7 @@
+ );
+ 
+ //Instantiate main PCB
+-Tutankham_CPU main_pcb
++Tutankham_CPU #(.ROM_INIT(ROM_INIT)) main_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+@@ -164,7 +169,7 @@
+ );
+ 
+ //Instantiate sound PCB
+-TimePilot_SND sound_pcb
++TimePilot_SND #(.ROM_INIT(ROM_INIT)) sound_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+--- a/rtl/Tutankham_CPU.sv
++++ b/rtl/Tutankham_CPU.sv
+@@ -25,6 +25,11 @@
+ 
+ //Module declaration, I/O ports
+ module Tutankham_CPU
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input         reset,
+ 	input         clk_49m,          //Actual frequency: 49.152MHz
+@@ -272,22 +277,22 @@
+                        (cpu_A[15:12] == 4'hF) ? rom_m6_D :
+                        8'hFF;
+ 
+-eprom_4k rom_m1 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m1_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_m1" : " ")) rom_m1 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m1_D),
+                  .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                  .CS_DL(rom_m1_cs_i), .WR(ioctl_wr));
+-eprom_4k rom_m2 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m2_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_m2" : " ")) rom_m2 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m2_D),
+                  .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                  .CS_DL(rom_m2_cs_i), .WR(ioctl_wr));
+-eprom_4k rom_m3 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m3_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_m3" : " ")) rom_m3 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m3_D),
+                  .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                  .CS_DL(rom_m3_cs_i), .WR(ioctl_wr));
+-eprom_4k rom_m4 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m4_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_m4" : " ")) rom_m4 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m4_D),
+                  .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                  .CS_DL(rom_m4_cs_i), .WR(ioctl_wr));
+-eprom_4k rom_m5 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m5_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_m5" : " ")) rom_m5 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m5_D),
+                  .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                  .CS_DL(rom_m5_cs_i), .WR(ioctl_wr));
+-eprom_4k rom_m6 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m6_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_m6" : " ")) rom_m6 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(rom_m6_D),
+                  .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                  .CS_DL(rom_m6_cs_i), .WR(ioctl_wr));
+ 
+@@ -309,31 +314,31 @@
+                         (rom_bank == 4'd8) ? bank8_D :
+                         8'hFF;
+ 
+-eprom_4k bank0 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank0_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_c1" : " ")) bank0 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank0_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank0_cs_i), .WR(ioctl_wr));
+-eprom_4k bank1 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank1_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_c2" : " ")) bank1 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank1_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank1_cs_i), .WR(ioctl_wr));
+-eprom_4k bank2 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank2_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_c3" : " ")) bank2 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank2_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank2_cs_i), .WR(ioctl_wr));
+-eprom_4k bank3 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank3_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_c4" : " ")) bank3 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank3_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank3_cs_i), .WR(ioctl_wr));
+-eprom_4k bank4 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank4_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_c5" : " ")) bank4 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank4_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank4_cs_i), .WR(ioctl_wr));
+-eprom_4k bank5 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank5_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_c6" : " ")) bank5 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank5_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank5_cs_i), .WR(ioctl_wr));
+-eprom_4k bank6 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank6_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_c7" : " ")) bank6 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank6_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank6_cs_i), .WR(ioctl_wr));
+-eprom_4k bank7 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank7_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_c8" : " ")) bank7 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank7_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank7_cs_i), .WR(ioctl_wr));
+-eprom_4k bank8 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank8_D),
++eprom_4k #(.INIT_FILE(ROM_INIT ? "tut_c9" : " ")) bank8 (.ADDR(cpu_A[11:0]), .CLK(clk_49m), .DATA(bank8_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank8_cs_i), .WR(ioctl_wr));
+ 
+--- a/rtl/TimePilot_SND.sv
++++ b/rtl/TimePilot_SND.sv
+@@ -24,6 +24,11 @@
+ //============================================================================
+ 
+ module TimePilot_SND
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input                reset,
+ 	input                clk_49m,         //Actual frequency: 49.152MHz
+@@ -137,7 +142,7 @@
+ 
+ //Sound ROM
+ wire [7:0] eprom7_D;
+-eprom_7 A6
++eprom_7 #(.ROM_INIT(ROM_INIT)) A6
+ (
+ 	.ADDR(sound_A[12:0]),
+ 	.CLK(clk_49m),
+--- a/rtl/ram_rom/rom_loader.sv
++++ b/rtl/ram_rom/rom_loader.sv
+@@ -23,6 +23,11 @@
+ //
+ //============================================================================
+ 
++// ROM_INIT = 1 (Basys 3): each ROM instance passes its contents name as dpram_dc
++// init_file (make roms writes <name>.mem, the Basys 3 dpram_dc copy loads it):
++// eprom_4k by its INIT_FILE parameter (tut_m1-tut_m6, tut_c1-tut_c9), eprom_7
++// tut_s. ROM_INIT = 0 (MiSTer): init_file " " as before, contents from the download.
++
+ // ROM layout for Tutankham (index 0 - main CPU board):
+ // 0x0000 - 0x0FFF = rom_m1 (m1.1h)
+ // 0x1000 - 0x1FFF = rom_m2 (m2.2h)
+@@ -92,7 +97,7 @@
+ ////////////
+ 
+ //Generic 4KB ROM module (12-bit address)
+-module eprom_4k
++module eprom_4k #(parameter INIT_FILE = " ")
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -103,7 +108,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(12)) rom
++	dpram_dc #(.widthad_a(12), .init_file(INIT_FILE)) rom
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[11:0]),
+@@ -117,7 +122,7 @@
+ endmodule
+ 
+ //Sound board ROM (8KB, 13-bit address) - used by sound board index 1
+-module eprom_7
++module eprom_7 #(parameter ROM_INIT = 0)
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -128,7 +133,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_7
++	dpram_dc #(.widthad_a(13), .init_file(ROM_INIT ? "tut_s" : " ")) eprom_7
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),

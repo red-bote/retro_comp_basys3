@@ -1,0 +1,145 @@
+# Creates basys3/tools/make_tutankham_roms.py: the MRA download images (index 0 main
+# board, index 1 sound board) routed through a model of the core's download decode
+# (selector, ep7_cs_i) into one $readmemh file per ROM, coverage checked; package
+# tutankham_roms_pkg (ROM lengths by name).
+diff --git a/basys3/tools/make_tutankham_roms.py b/basys3/tools/make_tutankham_roms.py
+new file mode 100755
+index 0000000..9f8aef6
+--- /dev/null
++++ b/basys3/tools/make_tutankham_roms.py
+@@ -0,0 +1,135 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA indexes 0 (main board) and 1 (sound board) are the MiSTer download images.
++# Each ROM part is found by CRC in the zips, in the given order, as the MiSTer MRA
++# loader does (fill parts and inline bytes included). Each image byte goes to the ROM
++# the core's download decode routes it to (ioctl_index and ioctl_addr: module
++# selector in rtl/ram_rom/rom_loader.sv, ep7_cs_i in rtl/Tutankham.sv), the last
++# write to a ROM address wins:
++#
++#   tut_m1 - tut_m6  index 0, 0x0000-0x5FFF, 4 KB each   main CPU program
++#   tut_c1 - tut_c9  index 0, 0x6000-0xEFFF, 4 KB each   banked ROMs (0x9000 window)
++#   tut_s            index 1, 0x0000-0x1FFF              sound CPU program
++#
++# Each ROM must be written at every address the decode routes to it.
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line), and the VHDL
++# package tutankham_roms_pkg.vhd: rom_depth (ROM length by name, 0: no ROM).
++#
++# Usage: make_tutankham_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++ROMS = ([("tut_m%d" % i, 0x1000) for i in range(1, 7)]
++        + [("tut_c%d" % i, 0x1000) for i in range(1, 10)]
++        + [("tut_s", 0x2000)])
++# Image lengths: selector routes 0x0000-0xEFFF (index 0), ep7_cs_i 0x0000-0x1FFF
++# (index 1).
++DN_RANGE = {"0": 0xF000, "1": 0x2000}
++
++
++def decode(index, a):
++    # ROM name and address of download address a of image index (selector).
++    if index == "0":
++        if a < 0x6000:
++            return "tut_m%d" % (a // 0x1000 + 1), a & 0xFFF
++        if a < 0xF000:
++            return "tut_c%d" % ((a - 0x6000) // 0x1000 + 1), a & 0xFFF
++        return None
++    if a < 0x2000:
++        return "tut_s", a & 0x1FFF
++    return None
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def part_data(part):
++    if not part.get("crc"):
++        # Inline hex bytes, with or without spaces between them.
++        data = bytes.fromhex("".join(str(part.text).split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(crc)
++    if data is not None:
++        return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++if root.find("patch") is not None or root.find("rom/patch") is not None:
++    sys.exit("error: %s has <patch> entries, not supported" % mra)
++images = {}
++for rom in root.findall("rom"):
++    if rom.get("index") in DN_RANGE:
++        images[rom.get("index")] = b"".join(part_data(p) for p in rom.findall("part"))
++for index, length in DN_RANGE.items():
++    if not images.get(index):
++        sys.exit("error: no index %s in %s" % (index, mra))
++    if len(images[index]) > length:
++        sys.exit("error: index %s image is %d bytes, expected at most 0x%X"
++                 % (index, len(images[index]), length))
++
++reach = {name: set() for name, _ in ROMS}
++for index, length in DN_RANGE.items():
++    for a in range(length):
++        t = decode(index, a)
++        if t:
++            reach[t[0]].add(t[1])
++
++data = {name: bytearray(length) for name, length in ROMS}
++written = {name: set() for name, _ in ROMS}
++for index, image in images.items():
++    for a, b in enumerate(image):
++        t = decode(index, a)
++        if t:
++            data[t[0]][t[1]] = b
++            written[t[0]].add(t[1])
++for name, length in ROMS:
++    if written[name] != reach[name]:
++        sys.exit("error: %s: %d of %d bytes in the images"
++                 % (name, len(written[name]), len(reach[name])))
++
++for name, length in ROMS:
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join("%02x\n" % b for b in data[name]))
++
++lines = [
++    "-- Generated by basys3/tools/make_tutankham_roms.py: ROM lengths (no rom data).",
++    "package tutankham_roms_pkg is",
++    "    function rom_depth(name : string) return natural;",
++    "end package;",
++    "",
++    "package body tutankham_roms_pkg is",
++    "    function rom_depth(name : string) return natural is",
++    "    begin",
++]
++for name, length in ROMS:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, length))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "end package body;",
++]
++with open(os.path.join(rom_dir, "tutankham_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files: %s" % ", ".join(name for name, _ in ROMS))
