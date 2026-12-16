@@ -1,0 +1,90 @@
+# ROM contents for builds without the MiSTer download: parameter INIT_FILE (default
+# empty, $readmemh only when set) on ram.v and dpram.v (unused by the altsyncram
+# version, read by the Basys 3 copy dpram_vivado.v); names mrjong_prog, _char1,
+# _char2, _pal, _prom in cpu_rom.v and vdata.v. Files normalized to LF.
+--- a/rtl/mem/ram.v
++++ b/rtl/mem/ram.v
+@@ -2,7 +2,8 @@
+ module ram
+ #(
+   parameter addr_width=12,
+-  parameter data_width=8
++  parameter data_width=8,
++  parameter INIT_FILE=""
+ )
+ (
+   input clk,
+@@ -19,6 +20,11 @@
+ 
+ assign q = ~ce_n ? data : 0;
+ 
++// ROM contents for builds without the download (Basys 3); empty: no contents
++generate if (INIT_FILE != "") begin : g_init
++  initial $readmemh(INIT_FILE, mem);
++end endgenerate
++
+ always @(posedge clk) begin
+ 
+   if (~rd_n) data <= mem[addr];
+--- a/rtl/mem/dpram.v
++++ b/rtl/mem/dpram.v
+@@ -40,7 +40,9 @@
+ module dpram
+ #(
+   parameter ADDRWIDTH=12,
+-  parameter DATAWIDTH=8
++  parameter DATAWIDTH=8,
++  // ROM contents name, used by the Basys 3 copy (dpram_vivado.v); unused here
++  parameter INIT_FILE=""
+ )
+ (
+ 	address_a,
+--- a/rtl/cpu/cpu_rom.v
++++ b/rtl/cpu/cpu_rom.v
+@@ -14,7 +14,7 @@
+ wire [14:0] rom_addr = ioctl_download ? ioctl_addr[14:0] : cpu_ab[14:0];
+ wire        rom_wr   = ioctl_download && ioctl_addr < 27'h8000 ? ioctl_wr : 1'b0;
+ 
+-ram #(15,8) rom(
++ram #(15,8,"mrjong_prog.mem") rom(
+   .clk  ( clk_sys    ),
+   .addr ( rom_addr   ),
+   .din  ( ioctl_dout ),
+--- a/rtl/video/vdata.v
++++ b/rtl/video/vdata.v
+@@ -26,7 +26,7 @@
+ wire        char1_wr  = ioctl_download && ioctl_addr >= 27'h8000 && ioctl_addr < 27'h9000 ? ioctl_wr : 1'b0;
+ wire        char2_wr  = ioctl_download && ioctl_addr >= 27'h9000 && ioctl_addr < 27'ha000 ? ioctl_wr : 1'b0;
+ 
+-dpram #(12,8) char_rom1(
++dpram #(12,8,"mrjong_char1.mem") char_rom1(
+   .address_a    ( char_addr    ),
+   .address_b    ( spr_rom_addr ),
+   .clock        ( clk_sys      ),
+@@ -40,7 +40,7 @@
+   .q_b          ( spr_data1    )
+ );
+ 
+-dpram #(12,8) char_rom2(
++dpram #(12,8,"mrjong_char2.mem") char_rom2(
+   .address_a    ( char_addr    ),
+   .address_b    ( spr_rom_addr ),
+   .clock        ( clk_sys      ),
+@@ -61,7 +61,7 @@
+ wire [6:0] prom_admux = ioctl_download ? ioctl_addr - 27'ha020 : prom_addr;
+ wire       prom_wr    = ioctl_download && ioctl_addr >= 27'ha020 && ioctl_addr < 27'ha0a0 ? ioctl_wr : 1'b0;
+ 
+-ram #(5,16) palette(
++ram #(5,16,"mrjong_pal.mem") palette(
+   .clk  ( clk_sys    ),
+   .addr ( pal_admux  ),
+   .din  ( ioctl_dout ),
+@@ -71,7 +71,7 @@
+   .ce_n ( 1'b0       )
+ );
+ 
+-ram #(7,8) prom(
++ram #(7,8,"mrjong_prom.mem") prom(
+   .clk  ( clk_sys    ),
+   .addr ( prom_admux ),
+   .din  ( ioctl_dout ),

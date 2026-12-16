@@ -1,0 +1,33 @@
+# TV80_REFRESH (R register, Mr. Jong random source) defined with ifndef in tv80s.v and
+# tv80_core.v: independent of the compile order (Vivado orders by hierarchy; mcpu.v
+# defines it before the instance). No change for the Quartus build.
+--- a/rtl/cpu/tv80/tv80s.v
++++ b/rtl/cpu/tv80/tv80s.v
+@@ -22,6 +22,12 @@
+ // TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ // SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ 
++// R register on (Mr. Jong random source, rtl/cpu/mcpu.v); defined here too so that it
++// does not depend on the compile order (Vivado)
++`ifndef TV80_REFRESH
++`define TV80_REFRESH 1
++`endif
++
+ module tv80s (/*AUTOARG*/
+   // Outputs
+   m1_n, mreq_n, iorq_n, rd_n, wr_n, rfsh_n, halt_n, busak_n, A, dout,
+--- a/rtl/cpu/tv80/tv80_core.v
++++ b/rtl/cpu/tv80/tv80_core.v
+@@ -22,6 +22,12 @@
+ // TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ // SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ 
++// R register on (Mr. Jong random source, rtl/cpu/mcpu.v); defined here too so that it
++// does not depend on the compile order (Vivado)
++`ifndef TV80_REFRESH
++`define TV80_REFRESH 1
++`endif
++
+ module tv80_core (/*AUTOARG*/
+   // Outputs
+   m1_n, iorq, no_read, write, rfsh_n, halt_n, busak_n, A, dout, mc,
