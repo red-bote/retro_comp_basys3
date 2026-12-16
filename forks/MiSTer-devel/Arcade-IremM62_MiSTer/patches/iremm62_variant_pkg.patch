@@ -1,0 +1,27 @@
+# rtl/platform_variant_pkg.vhd, two lines commented out, MiSTer behaviour unchanged:
+# - use work.platform_pkg.all: nothing in the package needs it, and platform_pkg
+#   uses platform_variant_pkg; Vivado (xvhdl, synthesis) cannot compile the cycle.
+# - type rom_a (array of unconstrained string): not used; xsim (make elab) cannot
+#   elaborate it.
+--- a/rtl/platform_variant_pkg.vhd
++++ b/rtl/platform_variant_pkg.vhd
+@@ -4,7 +4,8 @@
+ 
+ library work;
+ 
+-use work.platform_pkg.all;
++-- Not used here, and platform_pkg uses this package: Vivado compiles no cycle.
++-- use work.platform_pkg.all;
+ 
+ package platform_variant_pkg is
+ 
+@@ -24,7 +25,8 @@
+ 
+   subtype HWSEL_t is integer range 0 to 11;
+ 
+-  type rom_a is array (natural range <>) of string;
++  -- Not used; xsim cannot elaborate an array of unconstrained string.
++  -- type rom_a is array (natural range <>) of string;
+ 
+   type pal_rgb_t is array (0 to 2) of std_logic_vector(7 downto 0);
+   type pal_a is array (natural range <>) of pal_rgb_t;

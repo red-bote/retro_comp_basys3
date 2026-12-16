@@ -1,0 +1,167 @@
+--- /dev/null
++++ b/basys3/iremm62_basys3.srcs/sources_1/new/m62_roms.v
+@@ -0,0 +1,164 @@
++// Irem M62 ROMs for the Basys 3 build, in place of the ROM side of the MiSTer emu
++// (Arcade-IremM62.sv: SDRAM controller rtl/sdram.sv, sound ROM dpram, download).
++//
++// The MiSTer framework downloads the MRA image (index 0) at start-up: main CPU ROM,
++// graphics into SDRAM, sound ROM into a block RAM, PROMs through the core download
++// port. The Basys 3 has no download: make roms writes one $readmemh file per ROM,
++// cut from the same image (basys3/tools/make_iremm62_roms.py):
++//
++//   iremm62_main.mem   image 0x00000-0x1FFFF   8 bit, address cpu_rom_addr
++//   iremm62_snd.mem    image 0x20000-0x2FFFF   8 bit, address snd_rom_addr
++//   iremm62_gfx1.mem   image 0x30000-0x4FFFF   24 bit words, address gfx1_addr
++//   iremm62_gfx2.mem   image 0x50000-0x8FFFF   24 bit words, address gfx2_addr
++//   iremm62_gfx3.mem   image 0x90000-0x9FFFF   24 bit words, address gfx3_addr
++//   iremm62_prom.mem   image 0xA0000-0xA091F   8 bit, replayed by m62_prom_loader
++//
++// Each ROM holds the low 2***_AW entries of its region (the package
++// iremm62_roms_pkg gives the widths per set); the address is truncated to them. The
++// MRA repeats each ROM over its region, so the truncation reads the same data. AW 0:
++// region not used by the set, data 0.
++//
++// Graphics words: the SDRAM returned 32 bits {byte 3, byte 2, byte 1, byte 0} of the
++// image; the core uses bytes 0-2 (rtl/platform.vhd, tile_d and sprite d 23-0), so the
++// ROM holds 24 bits and byte 3 is 0.
++//
++// Timing:
++//   - Graphics ROMs as the MiSTer SDRAM (rtl/sdram.sv, port 2): its 9-clock cycle at
++//     72 MHz is locked to the core's pixel enable (clkref = vid_clk_en) and latches
++//     the address (RAS1) on the clk_sys edge that ends the enable, the edge where the
++//     core changes the address: it takes the previous address. The data is complete
++//     before the next enable and held until the next read. So the core reads, at
++//     enable n, the data of the address it set at enable n-2. Here: the address is
++//     registered with vid_ce (old value at that edge), the ROM read follows one
++//     clk_sys later and holds: the same two-enable latency. The sprite controllers
++//     load the data at a fixed enable after setting the address (rtl/spritectl.vhd,
++//     rtl/sprite_array.vhd), so the latency must match. Not modelled: the SDRAM
++//     serving sprites before tiles when both change in the same enable.
++//   - Main CPU ROM: one clock read latency on clk_sys; the Z80 runs at one sixth of
++//     clk_sys.
++//   - Sound ROM: one clock on clk_aud, with the address latch of emu.
++
++module m62_roms #(
++    parameter MAIN_AW = 15,
++    parameter SND_AW  = 14,
++    parameter GFX1_AW = 13,
++    parameter GFX2_AW = 13,
++    parameter GFX3_AW = 0
++) (
++    input             clk_sys,
++    input             vid_ce,
++    input      [16:0] cpu_rom_addr,
++    output reg  [7:0] cpu_rom_do,
++    input      [17:2] gfx1_addr,
++    output     [31:0] gfx1_do,
++    input      [17:2] gfx2_addr,
++    output     [31:0] gfx2_do,
++    input      [17:2] gfx3_addr,
++    output     [31:0] gfx3_do,
++
++    input             clk_aud,
++    input      [15:0] snd_rom_addr,
++    input             snd_vma,
++    output reg  [7:0] snd_rom_do
++);
++
++    // Main CPU ROM.
++    (* rom_style = "block" *) reg [7:0] main_rom [0:(1 << MAIN_AW) - 1];
++    initial $readmemh("iremm62_main.mem", main_rom);
++    always @(posedge clk_sys) cpu_rom_do <= main_rom[cpu_rom_addr[MAIN_AW-1:0]];
++
++    // Sound ROM: address as emu (the 6803 address while VMA, else the last one).
++    (* rom_style = "block" *) reg [7:0] snd_rom [0:(1 << SND_AW) - 1];
++    initial $readmemh("iremm62_snd.mem", snd_rom);
++    reg  [15:0] snd_rom_addr2 = 16'd0;
++    wire [15:0] snd_a = snd_vma ? snd_rom_addr : snd_rom_addr2;
++    always @(posedge clk_aud) begin
++        if (snd_vma) snd_rom_addr2 <= snd_rom_addr;
++        snd_rom_do <= snd_rom[snd_a[SND_AW-1:0]];
++    end
++
++    // Graphics ROMs.
++    m62_gfx_rom #(.AW(GFX1_AW), .MEM_FILE("iremm62_gfx1.mem")) gfx1 (
++        .clk(clk_sys), .ce(vid_ce), .addr(gfx1_addr), .q(gfx1_do));
++    m62_gfx_rom #(.AW(GFX2_AW), .MEM_FILE("iremm62_gfx2.mem")) gfx2 (
++        .clk(clk_sys), .ce(vid_ce), .addr(gfx2_addr), .q(gfx2_do));
++    m62_gfx_rom #(.AW(GFX3_AW), .MEM_FILE("iremm62_gfx3.mem")) gfx3 (
++        .clk(clk_sys), .ce(vid_ce), .addr(gfx3_addr), .q(gfx3_do));
++
++endmodule
++
++// One graphics ROM, 24-bit words, {8'h00, word} out; AW 0: no ROM, 0 out. Address
++// registered on the pixel enable (SDRAM timing, see above).
++module m62_gfx_rom #(
++    parameter AW = 13,
++    parameter MEM_FILE = ""
++) (
++    input             clk,
++    input             ce,
++    input      [17:2] addr,
++    output     [31:0] q
++);
++    generate
++        if (AW > 0) begin : g_rom
++            (* rom_style = "block" *) reg [23:0] rom [0:(1 << AW) - 1];
++            reg [23:0] r;
++            reg [AW-1:0] a_q = 0;
++            initial $readmemh(MEM_FILE, rom);
++            always @(posedge clk) begin
++                if (ce) a_q <= addr[AW+1:2];
++                r <= rom[a_q];
++            end
++            assign q = {8'h00, r};
++        end else begin : g_none
++            assign q = 32'h0;
++        end
++    endgenerate
++endmodule
++
++// PROM loader: after reset, replays the PROM bytes (image 0xA0000-0xA091F) into the
++// core download port, the path of the MiSTer download (emu: dl_addr = ioctl_addr -
++// 0xA0000, dl_wr = ioctl_wr for index 0). One byte per 4 clocks, 2336 bytes: about
++// 390 us at 24 MHz. busy holds the core in reset meanwhile (emu: rom_loaded).
++module m62_prom_loader (
++    input             clk,
++    input             reset,
++    output     [11:0] dl_addr,
++    output      [7:0] dl_data,
++    output reg        dl_wr,
++    output reg        busy
++);
++    localparam N = 12'h920;
++
++    (* rom_style = "block" *) reg [7:0] prom [0:4095];
++    initial $readmemh("iremm62_prom.mem", prom);
++
++    reg [11:0] a = 12'd0;
++    reg  [1:0] ph = 2'd0;
++    reg  [7:0] d;
++
++    assign dl_addr = a;
++    assign dl_data = d;
++
++    initial begin
++        dl_wr = 1'b0;
++        busy = 1'b1;
++    end
++
++    always @(posedge clk) begin
++        d <= prom[a];
++        dl_wr <= 1'b0;
++        if (reset) begin
++            a <= 12'd0;
++            ph <= 2'd0;
++            busy <= 1'b1;
++        end else if (busy) begin
++            ph <= ph + 2'd1;
++            // ph 0: address set, 1: data read, 2: write, 3: next address
++            if (ph == 2'd2) dl_wr <= 1'b1;
++            if (ph == 2'd3) begin
++                if (a == N - 12'd1) busy <= 1'b0;
++                else a <= a + 12'd1;
++            end
++        end
++    end
++endmodule

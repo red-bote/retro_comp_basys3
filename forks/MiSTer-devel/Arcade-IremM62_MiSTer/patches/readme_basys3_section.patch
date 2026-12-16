@@ -1,0 +1,16 @@
+# Upstream README.md: Basys 3 port note (branch Port-to-Basys-3, link to
+# basys3/README.md, the core change).
+--- a/README.md
++++ b/README.md
+@@ -3,6 +3,11 @@
+ 
+ Based on old PACE code by Mark McDougall(tcdev), enhanced by Gyorgy Szombathelyi in March 2020.
+ 
++Basys 3 port: Digilent Basys 3 version on branch Port-to-Basys-3, see basys3/README.md.
++It changes one core file shared with the MiSTer project: rtl/platform_variant_pkg.vhd
++(two unused lines commented out, so that Vivado and its simulator compile the packages;
++MiSTer behaviour unchanged).
++
+ Games supported:
+ - Lode Runner 1-4
+ - Kung Fu Master
