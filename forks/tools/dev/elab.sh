@@ -2,8 +2,8 @@
 # Compile and elaborate the fork's Basys 3 Vivado project in /tmp/<PRJ>_elab with
 # xvlog/xvhdl/xelab (xpr_elab.py): a quick check for elaboration errors without a
 # synthesis run, plus the Vivado synthesis rules of verilog_lint.py (unnamed-decl,
-# no-default-param) and vhdl_lint.py (dup-assoc). Run make roms in the fork first (PROM
-# VHDL). No write to the fork.
+# no-default-param) and vhdl_lint.py (dup-assoc, t80-ioq). Run make roms in the fork
+# first (PROM VHDL). No write to the fork.
 #
 # Usage: FORK=<fork> [VIVADO=<path to vivado>] [GENERICS="<NAME=value> ..."] elab.sh
 #        (GENERICS: top-level generics, e.g. a build variant)
@@ -25,7 +25,10 @@ python3 -I "$TOOLS/xpr_elab.py" "$XPR" "$work" "$TOP" "$bin" \
 for c in unnamed-decl no-default-param; do
     python3 -I "$TOOLS/verilog_lint.py" "$c" "$XPR" || { rc=1; echo "elab: failed ($c)"; }
 done
-# Synthesis rule xvhdl/xelab do not apply (vhdl_lint.py): a formal associated twice in
-# one port or generic map (Synth 8-258).
-python3 -I "$TOOLS/vhdl_lint.py" dup-assoc "$XPR" || { rc=1; echo "elab: failed (dup-assoc)"; }
+# Synthesis rules xvhdl/xelab do not apply (vhdl_lint.py): a formal associated twice in
+# one port or generic map (Synth 8-258); the T80 ioq mask of different length (Synth
+# 8-509).
+for c in dup-assoc t80-ioq; do
+    python3 -I "$TOOLS/vhdl_lint.py" "$c" "$XPR" || { rc=1; echo "elab: failed ($c)"; }
+done
 exit $rc

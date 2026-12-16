@@ -244,6 +244,15 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   surveys a source tree. Not covered: Verilog instances (`.port()` twice).
   Refactoring: one shared check instead of a per-port review; a new `vhdl_lint.py`
   beside `verilog_lint.py` for VHDL rules.
+- `elab` also runs `vhdl_lint.py t80-ioq` (2026-12-16, user request after
+  TraverseUSA build 1): the T80 line `ioq := (ioq and x"7") xor ...` (9 bits against
+  4) stops synthesis (Synth 8-509); `xvhdl`/`xelab` accept it, xsim reports it only
+  when the line runs. Patch `t80_vector_widths` (mask `"000000111"`) in 11 forks,
+  each found by a failed first build. Checked: the pristine TraverseUSA `T80.vhd`
+  found (line 606), no finding in the 34 local fork projects. Narrow by design: the
+  one known T80 line, not a general operand width check (that needs signal widths,
+  i.e. an elaborator). Refactoring: a second check in `vhdl_lint.py`, the checks
+  dispatched by name.
 - `check` and `gowin` copy regular files only: a directory in the file list (e.g. a
   nested repository committed as a gitlink) is skipped (2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the

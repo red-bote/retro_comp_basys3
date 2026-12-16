@@ -7,8 +7,14 @@
 #                 Synth 8-258 (duplicate port association), synthesis stops. xsim
 #                 accepts it (Bosconian bosconian.vhd C07_SYNCGEN clken_posegde_o,
 #                 2026-12-15). Exit status 1 on a finding (make elab).
+#   t80-ioq       T80.vhd (versions before the upstream fix) masks the 9-bit
+#                 variable ioq with the 4-bit literal x"7" (ioq := (ioq and x"7") xor
+#                 ...): Synth 8-509 (operands of different lengths), synthesis stops.
+#                 xsim reports it only when the line runs. Fixed in 11 forks by
+#                 patch t80_vector_widths ("000000111"); TraverseUSA build 1,
+#                 2026-12-16. Exit status 1 on a finding (make elab).
 #
-# Usage: vhdl_lint.py dup-assoc <.xpr | directory> ...
+# Usage: vhdl_lint.py <dup-assoc | t80-ioq> <.xpr | directory> ...
 #   .xpr: the VHDL files of the project (.vhd, .vhdl, any case). Directory: all such
 #   files below it.
 
@@ -115,8 +121,37 @@ def dup_assoc(path):
     return out
 
 
+T80_IOQ = re.compile(r'\bioq\s+and\s+x"7"', re.I)
+
+
+def t80_ioq(path):
+    # (line, text) per finding, comments ignored.
+    text = strip(open(path, errors="replace").read())
+    return [(line_of(text, m.start()), m.group(0)) for m in T80_IOQ.finditer(text)]
+
+
+def report_dup_assoc(path):
+    found = dup_assoc(path)
+    for ln, formal, reason in found:
+        print("ERROR: %s:%d: formal %s %s in one map (Synth 8-258, duplicate port "
+              "association): keep one association" % (path, ln, formal, reason))
+    return bool(found)
+
+
+def report_t80_ioq(path):
+    found = t80_ioq(path)
+    for ln, _ in found:
+        print('ERROR: %s:%d: ioq (9 bits) and x"7" (4 bits) (Synth 8-509, operands of '
+              'different lengths): mask "000000111", patch t80_vector_widths'
+              % (path, ln))
+    return bool(found)
+
+
+CHECKS = {"dup-assoc": report_dup_assoc, "t80-ioq": report_t80_ioq}
+
+
 def main():
-    checks = ("dup-assoc",)
+    checks = tuple(CHECKS)
     if len(sys.argv) < 3 or sys.argv[1] not in checks:
         sys.exit("usage: vhdl_lint.py <%s> <.xpr | directory> ..." % " | ".join(checks))
     files = []
@@ -126,9 +161,7 @@ def main():
     for path in files:
         if not os.path.exists(path):
             continue
-        for ln, formal, reason in dup_assoc(path):
-            print("ERROR: %s:%d: formal %s %s in one map (Synth 8-258, duplicate port "
-                  "association): keep one association" % (path, ln, formal, reason))
+        if CHECKS[sys.argv[1]](path):
             status = 1
     sys.exit(status)
 
