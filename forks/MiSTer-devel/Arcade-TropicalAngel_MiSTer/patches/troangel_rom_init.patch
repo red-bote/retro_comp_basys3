@@ -1,0 +1,83 @@
+# ROMs built into the bitstream on the Basys 3: dpram generic init_file (default "",
+# unused by the MiSTer dpram), the ROM file names on the 7 ROM instances of the core
+# (character graphics and palettes, sprite palette and colour table). Read by the
+# Basys 3 copy dpram_vivado.vhd. The MiSTer build is unchanged.
+--- a/rtl/TropicalAngel.vhd
++++ b/rtl/TropicalAngel.vhd
+@@ -842,7 +842,7 @@
+ 
+ -- char graphics ROM 3K
+ char_graphics_1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => "troangel_chr1")
+ port map(
+  clk_a  => clock_36n,
+  addr_a => chr_code_line,
+@@ -856,7 +856,7 @@
+ 
+ -- char graphics ROM 3M
+ char_graphics_2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => "troangel_chr2")
+ port map(
+  clk_a  => clock_36n,
+  addr_a => chr_code_line,
+@@ -870,7 +870,7 @@
+ 
+ -- char graphics ROM 3Q
+ char_graphics_3 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => "troangel_chr3")
+ port map(
+  clk_a  => clock_36n,
+  addr_a => chr_code_line,
+@@ -883,7 +883,7 @@
+ char_graphics3_we <= '1' when dl_wr = '1' and dl_addr(16 downto 13) = "0111" else '0'; -- 0E000 - 0FFFF
+ 
+ char_palette_l : entity work.dpram
+-generic map( dWidth => 8, aWidth => 8)
++generic map( dWidth => 8, aWidth => 8, init_file => "troangel_chr_pal_l")
+ port map(
+  clk_a  => clock_36n,
+  addr_a => chr_palette_addr,
+@@ -896,7 +896,7 @@
+ char_palette_l_we <= '1' when dl_wr = '1' and dl_addr(16 downto 8) = x"1C0" else '0'; -- 1C000 - 1C0FF
+ 
+ char_palette_h : entity work.dpram
+-generic map( dWidth => 8, aWidth => 8)
++generic map( dWidth => 8, aWidth => 8, init_file => "troangel_chr_pal_h")
+ port map(
+  clk_a  => clock_36n,
+  addr_a => chr_palette_addr,
+@@ -912,7 +912,7 @@
+ 
+ -- sprite palette ROM 3D
+ spr_palette : entity work.dpram
+-generic map( dWidth => 8, aWidth => 8)
++generic map( dWidth => 8, aWidth => 8, init_file => "troangel_spr_pal")
+ port map(
+  clk_a  => clock_36n,
+  addr_a => spr_palette_addr,
+@@ -926,7 +926,7 @@
+ 
+ -- sprite rgb lut ROM 1B
+ spr_rgb_lut : entity work.dpram
+-generic map( dWidth => 8, aWidth => 5)
++generic map( dWidth => 8, aWidth => 5, init_file => "troangel_spr_lut")
+ port map(
+  clk_a  => clock_36n,
+  addr_a => spr_rgb_lut_addr,
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -29,7 +29,10 @@
+ entity dpram is
+ 	generic (
+ 		dWidth : integer := 8;
+-		aWidth : integer := 10
++		aWidth : integer := 10;
++		-- ROM name (TropicalAngel.vhd), unused here. Read by the Basys 3 copy
++		-- dpram_vivado.vhd ("": no contents).
++		init_file : string := ""
+ 	);
+ 	port (
+ 		clk_a : in std_logic;

@@ -1,0 +1,68 @@
+# Creates basys3/tools/make_troangel_roms.sh: ROM files of the Basys 3 build for SET
+# (MRA setname: troangel, newtangl) from its MRA and romset (make roms), via
+# make_troangel_roms.py.
+diff --git a/basys3/tools/make_troangel_roms.sh b/basys3/tools/make_troangel_roms.sh
+new file mode 100755
+index 0000000..2527c9f
+--- /dev/null
++++ b/basys3/tools/make_troangel_roms.sh
+@@ -0,0 +1,59 @@
++#!/bin/bash
++# Generate the ROM contents of the Basys 3 build from the romset into ../roms/:
++#   1. SET selects the game: the MRA setname in releases/ or releases/_alternatives/
++#      (default troangel); both sets need troangel.zip (newtangl is a clone):
++#        troangel    Tropical Angel
++#        newtangl    New Tropical Angel
++#   2. make_troangel_roms.py finds each ROM by CRC in ROMZIP (comma-separated) or in
++#      the MRA's zips in ${ROMDIR:-~/roms}. It writes one $readmemh file per ROM
++#      (troangel_*.mem) and the package troangel_roms_pkg.vhd (DIP defaults, GAME).
++#      The Basys 3 top and its copy of rtl/dpram.vhd read the ROM files.
++#   3. Write ../roms/.done with the set name, a marker file the Makefile checks before
++#      a bitstream build.
++set -euo pipefail
++
++HERE="$(cd "$(dirname "$0")" && pwd)"
++ROM_DIR="$HERE/../roms"
++SET="${SET:-troangel}"
++
++mra="$(grep -l "<setname>$SET</setname>" "$HERE"/../../releases/*.mra \
++    "$HERE"/../../releases/_alternatives/*/*.mra 2>/dev/null |
++    head -1 || true)"
++if [ -z "$mra" ]; then
++    echo "error: unknown SET=$SET (MRA setname in releases/, see $0)" >&2
++    exit 1
++fi
++
++romzips=()
++if [ -n "${ROMZIP:-}" ]; then
++    IFS=, read -r -a romzips <<< "$ROMZIP"
++else
++    # Zips named in the MRA (zip="a.zip|b.zip" on the rom entries), each once. A zip
++    # that is not there is skipped: the parts are looked up by CRC in the others.
++    zips="$(grep -o '<rom index="[0-9]*"[^>]*zip="[^"]*"' "$mra" |
++        sed 's/.*zip="//; s/"$//' | tr '|' '\n' | sort -u || true)"
++    while IFS= read -r n; do
++        [ -n "$n" ] || continue
++        z="${ROMDIR:-$HOME/roms}/$n"
++        if [ -f "$z" ]; then romzips+=("$z"); fi
++    done <<< "$zips"
++    if [ -n "$zips" ] && [ ${#romzips[@]} -eq 0 ]; then
++        echo "error: no romset of $SET found in ${ROMDIR:-$HOME/roms} ($(echo $zips))" \
++            "(set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++fi
++for z in "${romzips[@]}"; do
++    if [ ! -f "$z" ]; then
++        echo "error: romset not found: $z (set ROMDIR or ROMZIP)" >&2
++        exit 1
++    fi
++done
++
++rm -rf "$ROM_DIR"
++mkdir -p "$ROM_DIR"
++python3 -I "$HERE/make_troangel_roms.py" "$mra" "$ROM_DIR" "$SET" ${romzips[@]+"${romzips[@]}"}
++
++printf '%s\n' "$SET" > "$ROM_DIR/.done"
++echo "ROM files ($SET) in $ROM_DIR:"
++ls -1 "$ROM_DIR"

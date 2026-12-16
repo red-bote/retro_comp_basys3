@@ -1,0 +1,24 @@
+# Basys 3 build: roms, generated ROM files, bitstreams, timing summaries and Vivado
+# outputs ignored (lines in CRLF, as the upstream file).
+--- a/.gitignore
++++ b/.gitignore
+@@ -37,4 +37,17 @@
+ *.xml
+ *_netlist
+ *.cdf
+-**/.DS_Store
+\ No newline at end of file
++**/.DS_Store
++/basys3/roms/
++/basys3/*.cache/
++/basys3/*.gen/
++/basys3/*.hw/
++/basys3/*.ip_user_files/
++/basys3/*.runs/
++/basys3/*.sim/
++/basys3/*.bit
++/basys3/*_timing.rpt
++.Xil/
++*.jou
++*.log
++*.str

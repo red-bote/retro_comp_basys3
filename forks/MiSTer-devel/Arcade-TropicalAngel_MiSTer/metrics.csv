@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-16T14:39:08,2499ce0,2020.2,160,13,0,66,16,3789,1858,0,33,1,5.814,0.039,141,80,hardware pass troangel

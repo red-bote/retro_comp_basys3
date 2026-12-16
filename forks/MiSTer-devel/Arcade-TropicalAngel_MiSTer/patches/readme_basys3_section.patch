@@ -1,0 +1,19 @@
+# Upstream Readme.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes). CRLF as the upstream file.
+--- a/Readme.md
++++ b/Readme.md
+@@ -8,6 +8,14 @@
+ 
+ Ported to MiSTer by [@birdybro](https://github.com/birdybro/) with help from [Mike Simone](https://github.com/MikeS11/) and [Alan Steremberg](https://github.com/alanswx/)
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see
++[basys3/README.md](basys3/README.md). It changes core files shared with the MiSTer
++project: `rtl/dpram.vhd` and `rtl/TropicalAngel.vhd` (ROM file names for the ROMs
++built into the bitstream, generic `init_file`, unused by the MiSTer build) and
++`rtl/ym2149/YM2149.vhd` (entity keyword, Vivado).
++
+ ## Description
+ 
+ This is a simulation model of the Irem M57 Arcade Hardware which only ran Tropical Angel. [From the manual](doc/manual_en.jpg):
