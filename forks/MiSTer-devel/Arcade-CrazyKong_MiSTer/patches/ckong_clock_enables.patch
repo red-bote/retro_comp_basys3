@@ -1,0 +1,250 @@
+# CPU and sound board on clock enables of clock_12mhz in place of the logic-made
+# clocks (PORTING_SPEC.md decision C1): video_gen gives cpu_ena and cpu_ena_f (the
+# rising and falling edges of the former 3 MHz cpu_clock); T80se with CLKEN in place
+# of T80s (files.qip: T80se.vhd added for the MiSTer build); interrupt enable latch,
+# sound registers, hdiv, frequency and sample counters on enables; ym2149 on
+# clock_12mhz with ENA at 1.5 MHz; sample ROM port b on clock_12mhz.
+# files.qip: CRLF to LF (whole file).
+--- a/rtl/video_gen.vhd
++++ b/rtl/video_gen.vhd
+@@ -22,7 +22,8 @@
+ 	x_pixel     : out std_logic_vector(2 downto 0);
+ 	y_pixel     : out std_logic_vector(2 downto 0);
+ 
+-	cpu_clock   : out std_logic
++	cpu_ena     : out std_logic; -- clock enable: rising edge of the former cpu_clock
++	cpu_ena_f   : out std_logic  -- clock enable: falling edge of the former cpu_clock
+ );
+ end video_gen;
+ 
+@@ -64,13 +65,18 @@
+ 
+ vce <= enable_clk;
+ 
++-- Basys 3: clock enables on clock_12mhz in place of the logic-made 3 MHz cpu_clock
++-- (register 'not hcnt(0)'): it rose after the edge with hcnt(0) = 0 and
++-- enable_clk = 0, and fell after the edge with hcnt(0) = 1 and enable_clk = 0.
++cpu_ena   <= not hcnt(0) and not enable_clk;
++cpu_ena_f <=     hcnt(0) and not enable_clk;
++
+ process(clock_12mhz)
+ begin
+ 
+ 	if rising_edge(clock_12mhz) then
+ 
+ 		enable_clk <= not enable_clk;
+-		cpu_clock <= not hcnt(0);
+ 
+ 		if enable_clk = '1' then
+ 
+--- a/rtl/ckong.vhd
++++ b/rtl/ckong.vhd
+@@ -98,7 +98,8 @@
+ signal video_mux              : std_logic_vector(7 downto 0);
+ 
+ -- Z80 interface 
+-signal cpu_clock  : std_logic;
++signal cpu_ena    : std_logic;
++signal cpu_ena_f  : std_logic;
+ signal cpu_wr_n   : std_logic;
+ signal cpu_addr   : std_logic_vector(15 downto 0);
+ signal cpu_data   : std_logic_vector(7 downto 0);
+@@ -169,10 +170,10 @@
+ ---------------------------
+ -- enable/disable interrupt
+ ---------------------------
+-process (cpu_clock)
++process (clock_12mhz)
+ begin
+-	if falling_edge(cpu_clock) then
+-		if cpu_addr(2 downto 0) = "000" and reg4_we_n = '0' then
++	if rising_edge(clock_12mhz) then
++		if cpu_ena_f = '1' and cpu_addr(2 downto 0) = "000" and reg4_we_n = '0' then
+ 			raz_int_n <= cpu_data(0);
+ 		end if;
+ end if;
+@@ -552,7 +553,8 @@
+ 	x_pixel    => x_pixel,
+ 	y_pixel    => y_pixel,
+ 	
+-	cpu_clock  => cpu_clock
++	cpu_ena    => cpu_ena,
++	cpu_ena_f  => cpu_ena_f
+ );
+ 
+ --ckong_palette - prom.v6 followed by prom.u6
+@@ -601,11 +603,12 @@
+ 	address_b => big_sprite_pixel_color,
+ 	q_b       => do_big_sprite_palette
+ );
+-Z80 : entity work.T80s
++Z80 : entity work.T80se
+ generic map(Mode => 0, T2Write => 1, IOWait => 1)
+ port map(
+   RESET_n => not reset,
+-  CLK_n   => cpu_clock,
++  CLK_n   => clock_12mhz,
++  CLKEN   => cpu_ena,
+   WAIT_n  => '1',
+   INT_n   => '1',
+   NMI_n   => cpu_int_n,
+@@ -626,7 +629,7 @@
+ ckong_sound : entity work.ckong_sound
+ port map(
+   clock_12mhz  => clock_12mhz,
+-  cpu_clock    => cpu_clock,
++  cpu_ena_f    => cpu_ena_f,
+   cpu_addr     => cpu_addr,
+   cpu_data     => cpu_data,
+   cpu_iorq_n   => cpu_iorq_n,
+--- a/rtl/ckong_sound.vhd
++++ b/rtl/ckong_sound.vhd
+@@ -7,7 +7,7 @@
+ entity ckong_sound is
+ port	(
+ 	clock_12mhz  : in std_logic;
+-	cpu_clock    : in std_logic;
++	cpu_ena_f    : in std_logic; -- clock enable: falling edge of the former cpu_clock
+ 	cpu_addr     : in std_logic_vector(15 downto 0);
+ 	cpu_data     : in std_logic_vector( 7 downto 0);
+ 	cpu_iorq_n   : in std_logic;
+@@ -25,8 +25,9 @@
+ architecture struct of ckong_sound is
+ 
+ signal hdiv         : std_logic_vector(1 downto 0);
+-signal clock_1_5mhz : std_logic; -- 1.50Mhz
+-signal clock_750khz : std_logic; -- 0.75MHz
++signal ena_1_5mhz   : std_logic; -- 1.50Mhz clock enable (rising edge of hdiv(0))
++signal ena_750khz   : std_logic; -- 0.75MHz clock enable (rising edge of hdiv(1))
++signal ena_tick     : std_logic; -- clock enable (rising edge of frequency_tick)
+ 
+ signal ym_2149_audio : std_logic_vector(7 downto 0);
+ 
+@@ -48,12 +49,16 @@
+ 
+ begin
+ 
+-clock_1_5mhz <= hdiv(0);
+-clock_750khz <= hdiv(1);
++-- Basys 3: clock enables on clock_12mhz in place of the logic-made clocks cpu_clock
++-- (falling edge), hdiv(0), hdiv(1) and frequency_tick (rising edges).
++ena_1_5mhz <= cpu_ena_f when hdiv(0) = '0' else '0';
++ena_750khz <= cpu_ena_f when hdiv = "01" else '0';
++ena_tick   <= ena_750khz when frequency_cnt = "11111111" and frequency_tick = '0' else '0';
+ 
+-process(cpu_clock)
++process(clock_12mhz)
+ begin
+-	if falling_edge(cpu_clock) then
++	if rising_edge(clock_12mhz) then
++		if cpu_ena_f = '1' then
+ 
+ 		if hdiv = "11" then
+ 			hdiv <= "00";
+@@ -64,7 +69,7 @@
+ 		if cpu_addr(2 downto 0) = "100" and reg4_we_n = '0' then
+ 			vctr_n <= cpu_data(0);
+ 		end if;
+-		
++	
+ 		if cpu_addr(2 downto 0) = "111" and reg4_we_n = '0' then
+ 			scs_n <= cpu_data(0);
+ 		end if;
+@@ -77,14 +82,16 @@
+ 			sample_volume<= cpu_data(7 downto 0);
+ 		end if;
+ 
++		end if;
+ 	end if;
+ end process;
+ 
+ -- Sample machine
+ 
+-process(clock_750khz)
++process(clock_12mhz)
+ begin
+-	if rising_edge(clock_750khz) then
++	if rising_edge(clock_12mhz) then
++		if ena_750khz = '1' then
+ 		if frequency_cnt = "11111111" then
+ 			frequency_cnt   <= frequency_div;
+ 			frequency_tick  <= '1';
+@@ -92,12 +99,14 @@
+ 			frequency_cnt <= std_logic_vector(unsigned(frequency_cnt) + 1);
+ 			frequency_tick  <= '0';
+ 		end if;
++		end if;
+ 	end if; 
+ end process;
+ 
+-process(frequency_tick)
++process(clock_12mhz)
+ begin
+-	if rising_edge(frequency_tick) then
++	if rising_edge(clock_12mhz) then
++		if ena_tick = '1' then
+ 		if vctr_n = '0' then
+ 			sample_cnt <= sample_start1(5 downto 0) & "000000";
+ 		else
+@@ -107,6 +116,7 @@
+ 				sample_cnt <= std_logic_vector(unsigned(sample_cnt) + 1);
+ 			end if;
+ 		end if;
++		end if;
+ 	end if; 
+ end process;
+ 
+@@ -127,7 +137,7 @@
+ 	address_a => dn_addr(12 downto 0),
+ 	data_a    => dn_data,
+ 
+-	clock_b   => cpu_clock,
++	clock_b   => clock_12mhz,
+ 	address_b => sample_rom_addr,
+ 	q_b       => sound_data
+ );
+@@ -156,9 +166,9 @@
+ 	O_IOB           => sample_start2, --: out std_logic_vector(7 downto 0);
+ 	O_IOB_OE_L      => open,          --: out std_logic;
+ 
+-	ENA             => '1',           --: in  std_logic; -- clock enable for higher speed operation
++	ENA             => ena_1_5mhz,    --: in  std_logic; -- clock enable for higher speed operation
+ 	RESET_L         => '1',           --: in  std_logic;
+-	CLK             => clock_1_5mhz   --: in  std_logic  -- note 6 Mhz!
++	CLK             => clock_12mhz    --: in  std_logic  -- note 6 Mhz!
+ );
+ 
+ end architecture;
+\ No newline at end of file
+--- a/files.qip
++++ b/files.qip
+@@ -1,14 +1,15 @@
+-set_global_assignment -name VHDL_FILE rtl/cpu/T80s.vhd
+-set_global_assignment -name VHDL_FILE rtl/cpu/T80_Reg.vhd
+-set_global_assignment -name VHDL_FILE rtl/cpu/T80_Pack.vhd
+-set_global_assignment -name VHDL_FILE rtl/cpu/T80_MCode.vhd
+-set_global_assignment -name VHDL_FILE rtl/cpu/T80_ALU.vhd
+-set_global_assignment -name VHDL_FILE rtl/cpu/T80.vhd
+-set_global_assignment -name VHDL_FILE rtl/dpram.vhd
+-set_global_assignment -name VHDL_FILE rtl/ckong_big_sprite_palette.vhd
+-set_global_assignment -name VHDL_FILE rtl/ckong_palette.vhd
+-set_global_assignment -name VHDL_FILE rtl/ckong_sound.vhd
+-set_global_assignment -name VHDL_FILE rtl/ym_2149_linmix.vhd
+-set_global_assignment -name VHDL_FILE rtl/video_gen.vhd
+-set_global_assignment -name VHDL_FILE rtl/ckong.vhd
+-set_global_assignment -name SYSTEMVERILOG_FILE "Arcade-CrazyKong.sv"
++set_global_assignment -name VHDL_FILE rtl/cpu/T80s.vhd
++set_global_assignment -name VHDL_FILE rtl/cpu/T80se.vhd
++set_global_assignment -name VHDL_FILE rtl/cpu/T80_Reg.vhd
++set_global_assignment -name VHDL_FILE rtl/cpu/T80_Pack.vhd
++set_global_assignment -name VHDL_FILE rtl/cpu/T80_MCode.vhd
++set_global_assignment -name VHDL_FILE rtl/cpu/T80_ALU.vhd
++set_global_assignment -name VHDL_FILE rtl/cpu/T80.vhd
++set_global_assignment -name VHDL_FILE rtl/dpram.vhd
++set_global_assignment -name VHDL_FILE rtl/ckong_big_sprite_palette.vhd
++set_global_assignment -name VHDL_FILE rtl/ckong_palette.vhd
++set_global_assignment -name VHDL_FILE rtl/ckong_sound.vhd
++set_global_assignment -name VHDL_FILE rtl/ym_2149_linmix.vhd
++set_global_assignment -name VHDL_FILE rtl/video_gen.vhd
++set_global_assignment -name VHDL_FILE rtl/ckong.vhd
++set_global_assignment -name SYSTEMVERILOG_FILE "Arcade-CrazyKong.sv"
