@@ -1,0 +1,16 @@
+# Upstream README.MD: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md).
+--- a/README.MD
++++ b/README.MD
+@@ -4,6 +4,11 @@
+ 
+ <h1 align="center">Juno First FPGA Core</h1>
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see
++[basys3/README.md](basys3/README.md).
++
+ <p align="center">
+   Arcade hardware implementation for MiSTer FPGA
+ </p>

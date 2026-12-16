@@ -1,0 +1,151 @@
+# Creates basys3/tools/make_junofirst_roms.py: the MRA download images (index 0 main
+# board, 1 sound Z80, 2 i8039) routed through a model of the core's download decode
+# (selector, sndrom_cs_i, mcurom_cs_i) into one $readmemh file per ROM, coverage
+# checked; package junofirst_roms_pkg (ROM lengths by name).
+diff --git a/basys3/tools/make_junofirst_roms.py b/basys3/tools/make_junofirst_roms.py
+new file mode 100755
+index 0000000..45d0e35
+--- /dev/null
++++ b/basys3/tools/make_junofirst_roms.py
+@@ -0,0 +1,141 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA indexes 0 (main board), 1 (sound Z80) and 2 (i8039) are the MiSTer download
++# images.
++# Each ROM part is found by CRC in the zips, in the given order, as the MiSTer MRA
++# loader does (fill parts and inline bytes included). Each image byte goes to the ROM
++# the core's download decode routes it to (ioctl_index and ioctl_addr: module
++# selector in rtl/ram_rom/rom_loader.sv, sndrom_cs_i and mcurom_cs_i in
++# rtl/JunoFirst.sv), the last write to a ROM address wins:
++#
++#   jf_p1 - jf_p3  index 0, 0x00000-0x05FFF, 8 KB each   main CPU program
++#   jf_c1 - jf_c6  index 0, 0x06000-0x11FFF, 8 KB each   banked ROMs
++#   jf_s3 - jf_s5  index 0, 0x12000-0x17FFF, 8 KB each   blitter ROMs
++#   jf_snd         index 1, 0x0000-0x0FFF                sound Z80 program
++#   jf_mcu         index 2, 0x0000-0x0FFF                i8039 program
++#
++# Each ROM must be written at every address the decode routes to it.
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line), and the VHDL
++# package junofirst_roms_pkg.vhd: rom_depth (ROM length by name, 0: no ROM).
++#
++# Usage: make_junofirst_roms.py <mra> <rom dir> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir = sys.argv[1:3]
++zips = [zipfile.ZipFile(z) for z in sys.argv[3:]]
++
++ROMS = ([("jf_p%d" % i, 0x2000) for i in range(1, 4)]
++        + [("jf_c%d" % i, 0x2000) for i in range(1, 7)]
++        + [("jf_s%d" % i, 0x2000) for i in range(3, 6)]
++        + [("jf_snd", 0x1000), ("jf_mcu", 0x1000)])
++# Image lengths: selector routes 0x00000-0x17FFF (index 0), sndrom_cs_i and
++# mcurom_cs_i 0x0000-0x0FFF (indexes 1, 2).
++DN_RANGE = {"0": 0x18000, "1": 0x1000, "2": 0x1000}
++
++
++def decode(index, a):
++    # ROM name and address of download address a of image index (selector).
++    if index == "0":
++        if a < 0x6000:
++            return "jf_p%d" % (a // 0x2000 + 1), a & 0x1FFF
++        if a < 0x12000:
++            return "jf_c%d" % ((a - 0x6000) // 0x2000 + 1), a & 0x1FFF
++        if a < 0x18000:
++            return "jf_s%d" % ((a - 0x12000) // 0x2000 + 3), a & 0x1FFF
++        return None
++    if a < 0x1000:
++        return ("jf_snd" if index == "1" else "jf_mcu"), a & 0xFFF
++    return None
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def part_data(part):
++    if not part.get("crc"):
++        # Inline hex bytes, with or without spaces between them.
++        data = bytes.fromhex("".join(str(part.text).split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(crc)
++    if data is not None:
++        return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++if root.find("patch") is not None or root.find("rom/patch") is not None:
++    sys.exit("error: %s has <patch> entries, not supported" % mra)
++images = {}
++for rom in root.findall("rom"):
++    if rom.get("index") in DN_RANGE:
++        images[rom.get("index")] = b"".join(part_data(p) for p in rom.findall("part"))
++for index, length in DN_RANGE.items():
++    if not images.get(index):
++        sys.exit("error: no index %s in %s" % (index, mra))
++    if len(images[index]) > length:
++        sys.exit("error: index %s image is %d bytes, expected at most 0x%X"
++                 % (index, len(images[index]), length))
++
++reach = {name: set() for name, _ in ROMS}
++for index, length in DN_RANGE.items():
++    for a in range(length):
++        t = decode(index, a)
++        if t:
++            reach[t[0]].add(t[1])
++
++data = {name: bytearray(length) for name, length in ROMS}
++written = {name: set() for name, _ in ROMS}
++for index, image in images.items():
++    for a, b in enumerate(image):
++        t = decode(index, a)
++        if t:
++            data[t[0]][t[1]] = b
++            written[t[0]].add(t[1])
++for name, length in ROMS:
++    if written[name] != reach[name]:
++        sys.exit("error: %s: %d of %d bytes in the images"
++                 % (name, len(written[name]), len(reach[name])))
++
++for name, length in ROMS:
++    with open(os.path.join(rom_dir, name + ".mem"), "w") as f:
++        f.write("".join("%02x\n" % b for b in data[name]))
++
++lines = [
++    "-- Generated by basys3/tools/make_junofirst_roms.py: ROM lengths (no rom data).",
++    "package junofirst_roms_pkg is",
++    "    function rom_depth(name : string) return natural;",
++    "end package;",
++    "",
++    "package body junofirst_roms_pkg is",
++    "    function rom_depth(name : string) return natural is",
++    "    begin",
++]
++for name, length in ROMS:
++    lines.append('        if name = "%s" then return %d; end if;' % (name, length))
++lines += [
++    "        return 0;",
++    "    end function;",
++    "end package body;",
++]
++with open(os.path.join(rom_dir, "junofirst_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files: %s" % ", ".join(name for name, _ in ROMS))

@@ -1,0 +1,63 @@
+# i8039 ROM address latch clocked by the falling edge of ALE, a T48 output (a
+# logic-made clock, against the one-domain rule). New parameter ALE_SYNC through
+# JunoFirst and JunoFirst_SND: 1 (Basys 3) loads the latch on clk_8m while ALE is
+# high (a transparent latch, holds the value of the last cycle with ALE high); 0
+# (default) keeps the upstream negedge clock. Gyruss precedent: vivado_ale_latch.
+--- a/rtl/JunoFirst.sv
++++ b/rtl/JunoFirst.sv
+@@ -28,7 +28,10 @@
+ #(
+ 	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
+ 	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
+-	parameter ROM_INIT = 0
++	parameter ROM_INIT = 0,
++	// 1 (Basys 3): i8039 ROM address latch on clk_8m, loaded while ALE is high (a
++	// transparent latch). 0 (MiSTer): clocked by the falling edge of ALE.
++	parameter ALE_SYNC = 0
+ )
+ (
+ 	input                reset,
+@@ -164,7 +167,7 @@
+ );
+ 
+ //Instantiate sound PCB
+-JunoFirst_SND #(.ROM_INIT(ROM_INIT)) sound_pcb
++JunoFirst_SND #(.ROM_INIT(ROM_INIT), .ALE_SYNC(ALE_SYNC)) sound_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+--- a/rtl/JunoFirst_SND.sv
++++ b/rtl/JunoFirst_SND.sv
+@@ -11,7 +11,10 @@
+ #(
+ 	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
+ 	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
+-	parameter ROM_INIT = 0
++	parameter ROM_INIT = 0,
++	// 1 (Basys 3): i8039 ROM address latch on clk_8m, loaded while ALE is high (a
++	// transparent latch). 0 (MiSTer): clocked by the falling edge of ALE.
++	parameter ALE_SYNC = 0
+ )
+ (
+ 	input                reset,
+@@ -258,7 +261,19 @@
+ // edge of ALE and concatenate with P2[3:0] to form the 12-bit address
+ // fed to mcu_rom. Pattern matches Gyruss (GYRUSS_SOUND.v:473-477).
+ reg  [7:0] mcu_pcad_latch = 8'h00;
+-always @(negedge mcu_ale) mcu_pcad_latch <= mcu_db_o;
++generate
++if(ALE_SYNC) begin : ale_sync
++	//No logic-made clock: the register follows the data bus while ALE is high and holds
++	//its last value when ALE falls
++	always @(posedge clk_8m) begin
++		if(mcu_ale)
++			mcu_pcad_latch <= mcu_db_o;
++	end
++end
++else begin : ale_clock
++	always @(negedge mcu_ale) mcu_pcad_latch <= mcu_db_o;
++end
++endgenerate
+ wire [11:0] mcu_prog_addr = {mcu_p2_out[3:0], mcu_pcad_latch};
+ 
+ // MCU ROM (4KB) — jfs2_p4.bin loaded via ioctl_index=2.

@@ -1,0 +1,197 @@
+# ROMs built into the bitstream on the Basys 3: parameter ROM_INIT (default 0, MiSTer
+# unchanged) through JunoFirst, JunoFirst_CPU and JunoFirst_SND to the ROM instances,
+# which pass a contents name (jf_p1-jf_p3, jf_c1-jf_c6, jf_s3-jf_s5, jf_snd, jf_mcu)
+# by the eprom_8k/eprom_4k INIT_FILE parameter as dpram_dc init_file with ROM_INIT,
+# " " (upstream) without.
+--- a/rtl/JunoFirst.sv
++++ b/rtl/JunoFirst.sv
+@@ -25,6 +25,11 @@
+ 
+ //Module declaration, I/O ports
+ module JunoFirst
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input                reset,
+ 	input                clk_49m,                  //Actual frequency: 49.152MHz
+@@ -106,7 +111,7 @@
+ );
+ 
+ //Instantiate main PCB
+-JunoFirst_CPU main_pcb
++JunoFirst_CPU #(.ROM_INIT(ROM_INIT)) main_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+@@ -159,7 +164,7 @@
+ );
+ 
+ //Instantiate sound PCB
+-JunoFirst_SND sound_pcb
++JunoFirst_SND #(.ROM_INIT(ROM_INIT)) sound_pcb
+ (
+ 	.reset(reset),
+ 	.clk_49m(clk_49m),
+--- a/rtl/JunoFirst_CPU.sv
++++ b/rtl/JunoFirst_CPU.sv
+@@ -25,6 +25,11 @@
+ 
+ //Module declaration, I/O ports
+ module JunoFirst_CPU
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input         reset,
+ 	input         clk_49m,          //Actual frequency: 49.152MHz
+@@ -286,13 +291,13 @@
+                        (blit_byte_addr[14:13] == 2'b10) ? blit2_D :
+                        8'h00;
+ 
+-eprom_8k blit_rom0 (.ADDR(blit_byte_addr[12:0]), .CLK(clk_49m), .DATA(blit0_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_s3" : " ")) blit_rom0 (.ADDR(blit_byte_addr[12:0]), .CLK(clk_49m), .DATA(blit0_D),
+                     .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                     .CS_DL(blit0_cs_i), .WR(ioctl_wr));
+-eprom_8k blit_rom1 (.ADDR(blit_byte_addr[12:0]), .CLK(clk_49m), .DATA(blit1_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_s4" : " ")) blit_rom1 (.ADDR(blit_byte_addr[12:0]), .CLK(clk_49m), .DATA(blit1_D),
+                     .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                     .CS_DL(blit1_cs_i), .WR(ioctl_wr));
+-eprom_8k blit_rom2 (.ADDR(blit_byte_addr[12:0]), .CLK(clk_49m), .DATA(blit2_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_s5" : " ")) blit_rom2 (.ADDR(blit_byte_addr[12:0]), .CLK(clk_49m), .DATA(blit2_D),
+                     .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                     .CS_DL(blit2_cs_i), .WR(ioctl_wr));
+ 
+@@ -426,13 +431,13 @@
+                        (cpu_A[15:13] == 3'b111) ? prog_rom3_D :  // 0xE000-0xFFFF
+                        8'hFF;
+ 
+-eprom_8k prog_rom1 (.ADDR(cpu_A[12:0]), .CLK(clk_49m), .DATA(prog_rom1_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_p1" : " ")) prog_rom1 (.ADDR(cpu_A[12:0]), .CLK(clk_49m), .DATA(prog_rom1_D),
+                     .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                     .CS_DL(prog_rom1_cs_i), .WR(ioctl_wr));
+-eprom_8k prog_rom2 (.ADDR(cpu_A[12:0]), .CLK(clk_49m), .DATA(prog_rom2_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_p2" : " ")) prog_rom2 (.ADDR(cpu_A[12:0]), .CLK(clk_49m), .DATA(prog_rom2_D),
+                     .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                     .CS_DL(prog_rom2_cs_i), .WR(ioctl_wr));
+-eprom_8k prog_rom3 (.ADDR(cpu_A[12:0]), .CLK(clk_49m), .DATA(prog_rom3_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_p3" : " ")) prog_rom3 (.ADDR(cpu_A[12:0]), .CLK(clk_49m), .DATA(prog_rom3_D),
+                     .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                     .CS_DL(prog_rom3_cs_i), .WR(ioctl_wr));
+ 
+@@ -461,22 +466,22 @@
+ 
+ wire [12:0] bank_addr = {page_half, cpu_A[11:0]};
+ 
+-eprom_8k bank0 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank0_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_c1" : " ")) bank0 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank0_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank0_cs_i), .WR(ioctl_wr));
+-eprom_8k bank1 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank1_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_c2" : " ")) bank1 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank1_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank1_cs_i), .WR(ioctl_wr));
+-eprom_8k bank2 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank2_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_c3" : " ")) bank2 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank2_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank2_cs_i), .WR(ioctl_wr));
+-eprom_8k bank3 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank3_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_c4" : " ")) bank3 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank3_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank3_cs_i), .WR(ioctl_wr));
+-eprom_8k bank4 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank4_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_c5" : " ")) bank4 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank4_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank4_cs_i), .WR(ioctl_wr));
+-eprom_8k bank5 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank5_D),
++eprom_8k #(.INIT_FILE(ROM_INIT ? "jf_c6" : " ")) bank5 (.ADDR(bank_addr), .CLK(clk_49m), .DATA(bank5_D),
+                 .ADDR_DL(ioctl_addr), .CLK_DL(clk_49m), .DATA_IN(ioctl_data),
+                 .CS_DL(bank5_cs_i), .WR(ioctl_wr));
+ 
+--- a/rtl/JunoFirst_SND.sv
++++ b/rtl/JunoFirst_SND.sv
+@@ -8,6 +8,11 @@
+ //============================================================================
+ 
+ module JunoFirst_SND
++#(
++	// 1 (Basys 3): ROM contents built into the bitstream (init_file names in
++	// ram_rom/rom_loader.sv). 0 (MiSTer): ROMs loaded at start-up through ioctl_*.
++	parameter ROM_INIT = 0
++)
+ (
+ 	input                reset,
+ 	input                clk_49m,
+@@ -176,7 +181,7 @@
+ //------------------------------------------------------- Z80 ROM & RAM -----------------------------------------------------//
+ 
+ wire [7:0] sndrom_D;
+-eprom_4k snd_rom
++eprom_4k #(.INIT_FILE(ROM_INIT ? "jf_snd" : " ")) snd_rom
+ (
+ 	.ADDR(snd_A[11:0]),
+ 	.CLK(clk_49m),
+@@ -250,7 +255,7 @@
+ 
+ // MCU ROM (4KB) — jfs2_p4.bin loaded via ioctl_index=2.
+ wire [7:0] mcurom_D;
+-eprom_4k mcu_rom
++eprom_4k #(.INIT_FILE(ROM_INIT ? "jf_mcu" : " ")) mcu_rom
+ (
+ 	.ADDR(mcu_prog_addr),
+ 	.CLK(clk_8m),
+--- a/rtl/ram_rom/rom_loader.sv
++++ b/rtl/ram_rom/rom_loader.sv
+@@ -23,6 +23,12 @@
+ //
+ //============================================================================
+ 
++// ROM_INIT = 1 (Basys 3): each ROM instance passes its contents name as dpram_dc
++// init_file by its INIT_FILE parameter (make roms writes <name>.mem, the Basys 3
++// dpram_dc copy loads it): eprom_8k jf_p1-jf_p3, jf_c1-jf_c6, jf_s3-jf_s5;
++// eprom_4k jf_snd, jf_mcu. INIT_FILE " " (default, MiSTer): no contents, as
++// before, contents from the download.
++
+ // ROM layout for Juno First (index 0 - main CPU board):
+ // 0x00000-0x01FFF = prog_rom1 (jfa_b9.bin,  CPU 0xA000-0xBFFF)
+ // 0x02000-0x03FFF = prog_rom2 (jfb_b10.bin, CPU 0xC000-0xDFFF)
+@@ -82,7 +88,7 @@
+ ////////////
+ 
+ //Generic 4KB ROM module (12-bit address)
+-module eprom_4k
++module eprom_4k #(parameter INIT_FILE = " ")
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -93,7 +99,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(12)) rom
++	dpram_dc #(.widthad_a(12), .init_file(INIT_FILE)) rom
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[11:0]),
+@@ -107,7 +113,7 @@
+ endmodule
+ 
+ //Generic 8KB ROM module (13-bit address)
+-module eprom_8k
++module eprom_8k #(parameter INIT_FILE = " ")
+ (
+ 	input logic        CLK,
+ 	input logic        CLK_DL,
+@@ -118,7 +124,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) rom
++	dpram_dc #(.widthad_a(13), .init_file(INIT_FILE)) rom
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),

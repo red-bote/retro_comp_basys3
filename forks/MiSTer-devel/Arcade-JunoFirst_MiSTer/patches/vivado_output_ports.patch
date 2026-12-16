@@ -1,0 +1,22 @@
+# Output port connected to a concatenation with constant bits (9'bZ), accepted by
+# Quartus, rejected by Vivado (VRFC 10-3423): a vector wire on the port, the used bit
+# assigned from it (sound clock enable).
+--- a/rtl/JunoFirst_SND.sv
++++ b/rtl/JunoFirst_SND.sv
+@@ -94,12 +94,15 @@
+ wire [9:0] sound_cen_n = underclock ? 10'd31  : 10'd30;
+ wire [9:0] sound_cen_m = underclock ? 10'd843 : 10'd824;
+ wire cen_1m79;
++//Clock enable outputs, bits 9-1 unused (output port on a vector: Vivado)
++wire [9:0] sound_cen_out;
++assign cen_1m79 = sound_cen_out[0];
+ jtframe_frac_cen #(10) sound_cen
+ (
+ 	.clk(clk_49m),
+ 	.n(sound_cen_n),
+ 	.m(sound_cen_m),
+-	.cen({9'bZZZZZZZZZ, cen_1m79})
++	.cen(sound_cen_out)
+ );
+ 
+ //------------------------------------------------------- Sound latch (main CPU -> Z80) --------------------------------------//

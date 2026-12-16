@@ -1,0 +1,140 @@
+# Creates basys3/README.md: build, IO, DIP switches, clock and core changes of the
+# Basys 3 version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..ff97450
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,132 @@
++# Juno First - Digilent Basys 3
++
++Juno First (1982 Konami), FPGA core by Ace, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-JunoFirst_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset `junofrst.zip` (the MRA in `releases/`). The files are found by CRC-32, so
++  the MAME names and the MRA names both work.
++
++```
++make roms        # read ~/roms/junofrst.zip, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/junofirst_basys3.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove roms, ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zip>` the zip.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move (4-way)                                        |
++| Left Ctrl       | fire                                                |
++| X               | warp                                                |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU            | coin                                                |
++| btnD            | service (held)                                      |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| JXADC 7         | sw12 down: CX40 fire = fire (active low);           |
++|                 | sw12 up: driven high (CX78+ button supply)          |
++| JXADC 9 / 8     | sw12 up: CX78+ left / right button = fire / warp    |
++|                 | (active high)                                       |
++| sw12            | joystick mode: down CX40, up CX78+ two buttons      |
++| sw0-sw7         | DIP switches (down = MRA default, see below)        |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls. With sw12 up, led1 and led0 show the CX78+ left
++and right buttons (adapter check). The picture is not rotated: the game is vertical,
++turn the monitor.
++
++The i8039 sound (DAC) starts about 8 s after reset or power-up: the MiSTer core holds
++the i8039 in reset that long (its cold-boot workaround, kept unchanged).
++
++DIP switches (second DIP bank of the MRA, default 73): each switch up inverts that bit.
++Coinage stays at 1 coin 1 credit.
++
++| Switch  | Setting            | Values (MRA)                                       |
++|---------|--------------------|----------------------------------------------------|
++| sw0-sw1 | lives              | 256, 5, 4, 3 (bits 00 to 11), default 3            |
++| sw2     | cabinet            | upright, cocktail, default upright                 |
++| sw3     | (not used)         |                                                    |
++| sw4-sw6 | difficulty         | 8 (hardest) to 1 (easiest), default 1              |
++| sw7     | demo sounds        | default bit 0 (MRA comment: on)                    |
++
++High scores are not saved.
++
++## Clock
++
++One MMCM: the core runs on 49.167 MHz (MiSTer: 49.152 MHz, 0.03 % lower), with clock
++enables for the CPUs, the pixel rate and the sound. The i8039 sound MCU runs on
++7.995 MHz (MiSTer: 8.000 MHz from a second PLL, 0.07 % higher); the core
++synchronizes the crossings between the two. The scan doubler runs on a 24.583 MHz
++clock of the same MMCM (4 x the pixel rate).
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new parameter `ROM_INIT` selects this: 1 on the
++  Basys 3, default 0 on MiSTer (`JunoFirst.sv`, `JunoFirst_CPU.sv`, `JunoFirst_SND.sv`,
++  `ram_rom/rom_loader.sv`).
++- Vivado synthesis error, accepted by Quartus: an output port connected to a
++  concatenation with constant bits (`JunoFirst_SND.sv`).
++- i8039 ROM address latch: upstream clocks it by the falling edge of ALE, an i8039
++  output (a clock made in logic). A new parameter `ALE_SYNC` (1 on the Basys 3,
++  default 0 on MiSTer) loads it on the i8039 clock while ALE is high instead
++  (`JunoFirst.sv`, `JunoFirst_SND.sv`).
++- Vivado reads differently from Quartus: unconnected T80 inputs are tied to 0
++  instead of their defaults, which stops the sound Z80 (Time Pilot). They are now
++  tied to 1 (`JunoFirst_SND.sv`).
++
++The project sets the Verilog define `MISTER_K503`, as the Quartus project.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/junofirst_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `junofirst_basys3.vhd`
++holds the clocks, the core, the colour weighting and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `dpram_dc_vivado.vhd`: copy of `rtl/ram_rom/dpram_dc.vhd`, block RAM inferable by
++  Vivado (the original uses the Quartus `altsyncram`), ROM contents from the files of
++  `make roms`.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed.
++- Core files (`rtl/*`): (c) Ace and others, terms as stated in their headers. Other
++  code keeps the terms stated in its files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.
