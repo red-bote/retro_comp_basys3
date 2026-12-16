@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-16T12:02:33,c79e2cb,2020.2,60,10,20,50,14,2141,1224,32,27.5,1,32.208,0.122,36,9,ckong; build 1; hardware pass (ckong, ckongpt2)

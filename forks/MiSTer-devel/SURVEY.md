@@ -213,8 +213,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   2 AY, MSM5205): Ported (hardware pass, 2026-12-16; 50 Hz, see its spec 3d).
   Tutankham (`tutankhm`, 68 KB, 6809, Time Pilot sound board): Ported (hardware
   pass, 2026-12-16). Juno First (`junofrst`, 104 KB, KONAMI-1 6809, Z80, AY,
-  i8039): Ported (hardware pass, 2026-12-16). CrazyKong (`ckong`, 49 KB, Z80, AY, samples, Bagman family):
-  base port, not built (2026-12-16).
+  i8039): Ported (hardware pass, 2026-12-16). CrazyKong (`ckong`, 49 KB, Z80, AY,
+  samples, Bagman family): Ported (hardware pass, 2026-12-16).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

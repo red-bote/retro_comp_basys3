@@ -1,6 +1,6 @@
 # CrazyKong Basys 3 port: porting specification
 
-Status: base port, not built (2026-12-16).
+Status: ported, hardware pass, `ckong` and `ckongpt2` (user, 2026-12-16).
 Selected outside the shortlist of `../SURVEY.md` (user, 2026-12-16: clone after the
 agent recommendation; same DarFPGA family as Bagman).
 
@@ -154,6 +154,14 @@ proposed, C1).
 - Checks: `make roms` (both sets), `make elab` (lint included), `make audit` (no
   finding), `make diffs`, `make check` passed.
 
+## 3b. Build 1 and hardware test
+
+- Build 1 (user): `ckongpt2` 11:42, `ckong` 12:02; both WNS 32.208 ns, WHS 0.122 ns.
+  `ckong`: 2141 LUT, 1224 FF, 27.5 block RAM tiles, 1 DSP (`metrics.csv`). Block RAM
+  above the 20-22 tile estimate for `sram` (section 2), inside the 50.
+- Hardware (user, 2026-12-16): both sets pass; samples play on both (the sample path
+  of the clock-enable patch: `ena_750khz`, `ena_tick`, sample ROM on `clock_12mhz`).
+
 ## 4. Status
 
 | Date       | Item                         | Result                       |
@@ -162,3 +170,5 @@ proposed, C1).
 | 2026-12-16 | decisions (user)             | A-H, C1                      |
 | 2026-12-16 | base port (3a)               | elab, audit, check passed;   |
 |            |                              | not built                    |
+| 2026-12-16 | build 1, hardware (user)     | timing met; both sets pass,  |
+|            |                              | samples play                 |
