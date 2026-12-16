@@ -1,0 +1,65 @@
+# ROM contents for builds without the MiSTer download: generic init_file on dpram
+# (unused by the altsyncram version, read by the Basys 3 copy dpram_vivado.vhd); names
+# pleiads_prog, _bg0, _bg1, _fg0, _fg1 in phoenix.vhd, with the entity keyword on the
+# instances (Vivado). dpram.vhd normalized to LF.
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents name (make roms on the Basys 3), unused here. Read by the
++		 -- Basys 3 copy dpram_vivado.vhd.
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(
+--- a/rtl/phoenix.vhd
++++ b/rtl/phoenix.vhd
+@@ -324,7 +324,7 @@
+ 
+ 
+ -- foreground graphix ROM bit0
+-frgnd_bit0 : work.dpram generic map (11,8)
++frgnd_bit0 : entity work.dpram generic map (11,8,"pleiads_fg0")
+ port map
+ (
+ 	clock_a   => clk,
+@@ -338,7 +338,7 @@
+ );
+ 
+ -- foreground graphix ROM bit1
+-frgnd_bit1 : work.dpram generic map (11,8)
++frgnd_bit1 : entity work.dpram generic map (11,8,"pleiads_fg1")
+ port map
+ (
+ 	clock_a   => clk,
+@@ -352,7 +352,7 @@
+ );
+ 
+ -- background graphix ROM bit0
+-bkgnd_bit0 : work.dpram generic map (11,8)
++bkgnd_bit0 : entity work.dpram generic map (11,8,"pleiads_bg0")
+ port map
+ (
+ 	clock_a   => clk,
+@@ -366,7 +366,7 @@
+ );
+ 
+ -- background graphix ROM bit1
+-bkgnd_bit1 : work.dpram generic map (11,8)
++bkgnd_bit1 : entity work.dpram generic map (11,8,"pleiads_bg1")
+ port map
+ (
+ 	clock_a   => clk,
+@@ -409,7 +409,7 @@
+ -- Program PROM
+ S_prog_rom_addr(C_prog_rom_addr_bits-1 downto 0) <= cpu_adr(C_prog_rom_addr_bits-1 downto 0);
+ 
+-prog : work.dpram generic map (14,8)
++prog : entity work.dpram generic map (14,8,"pleiads_prog")
+ port map
+ (
+ 	clock_a   => clk,

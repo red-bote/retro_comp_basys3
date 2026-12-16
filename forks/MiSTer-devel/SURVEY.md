@@ -224,6 +224,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   10YardFight (`10yard`, 129 KB, Z80, 6803, 2 AY, 2 MSM5205, Irem M62 base):
   Ported (hardware pass, 2026-12-16; 10yardj, 10yard85, vs10yard generated, not
   built).
+  Pleiads (`pleiads`, 25 KB, 8085, Phoenix core): base port, not built
+  (2026-12-16).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).
