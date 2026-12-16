@@ -1,0 +1,120 @@
+# Upstream Readme.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes). Normalized to LF.
+--- a/Readme.md
++++ b/Readme.md
+@@ -1,53 +1,62 @@
+-# Mr.Jong/CrazyBlocks/BlockBuster by Kiwako Co., Ltd.
+-
+-## General description
+-Mr.Jong/CrazyBlocks/BlockBuster ported to MiSTerFPGA by Pierco (Pierre Cornier).
+-
+-## Patreon Contributors!!
+-
+-- Adrian Vargerson
+-- Alan Steremberg
+-- Allen Tipper
+-- Amosfear
+-- Andreas Micklei
+-- Boogermann
+-- Christopher Garland
+-- Cory Stargel
+-- Count Duckula
+-- Cyril Despontin
+-- Cyrille Jouineau
+-- Darren Chell
+-- Darren Newman
+-- Dave Ely
+-- Davide Lorigliola
+-- dECKARD
+-- Dimitris Zongas
+-- Francois P
+-- Funkycochise
+-- Grumpy Old Gamer
+-- Herbert Krammer
+-- Hiddenbyleaves
+-- Holger Lagerfeldt
+-- Humanoide70
+-- J BG
+-- Jo le Zef
+-- Johan Sjöstrand
+-- John Stringer
+-- Jorge Galán
+-- José López Navarrete
+-- Manuel Gomez Grande
+-- Matt Hargett
+-- Max
+-- Michael Fuerst
+-- Michael Packard
+-- Mike Holzinger
+-- Mike S
+-- MiSTerFPGA.co.uk
+-- Nicolas VAILLANT
+-- Philip Lawson
+-- Pons Cremator
+-- RaspberryAlpine
+-- Rune P
+-- Samuel Giroux
+-- Tony Escobar
+-- wwark
++# Mr.Jong/CrazyBlocks/BlockBuster by Kiwako Co., Ltd.
++
++## General description
++Mr.Jong/CrazyBlocks/BlockBuster ported to MiSTerFPGA by Pierco (Pierre Cornier).
++
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see [basys3/README.md](basys3/README.md).
++It changes core files shared with the MiSTer project: a ROM contents parameter
++`INIT_FILE` on `rtl/mem/ram.v` and `rtl/mem/dpram.v` (default empty: the MiSTer
++build keeps the download), with the names in `rtl/cpu/cpu_rom.v` and
++`rtl/video/vdata.v`, and a guarded `TV80_REFRESH` define in `rtl/cpu/tv80/tv80s.v`
++and `tv80_core.v` (no change for Quartus).
++
++## Patreon Contributors!!
++
++- Adrian Vargerson
++- Alan Steremberg
++- Allen Tipper
++- Amosfear
++- Andreas Micklei
++- Boogermann
++- Christopher Garland
++- Cory Stargel
++- Count Duckula
++- Cyril Despontin
++- Cyrille Jouineau
++- Darren Chell
++- Darren Newman
++- Dave Ely
++- Davide Lorigliola
++- dECKARD
++- Dimitris Zongas
++- Francois P
++- Funkycochise
++- Grumpy Old Gamer
++- Herbert Krammer
++- Hiddenbyleaves
++- Holger Lagerfeldt
++- Humanoide70
++- J BG
++- Jo le Zef
++- Johan Sjöstrand
++- John Stringer
++- Jorge Galán
++- José López Navarrete
++- Manuel Gomez Grande
++- Matt Hargett
++- Max
++- Michael Fuerst
++- Michael Packard
++- Mike Holzinger
++- Mike S
++- MiSTerFPGA.co.uk
++- Nicolas VAILLANT
++- Philip Lawson
++- Pons Cremator
++- RaspberryAlpine
++- Rune P
++- Samuel Giroux
++- Tony Escobar
++- wwark

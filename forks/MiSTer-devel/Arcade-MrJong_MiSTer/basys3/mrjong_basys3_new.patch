@@ -1,0 +1,218 @@
+--- /dev/null
++++ b/basys3/mrjong_basys3.srcs/sources_1/new/mrjong_basys3.vhd
+@@ -0,0 +1,215 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Mr. Jong
++-- Core: Mr. Jong by Pierco (Pierre Cornier), MiSTer core
++--   (https://github.com/MiSTer-devel/Arcade-MrJong_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/16/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): GPL-2.0 (upstream LICENSE); TV80 MIT, SN76489 BSD-3 (headers)
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard          stick          button
++--   move          arrows            4 directions
++--   fire          Left Ctrl, Space  fire
++--   coin          5                                btnU
++--   start1/2      1, 2                             btnL, btnR
++--   reset                                          btnC
++--  Switches (down: default, up: inverted):
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw0-sw7   DIP bits 0-7 (default MRA f5, flip screen on)
++--  Set (mrjong): make roms, package mrjong_roms_pkg
++--  Vertical game, not rotated (monitor on its side)
++--  Clock: 1 MMCM, 48 MHz (core clk_sys), 24 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++use work.mrjong_roms_pkg.all;
++---------------------------------------------------------------------------------
++entity mrjong_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end mrjong_basys3;
++------------------------------------------------------------------------------
++architecture struct of mrjong_basys3 is
++
++    signal clock_48        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal m_fire          : std_logic;
++    signal dip             : std_logic_vector(7 downto 0);
++    constant FLIP_DEFAULT  : std_logic_vector(7 downto 0) := x"02";
++    signal p1              : std_logic_vector(7 downto 0);
++    signal p2              : std_logic_vector(7 downto 0);
++    -- Download inputs of the Verilog core tied 0: typed signals (Vivado synthesis
++    -- cannot type a literal on a Verilog port)
++    signal dn_index        : std_logic_vector(7 downto 0) := (others => '0');
++    signal dn_addr         : std_logic_vector(26 downto 0) := (others => '0');
++    signal dn_dout         : std_logic_vector(15 downto 0) := (others => '0');
++    signal dn_bit          : std_logic := '0';
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs_n      : std_logic;
++    signal video_vs_n      : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal sound_mix       : std_logic_vector(15 downto 0);
++    signal audio           : std_logic_vector(14 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal kbd_btn         : std_logic_vector(2 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM VCO 960 MHz (100 x 48 / 5): 48 MHz (clk_sys, as MiSTer) and 24 MHz
++    -- (scandoubler, 4 x the 6 MHz pixel rate of the core's 1/8 enable), both exact.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_48,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- DIP byte of the MiSTer top (dsw = sw[0], MRA default) from the default
++    -- (package); a switch up inverts its bit. Flip screen (bit 1) on by default:
++    -- the picture faces the way of the other vertical ports with the monitor on its
++    -- side (user, 2026-12-16).
++    dip <= DIP_DEFAULT xor FLIP_DEFAULT xor sw(7 downto 0);
++
++    -- Inputs as the MiSTer top (active high): p1 = {b2, coin2, coin1, fire, down,
++    -- right, left, up}, p2 = {b2, start2, start1, fire 2, player 2 directions}.
++    -- Player 2 uses the player 1 controls; b2 and coin2 unused (0, b2 undriven
++    -- upstream). Fire on Left Ctrl or Space.
++    m_fire <= joy_BBBBFRLDU(4) or kbd_btn(2);
++    p1 <= "00" & joy_BBBBFRLDU(7) & m_fire & joy_BBBBFRLDU(1) & joy_BBBBFRLDU(3) &
++          joy_BBBBFRLDU(2) & joy_BBBBFRLDU(0);
++    p2 <= '0' & joy_BBBBFRLDU(6) & joy_BBBBFRLDU(5) & m_fire & joy_BBBBFRLDU(1) &
++          joy_BBBBFRLDU(3) & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(0);
++
++---------------------------------------------------------------------------
++    -- ROMs built in (INIT_FILE on ram.v and dpram_vivado.v), no download.
++    u_core : entity work.core
++    port map (
++        reset          => reset,
++        clk_sys        => clock_48,
++        p1             => p1,
++        p2             => p2,
++        dsw            => dip,
++        ioctl_index    => dn_index,
++        ioctl_download => dn_bit,
++        ioctl_addr     => dn_addr,
++        ioctl_dout     => dn_dout,
++        ioctl_wr       => dn_bit,
++        red            => video_r,
++        green          => video_g,
++        blue           => video_b,
++        vb             => video_vblank,
++        hb             => video_hblank,
++        vs             => video_vs_n,
++        hs             => video_hs_n,
++        ce_pix         => open,
++        sound_mix      => sound_mix
++    );
++
++    -- Sum of two unsigned 14-bit SN76489 mixes: 15 bits, unsigned (MiSTer plays the
++    -- 16-bit word as signed, positive only).
++    audio <= sound_mix(14 downto 0);
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = 6 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, 15-bit unsigned audio. The core's syncs are
++    -- active low, blanks active high. RGB 3-3-2.
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 15,
++        AUDIO_SIGNED => false,
++        SYS_MHZ => 48
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_48,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs_n,
++        vs => video_vs_n,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        kbd_btn => kbd_btn
++    );
++
++------------------------------------------------------------------------
++end struct;
