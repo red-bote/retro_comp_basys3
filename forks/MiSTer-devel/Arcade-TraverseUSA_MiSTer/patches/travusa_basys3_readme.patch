@@ -1,0 +1,184 @@
+# Creates basys3/README.md: build, sets, IO, DIP switches per set, video timing (50
+# Hz, monitors checked), clock and core changes of the Basys 3 version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..be0ac2f
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,176 @@
++# Traverse USA - Digilent Basys 3
++
++Traverse USA / Zippy Race (1983 Irem, M52 hardware) and Shot Rider, FPGA core by Dar
++(darfpga), MiSTer port, based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-TraverseUSA_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz) that accepts a 50 Hz frame (see Video timing), or a 15 kHz
++  TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the set (the MRAs in `releases/`). The files are found by CRC-32, so
++  the MAME names and the MRA names both work.
++
++```
++make roms        # read ~/roms/travrusa.zip, write the ROM files to basys3/roms/
++make bitstream   # Vivado batch build, basys3/travusa_basys3_travrusa.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `SET=<game>` selects the game, one bitstream per set
++  (`basys3/travusa_basys3_<SET>.bit`, timing summary
++  `basys3/travusa_basys3_<SET>_timing.rpt`):
++
++  | SET                | Game                           | Romset       |
++  |--------------------|--------------------------------|--------------|
++  | travrusa (default) | Traverse USA / Zippy Race (US) | travrusa.zip |
++  | shtrider           | Shot Rider (B-Board 89624B-1)  | shtrider.zip |
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Left / Right    | steer                                               |
++| Left Ctrl       | gas (also Space and Up)                             |
++| Down / X        | brake                                               |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU            | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low);      |
++|                 | fire and up: gas, down: brake                       |
++| sw0-sw11        | DIP switches (down = MRA default, see below)        |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls. The game has two buttons (gas, brake) and no up
++or down: the stick's up and down give gas and brake, so a one-button joystick plays
++it. The picture is not rotated: turn the monitor to portrait (MiSTer rotates it
++clockwise). sw4 (flip screen DIP) turns the picture 180 degrees; left and right are
++swapped with it.
++
++## DIP switches
++
++sw0-sw3 are DIP bits 0-3 (MiSTer `sw[0]`, `dip_switch_1`), sw4-sw11 are DIP bits 8-15
++(`sw[1]`, `dip_switch_2`). A switch down gives the MRA default bit, up inverts it.
++Bits 4-7 (coinage) keep the MRA default. Settings and labels as in the MRA; for a
++setting over two or three switches the letters are in switch order.
++
++Traverse USA / Zippy Race (US) (`travrusa`), coinage 1 coin 1 credit:
++
++| Switches | Setting                 | Values: switch positions (d down, u up)   |
++|----------|-------------------------|-------------------------------------------|
++| sw0 sw1  | Fuel reduced on crash   | Low dd, Med ud, Hi du, Max uu             |
++| sw2      | Fuel consumption        | Low d, Hi u                               |
++| sw3      | Allow continue          | No d, Yes u                               |
++| sw4      | Flip screen             | On d, Off u                               |
++| sw5      | Cabinet                 | Cocktail d, Upright u                     |
++| sw6      | Coin mode               | Mode 1 d, Mode 2 u                        |
++| sw7      | Speed type              | M/H d, Km/H u                             |
++| sw8      | Stop mode (cheat)       | Off d, On u                               |
++| sw9      | Title                   | Traverse USA d, Zippy Race u              |
++| sw10     | Invulnerability (cheat) | Off d, On u                               |
++| sw11     | Service mode            | Off d, On u                               |
++
++Shot Rider (`shtrider`):
++
++| Switches    | Setting       | Values: switch positions (d down, u up)            |
++|-------------|---------------|----------------------------------------------------|
++| sw0 sw1 sw2 | Coin A        | 1c/1cr ddd, 2c/1cr udd, 1c/3cr dud, 4c/1cr uud,    |
++|             |               | 1c/2cr ddu, 3c/1cr udu, 1c/5cr duu, 5c/1cr uuu     |
++| sw3         | Coin B        | low bit of coin B (bit 4 fixed at the default)     |
++| sw4         | Flip screen   | On d, Off u                                        |
++| sw5         | Speed display | km/h d, mph u                                      |
++| sw7         | Cabinet       | Upright d, Cocktail u                              |
++| sw6 sw8-11  | Unknown       | Off d, On u                                        |
++
++The labels are those of the MRA, not checked on hardware; with all switches down
++the DIP bytes are the MiSTer defaults.
++
++High scores are not saved.
++
++## Video timing
++
++The core's frame is 384 x 312 pixels at 6 MHz: 15.625 kHz lines (31.25 kHz after the
++scan doubler) and a **50.1 Hz** frame, below the 56 to 60 Hz of standard VGA. The
++upstream core restarts its line counter at 0x0C8 (312 lines); its source names 0x0E6
++(282 lines, 55.4 Hz at 6 MHz) as the M52 schematic value. The port keeps the
++upstream timing. Monitors checked (user, 2026-12-16):
++
++| Monitor                 | Result                                   |
++|-------------------------|------------------------------------------|
++| RCA LED24G45RQ          | sync, full picture (F5 outline complete) |
++| Dell UltraSharp 1704FPV | no sync                                  |
++
++## Clock
++
++One MMCM, VCO 720 MHz (100 / 5 x 36): 36 MHz (core clock, as MiSTer; the core makes
++the 6 MHz pixel and 3 MHz CPU enables from it) and 24 MHz (scan doubler, 4 x the
++pixel rate). The sound board runs on a 0.895 MHz enable (3.58 MHz / 4) from the 36
++MHz clock, as the MiSTer top.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new `dpram` generic `init_file` names the contents
++  of each ROM instance (`dpram.vhd`, `traverse_usa.vhd`,
++  `moon_patrol_sound_board.vhd`); the MiSTer `dpram` does not use it.
++- Vivado errors, accepted by Quartus: instances without the `entity` keyword
++  (`traverse_usa.vhd`, `moon_patrol_sound_board.vhd`, `YM2149.vhd`).
++
++The set select of the MiSTer top (MRA index 1, input `shtrider`) and the DIP
++defaults come from the package `basys3/roms/travusa_roms_pkg.vhd` that `make roms`
++writes.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/travusa_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `travusa_basys3.vhd`
++holds the clock, the core and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++- `dpram_vivado.vhd`: copy of `rtl/dpram.vhd`, block RAM inferable by Vivado (the
++  original uses the Quartus `altsyncram`), ROM contents from the files of
++  `make roms`.
++- `rom_mem.v` (Basys 3 common): ROM from a `$readmemh` file.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed (`LICENSE`).
++- Core files (`rtl/*`): (c) Dar, "Educational use only, do not redistribute
++  synthetized file with roms"; cpu68 GPL (John E. Kent); other code keeps the terms
++  stated in its files. The core's terms also apply to a bitstream built from it.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

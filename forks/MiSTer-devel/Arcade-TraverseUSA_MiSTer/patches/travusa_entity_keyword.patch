@@ -1,0 +1,14 @@
+# Entity keyword on the vol_table instance of YM2149.vhd: Vivado does not accept a
+# direct instance without it (VRFC 10-2945; Quartus does). The ROM instances get it
+# in travusa_rom_init.
+--- a/rtl/YM2149.vhd
++++ b/rtl/YM2149.vhd
+@@ -661,7 +661,7 @@
+     end if;
+   end process;
+ 
+-  u_vol_table : work.vol_table
++  u_vol_table : entity work.vol_table
+     port map (
+       CLK         => clk,
+       ADDR_A      => vol_table_in_l,

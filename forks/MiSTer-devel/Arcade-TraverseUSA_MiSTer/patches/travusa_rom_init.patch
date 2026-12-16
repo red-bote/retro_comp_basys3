@@ -1,0 +1,130 @@
+# ROMs built into the bitstream on the Basys 3: dpram generic init_file (default "",
+# unused by the MiSTer dpram, which keeps the download), the ROM contents names on the
+# 12 ROM instances (program, sound program, char and sprite graphics, palettes), with
+# the entity keyword (Vivado). Read by the Basys 3 copy dpram_vivado.vhd.
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -7,7 +7,10 @@
+ entity dpram is
+ 	generic (
+ 		 addr_width_g : integer := 8;
+-		 data_width_g : integer := 8
++		 data_width_g : integer := 8;
++		 -- ROM contents file name, unused here (the MiSTer download loads the ROMs).
++		 -- Read by the Basys 3 copy dpram_vivado.vhd (<name>.mem from make roms).
++		 init_file : string := ""
+ 	); 
+ 	PORT
+ 	(
+--- a/rtl/traverse_usa.vhd
++++ b/rtl/traverse_usa.vhd
+@@ -830,7 +830,7 @@
+ -- data => cpu_rom_do
+ --);
+ 
+-rom_cpu : work.dpram generic map (15,8)
++rom_cpu : entity work.dpram generic map (15,8, "travusa_cpu")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -923,7 +923,7 @@
+ -- data => chr_graphx3_do
+ --);
+ 
+-char_graphics_1 : work.dpram generic map (13,8)
++char_graphics_1 : entity work.dpram generic map (13,8, "travusa_chr1")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -935,7 +935,7 @@
+ 	address_b => chr_code_line,
+ 	q_b       => chr_graphx1_do
+ );
+-char_graphics_2 : work.dpram generic map (13,8)
++char_graphics_2 : entity work.dpram generic map (13,8, "travusa_chr2")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -947,7 +947,7 @@
+ 	address_b => chr_code_line,
+ 	q_b       => chr_graphx2_do
+ );
+-char_graphics_3 : work.dpram generic map (13,8)
++char_graphics_3 : entity work.dpram generic map (13,8, "travusa_chr3")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -981,7 +981,7 @@
+ --);
+ --char palette ROM
+ char_palette_1 : entity work.dpram
+-generic map(  8,  8)
++generic map(  8,  8, "travusa_chr_plt1")
+ port map(
+  	clock_a   => dn_clk,
+ 	wren_a    => dn_wr and chr_palette_1_we,
+@@ -996,7 +996,7 @@
+ chr_palette_1_we <= '1' when dn_addr(16 downto 8) = "101100000"  else '0'; -- 16000-160FF
+ 
+ char_palette_2 : entity work.dpram
+-generic map(  8, 8)
++generic map(  8, 8, "travusa_chr_plt2")
+ port map(
+  	clock_a   => dn_clk,
+ 	wren_a    => dn_wr and chr_palette_2_we,
+@@ -1033,7 +1033,7 @@
+ -- data => spr_graphx3_do
+ --);
+ 
+-sprite_graphics1 : work.dpram generic map (13,8)
++sprite_graphics1 : entity work.dpram generic map (13,8, "travusa_spr1")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -1045,7 +1045,7 @@
+ 	address_b => spr_code_line,
+ 	q_b       => spr_graphx1_do
+ );
+-sprite_graphics2 : work.dpram generic map (13,8)
++sprite_graphics2 : entity work.dpram generic map (13,8, "travusa_spr2")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -1057,7 +1057,7 @@
+ 	address_b => spr_code_line,
+ 	q_b       => spr_graphx2_do
+ );
+-sprite_graphics3 : work.dpram generic map (13,8)
++sprite_graphics3 : entity work.dpram generic map (13,8, "travusa_spr3")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -1079,7 +1079,7 @@
+ -- data => spr_palette_do
+ --);
+ 
+-spr_palette : work.dpram generic map (8,8)
++spr_palette : entity work.dpram generic map (8,8, "travusa_spr_plt")
+ port map
+ (
+ 	clock_a   => dn_clk,
+@@ -1100,7 +1100,7 @@
+ -- data => spr_rgb_lut_do
+ --);
+ 
+-spr_rgb_lut : work.dpram generic map (5,8)
++spr_rgb_lut : entity work.dpram generic map (5,8, "travusa_spr_lut")
+ port map
+ (
+ 	clock_a   => dn_clk,
+--- a/rtl/moon_patrol_sound_board.vhd
++++ b/rtl/moon_patrol_sound_board.vhd
+@@ -314,7 +314,7 @@
+ 	test_cc  => open
+ );
+ 
+-cpu_prog_rom : work.dpram generic map (13,8)
++cpu_prog_rom : entity work.dpram generic map (13,8, "travusa_snd")
+ port map
+ (
+ 	clock_a   => dn_clk,

@@ -1,0 +1,264 @@
+--- /dev/null
++++ b/basys3/travusa_basys3.srcs/sources_1/new/travusa_basys3.vhd
+@@ -0,0 +1,261 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Traverse USA / Zippy Race and Shot Rider
++-- Core: traverse_usa by Dar (darfpga), MiSTer port
++--   (https://github.com/MiSTer-devel/Arcade-TraverseUSA_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/16/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): (c) Dar, "Educational use only, do not redistribute synthetized
++--    file with roms"; others as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard          stick          button
++--   steer         left/right        left/right
++--   gas           Left Ctrl, Space, fire, up
++--                 up
++--   brake         down, X           down
++--   coin          5                                btnU
++--   start1/2      1, 2                             btnL, btnR
++--   reset                                          btnC
++--  Switches (down: MRA default, up: inverted):
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw0-sw3   DIP bits 0-3 of the set (dip_switch_1)
++--   sw4-sw11  DIP bits 8-15 of the set (dip_switch_2); sw4 = flip screen, with
++--             the steering inverted to follow the picture
++--  Set (travrusa, shtrider): make roms SET=..., package travusa_roms_pkg
++--  Picture sideways (vertical game), monitor in portrait
++--  Clock: 1 MMCM, 36 MHz (core clock_36, MiSTer clk_sys), 24 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++use work.travusa_roms_pkg.all;
++---------------------------------------------------------------------------------
++entity travusa_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end travusa_basys3;
++------------------------------------------------------------------------------
++architecture struct of travusa_basys3 is
++
++    signal clock_36        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal ce_0p895        : std_logic := '0';
++    signal aud_acc         : unsigned(15 downto 0) := (others => '0');
++    --
++    signal flip_sw         : std_logic;
++    signal m_left, m_right : std_logic;
++    signal m_gas, m_brake  : std_logic;
++    signal m_start1        : std_logic;
++    signal m_start2        : std_logic;
++    signal m_coin          : std_logic;
++    signal dip             : std_logic_vector(15 downto 0);
++    --
++    signal video_r         : std_logic_vector(1 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(2 downto 0);
++    signal video_hs_n      : std_logic;
++    signal video_vs_n      : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal hblank_d        : std_logic := '1';
++    signal vblank_h        : std_logic := '1';
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(10 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal kbd_btn         : std_logic_vector(2 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM VCO 720 MHz (100 / 5 x 36): 36 MHz (clock_36, MiSTer clk_sys) and
++    -- 24 MHz (scandoubler, 4 x the 6 MHz pixel rate), both exact.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_36,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++    -- Sound clock enable 0.895 MHz (3.58 MHz / 4) from clock_36, as the MiSTer top:
++    -- accumulator +895 modulo 36000.
++    process(clock_36)
++        variable sum : unsigned(15 downto 0);
++    begin
++        if rising_edge(clock_36) then
++            sum := aud_acc + 895;
++            if sum >= 36000 then
++                aud_acc <= sum - 36000;
++                ce_0p895 <= '1';
++            else
++                aud_acc <= sum;
++                ce_0p895 <= '0';
++            end if;
++        end if;
++    end process;
++
++---------------------------------------------------------------------------
++    -- DIP bytes of the MiSTer top (sw[0], sw[1]) from the MRA default; a switch up
++    -- inverts its bit. Coinage (bits 4-7) stays at the default.
++    dip <= DIP_DEFAULT xor (sw(11 downto 4) & "0000" & sw(3 downto 0));
++
++    -- Inputs as the MiSTer top (active high). Player 2 uses the player 1 controls.
++    -- Gas on fire, up or Space, brake on down or X (the game has no up/down). sw4 up
++    -- flips the picture (DIP bit 8): left and right are swapped to follow it.
++    flip_sw  <= sw(4);
++    m_left   <= joy_BBBBFRLDU(2) when flip_sw = '0' else joy_BBBBFRLDU(3);
++    m_right  <= joy_BBBBFRLDU(3) when flip_sw = '0' else joy_BBBBFRLDU(2);
++    m_gas    <= joy_BBBBFRLDU(4) or joy_BBBBFRLDU(0) or kbd_btn(2);
++    m_brake  <= joy_BBBBFRLDU(1) or kbd_btn(1);
++    m_start1 <= joy_BBBBFRLDU(5);
++    m_start2 <= joy_BBBBFRLDU(6);
++    m_coin   <= joy_BBBBFRLDU(7);
++
++---------------------------------------------------------------------------
++    -- ROMs built in (dpram_vivado.vhd), no download.
++    traverse_usa : entity work.traverse_usa
++    port map (
++        clock_36     => clock_36,
++        ce_0p895     => ce_0p895,
++        reset        => reset,
++        shtrider     => SHTRIDER,
++        video_r      => video_r,
++        video_g      => video_g,
++        video_b      => video_b,
++        video_csync  => open,
++        video_blankn => open,
++        video_hs     => video_hs_n,
++        video_vs     => video_vs_n,
++        video_hblank => video_hblank,
++        video_vblank => video_vblank,
++        audio_out    => audio,
++        dip_switch_1 => dip(7 downto 0),
++        dip_switch_2 => dip(15 downto 8),
++        start2       => m_start2,
++        start1       => m_start1,
++        coin1        => m_coin,
++        right1       => m_right,
++        left1        => m_left,
++        accel1       => m_gas,
++        brake1       => m_brake,
++        right2       => m_right,
++        left2        => m_left,
++        accel2       => m_gas,
++        brake2       => m_brake,
++        dbg_cpu_addr => open,
++        dn_clk       => clock_36,
++        dn_addr      => (others => '0'),
++        dn_data      => (others => '0'),
++        dn_wr        => '0'
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = 6 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, 11-bit unsigned audio. The core's syncs are
++    -- active low, blanks active high. Red 2 bits as the MiSTer top ({r, 0}).
++    video_r6 <= expand6(video_r & '0');
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    -- The core changes vblank with vcnt, 1-2 pixels into a displayed line (hcnt
++    -- 128-130 follow the vcnt step, hblank ends at hcnt 274 and starts at 130): a
++    -- 1-2 pixel piece above the first line, a last line 1-2 pixels short (F5 outline
++    -- top edge missing, bottom gap). The shell gets vblank taken at the start of
++    -- hblank: 256 full lines (Berzerk PORTING_SPEC 3b).
++    process(clock_36)
++    begin
++        if rising_edge(clock_36) then
++            hblank_d <= video_hblank;
++            if hblank_d = '0' and video_hblank = '1' then
++                vblank_h <= video_vblank;
++            end if;
++        end if;
++    end process;
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 11,
++        AUDIO_SIGNED => false,
++        SYS_MHZ => 36
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_36,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs_n,
++        vs => video_vs_n,
++        hblank => video_hblank,
++        vblank => vblank_h,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        kbd_btn => kbd_btn
++    );
++
++------------------------------------------------------------------------
++end struct;
