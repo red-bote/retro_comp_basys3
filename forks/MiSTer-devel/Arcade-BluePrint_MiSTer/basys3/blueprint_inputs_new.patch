@@ -1,0 +1,81 @@
+--- /dev/null
++++ b/basys3/blueprint_basys3.srcs/sources_1/new/blueprint_inputs.sv
+@@ -0,0 +1,78 @@
++//-------------------------------------------------------------------------------
++// Input ports of the Blue Print core for the Basys 3 build
++//-------------------------------------------------------------------------------
++//
++// 12/17/2026: initial Basys 3 release by Red~Bote
++//
++//-------------------------------------------------------------------------------
++// License: MIT (see LICENSE). Follows the input path of the MiSTer top
++// Arcade-BluePrint.sv (Rodimus, MIT) and uses its modules in
++// rtl/mister_custom/controllers.sv unchanged.
++//-------------------------------------------------------------------------------
++//
++// joy0 / joy1: MiSTer joystick bits (0 R, 1 L, 2 D, 3 U, 4-7 button 1-4, 8 coin,
++// 9 start 1, 10 start 2, 12-13 button 5-6). ctl_joy4way (game_flags bit 0) and
++// ctl_coin_impulse (game_flags bit 2) as the MiSTer top; ctl_ids gives the control
++// ids, ctl_port_map (BASE_MODE 1) the six port bytes from the MRA index 1 tables
++// (idle bytes, DIP selects, input map) and the DIP bytes. Not used here: keyboard
++// ids (ctl_keyboard), players 3-4, right sticks, rack test (ids 36-37), pause.
++//
++//-------------------------------------------------------------------------------
++
++module blueprint_inputs #(parameter int NP = 6)
++(
++    input              clk,
++    input       [15:0] joy0,
++    input       [15:0] joy1,
++    input              vblank,
++    input        [7:0] game_flags,
++    input   [NP*8-1:0] port_idle,
++    input   [NP*8-1:0] port_sel,
++    input  [NP*64-1:0] in_map,
++    input       [63:0] dip_bytes,
++    output  [NP*8-1:0] ports
++);
++
++wire [3:0] dir1, dir2;
++ctl_joy4way joy4way_1(.clk(clk), .en(game_flags[0]), .in(joy0[3:0]), .out(dir1));
++ctl_joy4way joy4way_2(.clk(clk), .en(game_flags[0]), .in(joy1[3:0]), .out(dir2));
++
++wire coin1, coin2;
++ctl_coin_impulse #(.PAUSE_MODE(1)) coin_imp1(.clk(clk), .pause(1'b0), .vblank(vblank), .en(game_flags[2]),
++                                            .coin_raw(joy0[8]), .coin(coin1));
++ctl_coin_impulse #(.PAUSE_MODE(1)) coin_imp2(.clk(clk), .pause(1'b0), .vblank(vblank), .en(game_flags[2]),
++                                            .coin_raw(joy1[8]), .coin(coin2));
++
++wire [35:0] ctl36;
++ctl_ids ids(.joy0(joy0), .joy1(joy1), .kb(13'd0), .dir1(dir1), .dir2(dir2),
++            .coin1(coin1), .coin2(coin2), .coin3(1'b0), .ctl(ctl36));
++
++// Control ids 0-127 as the MiSTer top (ids 64-127 players 3-4, 0 here).
++wire [127:0] ctl =
++{
++    64'd0,
++    14'd0,
++    joy1[5], joy1[4], joy0[5], joy0[4],
++    joy1[13], joy1[12], joy1[7], joy1[6],
++    joy0[13], joy0[12], joy0[7], joy0[6],
++    1'b0,                                   // 37 rack test toggle
++    1'b0,                                   // 36 rack test button
++    ctl36
++};
++
++wire [NP*64-1:0] map8;
++genvar gi;
++generate
++    for (gi = 0; gi < NP*8; gi = gi + 1) begin : g_map
++        assign map8[gi*8 +: 8] = {1'b0, in_map[gi*8 +: 7]};
++    end
++endgenerate
++
++ctl_port_map #(.NP(NP), .IDW(7), .BASE_MODE(1)) port_map
++(
++    .clk(clk), .idle(port_idle), .in_map(map8), .dips(32'd0), .port_sel(port_sel),
++    .dip_bytes(dip_bytes), .dip_bit({NP*24{1'b0}}), .ctl(ctl), .ovr_mask({NP*8{1'b0}}),
++    .ovr_val({NP*8{1'b0}}), .ports(ports)
++);
++
++endmodule

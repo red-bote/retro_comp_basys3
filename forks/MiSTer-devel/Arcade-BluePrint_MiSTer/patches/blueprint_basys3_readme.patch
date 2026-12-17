@@ -1,0 +1,188 @@
+# Creates basys3/README.md: build, sets, IO, orientation, DIP switches per set, video,
+# sound, clock, Basys 3 files, licenses.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..bdd3dea
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,180 @@
++# Blue Print hardware - Digilent Basys 3
++
++Blue Print (1982 Zilec / Bally Midway), Saturn (1983 Jaleco) and Grasspin (1983
++Jaleco) on the Blue Print FPGA core of the MiSTer project by Rodimus
++(<https://github.com/MiSTer-devel/Arcade-BluePrint_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick (CX40) or Atari CX78+ gamepad on Pmod JXADC,
++  Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the set (files found by CRC-32, so the MAME names and the MRA names
++  both work).
++
++| SET                  | Game                           | Romset                         |
++|----------------------|--------------------------------|--------------------------------|
++| `blueprnt` (default) | Blue Print (Midway)            | `blueprnt.zip`                 |
++| `blueprntj`          | Blue Print (Jaleco)            | `blueprntj.zip`, `blueprnt.zip`|
++| `saturnzi`           | Saturn                         | `saturnzi.zip`                 |
++| `grasspin`           | Grasspin                       | `grasspin.zip`                 |
++
++```
++make roms SET=blueprnt       # read ~/roms/blueprnt.zip, write basys3/roms/
++make bitstream SET=blueprnt  # Vivado batch build, basys3/blueprint_basys3_blueprnt.bit
++make load SET=blueprnt       # program the xc7 over JTAG (jumper JP1 in JTAG position)
++make clean                   # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++- Timing summary of the build: `basys3/blueprint_basys3_<SET>_timing.rpt`.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move                                                |
++| Left Ctrl, Space| button 1 (fire)                                    |
++| X               | button 2 (Saturn, Grasspin)                         |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| JXADC 7         | sw12 down: CX40 fire; sw12 up: CX78+ button supply  |
++|                 | (driven high)                                       |
++| JXADC 9 / 8     | sw12 up: CX78+ left button (button 1) / right       |
++|                 | button (button 2)                                   |
++| sw0-sw11        | DIP switches (down = MRA default, see below)        |
++| sw12            | joystick mode: down CX40, up CX78+ two buttons      |
++|                 | (`retro_comp_basys3/docs/cx78-two-button.md`)       |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++The inputs go through the input modules of the MiSTer top (`rtl/mister_custom/
++controllers.sv`, unchanged) with the per-game tables of the MRA (index 1). Player 2
++uses the player 1 controls (alternating play). The LEDs 1 and 0 show the pad buttons
++for an adapter check when no other LED display is active. High scores are not saved.
++No pause, no artwork.
++
++The games are vertical. The picture is not rotated: with the monitor on its side the
++top of the playfield is on the left, as in the other vertical ports (the core's own
++180 degree scanout flip, the MiSTer "Flip Screen" option, is on).
++
++## DIP switches
++
++The switches sw0-sw11 take the DIP bits of the set's MRA in MRA order. A switch down
++gives the MRA default bit, up inverts it. Values: the MRA list, first bit lowest
++(value 0 first, unless the MRA gives other values).
++
++Blue Print (`blueprnt`, default `00,C3,D5`):
++
++| Switches  | Bits   | Setting                 | Default (down)   | Values               |
++|-----------|--------|-------------------------|------------------|----------------------|
++| sw0       | 2      | Service mode            | off              | off, on              |
++| sw1 sw2   | 9, 10  | Bonus life              | 30K              | 20K, 30K, 40K, 50K   |
++| sw3       | 11     | Free play               | off              | off, on              |
++| sw4       | 12     | Maze monster appears in | 2nd maze         | 2nd, 3rd maze        |
++| sw5       | 13     | Coin A                  | 1C/1C            | 1C/1C, 2C/1C         |
++| sw6       | 14     | Coin B                  | 1C/3C            | 1C/5C, 1C/3C         |
++| sw7 sw8   | 16, 17 | Lives                   | 3                | 2, 3, 4, 5           |
++| sw9       | 19     | Cabinet                 | upright          | upright, cocktail    |
++| sw10 sw11 | 20, 21 | Difficulty              | level 2          | levels 1-4           |
++
++Saturn (`saturnzi`, default `3D,FD`):
++
++| Switches  | Bits   | Setting                 | Default (down)   | Values               |
++|-----------|--------|-------------------------|------------------|----------------------|
++| sw0       | 1      | Cabinet                 | upright          | upright, cocktail    |
++| sw1 sw2   | 6, 7   | Lives                   | 3                | 3, 4, 5, 6           |
++| sw3       | 9      | Coinage                 | A 1/1, B 1/6     | A 1/1 B 1/6,         |
++|           |        |                         |                  | A 2/1 B 1/3          |
++| sw4       | 10     | Demo sounds             | on               | off, on              |
++
++Grasspin (`grasspin`, default `7F,9F`):
++
++| Switches  | Bits   | Setting                 | Default (down)   | Values (bit value)   |
++|-----------|--------|-------------------------|------------------|----------------------|
++| sw0 sw1   | 5, 6   | Coinage                 | 1C/1C            | 2C/1C 0, 1C/2C 1,    |
++|           |        |                         |                  | 2C/3C 2, 1C/1C 3     |
++| sw2       | 7      | Freeze                  | off              | off, on              |
++| sw3 sw4   | 8, 9   | Lives                   | 3                | 2 0, 5 1, 4 2, 3 3   |
++| sw5       | 13     | Cabinet                 | upright          | upright, cocktail    |
++| sw6       | 14     | Freeze                  | off              | off, on              |
++
++Blue Print (Jaleco, `blueprntj`): its MRA, same form. `make roms` lists the switch
++assignment of each set.
++
++## Video, sound, clock
++
++- Line 320 pixels at 5 MHz (15.625 kHz, 31.25 kHz after the scan doubler), 264
++  lines, 59.2 Hz. 5 bits per colour with the resistor weights of the MiSTer top,
++  6 bits into the VGA output.
++- Sound: two AY-3-8910, 16 bit signed.
++- One MMCM, VCO 1000 MHz (100 x 10): 40 MHz core clock (MiSTer `CLK_40M`; the core
++  makes the pixel, Z80 and AY rates with clock enables), 20 MHz scan doubler (4 x
++  the pixel rate). Both exact.
++
++## Basys 3 files
++
++The MiSTer top (`Arcade-BluePrint.sv`) is not used. In
++`basys3/blueprint_basys3.srcs/sources_1/new/`:
++
++- `blueprint_basys3.vhd`: clocks, the core, the CX78+ pad, the input and DIP switch
++  mapping, the shell.
++- `blueprint_inputs.sv`: the input path of the MiSTer top (`ctl_joy4way`,
++  `ctl_coin_impulse`, `ctl_ids`, `ctl_port_map`) with the tables that `make roms`
++  writes.
++- `blueprint_dispatcher_vivado.sv` (from `rtl/blueprint_dispatcher.sv`): the dispatcher
++  without the MRA download. The 13 ROM blocks are block RAM with contents from the
++  files that `make roms` writes (`rom_mem.v`), same read timing as on MiSTer (one
++  clock).
++- `dpram_dc_vivado.sv` (from `rtl/ram_rom/dpram_dc.sv`): the core RAMs as block RAM
++  inferable by Vivado (the original uses the Quartus `altsyncram`).
++
++No file in `rtl/` is changed.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/blueprint_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++
++## License
++
++- The core has no root license file. Its files keep their own terms: the dispatcher,
++  boards, packages and `rtl/rodimus/frac_cen/` MIT (Rodimus);
++  `rtl/mister_custom/controllers.sv` permissive, notice retained (Rodimus);
++  `rtl/rodimus/t80sv/` BSD-style (T80, Daniel Wallner);
++  `rtl/rodimus/ay8910sv/` BSD-3-Clause (Rodimus, Couriersud). See their `LICENSE`
++  files and headers.
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`../LICENSE`).
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

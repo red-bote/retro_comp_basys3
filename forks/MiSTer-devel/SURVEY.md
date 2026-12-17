@@ -236,6 +236,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   pass, 2026-12-17).
   NinjaKun (`ninjakun`, 128 KB image, 2 x Z80, 2 AY, Verilog): Ported (hardware
   pass, 2026-12-17; ninjakun, nova2001, raiders5; CX78+).
+  BluePrint (`blueprnt`, 52 KB, Z80 x2, 2 AY, RodimusFVC SystemVerilog): Ported
+  (hardware pass, 2026-12-17: blueprnt, saturnzi, grasspin; blueprntj not built).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

@@ -1,0 +1,163 @@
+# Creates basys3/tools/make_blueprint_roms.py: the MRA download image (index 0) cut into
+# the 13 ROM blocks of the dispatcher (4 KB, one $readmemh file each); package
+# blueprint_roms_pkg (MRA index 1 input tables, DIP bytes, switch table, Grasspin).
+diff --git a/basys3/tools/make_blueprint_roms.py b/basys3/tools/make_blueprint_roms.py
+new file mode 100644
+index 0000000..a9c194c
+--- /dev/null
++++ b/basys3/tools/make_blueprint_roms.py
+@@ -0,0 +1,154 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image (rtl/blueprint_dispatcher.sv): one
++# 4 KB block per ROM, block = image address bits 15-12:
++#
++#   blueprint_rom0-5   main CPU 1-6 (block 5 fill on Blue Print)
++#   blueprint_rom6-7   tiles
++#   blueprint_rom8-10  sprites R, B, G
++#   blueprint_rom11    sound 1
++#   blueprint_rom13    sound 2 (block 12 not instanced, reads FF)
++#
++# Each ROM part is found by CRC in the zips, in the given order, as the MiSTer MRA
++# loader does. Bytes past the end of the image read 0x00.
++#
++# MRA index 1 (64 bytes, tools/gen_mra.py of the core) holds the game-ID block of the
++# MiSTer top (Arcade-BluePrint.sv): game_var (0), game_flags (1), the idle byte of each
++# input port (4-9), the DIP select of each port (10-15) and the input map (16-63).
++# DIP bytes: the MiSTer top's defaults (FF FF FF FF 00 00 00 00), the first ones
++# replaced by the MRA switches default.
++#
++# SW_BIT: slide switch n (0-11) inverts DIP bit SW_BIT(n) (bit k = byte k / 8, bit
++# k mod 8), the bits of the MRA <dip> entries in MRA order; -1: unused.
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line) and the VHDL
++# package blueprint_roms_pkg.vhd.
++#
++# Usage: make_blueprint_roms.py <mra> <rom dir> <set> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, set_name = sys.argv[1:4]
++zips = [zipfile.ZipFile(z) for z in sys.argv[4:]]
++
++BLOCK = 0x1000
++BLOCKS = [b for b in range(14) if b != 12]
++NP = 6
++SWITCHES = 12
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def part_data(part):
++    if not part.get("crc") or part.get("crc") == "none":
++        data = bytes.fromhex("".join(str(part.text or "").split()))
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(crc)
++    if data is None:
++        sys.exit("error: %s (CRC %08x) not found in %s"
++                 % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++    return data
++
++
++def build(rom):
++    img = bytearray()
++    for el in rom:
++        if el.tag == "part":
++            img += part_data(el)
++        elif el.tag in ("interleave", "patch"):
++            sys.exit("error: %s has <%s> entries, not supported" % (mra, el.tag))
++    return img
++
++
++def index(root, n):
++    roms = [r for r in root.findall("rom") if r.get("index") == str(n)]
++    if not roms:
++        sys.exit("error: no index %d in %s" % (n, mra))
++    return roms[0]
++
++
++def slv(data):
++    """Bytes as a VHDL hex literal, byte 0 in bits 7-0."""
++    return 'x"%s"' % "".join("%02X" % b for b in reversed(data))
++
++
++root = ET.parse(mra).getroot()
++image = build(index(root, 0))
++if len(image) > 14 * BLOCK:
++    sys.exit("error: index 0 of %s is %d bytes, above 56 KB" % (mra, len(image)))
++
++for blk in BLOCKS:
++    data = bytes(image[blk * BLOCK:(blk + 1) * BLOCK])
++    data += bytes(BLOCK - len(data))
++    with open(os.path.join(rom_dir, "blueprint_rom%X.mem" % blk), "w") as f:
++        f.write("".join("%02x\n" % b for b in data))
++
++cfg = build(index(root, 1))
++if len(cfg) < 16 + NP * 8:
++    sys.exit("error: index 1 of %s is %d bytes, %d expected"
++             % (mra, len(cfg), 16 + NP * 8))
++game_var, game_flags = cfg[0], cfg[1]
++port_idle = cfg[4:4 + NP]
++port_sel = cfg[4 + NP:4 + 2 * NP]
++in_map = bytes(b & 0x7F for b in cfg[4 + 2 * NP:4 + 2 * NP + NP * 8])
++
++dip = bytearray([0xFF] * 4 + [0x00] * 4)
++sws = root.find("switches")
++dips = []
++if sws is not None:
++    if sws.get("default"):
++        for i, x in enumerate(str(sws.get("default")).split(",")[:8]):
++            dip[i] = int(x, 16)
++    for d in sws.findall("dip"):
++        for b in str(d.get("bits")).split(","):
++            dips.append((int(b), str(d.get("name"))))
++if len(dips) > SWITCHES:
++    print("warning: %s has %d DIP bits, sw0-sw%d take the first %d"
++          % (set_name, len(dips), SWITCHES - 1, SWITCHES))
++sw_bit = [b for b, _ in dips[:SWITCHES]] + [-1] * (SWITCHES - len(dips[:SWITCHES]))
++
++lines = [
++    "-- Generated by basys3/tools/make_blueprint_roms.py: set %s (no rom data)." % set_name,
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package blueprint_roms_pkg is",
++    "    -- MRA index 1: game_var 1 = Grasspin, game_flags (bit 0 4-way joystick, bit 2",
++    "    -- coin impulse), per input port (byte n = port n): idle byte, DIP select, input",
++    "    -- map (8 bytes per port).",
++    "    constant GRASSPIN : std_logic := '%d';" % (1 if game_var == 1 else 0),
++    '    constant GAME_FLAGS : std_logic_vector(7 downto 0) := x"%02X";' % game_flags,
++    "    constant PORT_IDLE : std_logic_vector(%d downto 0) := %s;" % (NP * 8 - 1, slv(port_idle)),
++    "    constant PORT_SEL : std_logic_vector(%d downto 0) := %s;" % (NP * 8 - 1, slv(port_sel)),
++    "    constant IN_MAP : std_logic_vector(%d downto 0) :=" % (NP * 64 - 1),
++    "        %s;" % slv(in_map),
++    "    -- DIP bytes 0-7 (byte n in bits 8n+7 to 8n), all slide switches down.",
++    "    constant DIP_BYTES : std_logic_vector(63 downto 0) := %s;" % slv(dip),
++    "    -- Slide switch n inverts DIP bit SW_BIT(n); -1: unused.",
++    "    type sw_bit_t is array (0 to %d) of integer range -1 to 63;" % (SWITCHES - 1),
++    "    constant SW_BIT : sw_bit_t := (%s);" % ", ".join(str(b) for b in sw_bit),
++    "end package;",
++]
++with open(os.path.join(rom_dir, "blueprint_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files (%s, game_var %d, flags %02X, image %d KB)" % (
++    set_name, game_var, game_flags, len(image) // 1024))
++for n, (b, name) in enumerate(dips[:SWITCHES]):
++    print("  sw%-2d DIP bit %2d  %s" % (n, b, name))
