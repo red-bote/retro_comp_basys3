@@ -1,0 +1,649 @@
+# All core clocks made in logic (CLKGEN divider, CPU clock and its toggle, PSG clock
+# toggle) replaced by clock enables of clk48M (PORTING_SPEC.md decision C): CLKGEN
+# gives one enable per former clock edge (divided clocks kept as outputs); every
+# process, ROM and RAM port on a divided clock runs on clk48M with its enable; Z80IP
+# uses T80se with CLKEN (T80.qip: T80se.vhd, added by pkunwar_t80se); YM2149m
+# writes on a new enable ACE (default 1) in place of ENA, ENA = PSG clock rise; the
+# line buffer (DPRAM1024) on clk48M with gated writes. The ROM data latch on the
+# falling edge of clk48M stays. Same edge order as upstream.
+--- a/rtl/PKWARS_CLKGEN.v
++++ b/rtl/PKWARS_CLKGEN.v
+@@ -13,7 +13,17 @@
+ 	output	CLK24M,
+ 	output 	CLK12M,
+ 	output	CLK6M,
+-	output	CLK3M
++	output	CLK3M,
++
++	// Basys 3: enables of MCLK, one per edge of the clocks above (CLKDIV before
++	// the edge)
++	output	CE_X4,	// VCLKx4 rise
++	output	CE_X4N,	// VCLKx4 fall (VRAMCL rise)
++	output	CE_V,	// VCLK, CLK6M rise
++	output	CE_VN,	// VCLK, CLK6M fall (PCLK rise)
++	output	CE_12,	// CLK12M rise
++	output	CE_12N,	// CLK12M fall
++	output	CE_3	// CLK3M rise
+ );
+ 
+ reg [3:0] CLKDIV;
+@@ -30,6 +40,14 @@
+ assign VRAMCL = ~VCLKx4;
+ assign PCLK   = ~VCLK;
+ 
++assign CE_X4  = ~CLKDIV[0];
++assign CE_X4N =  CLKDIV[0];
++assign CE_V   = (CLKDIV[2:0]==3'd3);
++assign CE_VN  = (CLKDIV[2:0]==3'd7);
++assign CE_12  = (CLKDIV[1:0]==2'd1);
++assign CE_12N = (CLKDIV[1:0]==2'd3);
++assign CE_3   = (CLKDIV==4'd7);
++
+ endmodule
+ 
+ 
+--- a/rtl/FPGA_PKWARS.v
++++ b/rtl/FPGA_PKWARS.v
+@@ -34,12 +34,14 @@
+ 
+ wire VCLKx4, VCLK;
+ wire VRAMCL, CLK24M, CLK12M, CLK6M, CLK3M;
++wire CE_X4, CE_X4N, CE_V, CE_VN, CE_12, CE_12N, CE_3;
+ PKWARS_CLKGEN clkgen
+ (
+ 	clk48M,
+ 	VCLKx4, VCLK,
+ 	VRAMCL, PCLK,
+-	CLK24M, CLK12M, CLK6M, CLK3M
++	CLK24M, CLK12M, CLK6M, CLK3M,
++	CE_X4, CE_X4N, CE_V, CE_VN, CE_12, CE_12N, CE_3
+ );
+ 
+ 
+@@ -53,7 +55,7 @@
+ 
+ PKWARS_ROMS roms
+ (
+-	clk48M, VCLKx4, VCLK, PHASE,
++	clk48M, CE_X4N, CE_V, PHASE,
+ 	BGCAD, BGCDT,
+ 	SPCAD, SPCDT,
+ 	PALAD, PALDT,
+@@ -62,7 +64,9 @@
+ 	ROMCL,ROMAD,ROMDT,ROMEN
+ );
+ wire SPCFT   = (PHASE==0)|(PHASE==2);
+-wire CPUCLx2 = EXCITE ? CLK12M : CLK6M;
++// Basys 3: enables of the rise and fall of the former CPUCLx2 (CLK12M or CLK6M)
++wire CPUCE2  = EXCITE ? CE_12  : CE_V;
++wire CPUCE2N = EXCITE ? CE_12N : CE_VN;
+ 
+ wire  [9:0] BGVAD;
+ wire [15:0] BGVDT;
+@@ -71,7 +75,7 @@
+ 
+ PKWARS_VIDEO video
+ (
+-	RESET, VCLKx4, VCLK, 
++	RESET, clk48M, CE_X4, CE_X4N, CE_V,
+ 	PH, PV, POUT,
+ 	BGVAD, BGVDT, BGCAD, BGCDT,
+ 	SPAAD, SPADT, SPCAD, SPCDT, SPCFT,
+@@ -80,7 +84,9 @@
+ );
+ 
+ reg CPUCL;
+-always @( posedge CPUCLx2 ) CPUCL <= ~CPUCL;
++always @( posedge clk48M ) if (CPUCE2) CPUCL <= ~CPUCL;
++wire CPUCE  = CPUCE2 & (~CPUCL);	// CPUCL rise
++wire CPUCEN = CPUCE2 &   CPUCL;	// CPUCL fall
+ 
+ wire [7:0]  CPUID, CPUOD;
+ wire			CPURD, CPUWR;
+@@ -88,7 +94,7 @@
+ reg  CPUIRQ, pVBLK;
+ wire eVBLK = (VBLK^pVBLK) & VBLK;
+ wire IRQFETCH = (CPURD&(CPUAD==16'h38))|RESET;
+-always @( posedge CPUCL ) begin
++always @( posedge clk48M ) if (CPUCE) begin
+ 	pVBLK <= VBLK;
+ 	if (IRQFETCH) CPUIRQ <= 0;
+ 	else begin
+@@ -96,7 +102,7 @@
+ 	end
+ end
+ 
+-Z80IP cpu( RESET, CPUCL, CPUAD, CPUID, CPUOD, CPURD, CPUWR, CPUIRQ );
++Z80IP cpu( RESET, clk48M, CPUAD, CPUID, CPUOD, CPURD, CPUWR, CPUIRQ, CPUCEN );
+ 
+ wire 			RAMDV, SNDDV, VIDDV;
+ wire [7:0]	RAMDT, SNDDT, VIDDT;
+@@ -111,10 +117,10 @@
+ 	SNDDV, SNDDT
+ );
+ 
+-PKWARS_WRAM wram( CPUCLx2, CPUAD, CPUOD, CPUWR, CPURD, RAMDT, RAMDV );
+-PKWARS_VRAM vram( CPUCLx2, CPUAD, CPUOD, CPUWR, CPURD, VIDDT, VIDDV, VRAMCL, SPAAD, SPADT, BGVAD, BGVDT, eVBLK );
++PKWARS_WRAM wram( clk48M, CPUCE2, CPUAD, CPUOD, CPUWR, CPURD, RAMDT, RAMDV );
++PKWARS_VRAM vram( clk48M, CPUCE2, CPUCE2N, CPUAD, CPUOD, CPUWR, CPURD, VIDDT, VIDDV, clk48M, CE_X4N, SPAAD, SPADT, BGVAD, BGVDT, eVBLK );
+ 
+-PKWARS_SND snd( CPUCLx2, CPUAD, CPUOD, CPUWR, CPURD, SNDDT, SNDDV, RESET, CLK3M, CTR1, CTR2, DSW, VBLK, SND );
++PKWARS_SND snd( clk48M, CPUCE2, CPUAD, CPUOD, CPUWR, CPURD, SNDDT, SNDDV, RESET, CE_3, CTR1, CTR2, DSW, VBLK, SND );
+ 
+ assign DEBUG = { VBLK, CPUCL, CPUWR, CPURD, 4'h0 };
+ 
+@@ -123,7 +129,8 @@
+ 
+ module PKWARS_WRAM
+ (
+-	input			 		CPUCL,
++	input			 		CPUCL,	// Basys 3: clk48M
++	input					CPUCE,	// former CPUCLx2 rise
+ 	input [15:0] 		CPUAD,
+ 	input  [7:0] 		CPUOD,
+ 	input        		CPUWR,
+@@ -137,7 +144,7 @@
+ wire [10:0] AD = CPUAD[10:0];
+ reg   [7:0] ramcore[0:2047];
+ 
+-always @( posedge CPUCL ) begin
++always @( posedge CPUCL ) if (CPUCE) begin
+ 	if (DV) begin
+ 		if (CPUWR) ramcore[AD] <= CPUOD;
+ 		RAMDT <= ramcore[AD];
+@@ -151,7 +158,9 @@
+ 
+ module PKWARS_VRAM
+ (
+-	input					CPUCL,
++	input					CPUCL,	// Basys 3: clk48M
++	input					CPUCE,	// former CPUCLx2 rise
++	input					CPUCEN,	// former CPUCLx2 fall
+ 	input  [15:0]		CPUAD,
+ 	input	  [7:0]		CPUOD,
+ 	input					CPUWR,
+@@ -160,7 +169,8 @@
+ 	output  [7:0]		VIDDT,
+ 	output				VIDDV,
+ 	
+-	input					VIDCL,
++	input					VIDCL,	// Basys 3: clk48M
++	input					VIDCE,	// former VRAMCL rise
+ 
+ 	input  [10:0]		SPAAD,
+ 	output  [7:0]		SPADT,
+@@ -178,8 +188,8 @@
+ wire [7:0] SPDT, BGDT, dum;
+ 
+ VDPRAM400x2 bgvram(
+-	CPUCL, CPUAD[10:0], BGDV & CPUWR, CPUOD, BGDT,
+-	VIDCL, BGVAD, BGVDT
++	CPUCL, CPUCE, CPUAD[10:0], BGDV & CPUWR, CPUOD, BGDT,
++	VIDCL, VIDCE, BGVAD, BGVDT
+ );
+ 
+ wire DMACL = CPUCL;
+@@ -187,7 +197,7 @@
+ reg [10:0] DMAAD = 0;
+ reg		  DMAWR = 0;
+ wire [7:0] DMADT;
+-always @(posedge DMACL) begin
++always @(posedge DMACL) if (CPUCE) begin
+ 	case (DMAPH)
+ 	0: begin DMAWR <= 0; DMAAD <= 0; DMAPH <= eVBLK ? (DMAPH+1) : DMAPH; end
+ 	1: begin DMAWR <= 1; DMAPH <= DMAPH+1; end
+@@ -196,13 +206,14 @@
+ 	default: ;
+ 	endcase
+ end
++// Basys 3: ~DMACL ports on the DMACL fall enable
+ DPRAM800 sparam0(
+-	CPUCL, CPUAD[10:0], SPDV & CPUWR, CPUOD, SPDT,
+-  ~DMACL, DMAAD, 1'b0, 8'h0, DMADT
++	CPUCL, CPUCE, CPUAD[10:0], SPDV & CPUWR, CPUOD, SPDT,
++	DMACL, CPUCEN, DMAAD, 1'b0, 8'h0, DMADT
+ );
+ DPRAM800 sparam(
+-  ~DMACL, DMAAD, DMAWR, DMADT, dum,
+-	VIDCL, SPAAD, 1'b0, 8'h0, SPADT
++	DMACL, CPUCEN, DMAAD, DMAWR, DMADT, dum,
++	VIDCL, VIDCE, SPAAD, 1'b0, 8'h0, SPADT
+ );
+ 
+ assign VIDDT = BGDV ? BGDT : SPDT;
+--- a/rtl/z80ip.v
++++ b/rtl/z80ip.v
+@@ -9,15 +9,19 @@
+ 	output [7:0]	data_out,
+ 	output			rd,
+ 	output			wr,
+-	input				intreq
++	input				intreq,
++	input				cen		// Basys 3: clock enable (former falling edge of clk)
+ );
+ 
+ wire nmireq = 0;
+ 
+ wire i_mreq, i_iorq, i_rd, i_wr, i_rfsh; 
+ 
+-T80s cpu(
+-	.CLK_n(~clk),
++// Basys 3: T80se on the system clock with the enable in place of T80s on the
++// inverted CPU clock (clk was a clock made in logic)
++T80se cpu(
++	.CLK_n(clk),
++	.CLKEN(cen),
+ 	.RESET_n(~reset_in),
+ 	.INT_n(~intreq),
+ 	.NMI_n(~nmireq),
+--- a/rtl/mems.v
++++ b/rtl/mems.v
+@@ -3,6 +3,7 @@
+ module DLROM #(parameter AW,parameter DW)
+ (
+ 	input							CL0,
++	input							CE0,	// Basys 3: read enable (former read clock edge)
+ 	input [(AW-1):0]			AD0,
+ 	output reg [(DW-1):0]	DO0,
+ 
+@@ -14,7 +15,7 @@
+ 
+ reg [(DW-1):0] core[0:((2**AW)-1)];
+ 
+-always @(posedge CL0) DO0 <= core[AD0];
++always @(posedge CL0) if (CE0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+ 
+ endmodule
+@@ -23,22 +24,24 @@
+ module VDPRAM400x2
+ (
+ 	input				CL0,
++	input				CE0,	// Basys 3: clock enables of the ports
+ 	input  [10:0]	AD0,
+ 	input				WR0,
+ 	input	 [7:0]	WD0,
+ 	output [7:0]	RD0,
+ 
+ 	input				CL1,
++	input				CE1,
+ 	input	 [9:0]	AD1,
+ 	output [15:0]	RD1
+ );
+ 
+ reg A10;
+-always @( posedge CL0 ) A10 <= AD0[10];
++always @( posedge CL0 ) if (CE0) A10 <= AD0[10];
+ 
+ wire [7:0] RD00, RD01;
+-DPRAM400 LS( CL0, AD0[9:0], WR0 & (~AD0[10]), WD0, RD00, CL1, AD1, 1'b0, 8'h0, RD1[ 7:0] );
+-DPRAM400 HS( CL0, AD0[9:0], WR0 & ( AD0[10]), WD0, RD01, CL1, AD1, 1'b0, 8'h0, RD1[15:8] );
++DPRAM400 LS( CL0, CE0, AD0[9:0], WR0 & (~AD0[10]), WD0, RD00, CL1, CE1, AD1, 1'b0, 8'h0, RD1[ 7:0] );
++DPRAM400 HS( CL0, CE0, AD0[9:0], WR0 & ( AD0[10]), WD0, RD01, CL1, CE1, AD1, 1'b0, 8'h0, RD1[15:8] );
+ 
+ assign RD0 = A10 ? RD01 : RD00;
+ 
+@@ -48,12 +51,14 @@
+ module DPRAM800
+ (
+ 	input					CL0,
++	input					CE0,	// Basys 3: clock enables of the ports
+ 	input	[10:0]		AD0,
+ 	input					WE0,
+ 	input  [7:0]		WD0,
+ 	output reg [7:0]	RD0,
+ 	
+ 	input					CL1,
++	input					CE1,
+ 	input	[10:0]		AD1,
+ 	input					WE1,
+ 	input  [7:0]		WD1,
+@@ -62,12 +67,12 @@
+ 
+ reg [7:0] core[0:2047];
+ 
+-always @( posedge CL0 ) begin
++always @( posedge CL0 ) if (CE0) begin
+ 	if (WE0) core[AD0] <= WD0;
+ 	RD0 <= core[AD0];
+ end
+ 
+-always @( posedge CL1 ) begin
++always @( posedge CL1 ) if (CE1) begin
+ 	if (WE1) core[AD1] <= WD1;
+ 	RD1 <= core[AD1];
+ end
+@@ -78,12 +83,14 @@
+ module DPRAM400
+ (
+ 	input					CL0,
++	input					CE0,	// Basys 3: clock enables of the ports
+ 	input	 [9:0]		AD0,
+ 	input					WE0,
+ 	input  [7:0]		WD0,
+ 	output reg [7:0]	RD0,
+ 	
+ 	input					CL1,
++	input					CE1,
+ 	input	 [9:0]		AD1,
+ 	input					WE1,
+ 	input  [7:0]		WD1,
+@@ -92,12 +99,12 @@
+ 
+ reg [7:0] core[0:1023];
+ 
+-always @( posedge CL0 ) begin
++always @( posedge CL0 ) if (CE0) begin
+ 	if (WE0) core[AD0] <= WD0;
+ 	RD0 <= core[AD0];
+ end
+ 
+-always @( posedge CL1 ) begin
++always @( posedge CL1 ) if (CE1) begin
+ 	if (WE1) core[AD1] <= WD1;
+ 	RD1 <= core[AD1];
+ end
+--- a/rtl/PKWARS_ROMARB.v
++++ b/rtl/PKWARS_ROMARB.v
+@@ -3,8 +3,8 @@
+ module PKWARS_ROMS
+ (
+ 	input					CLKx2,
+-	input					CLK,
+-	input					VCLK,
++	input					CLKN,	// Basys 3: enable of the former CLK (VCLKx4) fall
++	input					VCLK,	// Basys 3: enable of the former VCLK rise
+ 
+ 	output reg	[1:0]	PHASE,
+ 
+@@ -39,17 +39,17 @@
+ `define EN_PALT	(ROMAD[16: 5]==12'b1_1010_0000_000)		// $1A000-$1A020
+ 
+ 
+-always @( negedge CLK ) PHASE <= PHASE+1;
++always @( posedge CLKx2 ) if (CLKN) PHASE <= PHASE+1;
+ 
+ reg sd;
+ 
+ wire [31:0] DT;
+ wire [13:0] AD = sd ? SPCAD : BGCAD;
+ 
+-DLROM #(14,8) CHR0(CLKx2,AD,DT[ 7: 0],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR0);
+-DLROM #(14,8) CHR1(CLKx2,AD,DT[15: 8],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR1);
+-DLROM #(14,8) CHR2(CLKx2,AD,DT[23:16],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR2);
+-DLROM #(14,8) CHR3(CLKx2,AD,DT[31:24],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR3);
++DLROM #(14,8) CHR0(CLKx2,1'b1,AD,DT[ 7: 0],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR0);
++DLROM #(14,8) CHR1(CLKx2,1'b1,AD,DT[15: 8],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR1);
++DLROM #(14,8) CHR2(CLKx2,1'b1,AD,DT[23:16],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR2);
++DLROM #(14,8) CHR3(CLKx2,1'b1,AD,DT[31:24],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR3);
+ 
+ always @( negedge CLKx2 ) begin
+ 	if (sd) SPCDT <= DT;
+@@ -57,11 +57,11 @@
+ 	sd <= ~sd;
+ end
+ 
+-DLROM #(5,8) PAL(VCLK,PALAD,PALDT,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PALT);
++DLROM #(5,8) PAL(CLKx2,VCLK,PALAD,PALDT,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PALT);
+ 
+ wire  [7:0] DT0,DT1;
+-DLROM #(15,8) PRG0(CLKx2,CPUAD,DT0,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PRG0);
+-DLROM #(13,8) PRG1(CLKx2,CPUAD,DT1,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PRG1);
++DLROM #(15,8) PRG0(CLKx2,1'b1,CPUAD,DT0,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PRG0);
++DLROM #(13,8) PRG1(CLKx2,1'b1,CPUAD,DT1,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PRG1);
+ assign CPUDT = (CPUAD[15:13]==3'b111) ? DT1 : DT0;
+ 
+ endmodule
+--- a/rtl/PKWARS_SND.v
++++ b/rtl/PKWARS_SND.v
+@@ -2,7 +2,8 @@
+ 
+ module PKWARS_SND
+ (
+-	input				CPUCL,
++	input				CPUCL,	// Basys 3: clk48M
++	input				CPUCE,	// former CPUCL rise
+ 	input [15:0]	CPUAD,
+ 	input  [7:0]	CPUOD,
+ 	input				CPUWR,
+@@ -11,7 +12,7 @@
+ 	output			SNDDV,
+ 
+ 	input				RESET,
+-	input				CLK3M,
++	input				CLK3M,	// Basys 3: enable of the former CLK3M rise
+ 	input  [7:0]	CTR1,
+ 	input	 [7:0]	CTR2,
+ 	input	 [7:0]	DSW,
+@@ -24,13 +25,15 @@
+ assign SNDDV = CPURD & DV;
+ 
+ reg PSGCL;
+-always @( posedge CLK3M ) PSGCL <= ~PSGCL;
++always @( posedge CPUCL ) if (CLK3M) PSGCL <= ~PSGCL;
++wire PSGCE  = CLK3M & (~PSGCL);	// PSGCL rise
++wire PSGCEN = CLK3M &   PSGCL;	// PSGCL fall
+ 
+ wire [7:0] IN0 = {~VBLK,CTR1[6:0]};
+ wire [7:0] IN1 = CTR2;
+ 
+ PKWARS_PSG psgs(
+-	CPUCL, PSGCL,
++	CPUCL, CPUCE, PSGCE, PSGCEN,
+ 	CPUAD[1:0], DV, CPUWR, CPUOD, SNDDT,
+ 	RESET, CPURD, 
+ 	IN0, IN1, DSW,
+@@ -41,8 +44,10 @@
+ 
+ module PKWARS_PSG
+ (
+-	input				AXSCLK,
+-	input				CLK,
++	input				AXSCLK,	// Basys 3: clk48M
++	input				AXSCE,	// former AXSCLK rise
++	input				CE,		// former CLK (PSGCL) rise
++	input				CEN,		// former CLK fall
+ 	input	 [1:0]	ADR,
+ 	input				CS,
+ 	input				WR,
+@@ -64,8 +69,8 @@
+ 
+ wire [9:0] S0, S1;
+ 
+-PSG psg1(RESET, AXSCLK, CLK, ~ADR[0], CS & (~ADR[1]), WR, RD, ID, OD0, S0, IN0, IN1);
+-PSG psg2(RESET, AXSCLK, CLK, ~ADR[0], CS & ( ADR[1]), WR, RD, ID, OD1, S1, IN2, DSW);
++PSG psg1(RESET, AXSCLK, AXSCE, AXSCLK, CE, CEN, ~ADR[0], CS & (~ADR[1]), WR, RD, ID, OD0, S0, IN0, IN1);
++PSG psg2(RESET, AXSCLK, AXSCE, AXSCLK, CE, CEN, ~ADR[0], CS & ( ADR[1]), WR, RD, ID, OD1, S1, IN2, DSW);
+ 
+ wire [12:0] SMIX = S0+S1;
+ wire [11:0] SCLP = SMIX[11:0]|{12{SMIX[12]}};
+@@ -80,7 +85,10 @@
+ (
+ 	input					RST,
+ 	input					ACLK,
+-	input					CLK,
++	input					ACE,	// Basys 3: enable of the former ACLK rise
++	input					CLK,	// Basys 3: clk48M
++	input					CE,	// former CLK rise
++	input					CEN,	// former CLK fall
+ 
+ 	input					AS,
+ 	input					CS,
+@@ -99,13 +107,13 @@
+ wire [7:0] Sx;
+ wire [1:0] Sc;
+ reg  [7:0] SA,SB,SC;
+-always @(negedge CLK or posedge RST) begin
++always @(posedge CLK or posedge RST) begin
+ 	if (RST) begin
+ 		SA <= 0;
+ 		SB <= 0;
+ 		SC <= 0;
+ 	end
+-	else case (Sc)
++	else if (CEN) case (Sc)
+ 	2'd0: SA <= Sx;
+ 	2'd1: SB <= Sx;
+ 	2'd2: SC <= Sx;
+@@ -122,7 +130,7 @@
+ 	.I_A8(1'b1),.I_BC2(1'b1),.I_SEL_L(1'b1),
+ 	.O_AUDIO(Sx),.O_CHAN(Sc),
+ 	.I_IOA(IA),.I_IOB(IB),
+-	.ENA(1'b1),.RESET_L(~RST),.CLK(CLK),.ACLK(ACLK)
++	.ENA(CE),.ACE(ACE),.RESET_L(~RST),.CLK(CLK),.ACLK(ACLK)
+ );
+ 
+ assign SO = SA+SB+SC;
+--- a/rtl/YM2149_linmix_sep_mod.vhd
++++ b/rtl/YM2149_linmix_sep_mod.vhd
+@@ -89,7 +89,8 @@
+   RESET_L             : in  std_logic;
+   CLK                 : in  std_logic; -- note 6 Mhz
+   
+-  ACLK					 : in  std_logic  -- (Modified by MiSTer-X)
++  ACLK					 : in  std_logic; -- (Modified by MiSTer-X)
++  ACE                 : in  std_logic := '1' -- Basys 3: ACLK clock enable
+ );
+ end;
+ 
+@@ -185,7 +186,7 @@
+     if (RESET_L = '0') then
+       addr <= (others => '0');
+     elsif rising_edge(ACLK) then
+-      if (ENA = '1') then
++      if (ACE = '1') then
+         if (busctrl_addr = '1') then
+           addr <= I_DA;
+         end if;
+@@ -199,7 +200,7 @@
+       reg <= (others => (others => '0'));
+       env_reset <= '1';
+     elsif rising_edge(ACLK) then
+-      if (ENA = '1') then
++      if (ACE = '1') then
+         env_reset <= '0';
+         if (busctrl_we = '1') then
+           case addr(3 downto 0) is
+--- a/rtl/PKWARS_VIDEO.v
++++ b/rtl/PKWARS_VIDEO.v
+@@ -3,8 +3,10 @@
+ module PKWARS_VIDEO
+ (
+ 	input					RESET,
+-	input					VCLKx4,
+-	input					VCLK,
++	input					MCLK,		// Basys 3: clk48M with the enables of the former clocks
++	input					CE_X4,	// VCLKx4 rise
++	input					CE_X4N,	// VCLKx4 fall
++	input					VCLK,		// VCLK rise
+ 	
+ 	input   [8:0]		PH,
+ 	input   [8:0]		PV,
+@@ -33,7 +35,7 @@
+ // BackGround Scanline Generator
+ wire [4:0] BGOUT;
+ PKWARS_BG BG(
+-	VCLK,
++	MCLK, VCLK,
+ 	PH, PV,
+ 	BGVAD, BGVDT,
+ 	BGCAD, BGCDT,
+@@ -43,7 +45,7 @@
+ // Sprite Scanline Generator
+ wire [3:0] SPOUT;
+ PKWARS_SP SP(
+-	VCLKx4, VCLK,
++	MCLK, CE_X4, CE_X4N, VCLK,
+ 	PH, PV,
+ 	SPAAD, SPADT,
+ 	SPCAD, SPCDT, SPCFT,
+@@ -77,7 +79,8 @@
+ // BackGround Scanline Generator
+ module PKWARS_BG
+ (
+-	input					VCLK,
++	input					MCLK,		// Basys 3: clk48M
++	input					VCLK,		// enable of the former VCLK rise
+ 
+ 	input   [8:0]		PH,		// CRTC
+ 	input	  [8:0]		PV,
+@@ -99,7 +102,7 @@
+ wire  [3:0] PIXEL = POSH[0] ? BGCDT[3:0] : BGCDT[7:4];
+ 
+ reg   [8:0] POUT;
+-always @( posedge VCLK ) begin
++always @( posedge MCLK ) if (VCLK) begin
+ 	BGCAD <= {CHRNO,POSV[2:0]};
+ 	PALET <= {BGVDT[11],BGVDT[15:12]};
+ 	case(POSH[2:0])
+--- a/rtl/PKWARS_SPRITE.v
++++ b/rtl/PKWARS_SPRITE.v
+@@ -2,8 +2,10 @@
+ 
+ module PKWARS_SP
+ (
+-	input				VCLKx4,
+-	input				VCLK,
++	input				MCLK,		// Basys 3: clk48M
++	input				VCLKx4,	// enable of the former VCLKx4 rise
++	input				VCLKx4N,	// enable of the former VCLKx4 fall
++	input				VCLK,		// enable of the former VCLK rise
+ 
+ 	input   [8:0]	PH,
+ 	input	  [8:0]	PV,
+@@ -31,20 +33,25 @@
+ wire [7:0] PO;
+ wire [9:0] rad = {~PV[0], PH};
+ reg  [9:0] pad = 1;
+-always @(posedge VCLK) begin
++always @(posedge MCLK) if (VCLK) begin
+ 	if (pad!=rad) begin
+ 		pad <= rad;
+ 		POUT <= PO;
+ 	end
+ end
+ 
++// Basys 3: both ports on MCLK, writes on the enables of their former clock edges.
++// Port a reads every MCLK cycle (2-cycle latency): at the VCLK rise q_a holds the
++// read of one cycle after the upstream VCLKx4 rise read, same address (rad changes
++// at the PCLK rise only), no write between (clear writes after the VCLK rise, port
++// b writes the other line half): same value as upstream.
+ LineDBuf ldbuf(
+-	 VCLKx4, rad, PO, (pad==rad),
+-	~VCLKx4, { PV[0], WP}, WPIX, WPEN
++	MCLK, rad, PO, (pad==rad) & VCLKx4,
++	MCLK, { PV[0], WP}, WPIX, WPEN & VCLKx4N
+ );
+ 
+ PKWARS_SPENG eng (
+-	VCLKx4, PH, PV,
++	MCLK, VCLKx4, PH, PV,
+ 	SPAAD, SPADT,
+ 	SPCAD, SPCDT, SPCFT,
+ 	 WPAD,  WPIX, WPEN
+@@ -57,7 +64,8 @@
+ 
+ module PKWARS_SPENG
+ (
+-	input				VCLKx4,
++	input				MCLK,		// Basys 3: clk48M
++	input				VCLKx4,	// enable of the former VCLKx4 rise
+ 
+ 	input	 [8:0]	PH,
+ 	input  [8:0]	PV,
+@@ -130,7 +138,7 @@
+ `define NEXT	7
+ 
+ reg  [2:0] STATE;
+-always @( posedge VCLKx4 ) begin
++always @( posedge MCLK ) if (VCLKx4) begin
+ 	case (STATE)
+ 
+ 	 `WAIT: begin
+--- a/rtl/T80/T80.qip
++++ b/rtl/T80/T80.qip
+@@ -1,3 +1,4 @@
++set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) T80se.vhd]
+ set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) T80s.vhd]
+ set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) T80.vhd]
+ set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) T80_Reg.vhd]

@@ -1,0 +1,87 @@
+# ROMs built into the bitstream on the Basys 3 (PORTING_SPEC.md decision E): DLROM
+# gets INIT_FILE ($readmemh, empty: none) and defaults for AW, DW (Vivado: a Verilog
+# parameter needs one, Synth 8-2510); a parameter ROMINIT (default 0: the MiSTer build
+# keeps the download) from FPGA_PKWARS down to PKWARS_ROMS names the files
+# pkunwar_chr0-3, pkunwar_prg0/1 and pkunwar_pal.
+--- a/rtl/mems.v
++++ b/rtl/mems.v
+@@ -1,6 +1,6 @@
+ // Copyright (c) 2012,20 MiSTer-X 
+ 
+-module DLROM #(parameter AW,parameter DW)
++module DLROM #(parameter AW=8,parameter DW=8,parameter INIT_FILE="")
+ (
+ 	input							CL0,
+ 	input							CE0,	// Basys 3: read enable (former read clock edge)
+@@ -15,6 +15,11 @@
+ 
+ reg [(DW-1):0] core[0:((2**AW)-1)];
+ 
++// Basys 3: contents from a $readmemh file (INIT_FILE empty: none, MiSTer download)
++generate if (INIT_FILE != "") begin : init
++	initial $readmemh(INIT_FILE, core);
++end endgenerate
++
+ always @(posedge CL0) if (CE0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+ 
+--- a/rtl/FPGA_PKWARS.v
++++ b/rtl/FPGA_PKWARS.v
+@@ -3,7 +3,7 @@
+ 
+ 													  Copyright (c) 2012,20 MiSTer-X
+ *************************************************************************/
+-module FPGA_PKWARS
++module FPGA_PKWARS #(parameter ROMINIT=0)	// Basys 3: 1 = ROM contents from files
+ (
+ 	input				clk48M,
+ 	input				RESET,
+@@ -53,7 +53,7 @@
+ wire  [7:0] CPRDT;
+ wire	[1:0] PHASE;
+ 
+-PKWARS_ROMS roms
++PKWARS_ROMS #(ROMINIT) roms
+ (
+ 	clk48M, CE_X4N, CE_V, PHASE,
+ 	BGCAD, BGCDT,
+--- a/rtl/PKWARS_ROMARB.v
++++ b/rtl/PKWARS_ROMARB.v
+@@ -1,6 +1,6 @@
+ // Copyright (c) 2012,20 MiSTer-X 
+ 
+-module PKWARS_ROMS
++module PKWARS_ROMS #(parameter ROMINIT=0)	// Basys 3: 1 = contents from files
+ (
+ 	input					CLKx2,
+ 	input					CLKN,	// Basys 3: enable of the former CLK (VCLKx4) fall
+@@ -46,10 +46,10 @@
+ wire [31:0] DT;
+ wire [13:0] AD = sd ? SPCAD : BGCAD;
+ 
+-DLROM #(14,8) CHR0(CLKx2,1'b1,AD,DT[ 7: 0],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR0);
+-DLROM #(14,8) CHR1(CLKx2,1'b1,AD,DT[15: 8],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR1);
+-DLROM #(14,8) CHR2(CLKx2,1'b1,AD,DT[23:16],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR2);
+-DLROM #(14,8) CHR3(CLKx2,1'b1,AD,DT[31:24],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR3);
++DLROM #(14,8,ROMINIT ? "pkunwar_chr0.mem" : "") CHR0(CLKx2,1'b1,AD,DT[ 7: 0],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR0);
++DLROM #(14,8,ROMINIT ? "pkunwar_chr1.mem" : "") CHR1(CLKx2,1'b1,AD,DT[15: 8],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR1);
++DLROM #(14,8,ROMINIT ? "pkunwar_chr2.mem" : "") CHR2(CLKx2,1'b1,AD,DT[23:16],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR2);
++DLROM #(14,8,ROMINIT ? "pkunwar_chr3.mem" : "") CHR3(CLKx2,1'b1,AD,DT[31:24],ROMCL,WAD[15:2],ROMDT,ROMEN & `EN_CHR3);
+ 
+ always @( negedge CLKx2 ) begin
+ 	if (sd) SPCDT <= DT;
+@@ -57,11 +57,11 @@
+ 	sd <= ~sd;
+ end
+ 
+-DLROM #(5,8) PAL(CLKx2,VCLK,PALAD,PALDT,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PALT);
++DLROM #(5,8,ROMINIT ? "pkunwar_pal.mem" : "") PAL(CLKx2,VCLK,PALAD,PALDT,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PALT);
+ 
+ wire  [7:0] DT0,DT1;
+-DLROM #(15,8) PRG0(CLKx2,1'b1,CPUAD,DT0,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PRG0);
+-DLROM #(13,8) PRG1(CLKx2,1'b1,CPUAD,DT1,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PRG1);
++DLROM #(15,8,ROMINIT ? "pkunwar_prg0.mem" : "") PRG0(CLKx2,1'b1,CPUAD,DT0,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PRG0);
++DLROM #(13,8,ROMINIT ? "pkunwar_prg1.mem" : "") PRG1(CLKx2,1'b1,CPUAD,DT1,ROMCL,ROMAD,ROMDT,ROMEN & `EN_PRG1);
+ assign CPUDT = (CPUAD[15:13]==3'b111) ? DT1 : DT0;
+ 
+ endmodule
