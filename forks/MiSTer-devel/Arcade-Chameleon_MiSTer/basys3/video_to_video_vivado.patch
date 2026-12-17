@@ -1,0 +1,22 @@
+--- a/rtl/video.v
++++ b/basys3/chameleo_basys3.srcs/sources_1/new/video_vivado.v
+@@ -1,6 +1,10 @@
++// Basys 3 copy of rtl/video.v (video timing of the MiSTer top): the MiSTer top runs it
++// on the clk_en #(7) pulse as a clock; here it runs on clk_sys with that pulse as the
++// enable ce. Counts, blanks and syncs as upstream.
+ 
+ module video(
+   input clk,
++  input ce,
+   output reg hs,
+   output reg vs,
+   output reg hb,
+@@ -17,7 +21,7 @@
+   vs <= 1'b1;
+ end
+ 
+-always @(posedge clk) begin
++always @(posedge clk) if (ce) begin
+   frame <= 1'b0;
+   hcount <= hcount + 9'd1;
+   case (hcount)

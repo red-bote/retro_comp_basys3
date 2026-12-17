@@ -1,0 +1,82 @@
+--- /dev/null
++++ b/basys3/chameleo_basys3.srcs/sources_1/new/chameleo_fb.v
+@@ -0,0 +1,79 @@
++// Frame buffer of the Basys 3 build: the MiSTer top's double buffer (vram, 2 x 256 x
++// 256 x 8) for the visible lines only (16-239): 2 x 256 x 224 x 8 in 28 banks of
++// 4096 x 8 (one block RAM tile each).
++//
++// - Write (core renderer): a pixel {r, g, b} at row wv, column wh when we
++//   (color_ready); rows outside 16-239 are dropped (not displayed).
++// - Swap: at the rising edge of frame (the renderer finished a frame), detected on clk
++//   (the MiSTer top swaps on posedge frame, a clock made in logic).
++// - Read (display): row rv, column rh of the other buffer; black outside the visible
++//   rows and columns. Two clocks of latency; the syncs and blanks are delayed by the
++//   same two clocks.
++
++module chameleo_fb(
++  input            clk,
++  input            frame,
++  input            we,
++  input      [7:0] wh,
++  input      [7:0] wv,
++  input      [7:0] wd,
++  input      [8:0] rh,
++  input      [8:0] rv,
++  input            hs_in,
++  input            vs_in,
++  input            hb_in,
++  input            vb_in,
++  output reg [7:0] rd,
++  output reg       hs,
++  output reg       vs,
++  output reg       hb,
++  output reg       vb
++);
++
++localparam BANKS = 28;
++localparam BUF   = 17'd57344;   // 256 x 224
++
++reg wsel = 1'b0;
++reg frame_d = 1'b0;
++
++always @(posedge clk) begin
++  frame_d <= frame;
++  if (frame & ~frame_d) wsel <= ~wsel;
++end
++
++// write address: buffer wsel, row wv - 16
++wire        wvis = (wv >= 8'd16) && (wv < 8'd240);
++wire  [7:0] wrow = wv - 8'd16;
++wire [16:0] wlin = (wsel ? BUF : 17'd0) + { 1'b0, wrow, wh };
++wire  [4:0] wbank = wlin[16:12];
++
++// read address: buffer ~wsel, row rv - 16
++wire        rvis = (rv >= 9'd16) && (rv < 9'd240) && (rh < 9'd256);
++wire  [7:0] rrow = rv[7:0] - 8'd16;
++wire [16:0] rlin = (wsel ? 17'd0 : BUF) + { 1'b0, rrow, rh[7:0] };
++
++reg  [4:0] rbank_d;
++reg        rvis_d;
++reg        hs_d, vs_d, hb_d, vb_d;
++wire [BANKS*8-1:0] bq;
++
++genvar i;
++generate for (i = 0; i < BANKS; i = i + 1) begin : g_bank
++  (* ram_style = "block" *) reg [7:0] m [0:4095];
++  reg [7:0] q;
++  always @(posedge clk) begin
++    if (we && wvis && wbank == i) m[wlin[11:0]] <= wd;
++    q <= m[rlin[11:0]];
++  end
++  assign bq[i*8 +: 8] = q;
++end endgenerate
++
++always @(posedge clk) begin
++  rbank_d <= rlin[16:12];
++  rvis_d  <= rvis;
++  rd <= rvis_d ? bq[rbank_d*8 +: 8] : 8'd0;
++  { hs_d, vs_d, hb_d, vb_d } <= { hs_in, vs_in, hb_in, vb_in };
++  { hs, vs, hb, vb } <= { hs_d, vs_d, hb_d, vb_d };
++end
++
++endmodule

@@ -228,6 +228,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   2026-12-16).
   Kyugo (`gyrodine`, 117 KB, Z80 x2, 2 AY, RodimusFVC SystemVerilog): Ported
   (hardware pass, 2026-12-17: gyrodine, buzzard; gyrodinet generated, not built).
+  Chameleon (`chameleo`, 61 KB, 2 x 6502, 2 x SN76489, frame buffer): Ported
+  (hardware pass, 2026-12-17).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

@@ -1,0 +1,155 @@
+# Creates basys3/README.md: build, IO, DIP switches, video (frame buffer), sound,
+# clock and core changes of the Basys 3 version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..8060028
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,147 @@
++# Chameleon - Digilent Basys 3
++
++Chameleon (1983 Jaleco), FPGA core by Pierco (Pierre Cornier), MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Chameleon_MiSTer>; a beta port upstream).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the MRA in `releases/`: `chameleo.zip`. The files are found by CRC-32,
++  so the MAME names and the MRA names both work.
++
++```
++make roms        # read ~/roms/chameleo.zip; write basys3/roms/
++make bitstream   # Vivado batch build, basys3/chameleo_basys3_chameleo.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrows          | move (4 directions)                                 |
++| Left Ctrl       | button (also Space and 2)                           |
++| 1               | start                                               |
++| 2               | start 2 (the button, as on MiSTer)                  |
++| 5               | coin A                                              |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU            | coin A                                              |
++| btnL / btnR     | start / start 2                                     |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
++| sw0-sw11        | DIP switches (down = default, see below)            |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++The inputs follow the MiSTer top: its "A Button + 2P Start" drives both the button
++and the second start input, "1P Start" the first. Player 2 uses the player 1
++controls; coin B is not used. The upstream README notes the joystick mapping as not
++final ("weird").
++
++## DIP switches
++
++sw0-sw11 are the MRA DIP bits 0-11 (MiSTer `sw[0]` and `sw[1][3:0]`). A switch down
++gives the MRA default bit (`00,00`), up sets it. Values as the MRA lists them:
++
++| Switches      | Setting               | Values                                    |
++|---------------|-----------------------|-------------------------------------------|
++| sw0           | Cabinet               | cocktail d (MRA default), upright u       |
++| sw1 sw2 sw3   | Coin A                | ddd 1C_1C, udd 2C_1C, dud 1C_3C, uud      |
++|               |                       | 1C_2C, ddu 1C_6C                          |
++| sw4 sw5       | Lives                 | dd 3, ud ?, du infinite, uu 5             |
++| sw6           | Coin B                | 1C_1C d, 2C_1C u                          |
++| sw7           | Warm-up instructions  | no d, yes u                               |
++| sw8           | Warm-up               | yes d, no u                               |
++| sw9           | Warm-up language      | English d, German u                       |
++| sw11          | Demo sounds           | off d, on u                               |
++
++High scores are not saved.
++
++## Video
++
++The core draws whole frames of 256 x 256 pixels (background, then the sprites) into a
++frame buffer of the MiSTer top, at its own pace; the display reads the other buffer.
++On the Basys 3 the two buffers hold the visible lines only (rows 16-239, 2 x 256 x 224
++x 8 bits, 28 block RAM tiles); the MiSTer top keeps whole frames. The display: 336 x
++273 pixels at 5.25 MHz, 15.6 kHz lines (31.25 kHz after the scan doubler), a 57.2 Hz
++frame, 256 x 224 visible. Horizontal game.
++
++## Sound
++
++Two SN76489 (music, effects), 11-bit signed each, mixed into one 12-bit signed
++channel. The MiSTer top plays them on the left and right channels.
++
++## Clock
++
++One MMCM, VCO 1050 MHz (100 x 10.5): 42 MHz (core clock, as MiSTer) and 21 MHz (scan
++doubler, 4 x the 5.25 MHz pixel rate). The core makes its CPU (0.74 and 0.6 MHz) and
++sound (3.5 MHz) enables from the 42 MHz clock.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- Clock enables: the main CPU NMI and the audio CPU IRQ processes ran on the CPU
++  enable pulses as clocks; they run on `clk_sys` with the enables (`core.v`).
++- Program ROM: the main CPU ROM is a 32 KB instance (was 64 KB, the ROM uses 32 KB of
++  it; the unused part read as 0 and still does), to leave the block RAM for the frame
++  buffer (`core.v`).
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A new parameter `INIT_FILE` on `dpram.v` names the
++  contents of each ROM (`core.v`); it is empty by default, and the MiSTer `dpram` does
++  not use it.
++
++The DIP default comes from the package `basys3/roms/chameleo_roms_pkg.vhd` that `make
++roms` writes.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/chameleo_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `chameleo_basys3.vhd` holds
++the clock, the core and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++- `dpram_vivado.v`, `spram_vivado.v`: Vivado versions of `rtl/dpram.v` and
++  `rtl/spram.sv` (the originals use the Quartus `altsyncram`): inferred memories, same
++  ports and latency, ROM contents from the files of `make roms`.
++- `video_vivado.v`: copy of `rtl/video.v` (the MiSTer top's video timing) with a
++  pixel enable in place of the pixel pulse used as a clock.
++- `chameleo_fb.v`: the frame buffer of the MiSTer top, for the visible lines (see
++  Video).
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`basys3/LICENSE`).
++- Upstream files: GPL-2.0 (`LICENSE`); T65 and `sn76489_audio` keep the terms stated
++  in their files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.
