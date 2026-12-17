@@ -582,6 +582,16 @@ DarFPGA-zip repositories keep their normalization rule and existing patches.
   them (e.g. a per-machine gain generic, as Scramble's `AUDIO_SHIFT`, in the shell).
   Scramble: `AUDIO_SHIFT` default 1 (x2), Scramble `PORTING_SPEC.md` section 3a.
   Inventory draft (2026-12-03): `docs/audio-levels.md`.
+- Player inputs, MAME key consistency (user, 2026-12-17, backlog: "revisit player
+  inputs for mame consistency"). MAME default keys: button 1 Left Ctrl, button 2
+  Left Alt, button 3 Space, button 4 Left Shift. Shell now: Left Ctrl `joy(4)`, X
+  `joy(8)` (button 2), Space only on `kbd_btn(2)`; no Alt decode (PS/2 0x11; the
+  decoder ignores E0, so Right Alt would match too). Ports differ: Kyugo bomb on X
+  and Space. Options found (2026-12-17): (1) Alt decoded in `kbd_joystick.vhd` and
+  ORed into `joy(8)` beside X for all 50 shell ports, after a check of each
+  wrapper's use of `joy(8)` and `kbd_btn`; (2) a separate shell output used by new
+  ports only. Either changes the shell master: shell copies refreshed and `make
+  check` in all shell forks, `shell/SPEC.md` entry.
 - Save state by configuration readback, experiment (user, 2026-11-19, after the high
   scores): one small core first (e.g. Pac-Man), no core changes. Save: stop the core
   clocks (`BUFGCE` in the wrapper), capture the flip-flops (`CAPTUREE2`), read back

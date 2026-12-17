@@ -5,7 +5,7 @@ new file mode 100644
 index 0000000..be0ac2f
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,177 @@
 +# Traverse USA - Digilent Basys 3
 +
 +Traverse USA / Zippy Race (1983 Irem, M52 hardware) and Shot Rider, FPGA core by Dar
@@ -123,11 +123,12 @@ index 0000000..be0ac2f
 +scan doubler) and a **50.1 Hz** frame, below the 56 to 60 Hz of standard VGA. The
 +upstream core restarts its line counter at 0x0C8 (312 lines); its source names 0x0E6
 +(282 lines, 55.4 Hz at 6 MHz) as the M52 schematic value. The port keeps the
-+upstream timing. Monitors checked (user, 2026-12-16):
++upstream timing. Monitors checked (user, 2026-12-16 and 2026-12-17):
 +
 +| Monitor                 | Result                                   |
 +|-------------------------|------------------------------------------|
 +| RCA LED24G45RQ          | sync, full picture (F5 outline complete) |
++| LG FLATRON L2000CP      | sync, display good                       |
 +| Dell UltraSharp 1704FPV | no sync                                  |
 +
 +## Clock

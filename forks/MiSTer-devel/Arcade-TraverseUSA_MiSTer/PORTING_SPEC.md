@@ -1,7 +1,8 @@
 # TraverseUSA Basys 3 port: porting specification
 
-Status: ported, hardware pass on the RCA LED24G45RQ (user, 2026-12-16); 50 Hz frame
-kept, no sync on the Dell 1704FPV (3d). Selected outside the shortlist of
+Status: ported, hardware pass on the RCA LED24G45RQ (user, 2026-12-16) and LG
+FLATRON L2000CP (user, 2026-12-17); 50 Hz frame kept, no sync on the Dell
+1704FPV (3d). Selected outside the shortlist of
 `forks/MiSTer-devel/SURVEY.md` 7.3 (user, 2026-12-16): Z80, Irem M52 sound board
 (6803, 2 AY, MSM5205) as the Moon Patrol port.
 
@@ -178,6 +179,7 @@ covered by `make elab`.
 ## 3d. Dell 1704FPV: no sync (user, 2026-12-16)
 
 - Hardware (user): Dell UltraSharp 1704FPV does not sync; the RCA LED24G45RQ does.
+- Hardware (user, 2026-12-17): LG FLATRON L2000CP syncs, display is good.
 - Frame timing (`rtl/traverse_usa.vhd`, agent reading): `hcnt` 0x080-0x1FF, 384
   pixels at 6 MHz (36 MHz / 6): 64 us, 15.625 kHz, 31.25 kHz doubled. `vcnt` restarts
   at 0x0C8 (comment: `0x0E6` from M52 schematics, replaced upstream): 0x0C8-0x1FF,
@@ -208,3 +210,5 @@ covered by `make elab`.
 | 2026-12-16 | build 3, hardware (user)     | RCA pass; Dell 1704FPV no    |
 |            |                              | sync (3d)                    |
 | 2026-12-16 | 50 Hz decision (user)        | kept, README documented      |
+| 2026-12-17 | monitor check (user)         | LG FLATRON L2000CP display   |
+|            |                              | good                         |
