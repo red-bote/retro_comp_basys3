@@ -226,6 +226,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   built).
   Pleiads (`pleiads`, 25 KB, 8085, Phoenix core): Ported (hardware pass,
   2026-12-16).
+  Kyugo (`gyrodine`, 117 KB, Z80 x2, 2 AY, RodimusFVC SystemVerilog): Ported
+  (hardware pass, 2026-12-17: gyrodine, buzzard; gyrodinet generated, not built).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).
