@@ -1,0 +1,65 @@
+# `include "defs.v" in place of "rtl/defs.v": Vivado looks for an include next to
+# the including file (and in the include directories), not at the project root;
+# Quartus finds it there too. Synthesis error on the Basys 3 (Synth 8-1766).
+--- a/rtl/ninjakun_adec.v
++++ b/rtl/ninjakun_adec.v
+@@ -15,7 +15,7 @@
+ 	input CPSEL
+ );
+ 
+-`include "rtl/defs.v"
++`include "defs.v"
+ 
+ reg CS_PSG_1,CS_FGV_1, CS_BGV_1, CS_SPA_1, CS_PAL_1, CS_SCRX_1, CS_SCRY_1;
+ 
+@@ -108,7 +108,7 @@
+ 	input    [1:0] HWTYPE
+ );
+ 
+-`include "rtl/defs.v"
++`include "defs.v"
+ 
+ assign CS_IN0 = CS_IN0_1;
+ assign CS_IN1 = CS_IN1_1;
+--- a/rtl/ninjakun_shareio.v
++++ b/rtl/ninjakun_shareio.v
+@@ -49,7 +49,7 @@
+ 	input			hs_write,
+ 	input			hs_access
+ );
+-`include "rtl/defs.v"
++`include "defs.v"
+ 
+ wire  [9:0]	FGVAD;
+ wire [15:0]	FGVDT;
+@@ -211,7 +211,7 @@
+ 	input [7:0] 	CTR2,
+ 	input VBLK
+ );
+-`include "rtl/defs.v"
++`include "defs.v"
+ 
+ wire [7:0] OD0, OD1;
+ assign OD = psg1cs ? OD1 : OD0;
+--- a/rtl/ninjakun_video.v
++++ b/rtl/ninjakun_video.v
+@@ -35,7 +35,7 @@
+ 	input				ROMEN,
+ 	input   [1:0]       HWTYPE
+ );
+-`include "rtl/defs.v"
++`include "defs.v"
+ 
+ assign VBLK = (PV>=193);
+ 
+--- a/rtl/fpga_ninjakun.v
++++ b/rtl/fpga_ninjakun.v
+@@ -146,7 +146,7 @@
+ 	input			hs_access
+ );
+ 
+-`include "rtl/defs.v"
++`include "defs.v"
+ 
+ // Basys 3: one clock (MCLK) with the enables of the former divided clocks
+ wire	SHCLK = MCLK;

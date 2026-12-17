@@ -1,0 +1,816 @@
+# All core clocks made in logic (CLKGEN divider, CPU clocks of the bus multiplexer)
+# replaced by clock enables of MCLK (PORTING_SPEC.md decision C): CLKGEN gives one
+# enable per former clock edge (divided clocks kept as outputs for the MiSTer top);
+# every process, ROM and RAM port on a divided clock runs on MCLK with its enable;
+# Z80IP uses T80se with CLKEN (files.qip: T80se.vhd, added by ninjakun_t80se); the
+# FG VRAM hiscore port runs on the SHCLK enable (ROMCL is the MiSTer clk_sys, the
+# former SHCLK). Same edge order as upstream. Sprite line buffer: q_a left open (upstream
+# connects 8'd0 to that output; xelab error VRFC 10-3423).
+--- a/rtl/ninjakun_clkgen.v
++++ b/rtl/ninjakun_clkgen.v
+@@ -13,12 +13,27 @@
+ 	output	CLK24M,
+ 	output 	CLK12M,
+ 	output	CLK6M,
+-	output	CLK3M
++	output	CLK3M,
++
++	// Basys 3: clock enables of MCLK in place of the divided clocks above (kept as
++	// outputs for the MiSTer top only): each is high in the MCLK cycle that ends with
++	// the clock's edge.
++	output	CE_SH,		// posedge SHCLK, VCLKx4, CLK24M (CLKDIV[0] 0 -> 1)
++	output	CE_SHN,		// posedge VRAMCL, ~VCLKx4 (CLKDIV[0] 1 -> 0)
++	output	CE_V,		// posedge VCLK (CLKDIV[2] 0 -> 1)
++	output	CE_VN,		// posedge PCLK, ~VCLK (CLKDIV[2] 1 -> 0)
++	output	CE_3M		// posedge CLK3M (CLKDIV[3] 0 -> 1)
+ );
+ 
+ reg [3:0] CLKDIV;
+ always @( posedge MCLK ) CLKDIV <= CLKDIV+1;
+ 
++assign CE_SH  = ~CLKDIV[0];
++assign CE_SHN =  CLKDIV[0];
++assign CE_V   = (CLKDIV[2:0] == 3'b011);
++assign CE_VN  = (CLKDIV[2:0] == 3'b111);
++assign CE_3M  = (CLKDIV[3:0] == 4'b0111);
++
+ assign VCLKx4 = CLKDIV[0];	// 24MHz
+ assign VCLK   = CLKDIV[2];	//  6MHz
+ 
+--- a/rtl/fpga_ninjakun.v
++++ b/rtl/fpga_ninjakun.v
+@@ -54,12 +54,14 @@
+ 
+ wire		VCLKx4, VCLK;
+ wire		VRAMCL, CLK12M, CLK6M, CLK3M;
++wire		CE_SH, CE_SHN, CE_V, CE_VN, CE_3M;
+ NINJAKUN_CLKGEN clkgen
+ (
+ 	MCLK,
+ 	VCLKx4, VCLK,
+ 	VRAMCL, PCLK,
+-	CLK24M, CLK12M, CLK6M, CLK3M
++	CLK24M, CLK12M, CLK6M, CLK3M,
++	CE_SH, CE_SHN, CE_V, CE_VN, CE_3M
+ );
+ 
+ wire [15:0] CPADR;
+@@ -68,7 +70,7 @@
+ wire CPSEL;
+ 
+ NINJAKUN_MAIN main (
+-	RESET, CLK24M, CLK3M, VBLK, CTR1, CTR2, CTR3, HWTYPE, CPSEL,
++	RESET, MCLK, CE_SH, CE_SHN, CE_3M, VBLK, CTR1, CTR2, CTR3, HWTYPE, CPSEL,
+ 	CPADR, CPODT, CPIDT, CPRED, CPWRT,
+ 	ROMCL, ROMAD, ROMDT, ROMEN,
+ 	pause,
+@@ -84,10 +86,11 @@
+ wire  [7:0] SCRPX, SCRPY;
+ 
+ NINJAKUN_IO_VIDEO iovid (
+-	.SHCLK(CLK24M),
+-	.CLK3M(CLK3M),
++	.SHCLK(MCLK),
++	.CE_SH(CE_SH),.CE_SHN(CE_SHN),.CE_V(CE_V),.CE_VN(CE_VN),
++	.VCLK_LVL(VCLK),
+ 	.RESET(RESET),
+-	.VRCLK(VRAMCL),.VCLKx4(VCLKx4),.VCLK(VCLK),.PH(PH),.PV(PV),
++	.PH(PH),.PV(PV),
+ 	.CPADR(CPADR),.CPODT(CPODT),.CPIDT(CPIDT),.CPRED(CPRED),.CPWRT(CPWRT),
+ 	.DSW1(DSW1),.DSW2(DSW2),
+ 	.CTR1(CTR1),.CTR2(CTR2),
+@@ -110,8 +113,10 @@
+ module NINJAKUN_MAIN
+ (
+ 	input			RESET,
+-	input			CLK24M,
+-	input			CLK3M,
++	input			MCLK,
++	input			CE_SH,
++	input			CE_SHN,
++	input			CE_3M,
+ 	input			VBLK,
+ 
+ 	input	  [7:0]	CTR1,
+@@ -142,12 +147,13 @@
+ 
+ `include "rtl/defs.v"
+ 
+-wire	SHCLK = CLK24M;
+-wire	INPCL = CLK24M;
++// Basys 3: one clock (MCLK) with the enables of the former divided clocks
++wire	SHCLK = MCLK;
++wire	INPCL = MCLK;
+ 
+ wire	CP0IQ, CP0IQA;
+ wire	CP1IQ, CP1IQA;
+-NINJAKUN_IRQGEN irqgen( CLK3M, VBLK, CP0IQA, CP1IQA, CP0IQ, CP1IQ );
++NINJAKUN_IRQGEN irqgen( MCLK, CE_3M, VBLK, CP0IQA, CP1IQA, CP0IQ, CP1IQ );
+ 
+ wire		CP0CL, CP1CL;
+ wire [15:0]	CP0AD, CP1AD;
+@@ -156,11 +162,11 @@
+ wire  [7:0]	CP0ID, CP1ID;
+ wire		CP0RD, CP1RD;
+ wire		CP0WR, CP1WR;
+-Z80IP cpu0( RESET, CP0CL, CP0AD, CP0DT, CP0OD, CP0RD, CP0WR, CP0IQ, CP0IQA, pause );
+-Z80IP cpu1( RESET, CP1CL, CP1AD, CP1DT, CP1OD, CP1RD, CP1WR, CP1IQ, CP1IQA, 1'b0 );
++Z80IP cpu0( RESET, MCLK, CP0AD, CP0DT, CP0OD, CP0RD, CP0WR, CP0IQ, CP0IQA, pause, CP0CL );
++Z80IP cpu1( RESET, MCLK, CP1AD, CP1DT, CP1OD, CP1RD, CP1WR, CP1IQ, CP1IQA, 1'b0,  CP1CL );
+ 
+ NINJAKUN_CPUMUX ioshare(
+-	SHCLK, CPADR, CPODT, CPIDT, CPRED, CPWRT, CPSEL,
++	SHCLK, CE_SH, CE_SHN, CPADR, CPODT, CPIDT, CPRED, CPWRT, CPSEL,
+ 	CP0CL, CP0AD, CP0OD, CP0ID, CP0RD, CP0WR,
+ 	CP1CL, CP1AD, CP1OD, CP1ID, CP1RD, CP1WR
+ );
+@@ -178,8 +184,8 @@
+ );
+ 
+ wire [7:0] ROM0D, ROM1D;
+-NJC0ROM cpu0i( SHCLK, CP0AD, ROM0D, ROMCL,ROMAD,ROMDT,ROMEN );
+-NJC1ROM cpu1i( SHCLK, CP1AD, ROM1D, ROMCL,ROMAD,ROMDT,ROMEN );
++NJC0ROM cpu0i( SHCLK, CE_SH, CP0AD, ROM0D, ROMCL,ROMAD,ROMDT,ROMEN );
++NJC1ROM cpu1i( SHCLK, CE_SH, CP1AD, ROM1D, ROMCL,ROMAD,ROMDT,ROMEN );
+ 
+ 
+ // Hiscore mux into cpu 0 working RAM
+@@ -195,14 +201,15 @@
+ 
+ wire [7:0] SHDT0, SHDT1;
+ DPRAM800	shmem(
+-	SHCLK, ram_ADR, ram_WRT, ram_DIN, ram_DOUT,
+-	SHCLK, {(RAIDERS5 ^ ~CP1AD[10]),CP1AD[9:0]}, CS_SH1 & CP1WR, CP1OD, SHDT1
++	SHCLK, CE_SH, ram_ADR, ram_WRT, ram_DIN, ram_DOUT,
++	SHCLK, CE_SH, {(RAIDERS5 ^ ~CP1AD[10]),CP1AD[9:0]}, CS_SH1 & CP1WR, CP1OD, SHDT1
+ );
+ 
+ wire [7:0] INPD0, INPD1;
+ 
+ NINJAKUN_INP inps(
+ 	.INPCL(INPCL),
++	.INPCE(CE_SH),
+ 	.RESET(RESET),
+ 	.HWTYPE(HWTYPE),
+ 	.CTR1i(CTR1),	// Control Panel (Negative Logic)
+@@ -239,6 +246,7 @@
+ module NINJAKUN_IRQGEN
+ ( 
+ 	input		CLK,
++	input		CE,		// Basys 3: clock enable (posedge of the former CLK3M)
+ 	input		VBLK,
+ 
+ 	input		IRQ0_ACK,
+@@ -257,7 +265,7 @@
+ wire IRQ1_ACT = (cnt == 1);
+ wire CNTR_RST = (cnt == `CYCLES)|VBTG;
+ 
+-always @( posedge CLK ) begin
++always @( posedge CLK ) if (CE) begin
+ 	if (VBTG)	  IRQ0 <= 1'b1;
+ 	if (IRQ1_ACT) IRQ1 <= 1'b1;
+ 
+--- a/rtl/z80ip.v
++++ b/rtl/z80ip.v
+@@ -11,7 +11,8 @@
+ 	output			wr,
+ 	input				intreq,
+ 	output			intack,
+-	input				pause
++	input				pause,
++	input				cen		// Basys 3: clock enable (former falling edge of clk)
+ );
+ 
+ assign intack = (adr==16'h38);
+@@ -20,8 +21,11 @@
+ 
+ wire i_mreq, i_iorq, i_rd, i_wr, i_rfsh; 
+ 
+-T80s cpu(
+-	.CLK_n(~clk),
++// Basys 3: T80se on the system clock with the enable in place of T80s on the
++// inverted CPU clock (clk was a clock made in logic)
++T80se cpu(
++	.CLK_n(clk),
++	.CLKEN(cen),
+ 	.RESET_n(~reset_in),
+ 	.INT_n(~intreq),
+ 	.NMI_n(~nmireq),
+--- a/rtl/ninjakun_inp.v
++++ b/rtl/ninjakun_inp.v
+@@ -3,6 +3,7 @@
+ module NINJAKUN_INP
+ (
+ 	input		 INPCL,
++	input        INPCE,	// Basys 3: clock enable (posedge of the former INPCL)
+ 	input        RESET,
+ 	input  [1:0] HWTYPE,
+ 
+@@ -29,7 +30,7 @@
+ 	if (RESET) begin
+ 		SYNCFLG = 0;
+ 	end
+-	else begin
++	else if (INPCE) begin
+ 		CTR1 <= CTR1i;
+ 		CTR2 <= CTR2i;
+ 		CTR3 <= CTR3i;
+--- a/rtl/ninjakun_shareio.v
++++ b/rtl/ninjakun_shareio.v
+@@ -2,13 +2,14 @@
+ 
+ module NINJAKUN_IO_VIDEO
+ (
+-	input				SHCLK,
+-	input				CLK3M,
++	input				SHCLK,	// Basys 3: MCLK, with the enables below
++	input				CE_SH,	// posedge of the former SHCLK, VCLKx4
++	input				CE_SHN,	// posedge of the former VRCLK
++	input				CE_V,	// posedge of the former VCLK
++	input				CE_VN,	// posedge of the former ~VCLK
++	input				VCLK_LVL,	// former VCLK as a level
+ 	input				RESET,
+ 
+-	input				VRCLK,
+-	input				VCLKx4,
+-	input				VCLK,
+ 	input	  [8:0]	PH,
+ 	input	  [8:0]	PV,
+ 
+@@ -65,7 +66,7 @@
+ wire  [8:0]	PALET;
+ 
+ NINJAKUN_VIDEO video (
+-	RESET, VCLKx4, VCLK, PH, PV,
++	RESET, SHCLK, CE_SH, CE_SHN, CE_V, CE_VN, VCLK_LVL, PH, PV,
+ 	PALET,
+ 	FGVAD, FGVDT,
+ 	BGVAD, BGVDT, SCRPX, SCRPY,
+@@ -83,8 +84,9 @@
+ 
+ wire  [7:0] PSDAT, FGDAT, BGDAT, SPDAT, PLDAT;
+ 
+-// Hiscore mux into foreground video RAM
+-wire		fgv_CLK = hs_access ? ROMCL : SHCLK;
++// Hiscore mux into foreground video RAM (Basys 3: one clock; ROMCL is the MiSTer
++// clk_sys, the former SHCLK, so its accesses run on the SHCLK enable)
++wire		fgv_CLK = SHCLK;
+ wire [10:0]	fgv_ADR = hs_access ? hs_address[10:0] : CPADR[10:0];
+ wire		fgv_WRT = hs_access ? hs_write : (CS_FGV & CPWRT);
+ wire  [7:0]	fgv_DIN = hs_access ? hs_data_in : CPODT;
+@@ -92,10 +94,10 @@
+ assign hs_data_out = hs_access ? fgv_DOUT : 8'h00;
+ assign FGDAT = hs_access ? 8'h00 : fgv_DOUT;
+ 
+-VDPRAM400x2	fgv( fgv_CLK, fgv_ADR, fgv_WRT, fgv_DIN, fgv_DOUT, VRCLK, FGVAD, FGVDT );
+-VDPRAM400x2	bgv( SHCLK, BGADR      , CS_BGV & CPWRT, CPODT, BGDAT, VRCLK, BGVAD, BGVDT );
+-DPRAM800		spa( SHCLK, CPADR[10:0], CS_SPA & CPWRT, CPODT, SPDAT, VRCLK, SPAAD, 1'b0, 8'h0, SPADT );
+-DPRAM200		pal( SHCLK, CPADR[ 8:0], CS_PAL & CPWRT, CPODT, PLDAT,  VCLK, PALWR ? PALADR : PALET, PALWR, PALDAT, POUT  );
++VDPRAM400x2	fgv( fgv_CLK, CE_SH, fgv_ADR, fgv_WRT, fgv_DIN, fgv_DOUT, SHCLK, CE_SHN, FGVAD, FGVDT );
++VDPRAM400x2	bgv( SHCLK, CE_SH, BGADR      , CS_BGV & CPWRT, CPODT, BGDAT, SHCLK, CE_SHN, BGVAD, BGVDT );
++DPRAM800		spa( SHCLK, CE_SH, CPADR[10:0], CS_SPA & CPWRT, CPODT, SPDAT, SHCLK, CE_SHN, SPAAD, 1'b0, 8'h0, SPADT );
++DPRAM200		pal( SHCLK, CE_SH, CPADR[ 8:0], CS_PAL & CPWRT, CPODT, PLDAT, SHCLK, CE_V, PALWR ? PALADR : PALET, PALWR, PALDAT, POUT  );
+ 
+ DSEL5_8B cpxdsel(
+ 	CPIDT,
+@@ -107,12 +109,12 @@
+ );
+ 
+ NINJAKUN_PSG psg(
+-	SHCLK, CLK3M, CPADR[1:0], CS_PSG, CPWRT, CPODT, PSDAT, RESET, CPRED,
++	SHCLK, CE_SH, CPADR[1:0], CS_PSG, CPWRT, CPODT, PSDAT, RESET, CPRED,
+ 	DSW1, DSW2, SCRPX_PSG, SCRPY_PSG,
+ 	SNDOUT, HWTYPE, CTR1, CTR2, VBLK
+ );
+ 
+-always @(posedge SHCLK) begin
++always @(posedge SHCLK) if (CE_SH) begin
+ 	if (RESET) begin
+ 		SCRPX_CPU <= 0;
+ 		SCRPY_CPU <= 0;
+@@ -127,7 +129,9 @@
+ 
+ module NINJAKUN_CPUMUX
+ (
+-	input				SHCLK,
++	input				SHCLK,	// Basys 3: MCLK
++	input				CE_SH,	// posedge of the former SHCLK
++	input				CE_SHN,	// negedge of the former SHCLK
+ 	output [15:0]	CPADR,
+ 	output  [7:0]	CPODT,
+ 	input   [7:0]	CPIDT,
+@@ -135,14 +139,14 @@
+ 	output    		CPWRT,
+ 	output          CPSEL,
+ 
+-	output reg		CP0CL,
++	output			CP0CL,	// Basys 3: CPU 0 clock enable (falling edge of the former CP0CL)
+ 	input  [15:0]	CP0AD,
+ 	input   [7:0]	CP0OD,
+ 	output  [7:0]	CP0ID,
+ 	input    		CP0RD,
+ 	input    		CP0WR,
+ 
+-	output reg		CP1CL,
++	output			CP1CL,	// Basys 3: CPU 1 clock enable (falling edge of the former CP1CL)
+ 	input  [15:0]	CP1AD,
+ 	input   [7:0]	CP1OD,
+ 	output  [7:0]	CP1ID,
+@@ -154,23 +158,21 @@
+ reg  [7:0] CP0DT, CP1DT;
+ reg  [2:0] PHASE;
+ reg		  CSIDE;
+-always @( posedge SHCLK ) begin	// 24MHz
++always @( posedge SHCLK ) if (CE_SH) begin	// 24MHz
+ 	case (PHASE)
+ 	0: begin CP0DT <= CPIDT; CSIDE <= 1'b0; end
+ 	4: begin CP1DT <= CPIDT; CSIDE <= 1'b1; end
+ 	default:;
+ 	endcase
+ end
+-always @( negedge SHCLK ) begin
+-	case (PHASE)
+-	0: CP0CL <= 1'b1;
+-	2: CP0CL <= 1'b0;
+-	4: CP1CL <= 1'b1;
+-	6: CP1CL <= 1'b0;
+-	default:;
+-	endcase
++// Basys 3: the CPU clocks were registers set at PHASE 0/4 and cleared at PHASE 2/6
++// on the falling edge of SHCLK; the CPUs (T80 CLK_n = ~CPxCL) clocked on the clear.
++// Here: the enable of that edge.
++always @( posedge SHCLK ) if (CE_SHN) begin
+ 	PHASE <= PHASE+1;
+ end
++assign CP0CL = CE_SHN & (PHASE == 3'd2);
++assign CP1CL = CE_SHN & (PHASE == 3'd6);
+ 
+ assign CPADR = CSIDE ? CP1AD : CP0AD;
+ assign CPODT = CSIDE ? CP1OD : CP0OD;
+@@ -184,8 +186,8 @@
+ 
+ module NINJAKUN_PSG
+ (
+-	input			AXSCLK,
+-	input			CLK,
++	input			AXSCLK,	// Basys 3: MCLK
++	input			AXSCE,	// posedge of the former AXSCLK (SHCLK)
+ 	input	 [1:0]	ADR,
+ 	input			CS,
+ 	input			WR,
+@@ -217,7 +219,7 @@
+ 
+ reg [1:0] encnt;
+ reg ENA;
+-always @(posedge AXSCLK) begin
++always @(posedge AXSCLK) if (AXSCE) begin
+ 	ENA <= (encnt==0);
+ 	encnt <= encnt+1'd1;
+ 	case (HWTYPE)
+@@ -273,7 +275,7 @@
+ 	.I_IOB(IO_TYPE ? CTR2 : DSW2),
+ 	.O_IOA(IOA_PSG0),
+ 	.O_IOB(IOB_PSG0),
+-	.ENA(ENA),
++	.ENA(ENA & AXSCE),
+ 	.RESET_L(~RESET),
+ 	.CLK(AXSCLK)
+ );
+@@ -293,7 +295,7 @@
+ 	.I_IOB(HWTYPE == `HW_NINJAKUN ? 8'd0 : DSW2),
+ 	.O_IOA(IOA_PSG1),
+ 	.O_IOB(IOB_PSG1),
+-	.ENA(ENA),
++	.ENA(ENA & AXSCE),
+ 	.RESET_L(~RESET),
+ 	.CLK(AXSCLK)
+ );
+--- a/rtl/ninjakun_video.v
++++ b/rtl/ninjakun_video.v
+@@ -3,8 +3,12 @@
+ module NINJAKUN_VIDEO
+ (
+ 	input				RESET,
+-	input				VCLKx4,
+-	input				VCLK,
++	input				MCLK,	// Basys 3: one clock with the enables below
++	input				CE_SH,	// posedge of the former VCLKx4
++	input				CE_SHN,	// posedge of the former ~VCLKx4
++	input				CE_V,	// posedge of the former VCLK
++	input				CE_VN,	// posedge of the former ~VCLK
++	input				VCLK,	// former VCLK as a level
+ 	
+ 	input   [8:0]		PH,
+ 	input   [8:0]		PV,
+@@ -46,15 +50,15 @@
+ wire [13:0] BGCAD;
+ wire [31:0] BGCDT;
+ 
+-NJFGROM sprom(~VCLKx4, SPCAD, SPCDT, ROMCL, ROMAD, ROMDT, ROMEN);
+-NJFGROM fgrom(  ~VCLK, FGCAD, FGCDT, ROMCL, ROMAD, ROMDT, ROMEN);
+-NJBGROM bgrom(  ~VCLK, BGCAD, BGCDT, ROMCL, ROMAD, ROMDT, ROMEN);
++NJFGROM sprom(MCLK, CE_SHN, SPCAD, SPCDT, ROMCL, ROMAD, ROMDT, ROMEN);
++NJFGROM fgrom(MCLK, CE_VN, {1'b0,FGCAD}, FGCDT, ROMCL, ROMAD, ROMDT, ROMEN);
++NJBGROM bgrom(MCLK, CE_VN, BGCAD, BGCDT, ROMCL, ROMAD, ROMDT, ROMEN);
+ 
+ // Fore-Ground Scanline Generator
+ wire	   FGPRI;
+ wire [8:0] FGOUT;
+ NINJAKUN_FG fg(
+-	VCLK, HWTYPE,
++	MCLK, CE_V, HWTYPE,
+ 	PH, PV,
+ 	FGVAD, FGVDT,
+ 	FGCAD, FGCDT,
+@@ -68,7 +72,7 @@
+ wire [8:0] BGOUT, BGPRI;
+ 
+ NINJAKUN_BG bg(
+-	VCLK, HWTYPE,
++	MCLK, CE_V, HWTYPE,
+ 	PH, PV,
+ 	BGSCX, BGSCY,
+ 	BGVAD, BGVDT,
+@@ -80,7 +84,7 @@
+ wire [8:0] SPOUT;
+ 
+ NINJAKUN_SP sp(
+-	VCLKx4, VCLK, RESET, (HWTYPE == `HW_PKUNWAR || HWTYPE == `HW_RAIDERS5),
++	MCLK, CE_SH, VCLK, RESET, (HWTYPE == `HW_PKUNWAR || HWTYPE == `HW_RAIDERS5),
+ 	PH, PV,
+ 	SPAAD, SPADT,
+ 	SPCAD, SPCDT, SPCFT,
+@@ -111,6 +115,7 @@
+ module NINJAKUN_FG
+ (
+ 	input         MCLK,
++	input         MCE,	// Basys 3: clock enable (posedge of the former VCLK)
+ 	input   [1:0] HWTYPE,
+ 
+ 	input   [8:0] PH,		// CRTC
+@@ -133,7 +138,7 @@
+ 
+ reg   [4:0] PAL;
+ reg   [3:0] OUT;
+-always @( posedge MCLK ) begin
++always @( posedge MCLK ) if (MCE) begin
+ 	case(POSH[2:0])
+ 	 0: begin OUT <= CDT[7:4]  ; PAL   <= HWTYPE == `HW_RAIDERS5 ? {1'b0, FGVDT[15:12]} : FGVDT[12:8]; end
+ 	 1: begin OUT <= CDT[3:0]  ; FGVAD <= {POSV[7:3],POSH[7:3]}; end
+@@ -155,6 +160,7 @@
+ module NINJAKUN_BG
+ (
+ 	input         MCLK,
++	input         MCE,	// Basys 3: clock enable (posedge of the former VCLK)
+ 	input   [1:0] HWTYPE,
+ 
+ 	input   [8:0] PH,		// CRTC
+@@ -183,7 +189,7 @@
+ 
+ reg   [3:0] PAL;
+ reg   [3:0] OUT;
+-always @( posedge MCLK ) begin
++always @( posedge MCLK ) if (MCE) begin
+ 	case(POSH[2:0])
+ 	 0: begin OUT <= CDT[7:4]  ;
+ 		      PAL   <= (HWTYPE == `HW_RAIDERS5 || HWTYPE == `HW_PKUNWAR) ? BGVDT[15:12] : BGVDT[11:8];
+--- a/rtl/ninjakun_sprite.v
++++ b/rtl/ninjakun_sprite.v
+@@ -2,8 +2,9 @@
+ 
+ module NINJAKUN_SP
+ (
+-	input         VCLKx4,
+-	input         VCLK,
++	input         VCLKx4,	// Basys 3: MCLK
++	input         VCLKCE,	// posedge of the former VCLKx4
++	input         VCLK,	// former VCLK as a level
+ 	input         RESET,
+ 	input         RAIDERS5,
+ 
+@@ -30,10 +31,10 @@
+ wire [7:0] POUTi;
+ 
+ dpram #(8,10) ldbuf(
+-	VCLKx4, WPEN, {PV[0], 1'b0, WPAD}, WPIX, 8'd0,
+-	VCLKx4, (radr0==radr1), radr0, 8'd0, POUTi);
++	VCLKx4, VCLKCE, WPEN, {PV[0], 1'b0, WPAD}, WPIX, ,
++	VCLKx4, VCLKCE, (radr0==radr1), radr0, 8'd0, POUTi);
+ 
+-always @(posedge VCLKx4) begin 
++always @(posedge VCLKx4) if (VCLKCE) begin 
+ 	radr0 <= {~PV[0],PH};
+ 	if (VCLK) begin
+ 		if (radr0!=radr1) POUT <= POUTi;
+@@ -42,7 +43,7 @@
+ end
+ 
+ NINJAKUN_SPENG eng (
+-	VCLKx4, RESET, RAIDERS5, PH, PV,
++	VCLKx4, VCLKCE, RESET, RAIDERS5, PH, PV,
+ 	SPAAD, SPADT,
+ 	SPCAD, SPCDT, SPCFT,
+ 	 WPAD,  WPIX, WPEN
+@@ -55,7 +56,8 @@
+ 
+ module NINJAKUN_SPENG
+ (
+-	input         VCLKx4,
++	input         VCLKx4,	// Basys 3: MCLK
++	input         VCLKCE,	// posedge of the former VCLKx4
+ 	input         RESET,
+ 	input         RAIDERS5,
+ 
+@@ -128,7 +130,7 @@
+ 
+ reg  [2:0] STATE;
+ reg        PH8_D;
+-always @( posedge VCLKx4 ) begin
++always @( posedge VCLKx4 ) if (VCLKCE) begin
+ 	if (RESET) begin
+ 		STATE <= `WAIT;
+ 		SPCAD <= 14'h3fff;
+--- a/rtl/mems.v
++++ b/rtl/mems.v
+@@ -3,22 +3,24 @@
+ module VDPRAM400x2
+ (
+ 	input			CL0,
++	input				CE0,	// Basys 3: clock enable
+ 	input   [10:0]	AD0,
+ 	input			WR0,
+ 	input	 [7:0]	WD0,
+ 	output   [7:0]	RD0,
+ 
+ 	input			CL1,
++	input				CE1,	// Basys 3: clock enable
+ 	input	 [9:0]	AD1,
+ 	output  [15:0]	RD1
+ );
+ 
+ reg A10;
+-always @( posedge CL0 ) A10 <= AD0[10];
++always @( posedge CL0 ) if (CE0) A10 <= AD0[10];
+ 
+ wire [7:0] RD00, RD01;
+-DPRAM400 LS( CL0, AD0[9:0], WR0 & (~AD0[10]), WD0, RD00, CL1, AD1, 1'b0, 8'h0, RD1[ 7:0] );
+-DPRAM400 HS( CL0, AD0[9:0], WR0 & ( AD0[10]), WD0, RD01, CL1, AD1, 1'b0, 8'h0, RD1[15:8] );
++DPRAM400 LS( CL0, CE0, AD0[9:0], WR0 & (~AD0[10]), WD0, RD00, CL1, CE1, AD1, 1'b0, 8'h0, RD1[ 7:0] );
++DPRAM400 HS( CL0, CE0, AD0[9:0], WR0 & ( AD0[10]), WD0, RD01, CL1, CE1, AD1, 1'b0, 8'h0, RD1[15:8] );
+ 
+ assign RD0 = A10 ? RD01 : RD00;
+ 
+@@ -28,12 +30,14 @@
+ module DPRAM800
+ (
+ 	input				CL0,
++	input				CE0,	// Basys 3: clock enable
+ 	input     [10:0]	AD0,
+ 	input				WE0,
+ 	input      [7:0]	WD0,
+ 	output reg [7:0]	RD0,
+ 	
+ 	input				CL1,
++	input				CE1,	// Basys 3: clock enable
+ 	input	  [10:0]	AD1,
+ 	input				WE1,
+ 	input      [7:0]	WD1,
+@@ -42,7 +46,7 @@
+ 
+ reg [7:0] core[0:2047];
+ 
+-always @( posedge CL0 ) begin
++always @( posedge CL0 ) if (CE0) begin
+ 	if (WE0) begin 
+ 		core[AD0] <= WD0;
+ 	end else 
+@@ -50,7 +54,7 @@
+ 
+ end
+ 
+-always @( posedge CL1 ) begin
++always @( posedge CL1 ) if (CE1) begin
+ 	if (WE1) begin 
+ 		core[AD1] <= WD1;
+ 	end else 	
+@@ -64,12 +68,14 @@
+ module DPRAM400
+ (
+ 	input				CL0,
++	input				CE0,	// Basys 3: clock enable
+ 	input	   [9:0]	AD0,
+ 	input				WE0,
+ 	input      [7:0]	WD0,
+ 	output reg [7:0]	RD0,
+ 	
+ 	input				CL1,
++	input				CE1,	// Basys 3: clock enable
+ 	input	   [9:0]	AD1,
+ 	input				WE1,
+ 	input      [7:0]	WD1,
+@@ -78,14 +84,14 @@
+ 
+ reg [7:0] core[0:1023];
+ 
+-always @( posedge CL0 ) begin
++always @( posedge CL0 ) if (CE0) begin
+ 	if (WE0) begin 
+ 		core[AD0] <= WD0;
+ 	end else 
+ 		RD0 <= core[AD0];
+ end
+ 
+-always @( posedge CL1 ) begin
++always @( posedge CL1 ) if (CE1) begin
+ 	if (WE1) begin 
+ 		core[AD1] <= WD1;
+ 	end else 
+@@ -98,12 +104,14 @@
+ module DPRAM200
+ (
+ 	input				CL0,
++	input				CE0,	// Basys 3: clock enable
+ 	input	   [8:0]	AD0,
+ 	input				WE0,
+ 	input      [7:0]	WD0,
+ 	output reg [7:0]	RD0,
+ 	
+ 	input				CL1,
++	input				CE1,	// Basys 3: clock enable
+ 	input	   [8:0]	AD1,
+ 	input				WE1,
+ 	input      [7:0]	WD1,
+@@ -112,14 +120,14 @@
+ 
+ reg [7:0] core[0:511];
+ 
+-always @( posedge CL0 ) begin
++always @( posedge CL0 ) if (CE0) begin
+ 	if (WE0) begin 
+ 		core[AD0] <= WD0;
+ 	end else 
+ 		RD0 <= core[AD0];
+ end
+ 
+-always @( posedge CL1 ) begin
++always @( posedge CL1 ) if (CE1) begin
+ 	if (WE1) begin 
+ 		core[AD1] <= WD1;
+ 	end else 
+--- a/rtl/roms.v
++++ b/rtl/roms.v
+@@ -3,6 +3,7 @@
+ module DLROM #(parameter AW,parameter DW)
+ (
+ 	input						CL0,
++	input						CE0,	// Basys 3: clock enable of the read port
+ 	input [(AW-1):0]			AD0,
+ 	output reg [(DW-1):0]		DO0,
+ 
+@@ -14,7 +15,7 @@
+ 
+ reg [(DW-1):0] core[0:((2**AW)-1)];
+ 
+-always @(posedge CL0) DO0 <= core[AD0];
++always @(posedge CL0) if (CE0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+ 
+ endmodule
+@@ -23,6 +24,7 @@
+ module NJFGROM
+ (
+ 	input			CL,
++	input			CE,	// Basys 3: clock enable
+ 	input  [13:0]	AD,
+ 	output [31:0]	DT,
+ 	
+@@ -38,10 +40,10 @@
+ wire ROME0 = ROME  & ~ROMAD[13];
+ wire ROME1 = ROME  &  ROMAD[13];
+ 
+-DLROM #(14,8) R0(CL,AD,DT[ 7: 0], ROMCL,WAD[15:2],ROMDT,ROME0 & ~ROMAD[0]);
+-DLROM #(14,8) R1(CL,AD,DT[15: 8], ROMCL,WAD[15:2],ROMDT,ROME1 & ~ROMAD[0]);
+-DLROM #(14,8) R2(CL,AD,DT[23:16], ROMCL,WAD[15:2],ROMDT,ROME0 &  ROMAD[0]);
+-DLROM #(14,8) R3(CL,AD,DT[31:24], ROMCL,WAD[15:2],ROMDT,ROME1 &  ROMAD[0]);
++DLROM #(14,8) R0(CL,CE,AD,DT[ 7: 0], ROMCL,WAD[15:2],ROMDT,ROME0 & ~ROMAD[0]);
++DLROM #(14,8) R1(CL,CE,AD,DT[15: 8], ROMCL,WAD[15:2],ROMDT,ROME1 & ~ROMAD[0]);
++DLROM #(14,8) R2(CL,CE,AD,DT[23:16], ROMCL,WAD[15:2],ROMDT,ROME0 &  ROMAD[0]);
++DLROM #(14,8) R3(CL,CE,AD,DT[31:24], ROMCL,WAD[15:2],ROMDT,ROME1 &  ROMAD[0]);
+ 
+ endmodule
+ 
+@@ -49,6 +51,7 @@
+ module NJBGROM
+ (
+ 	input			CL,
++	input			CE,	// Basys 3: clock enable
+ 	input  [13:0]	AD,
+ 	output [31:0]	DT,
+ 	
+@@ -64,10 +67,10 @@
+ wire ROME0 = ROME  & ~ROMAD[13];
+ wire ROME1 = ROME  &  ROMAD[13];
+ 
+-DLROM #(14,8) R0(CL,AD,DT[ 7: 0], ROMCL,WAD[15:2],ROMDT,ROME0 & ~ROMAD[0]);
+-DLROM #(14,8) R1(CL,AD,DT[15: 8], ROMCL,WAD[15:2],ROMDT,ROME1 & ~ROMAD[0]);
+-DLROM #(14,8) R2(CL,AD,DT[23:16], ROMCL,WAD[15:2],ROMDT,ROME0 &  ROMAD[0]);
+-DLROM #(14,8) R3(CL,AD,DT[31:24], ROMCL,WAD[15:2],ROMDT,ROME1 &  ROMAD[0]);
++DLROM #(14,8) R0(CL,CE,AD,DT[ 7: 0], ROMCL,WAD[15:2],ROMDT,ROME0 & ~ROMAD[0]);
++DLROM #(14,8) R1(CL,CE,AD,DT[15: 8], ROMCL,WAD[15:2],ROMDT,ROME1 & ~ROMAD[0]);
++DLROM #(14,8) R2(CL,CE,AD,DT[23:16], ROMCL,WAD[15:2],ROMDT,ROME0 &  ROMAD[0]);
++DLROM #(14,8) R3(CL,CE,AD,DT[31:24], ROMCL,WAD[15:2],ROMDT,ROME1 &  ROMAD[0]);
+ 
+ endmodule
+ 
+@@ -75,6 +78,7 @@
+ module NJC0ROM
+ (
+ 	input			CL,
++	input			CE,	// Basys 3: clock enable
+ 	input  [14:0]	AD,
+ 	output  [7:0]	DT,
+ 	
+@@ -84,7 +88,7 @@
+ 	input			ROMEN
+ );
+ 
+-DLROM #(15,8) r(CL,AD,DT,ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[16:15]==2'b10));
++DLROM #(15,8) r(CL,CE,AD,DT,ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[16:15]==2'b10));
+ 
+ endmodule
+ 
+@@ -92,6 +96,7 @@
+ module NJC1ROM
+ (
+ 	input				CL,
++	input				CE,	// Basys 3: clock enable
+ 	input  [14:0]	AD,
+ 	output  [7:0]	DT,
+ 	
+@@ -101,7 +106,7 @@
+ 	input				ROMEN
+ );
+ 
+-DLROM #(15,8) r(CL,AD,DT,ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[16:15]==2'b11));
++DLROM #(15,8) r(CL,CE,AD,DT,ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[16:15]==2'b11));
+ 
+ endmodule
+ 
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -33,12 +33,14 @@
+ 	);
+ 	port (
+ 		clk_a : in std_logic;
++		en_a : in std_logic := '1';	-- Basys 3: clock enable
+ 		we_a : in std_logic := '0';
+ 		addr_a : in std_logic_vector((aWidth-1) downto 0);
+ 		d_a : in std_logic_vector((dWidth-1) downto 0) := (others => '0');
+ 		q_a : out std_logic_vector((dWidth-1) downto 0);
+ 
+ 		clk_b : in std_logic;
++		en_b : in std_logic := '1';	-- Basys 3: clock enable
+ 		we_b : in std_logic := '0';
+ 		addr_b : in std_logic_vector((aWidth-1) downto 0);
+ 		d_b : in std_logic_vector((dWidth-1) downto 0) := (others => '0');
+@@ -60,20 +62,24 @@
+ 	process(clk_a)
+ 	begin
+ 		if rising_edge(clk_a) then
+-			if we_a = '1' then
+-				ram(to_integer(unsigned(addr_a))) <= d_a;
++			if en_a = '1' then
++				if we_a = '1' then
++					ram(to_integer(unsigned(addr_a))) <= d_a;
++				end if;
++				q_a <= ram(to_integer(unsigned(addr_a)));
+ 			end if;
+-			q_a <= ram(to_integer(unsigned(addr_a)));
+ 		end if;
+ 	end process;
+ 
+ 	process(clk_b)
+ 	begin
+ 		if rising_edge(clk_b) then
+-			if we_b = '1' then
+-				ram(to_integer(unsigned(addr_b))) <= d_b;
++			if en_b = '1' then
++				if we_b = '1' then
++					ram(to_integer(unsigned(addr_b))) <= d_b;
++				end if;
++				q_b <= ram(to_integer(unsigned(addr_b)));
+ 			end if;
+-			q_b <= ram(to_integer(unsigned(addr_b)));
+ 		end if;
+ 	end process;
+ 	
+--- a/files.qip
++++ b/files.qip
+@@ -10,6 +10,7 @@
+ set_global_assignment -name VERILOG_FILE rtl/mems.v
+ set_global_assignment -name VERILOG_FILE rtl/fpga_ninjakun.v
+ set_global_assignment -name VHDL_FILE rtl/cpu/T80s.vhd
++set_global_assignment -name VHDL_FILE rtl/cpu/T80se.vhd
+ set_global_assignment -name VHDL_FILE rtl/cpu/T80_Reg.vhd
+ set_global_assignment -name VHDL_FILE rtl/cpu/T80_Pack.vhd
+ set_global_assignment -name VHDL_FILE rtl/cpu/T80_MCode.vhd

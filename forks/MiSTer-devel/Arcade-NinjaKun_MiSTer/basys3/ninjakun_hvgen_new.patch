@@ -1,0 +1,58 @@
+--- /dev/null
++++ b/basys3/ninjakun_basys3.srcs/sources_1/new/ninjakun_hvgen.v
+@@ -0,0 +1,55 @@
++// Video counters of the Basys 3 build: copy of HVGEN in the MiSTer top
++// (Arcade-NinjaKun.sv). The MiSTer top runs it on the core's PCLK output (~VCLK, a
++// clock made in logic); here it runs on MCLK (CLK) with the enable of that edge, made
++// from PCLK taken as a level: PCLK is low for 4 MCLK cycles (core CLKDIV[2:0] 4-7),
++// the enable is the fourth (CLKDIV 7, the core's CE_VN). Counts, blanks, syncs
++// (active high) and the RGB register as upstream.
++
++module NINJAKUN_HVGEN
++(
++	input				CLK,
++	input				PCLK,	// core PCLK output, as a level
++
++	output  [8:0]		HPOS,
++	output  [8:0]		VPOS,
++	input	 [11:0]		iRGB,
++
++	output reg [11:0]	oRGB,
++	output reg			HBLK = 1,
++	output reg			VBLK = 1,
++	output reg			HSYN = 1,
++	output reg			VSYN = 1
++);
++
++reg [2:0] plo = 0;	// PCLK of the last three cycles
++always @(posedge CLK) plo <= {plo[1:0], PCLK};
++wire CE = ~PCLK & (plo == 3'b000);
++
++reg [8:0] hcnt = 0;
++reg [8:0] vcnt = 0;
++
++assign HPOS = hcnt-9'd16;
++assign VPOS = vcnt-9'd16;
++
++always @(posedge CLK) if (CE) begin
++	case (hcnt)
++		 15: begin HBLK <= 0; hcnt <= hcnt+1'd1; end
++		272: begin HBLK <= 1; hcnt <= hcnt+1'd1; end
++		311: begin HSYN <= 0; hcnt <= hcnt+1'd1; end
++		342: begin HSYN <= 1; hcnt <= 471;       end
++		511: begin hcnt <= 0;
++			case (vcnt)
++				 15: begin VBLK <= 0; vcnt <= vcnt+1'd1; end
++				207: begin VBLK <= 1; vcnt <= vcnt+1'd1; end
++				235: begin VSYN <= 0; vcnt <= vcnt+1'd1; end
++				242: begin VSYN <= 1; vcnt <= 492;       end
++				511: begin vcnt <= 0; end
++				default: vcnt <= vcnt+1'd1;
++			endcase
++		end
++		default: hcnt <= hcnt+1'd1;
++	endcase
++	oRGB <= (HBLK|VBLK) ? 12'h0 : iRGB;
++end
++
++endmodule

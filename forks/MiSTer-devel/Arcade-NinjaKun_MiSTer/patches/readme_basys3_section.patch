@@ -1,0 +1,19 @@
+# Upstream README.txt: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes).
+--- a/README.txt
++++ b/README.txt
+@@ -5,6 +5,14 @@
+ -- https://github.com/MrX-8B/MiSTer-Arcade-NinjaKun
+ -- 
+ -- Added support for Raiders5, Nova 2001 from MiST by Mike S
++--
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   It changes core files shared with the MiSTer project: the clocks made in
++--   logic (CLKGEN, CPU clocks) as clock enables of MCLK (T80se in place of T80s,
++--   rtl/cpu/T80se.vhd added to files.qip), the graphics ROMs trimmed to the
++--   written 8 KB arrays with one FG/sprite ROM, and ROM contents files for the
++--   Basys 3 (parameter ROMINIT, default 0: the MiSTer build keeps the download).
+ ---------------------------------------------------------------------------------
+ -- FPGA Ninja-Kun for Spartan-6
+ ------------------------------------------------

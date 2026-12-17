@@ -1,0 +1,228 @@
+# ROMs built into the bitstream on the Basys 3 (PORTING_SPEC.md decision E): DLROM
+# and DPRAM200 get INIT_FILE ($readmemh, empty: none); a parameter ROMINIT (default 0:
+# the MiSTer build keeps the download) from FPGA_NINJAKUN down to the ROM modules
+# names the files ninjakun_cpu0/1, ninjakun_fg0-3, ninjakun_bg0-3 and ninjakun_pal
+# (palette RAM as after the MiSTer download, image 0x18000-0x1801F). AW, DW get defaults
+# (Vivado: a Verilog parameter needs one, Synth 8-2510).
+--- a/rtl/roms.v
++++ b/rtl/roms.v
+@@ -1,6 +1,7 @@
+ // Copyright (c) 2019 MiSTer-X
+ 
+-module DLROM #(parameter AW,parameter DW)
++// INIT_FILE: $readmemh contents (Basys 3 make roms), empty: none (MiSTer download)
++module DLROM #(parameter AW=8,parameter DW=8,parameter INIT_FILE="")
+ (
+ 	input						CL0,
+ 	input						CE0,	// Basys 3: clock enable of the read port
+@@ -14,6 +15,9 @@
+ );
+ 
+ reg [(DW-1):0] core[0:((2**AW)-1)];
++generate if (INIT_FILE != "") begin : g_init
++	initial $readmemh(INIT_FILE, core);
++end endgenerate
+ 
+ always @(posedge CL0) if (CE0) DO0 <= core[AD0];
+ always @(posedge CL1) if (WE1) core[AD1] <= DI1;
+@@ -21,7 +25,8 @@
+ endmodule
+ 
+ 
+-module NJFGROM
++// ROMINIT: 1 = contents from the Basys 3 ROM files, 0 = MiSTer download only
++module NJFGROM #(parameter ROMINIT=0)
+ (
+ 	input			CL,
+ 	input			CE,	// Basys 3: clock enable
+@@ -47,15 +52,15 @@
+ always @(posedge CL) if (CE) AHI <= AD[13];
+ assign DT = (AHI == 1'b0) ? DTR : 32'd0;
+ 
+-DLROM #(13,8) R0(CL,CE,AD[12:0],DTR[ 7: 0], ROMCL,WAD[14:2],ROMDT,ROME0 & ~ROMAD[0]);
+-DLROM #(13,8) R1(CL,CE,AD[12:0],DTR[15: 8], ROMCL,WAD[14:2],ROMDT,ROME1 & ~ROMAD[0]);
+-DLROM #(13,8) R2(CL,CE,AD[12:0],DTR[23:16], ROMCL,WAD[14:2],ROMDT,ROME0 &  ROMAD[0]);
+-DLROM #(13,8) R3(CL,CE,AD[12:0],DTR[31:24], ROMCL,WAD[14:2],ROMDT,ROME1 &  ROMAD[0]);
++DLROM #(13,8,ROMINIT ? "ninjakun_fg0.mem" : "") R0(CL,CE,AD[12:0],DTR[ 7: 0], ROMCL,WAD[14:2],ROMDT,ROME0 & ~ROMAD[0]);
++DLROM #(13,8,ROMINIT ? "ninjakun_fg1.mem" : "") R1(CL,CE,AD[12:0],DTR[15: 8], ROMCL,WAD[14:2],ROMDT,ROME1 & ~ROMAD[0]);
++DLROM #(13,8,ROMINIT ? "ninjakun_fg2.mem" : "") R2(CL,CE,AD[12:0],DTR[23:16], ROMCL,WAD[14:2],ROMDT,ROME0 &  ROMAD[0]);
++DLROM #(13,8,ROMINIT ? "ninjakun_fg3.mem" : "") R3(CL,CE,AD[12:0],DTR[31:24], ROMCL,WAD[14:2],ROMDT,ROME1 &  ROMAD[0]);
+ 
+ endmodule
+ 
+ 
+-module NJBGROM
++module NJBGROM #(parameter ROMINIT=0)
+ (
+ 	input			CL,
+ 	input			CE,	// Basys 3: clock enable
+@@ -81,15 +86,15 @@
+ always @(posedge CL) if (CE) AHI <= AD[13];
+ assign DT = (AHI == 1'b1) ? DTR : 32'd0;
+ 
+-DLROM #(13,8) R0(CL,CE,AD[12:0],DTR[ 7: 0], ROMCL,WAD[14:2],ROMDT,ROME0 & ~ROMAD[0]);
+-DLROM #(13,8) R1(CL,CE,AD[12:0],DTR[15: 8], ROMCL,WAD[14:2],ROMDT,ROME1 & ~ROMAD[0]);
+-DLROM #(13,8) R2(CL,CE,AD[12:0],DTR[23:16], ROMCL,WAD[14:2],ROMDT,ROME0 &  ROMAD[0]);
+-DLROM #(13,8) R3(CL,CE,AD[12:0],DTR[31:24], ROMCL,WAD[14:2],ROMDT,ROME1 &  ROMAD[0]);
++DLROM #(13,8,ROMINIT ? "ninjakun_bg0.mem" : "") R0(CL,CE,AD[12:0],DTR[ 7: 0], ROMCL,WAD[14:2],ROMDT,ROME0 & ~ROMAD[0]);
++DLROM #(13,8,ROMINIT ? "ninjakun_bg1.mem" : "") R1(CL,CE,AD[12:0],DTR[15: 8], ROMCL,WAD[14:2],ROMDT,ROME1 & ~ROMAD[0]);
++DLROM #(13,8,ROMINIT ? "ninjakun_bg2.mem" : "") R2(CL,CE,AD[12:0],DTR[23:16], ROMCL,WAD[14:2],ROMDT,ROME0 &  ROMAD[0]);
++DLROM #(13,8,ROMINIT ? "ninjakun_bg3.mem" : "") R3(CL,CE,AD[12:0],DTR[31:24], ROMCL,WAD[14:2],ROMDT,ROME1 &  ROMAD[0]);
+ 
+ endmodule
+ 
+ 
+-module NJC0ROM
++module NJC0ROM #(parameter ROMINIT=0)
+ (
+ 	input			CL,
+ 	input			CE,	// Basys 3: clock enable
+@@ -102,12 +107,12 @@
+ 	input			ROMEN
+ );
+ 
+-DLROM #(15,8) r(CL,CE,AD,DT,ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[16:15]==2'b10));
++DLROM #(15,8,ROMINIT ? "ninjakun_cpu0.mem" : "") r(CL,CE,AD,DT,ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[16:15]==2'b10));
+ 
+ endmodule
+ 
+ 
+-module NJC1ROM
++module NJC1ROM #(parameter ROMINIT=0)
+ (
+ 	input				CL,
+ 	input				CE,	// Basys 3: clock enable
+@@ -120,7 +125,7 @@
+ 	input				ROMEN
+ );
+ 
+-DLROM #(15,8) r(CL,CE,AD,DT,ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[16:15]==2'b11));
++DLROM #(15,8,ROMINIT ? "ninjakun_cpu1.mem" : "") r(CL,CE,AD,DT,ROMCL,ROMAD,ROMDT,ROMEN & (ROMAD[16:15]==2'b11));
+ 
+ endmodule
+ 
+--- a/rtl/ninjakun_video.v
++++ b/rtl/ninjakun_video.v
+@@ -1,6 +1,6 @@
+ // Copyright (c) 2011,19 MiSTer-X
+ 
+-module NINJAKUN_VIDEO
++module NINJAKUN_VIDEO #(parameter ROMINIT=0)
+ (
+ 	input				RESET,
+ 	input				MCLK,	// Basys 3: one clock with the enables below
+@@ -56,10 +56,10 @@
+ // takes the last FG read at the former ~VCLK edge, as fgrom did.
+ wire        FGRD = CE_SH & VCLK;
+ reg  [31:0] FGCDR;
+-NJFGROM fgsprom(MCLK, CE_SHN | FGRD, FGRD ? {1'b0,FGCAD} : SPCAD, SPCDT, ROMCL, ROMAD, ROMDT, ROMEN);
++NJFGROM #(ROMINIT) fgsprom(MCLK, CE_SHN | FGRD, FGRD ? {1'b0,FGCAD} : SPCAD, SPCDT, ROMCL, ROMAD, ROMDT, ROMEN);
+ always @(posedge MCLK) if (CE_VN) FGCDR <= SPCDT;
+ assign FGCDT = FGCDR;
+-NJBGROM bgrom(MCLK, CE_VN, BGCAD, BGCDT, ROMCL, ROMAD, ROMDT, ROMEN);
++NJBGROM #(ROMINIT) bgrom(MCLK, CE_VN, BGCAD, BGCDT, ROMCL, ROMAD, ROMDT, ROMEN);
+ 
+ // Fore-Ground Scanline Generator
+ wire	   FGPRI;
+--- a/rtl/ninjakun_shareio.v
++++ b/rtl/ninjakun_shareio.v
+@@ -1,6 +1,6 @@
+ // Copyright (c) 2011,19 MiSTer-X
+ 
+-module NINJAKUN_IO_VIDEO
++module NINJAKUN_IO_VIDEO #(parameter ROMINIT=0)
+ (
+ 	input				SHCLK,	// Basys 3: MCLK, with the enables below
+ 	input				CE_SH,	// posedge of the former SHCLK, VCLKx4
+@@ -65,7 +65,7 @@
+ 
+ wire  [8:0]	PALET;
+ 
+-NINJAKUN_VIDEO video (
++NINJAKUN_VIDEO #(ROMINIT) video (
+ 	RESET, SHCLK, CE_SH, CE_SHN, CE_V, CE_VN, VCLK_LVL, PH, PV,
+ 	PALET,
+ 	FGVAD, FGVDT,
+@@ -97,7 +97,9 @@
+ VDPRAM400x2	fgv( fgv_CLK, CE_SH, fgv_ADR, fgv_WRT, fgv_DIN, fgv_DOUT, SHCLK, CE_SHN, FGVAD, FGVDT );
+ VDPRAM400x2	bgv( SHCLK, CE_SH, BGADR      , CS_BGV & CPWRT, CPODT, BGDAT, SHCLK, CE_SHN, BGVAD, BGVDT );
+ DPRAM800		spa( SHCLK, CE_SH, CPADR[10:0], CS_SPA & CPWRT, CPODT, SPDAT, SHCLK, CE_SHN, SPAAD, 1'b0, 8'h0, SPADT );
+-DPRAM200		pal( SHCLK, CE_SH, CPADR[ 8:0], CS_PAL & CPWRT, CPODT, PLDAT, SHCLK, CE_V, PALWR ? PALADR : PALET, PALWR, PALDAT, POUT  );
++// Basys 3: palette RAM contents as after the MiSTer download (image 0x18000-0x1801F,
++// PALWR of the MiSTer top): the Nova 2001 palette PROM
++DPRAM200 #(ROMINIT ? "ninjakun_pal.mem" : "") pal( SHCLK, CE_SH, CPADR[ 8:0], CS_PAL & CPWRT, CPODT, PLDAT, SHCLK, CE_V, PALWR ? PALADR : PALET, PALWR, PALDAT, POUT  );
+ 
+ DSEL5_8B cpxdsel(
+ 	CPIDT,
+--- a/rtl/fpga_ninjakun.v
++++ b/rtl/fpga_ninjakun.v
+@@ -3,7 +3,8 @@
+ 
+ 					Copyright (c) 2011,19 MiSTer-X
+ ************************************************/
+-module FPGA_NINJAKUN
++// ROMINIT: 1 = ROM contents from the Basys 3 ROM files (no download), 0 = MiSTer
++module FPGA_NINJAKUN #(parameter ROMINIT=0)
+ (
+ 	input          RESET,      // RESET
+ 	input          MCLK,       // Master Clock (48.0MHz)
+@@ -69,7 +70,7 @@
+ wire        CPRED, CPWRT, VBLK;
+ wire CPSEL;
+ 
+-NINJAKUN_MAIN main (
++NINJAKUN_MAIN #(ROMINIT) main (
+ 	RESET, MCLK, CE_SH, CE_SHN, CE_3M, VBLK, CTR1, CTR2, CTR3, HWTYPE, CPSEL,
+ 	CPADR, CPODT, CPIDT, CPRED, CPWRT,
+ 	ROMCL, ROMAD, ROMDT, ROMEN,
+@@ -85,7 +86,7 @@
+ wire  [8:0] PALET;
+ wire  [7:0] SCRPX, SCRPY;
+ 
+-NINJAKUN_IO_VIDEO iovid (
++NINJAKUN_IO_VIDEO #(ROMINIT) iovid (
+ 	.SHCLK(MCLK),
+ 	.CE_SH(CE_SH),.CE_SHN(CE_SHN),.CE_V(CE_V),.CE_VN(CE_VN),
+ 	.VCLK_LVL(VCLK),
+@@ -110,7 +111,7 @@
+ endmodule
+ 
+ 
+-module NINJAKUN_MAIN
++module NINJAKUN_MAIN #(parameter ROMINIT=0)
+ (
+ 	input			RESET,
+ 	input			MCLK,
+@@ -184,8 +185,8 @@
+ );
+ 
+ wire [7:0] ROM0D, ROM1D;
+-NJC0ROM cpu0i( SHCLK, CE_SH, CP0AD, ROM0D, ROMCL,ROMAD,ROMDT,ROMEN );
+-NJC1ROM cpu1i( SHCLK, CE_SH, CP1AD, ROM1D, ROMCL,ROMAD,ROMDT,ROMEN );
++NJC0ROM #(ROMINIT) cpu0i( SHCLK, CE_SH, CP0AD, ROM0D, ROMCL,ROMAD,ROMDT,ROMEN );
++NJC1ROM #(ROMINIT) cpu1i( SHCLK, CE_SH, CP1AD, ROM1D, ROMCL,ROMAD,ROMDT,ROMEN );
+ 
+ 
+ // Hiscore mux into cpu 0 working RAM
+--- a/rtl/mems.v
++++ b/rtl/mems.v
+@@ -101,7 +101,8 @@
+ endmodule
+ 
+ 
+-module DPRAM200
++// INIT_FILE: $readmemh contents (Basys 3 make roms), empty: none
++module DPRAM200 #(parameter INIT_FILE="")
+ (
+ 	input				CL0,
+ 	input				CE0,	// Basys 3: clock enable
+@@ -119,6 +120,9 @@
+ );
+ 
+ reg [7:0] core[0:511];
++generate if (INIT_FILE != "") begin : g_init
++	initial $readmemh(INIT_FILE, core);
++end endgenerate
+ 
+ always @( posedge CL0 ) if (CE0) begin
+ 	if (WE0) begin 

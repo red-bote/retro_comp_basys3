@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-17T11:02:14,e63fce7+,2020.2,91,5,27,70,20,3776,1788,64,37,1,6.347,0.012,83,34,raiders5; build 2 (CX78+); all 3 sets hardware pass

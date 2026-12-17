@@ -1,0 +1,70 @@
+# Graphics ROMs (PORTING_SPEC.md decision D): the FG/sprite and BG arrays trimmed to
+# the 8 KB written of each 16 KB (read of the unwritten half gives 0, as upstream);
+# one FG/sprite ROM read by the sprites and the FG in turn (upstream: two copies with
+# the same contents). Upstream arrays 3 x 64 KB (48 tiles), here 2 x 32 KB (16).
+--- a/rtl/roms.v
++++ b/rtl/roms.v
+@@ -40,10 +40,17 @@
+ wire ROME0 = ROME  & ~ROMAD[13];
+ wire ROME1 = ROME  &  ROMAD[13];
+ 
+-DLROM #(14,8) R0(CL,CE,AD,DT[ 7: 0], ROMCL,WAD[15:2],ROMDT,ROME0 & ~ROMAD[0]);
+-DLROM #(14,8) R1(CL,CE,AD,DT[15: 8], ROMCL,WAD[15:2],ROMDT,ROME1 & ~ROMAD[0]);
+-DLROM #(14,8) R2(CL,CE,AD,DT[23:16], ROMCL,WAD[15:2],ROMDT,ROME0 &  ROMAD[0]);
+-DLROM #(14,8) R3(CL,CE,AD,DT[31:24], ROMCL,WAD[15:2],ROMDT,ROME1 &  ROMAD[0]);
++// Basys 3: 8 KB per array, the written half (write address bit 15 = 0); reads of
++// the other half (AD[13] = 1) give 0, as the unwritten half of the 16 KB arrays.
++wire [31:0] DTR;
++reg         AHI;
++always @(posedge CL) if (CE) AHI <= AD[13];
++assign DT = (AHI == 1'b0) ? DTR : 32'd0;
++
++DLROM #(13,8) R0(CL,CE,AD[12:0],DTR[ 7: 0], ROMCL,WAD[14:2],ROMDT,ROME0 & ~ROMAD[0]);
++DLROM #(13,8) R1(CL,CE,AD[12:0],DTR[15: 8], ROMCL,WAD[14:2],ROMDT,ROME1 & ~ROMAD[0]);
++DLROM #(13,8) R2(CL,CE,AD[12:0],DTR[23:16], ROMCL,WAD[14:2],ROMDT,ROME0 &  ROMAD[0]);
++DLROM #(13,8) R3(CL,CE,AD[12:0],DTR[31:24], ROMCL,WAD[14:2],ROMDT,ROME1 &  ROMAD[0]);
+ 
+ endmodule
+ 
+@@ -67,10 +74,17 @@
+ wire ROME0 = ROME  & ~ROMAD[13];
+ wire ROME1 = ROME  &  ROMAD[13];
+ 
+-DLROM #(14,8) R0(CL,CE,AD,DT[ 7: 0], ROMCL,WAD[15:2],ROMDT,ROME0 & ~ROMAD[0]);
+-DLROM #(14,8) R1(CL,CE,AD,DT[15: 8], ROMCL,WAD[15:2],ROMDT,ROME1 & ~ROMAD[0]);
+-DLROM #(14,8) R2(CL,CE,AD,DT[23:16], ROMCL,WAD[15:2],ROMDT,ROME0 &  ROMAD[0]);
+-DLROM #(14,8) R3(CL,CE,AD,DT[31:24], ROMCL,WAD[15:2],ROMDT,ROME1 &  ROMAD[0]);
++// Basys 3: 8 KB per array, the written half (write address bit 15 = 1); reads of
++// the other half (AD[13] = 0) give 0, as the unwritten half of the 16 KB arrays.
++wire [31:0] DTR;
++reg         AHI;
++always @(posedge CL) if (CE) AHI <= AD[13];
++assign DT = (AHI == 1'b1) ? DTR : 32'd0;
++
++DLROM #(13,8) R0(CL,CE,AD[12:0],DTR[ 7: 0], ROMCL,WAD[14:2],ROMDT,ROME0 & ~ROMAD[0]);
++DLROM #(13,8) R1(CL,CE,AD[12:0],DTR[15: 8], ROMCL,WAD[14:2],ROMDT,ROME1 & ~ROMAD[0]);
++DLROM #(13,8) R2(CL,CE,AD[12:0],DTR[23:16], ROMCL,WAD[14:2],ROMDT,ROME0 &  ROMAD[0]);
++DLROM #(13,8) R3(CL,CE,AD[12:0],DTR[31:24], ROMCL,WAD[14:2],ROMDT,ROME1 &  ROMAD[0]);
+ 
+ endmodule
+ 
+--- a/rtl/ninjakun_video.v
++++ b/rtl/ninjakun_video.v
+@@ -50,8 +50,15 @@
+ wire [13:0] BGCAD;
+ wire [31:0] BGCDT;
+ 
+-NJFGROM sprom(MCLK, CE_SHN, SPCAD, SPCDT, ROMCL, ROMAD, ROMDT, ROMEN);
+-NJFGROM fgrom(MCLK, CE_VN, {1'b0,FGCAD}, FGCDT, ROMCL, ROMAD, ROMDT, ROMEN);
++// Basys 3: one FG/sprite ROM (upstream: two copies, sprom and fgrom) read by the
++// sprites at the former ~VCLKx4 edges and by the FG at the VCLKx4 edges while VCLK is
++// high (FGCAD is stable from the VCLK edge to the ~VCLK edge); the FG data register
++// takes the last FG read at the former ~VCLK edge, as fgrom did.
++wire        FGRD = CE_SH & VCLK;
++reg  [31:0] FGCDR;
++NJFGROM fgsprom(MCLK, CE_SHN | FGRD, FGRD ? {1'b0,FGCAD} : SPCAD, SPCDT, ROMCL, ROMAD, ROMDT, ROMEN);
++always @(posedge MCLK) if (CE_VN) FGCDR <= SPCDT;
++assign FGCDT = FGCDR;
+ NJBGROM bgrom(MCLK, CE_VN, BGCAD, BGCDT, ROMCL, ROMAD, ROMDT, ROMEN);
+ 
+ // Fore-Ground Scanline Generator

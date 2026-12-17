@@ -81,4 +81,7 @@ FPGA pins per header layout:
   `forks/MiSTer-devel/Arcade-TimePilot84_MISTer/PORTING_SPEC.md`.
 - `MiSTer-devel/Arcade-LadyBug_MiSTer`: fire, bomb (2026-12-14, as Time Pilot '84):
   `forks/MiSTer-devel/Arcade-LadyBug_MiSTer/PORTING_SPEC.md`.
+- `MiSTer-devel/Arcade-NinjaKun_MiSTer`: shot, jump (2026-12-17, as Time Pilot '84;
+  sw12, DSW2 bit 4 fixed at the default):
+  `forks/MiSTer-devel/Arcade-NinjaKun_MiSTer/PORTING_SPEC.md`.
 - `MiSTer-devel/Arcade-SEGASYS1_MiSTer` (larger).

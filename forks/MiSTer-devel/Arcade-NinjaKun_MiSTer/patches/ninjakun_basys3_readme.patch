@@ -1,0 +1,175 @@
+# Creates basys3/README.md: build (three sets), IO, DIP switches, video, sound, clock
+# and core changes of the Basys 3 version.
+# diff --git a/basys3/README.md b/basys3/README.md
+# new file mode 100644
+# index 0000000..e3ed6f3
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..c93e07e
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,164 @@
++# Ninja-Kun - Digilent Basys 3
++
++Ninja-Kun (Ninjakun Majou no Bouken, 1984 UPL / Taito), with Nova 2001 and Raiders5 on
++the same board: FPGA core "FPGA NinjaKun" by MiSTer-X, MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-NinjaKun_MiSTer>; Raiders5 and Nova 2001 from
++MiST by Mike S).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the set's MRA in `releases/`: `ninjakun.zip`, `nova2001.zip` or
++  `raiders5.zip`. The files are found by CRC-32, so the MAME names and the MRA names
++  both work.
++
++```
++make roms        # SET=ninjakun (default); read ~/roms/ninjakun.zip; write basys3/roms/
++make bitstream   # Vivado batch build, basys3/ninjakun_basys3_<SET>.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `SET=nova2001` or `SET=raiders5` selects the other games (one bitstream each; the
++  sets differ in ROM contents, hardware type and DIP defaults only).
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrows          | move (Ninja-Kun: left/right; up also button 2)      |
++| Left Ctrl       | button 1 (shot; also Space)                         |
++| X               | button 2 (Ninja-Kun jump, Nova 2001 second button)  |
++| CX78+ left      | button 1 (sw12 up)                                  |
++| CX78+ right     | button 2 (sw12 up)                                  |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU            | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4/7 | joystick right/left/down/up/fire (active low)       |
++| JXADC 8/9       | CX78+ right/left button (sw12 up, active high)      |
++| sw0-sw7         | DSW1 bits 0-7 (down = MRA default, see below)       |
++| sw8-sw11        | DSW2 bits 0-3                                       |
++| sw12 down       | joystick mode CX40 (fire on pin 7 = button 1)       |
++| sw12 up         | joystick mode CX78+ (pin 7 driven high, two buttons)|
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls. MAME has button 1 on Ctrl and button 2 on Alt;
++the keyboard decoder of the Basys 3 builds has no Alt key, so button 2 is on X (and
++stick up in Ninja-Kun, a 2-way game). Raiders5 has one button.
++
++sw12 up selects an Atari CX78+ gamepad in its 7800 two-button mode (see
++`retro_comp_basys3/docs/cx78-two-button.md`): pin 7 becomes the button supply, left
++button = button 1, right button = button 2. LEDs 1 and 0 show the two pad buttons
++(when the volume and meter displays are off). A CX40 joystick needs sw12 down.
++
++## DIP switches
++
++A switch down gives the MRA default bit, up inverts it. DSW2 bits 4-7 stay at the
++default (sw12 is the CX78+ selector; Ninja-Kun: continue allowed, free play and
++infinite lives off; Raiders5: continue not allowed). Nova 2001: DSW2 bit 7 is the
++service input, off, as on MiSTer.
++
++Ninja-Kun (`ninjakun`, default `FC,C7`):
++
++| Switches  | Setting        | Default                                        |
++|-----------|----------------|------------------------------------------------|
++| sw0       | Cabinet        | upright                                        |
++| sw1 sw2   | Lives          | 3 (MRA ids 5, 2, 3, 4 by bits 2-1)             |
++| sw3       | First bonus    | 30000                                          |
++| sw4 sw5   | Second bonus   | every 50000                                    |
++| sw6       | Demo sounds    | no                                             |
++| sw7       | Difficulty     | normal                                         |
++| sw11      | Hiscore names  | 3 letters                                      |
++
++Nova 2001 (`nova2001`, `FE,F7`) and Raiders5 (`raiders5`, `FE,F7`): the switch names of
++their MRAs in `releases/`, bit n on swn (DSW2 bit n on sw(8+n)).
++
++High scores are not saved; pause is not available.
++
++## Video
++
++The MiSTer top's counters (`HVGEN`): 384 x 263 pixels at 6 MHz, 15.625 kHz lines
++(31.25 kHz after the scan doubler), 59.4 Hz frame, 256 x 192 visible. 8-bit palette
++data to RGB 4-4-4 as the MiSTer top. Horizontal games.
++
++## Sound
++
++Two YM2149 (6 MHz enable on Ninja-Kun and Raiders5, 4 MHz on Nova 2001), six channels
++summed: 16-bit unsigned, mono.
++
++## Clock
++
++One MMCM, VCO 960 MHz (100 x 48 / 5): 48 MHz (core clock, as MiSTer) and 24 MHz (scan
++doubler, 4 x the 6 MHz pixel rate). All other core rates (24, 6, 3 MHz, the two CPU
++clocks) are clock enables of the 48 MHz clock.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- Clock enables: the core made all its clocks in logic from the 48 MHz clock (a
++  divider, and the two CPU clocks of the shared bus). Each is now a clock enable of
++  the 48 MHz clock, at the same edge: one clock domain on the FPGA. The CPUs use
++  `T80se` (with a clock enable) in place of `T80s`; `rtl/cpu/T80se.vhd` is added to
++  `files.qip`. The sprite line buffer leaves an output open that upstream tied to a
++  constant (a Vivado error).
++- Graphics ROMs: each 16 KB array held 8 KB (the other half reads 0); the arrays are
++  8 KB now, the other half still reads 0. The FG and the sprites read one ROM in turn
++  (upstream: two copies with the same contents): 16 block RAM tiles in place of 48.
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes. A parameter `ROMINIT` (default 0: the MiSTer build
++  keeps the download) names the files of each ROM and of the palette RAM start.
++
++The hardware type and the DIP defaults come from the package
++`basys3/roms/ninjakun_roms_pkg.vhd` that `make roms` writes.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/ninjakun_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `ninjakun_basys3.vhd` holds
++the clock, the core and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++- `ninjakun_hvgen.v`: copy of `HVGEN` (video counters, syncs, blanks) of the MiSTer
++  top, on the system clock with the pixel enable.
++- `rtl/cpu/T80se.vhd`: T80 top level with a clock enable, the file of the same T80
++  release from Arcade-RiverPatrol_MiSTer (not in this repository).
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`basys3/LICENSE`).
++- Upstream files: GPL-3.0 (`LICENSE`); T80 and YM2149 keep the terms stated in their
++  files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.
