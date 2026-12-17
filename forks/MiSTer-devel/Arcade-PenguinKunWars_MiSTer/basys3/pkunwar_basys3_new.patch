@@ -1,0 +1,238 @@
+--- /dev/null
++++ b/basys3/pkunwar_basys3.srcs/sources_1/new/pkunwar_basys3.vhd
+@@ -0,0 +1,235 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Penguin-Kun Wars
++-- Core: FPGA Penguin-Kun Wars by MiSTer-X, MiSTer core
++--   (https://github.com/MiSTer-devel/Arcade-PenguinKunWars_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/17/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see basys3/LICENSE)
++--  - Core (rtl/*): GPL-2.0 (upstream LICENSE); T80, YM2149 as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard               stick          button
++--   move          left, right arrows     left, right
++--   throw         Left Ctrl, Space       fire
++--   coin          5                                     btnU
++--   start1/2      1, 2                                  btnL, btnR
++--   reset                                               btnC
++--  Switches (down: default, up: inverted):
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw8       Excite mode (CPU clock doubled), down = off
++--   sw0-sw7   DSW bits 0-7 (MRA default FB)
++--  Horizontal game
++--  Clock: 1 MMCM, 48 MHz (core clk48M), 24 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++use work.pkunwar_roms_pkg.all;
++---------------------------------------------------------------------------------
++entity pkunwar_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end pkunwar_basys3;
++------------------------------------------------------------------------------
++architecture struct of pkunwar_basys3 is
++
++    signal clock_48        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    -- Controls (active high), player 2 on the player 1 controls
++    signal m_left          : std_logic;
++    signal m_right         : std_logic;
++    signal m_trig          : std_logic;
++    signal m_start1        : std_logic;
++    signal m_start2        : std_logic;
++    signal m_coin          : std_logic;
++    signal ctr1            : std_logic_vector(7 downto 0);
++    signal ctr2            : std_logic_vector(7 downto 0);
++    signal dsw             : std_logic_vector(7 downto 0);
++    signal excite          : std_logic;
++    -- Inputs of the Verilog core tied off: typed signals (Vivado synthesis cannot type
++    -- a literal on a Verilog port). No ROM download, video offsets 0.
++    signal dn_addr         : std_logic_vector(16 downto 0) := (others => '0');
++    signal dn_data         : std_logic_vector(7 downto 0) := (others => '0');
++    signal dn_bit          : std_logic := '0';
++    signal offs            : std_logic_vector(8 downto 0) := (others => '0');
++    --
++    signal ph              : std_logic_vector(8 downto 0);
++    signal pv              : std_logic_vector(8 downto 0);
++    signal pclk            : std_logic;
++    signal pix             : std_logic_vector(11 downto 0);
++    signal rgb_out         : std_logic_vector(11 downto 0);
++    signal video_hs_n      : std_logic;
++    signal video_vs_n      : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(15 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal kbd_btn         : std_logic_vector(2 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM VCO 960 MHz (100 x 48 / 5): 48 MHz (core clk48M, as MiSTer) and
++    -- 24 MHz (scandoubler, 4 x the 6 MHz pixel rate of the core's 1/8 enable).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_48,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- DIP byte of the MiSTer top (DSW[0]) from the MRA default (package); a switch
++    -- up inverts its bit. sw8 up: Excite mode (MiSTer menu option, status[8]).
++    dsw <= DIP_DEFAULT xor sw(7 downto 0);
++    excite <= sw(8);
++
++    -- Controls. Throw: joystick fire (JXADC fire, Left Ctrl) or Space (MAME button 1
++    -- on Ctrl).
++    m_left   <= joy_BBBBFRLDU(2);
++    m_right  <= joy_BBBBFRLDU(3);
++    m_trig   <= joy_BBBBFRLDU(4) or kbd_btn(2);
++    m_start1 <= joy_BBBBFRLDU(5);
++    m_start2 <= joy_BBBBFRLDU(6);
++    m_coin   <= joy_BBBBFRLDU(7);
++
++    -- Control bytes as the MiSTer top (active low; player 2 = player 1).
++    ctr1 <= not ("00" & m_start1 & "00" & m_trig & m_right & m_left);
++    ctr2 <= not (m_coin & '0' & m_start2 & "00" & m_trig & m_right & m_left);
++
++---------------------------------------------------------------------------
++    -- Core: ROM contents built in (ROMINIT, files of make roms), no download.
++    u_core : entity work.FPGA_PKWARS
++    generic map (ROMINIT => 1)
++    port map (
++        clk48M => clock_48,
++        RESET  => reset,
++        EXCITE => excite,
++        CTR1   => ctr1,
++        CTR2   => ctr2,
++        DSW    => dsw,
++        PH     => ph,
++        PV     => pv,
++        PCLK   => pclk,
++        POUT   => pix,
++        SND    => audio,
++        ROMCL  => clock_48,
++        ROMAD  => dn_addr,
++        ROMDT  => dn_data,
++        ROMEN  => dn_bit,
++        DEBUG  => open
++    );
++
++    -- Video counters (PKWARS_HVGEN of the MiSTer top) on the core's pixel edge.
++    u_hvgen : entity work.PKUNWAR_HVGEN
++    port map (
++        CLK   => clock_48,
++        PCLK  => pclk,
++        HPOS  => ph,
++        VPOS  => pv,
++        iRGB  => pix,
++        HOFFS => offs,
++        VOFFS => offs,
++        oRGB  => rgb_out,
++        HBLK  => video_hblank,
++        VBLK  => video_vblank,
++        HSYN  => video_hs_n,
++        VSYN  => video_vs_n
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = 6 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, 16-bit unsigned audio. Syncs active low (HVGEN),
++    -- blanks active high. RGB 4-4-4 ({b, g, r}).
++    video_r6 <= expand6(rgb_out(3 downto 0));
++    video_g6 <= expand6(rgb_out(7 downto 4));
++    video_b6 <= expand6(rgb_out(11 downto 8));
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 16,
++        AUDIO_SIGNED => false,
++        SYS_MHZ => 48
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_48,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs_n,
++        vs => video_vs_n,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        kbd_btn => kbd_btn
++    );
++
++------------------------------------------------------------------------
++end struct;
