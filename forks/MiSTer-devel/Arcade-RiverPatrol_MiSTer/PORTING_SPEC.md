@@ -1,6 +1,6 @@
 # RiverPatrol Basys 3 port: porting specification
 
-Status: base port, not built; `make roms` blocked on the two tile ROMs (2026-12-17).
+Status: ported, hardware pass (user, 2026-12-17).
 Selected outside the shortlist of `../SURVEY.md` (user, 2026-12-17: "give riverpatrol
 a shot", agent alternative to Phoenix; Crazy Climber core, SilverLand port reusable).
 
@@ -135,6 +135,15 @@ SilverLand base port (3a) as the template; each item names the difference.
   package (no ROM data, removed after); `make audit` no finding. `make roms` failed
   (tile ROMs).
 
+## 3b. Build 1 and hardware test
+
+- ROMs (user, 2026-12-17): "I updated the ROMs" (romset with the two tile ROMs);
+  `make roms` then passed.
+- Build 1 (user, 08:43): WNS 32.960 ns, WHS 0.122 ns; 2065 LUT, 1165 FF, 14.5 block
+  RAM tiles (estimate about 15), `metrics.csv`.
+- Hardware (user, 2026-12-17): "hardware result passes". Branch renamed to
+  `Port-to-Basys-3` (user).
+
 ## 4. Status
 
 | Date       | Item                         | Result                       |
@@ -144,3 +153,5 @@ SilverLand base port (3a) as the template; each item names the difference.
 | 2026-12-17 | decisions (user)             | A-I                          |
 | 2026-12-17 | base port (3a)               | elab, audit, check passed;   |
 |            |                              | roms blocked (tile ROMs)     |
+| 2026-12-17 | ROMs updated, build 1, hard- | timing met; pass             |
+|            | ware (user)                  |                              |
