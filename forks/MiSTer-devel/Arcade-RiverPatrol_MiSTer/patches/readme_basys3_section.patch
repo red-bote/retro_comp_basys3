@@ -1,0 +1,20 @@
+# Upstream README.txt: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes).
+--- a/README.txt
++++ b/README.txt
+@@ -8,6 +8,15 @@
+ -- Crazy climber FPGA by Dar - (darfpga@aol.fr)
+ -- http://darfpga.blogspot.fr
+ ---------------------------------------------------------------------------------
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   It changes core files shared with the MiSTer project: CPU and sound clocks
++--   as clock enables of clock_12 (rtl/video_gen.vhd, rtl/crazy_climber.vhd,
++--   rtl/crazy_climber_sound.vhd; T80se in place of T80s, added to files.qip),
++--   a ROM contents name as a new dpram generic init_file (rtl/dpram.vhd, unused
++--   by the MiSTer build, which keeps the download at start-up) and the entity
++--   keyword on the memory instances (Vivado).
++---------------------------------------------------------------------------------
+ -- gen_ram.vhd
+ -------------------------------- 
+ -- Copyright 2005-2008 by Peter Wendrich (pwsoft@syntiac.com)
