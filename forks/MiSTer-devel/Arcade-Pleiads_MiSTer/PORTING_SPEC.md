@@ -1,6 +1,6 @@
 # Pleiads Basys 3 port: porting specification
 
-Status: base port, not built (2026-12-16).
+Status: ported, hardware pass (user, 2026-12-16).
 Selected outside the shortlist of `../SURVEY.md` (user, 2026-12-16: clone after the
 agent recommendation; Dar Phoenix core, one 11 MHz clock, local romset complete).
 
@@ -142,6 +142,12 @@ Decisions (user, 2026-12-16: "go for it": A-H as proposed).
 - Checks: `make roms`, `make elab`, `make audit` (no finding), `make diffs`, `make
   check` passed.
 
+## 3b. Build 1 and hardware test
+
+- Build 1 (user, 15:50): WNS 37.737 ns, WHS 0.070 ns; 2104 LUT, 1137 FF, 8 block RAM
+  tiles, 3 DSP (`metrics.csv`). Block RAM below the 9-11 estimate (section 2).
+- Hardware (user, 2026-12-16): "works, hardware pass".
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -150,3 +156,4 @@ Decisions (user, 2026-12-16: "go for it": A-H as proposed).
 | 2026-12-16 | decisions (user)             | A-H                          |
 | 2026-12-16 | base port (3a)               | elab, audit, check passed;   |
 |            |                              | not built                    |
+| 2026-12-16 | build 1, hardware (user)     | timing met; pass             |
