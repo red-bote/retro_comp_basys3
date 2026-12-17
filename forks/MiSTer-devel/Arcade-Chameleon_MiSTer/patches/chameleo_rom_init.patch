@@ -1,0 +1,81 @@
+# ROM contents for builds without the MiSTer download: parameter INIT_FILE on dpram.v
+# (unused by the altsyncram version, read by the Basys 3 copy dpram_vivado.v); names
+# chameleo_mcpu, _acpu1-3, _gfx1, _gfx2, _col in core.v. dpram.v normalized to LF.
+--- a/rtl/dpram.v
++++ b/rtl/dpram.v
+@@ -40,7 +40,9 @@
+ module dpram
+ #(
+   parameter ADDRWIDTH=12,
+-  parameter DATAWIDTH=8
++  parameter DATAWIDTH=8,
++  // ROM contents name, used by the Basys 3 copy (dpram_vivado.v); unused here
++  parameter INIT_FILE=""
+ )
+ (
+ 	address_a,
+--- a/rtl/core.v
++++ b/rtl/core.v
+@@ -114,7 +114,7 @@
+ wire [14:0] mcpu_rom_addr  = ioctl_download ? ioctl_addr[14:0] : mcpu_rom_a16[14:0] - 15'h4000;
+ wire        mcu_rom_wren_a = ioctl_download && ioctl_addr < 27'h8000 ? ioctl_wr : 1'b0;
+ 
+-dpram #(15,8) mcpu_rom(
++dpram #(15,8,"chameleo_mcpu.mem") mcpu_rom(
+   .clock     ( clk_sys                 ),
+   .address_a ( mcpu_rom_addr           ),
+   .data_a    ( mcpu_rom_data           ),
+@@ -258,7 +258,7 @@
+   .wren_a    ( ~acpu_rw_n & acpu_ram_en )
+ );
+ 
+-dpram #(12,8) acpu_rom1(
++dpram #(12,8,"chameleo_acpu1.mem") acpu_rom1(
+   .clock     ( clk_sys          ),
+   .address_a ( acpu_rom1_addr   ),
+   .data_a    ( acpu_rom1_data   ),
+@@ -267,7 +267,7 @@
+   .wren_a    ( acpu_rom1_wren_a )
+ );
+ 
+-dpram #(12,8) acpu_rom2(
++dpram #(12,8,"chameleo_acpu2.mem") acpu_rom2(
+   .clock     ( clk_sys          ),
+   .address_a ( acpu_rom2_addr   ),
+   .data_a    ( acpu_rom2_data   ),
+@@ -276,7 +276,7 @@
+   .wren_a    ( acpu_rom2_wren_a )
+ );
+ 
+-dpram #(12,8) acpu_rom3(
++dpram #(12,8,"chameleo_acpu3.mem") acpu_rom3(
+   .clock     ( clk_sys          ),
+   .address_a ( acpu_rom3_addr   ),
+   .data_a    ( acpu_rom3_data   ),
+@@ -431,7 +431,7 @@
+ wire        gfx_rom1_wren_a = ioctl_download && ioctl_addr >= 27'hb000 && ioctl_addr < 27'hd000 ? ioctl_wr : 1'b0;
+ wire        gfx_rom2_wren_a = ioctl_download && ioctl_addr >= 27'hd000 && ioctl_addr < 27'hf000 ? ioctl_wr : 1'b0;
+ 
+-dpram #(13,8) gfx_rom1(
++dpram #(13,8,"chameleo_gfx1.mem") gfx_rom1(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom1_addr   ),
+   .data_a    ( gfx_rom_data    ),
+@@ -440,7 +440,7 @@
+   .wren_a    ( gfx_rom1_wren_a )
+ );
+ 
+-dpram #(13,8) gfx_rom2(
++dpram #(13,8,"chameleo_gfx2.mem") gfx_rom2(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom2_addr   ),
+   .data_a    ( gfx_rom_data    ),
+@@ -455,7 +455,7 @@
+ wire [5:0] col_rom_addr_a = ioctl_download ? ioctl_addr - 27'hf000 : color_index;
+ wire       col_rom_wren_a = ioctl_download && ioctl_addr >= 27'hf000 ? ioctl_wr : 1'b0;
+ 
+-dpram #(6,8) col_rom(
++dpram #(6,8,"chameleo_col.mem") col_rom(
+   .clock     ( clk_sys        ),
+   .address_a ( col_rom_addr_a ),
+   .data_a    ( col_rom_data   ),

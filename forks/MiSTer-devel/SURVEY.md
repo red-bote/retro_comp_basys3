@@ -230,6 +230,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   (hardware pass, 2026-12-17: gyrodine, buzzard; gyrodinet generated, not built).
   Phoenix (`phoenix`, 25 KB, 8085, Pleiads core, newer): Ported (hardware pass,
   2026-12-17: phoenix, pleiads).
+  Chameleon (`chameleo`, 61 KB, 2 x 6502, 2 x SN76489, frame buffer): Ported
+  (hardware pass, 2026-12-17).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

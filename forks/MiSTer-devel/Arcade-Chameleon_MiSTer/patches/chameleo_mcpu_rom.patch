@@ -1,0 +1,28 @@
+# Main CPU program ROM as a 32 KB instance (was 64 KB, ROM in 4000-BFFF only): address
+# minus 4000, download from 0; CPU reads of 0000-3FFF (never loaded, zero upstream)
+# give 0 through rden. Saves 8 block RAM tiles for the Basys 3 frame buffer.
+--- a/rtl/core.v
++++ b/rtl/core.v
+@@ -107,15 +107,19 @@
+ 
+ wire bt14 = mcpu_addr[14] & ~mcpu_addr[15];
+ wire  [7:0] mcpu_rom_data  = ioctl_dout;
+-wire [15:0] mcpu_rom_addr  = ioctl_download ? ioctl_addr + 27'h4000 : { mcpu_addr[15], bt14, mcpu_addr[13:0] };
++// 32 KB instance: the ROM occupies 4000-BFFF of the 64 KB decode below (the download
++// starts at 4000); 0000-3FFF was never written and reads as 0 (rden low there).
++wire [15:0] mcpu_rom_a16   = { mcpu_addr[15], bt14, mcpu_addr[13:0] };
++wire        mcpu_rom_low   = ~|mcpu_rom_a16[15:14];
++wire [14:0] mcpu_rom_addr  = ioctl_download ? ioctl_addr[14:0] : mcpu_rom_a16[14:0] - 15'h4000;
+ wire        mcu_rom_wren_a = ioctl_download && ioctl_addr < 27'h8000 ? ioctl_wr : 1'b0;
+ 
+-dpram #(16,8) mcpu_rom(
++dpram #(15,8) mcpu_rom(
+   .clock     ( clk_sys                 ),
+   .address_a ( mcpu_rom_addr           ),
+   .data_a    ( mcpu_rom_data           ),
+   .q_a       ( mcpu_rom_q              ),
+-  .rden_a    ( mcpu_rw_n & mcpu_rom_en ),
++  .rden_a    ( mcpu_rw_n & mcpu_rom_en & ~mcpu_rom_low ),
+   .wren_a    ( mcu_rom_wren_a          )
+ );
+ 

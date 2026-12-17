@@ -1,0 +1,30 @@
+# Upstream Readme.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes). Normalized to LF.
+--- a/Readme.md
++++ b/Readme.md
+@@ -1,8 +1,17 @@
+-# Jaleco Chameleon for MiSTerFPGA
+-
+-A game from Jaleco procuded in 1983. This is a beta port for MiSTerFPGA by Pierco. I did it for fun on my phone during my vacations.
+-
+-## Tasks for a stable release
+-
+-- fix joysticks, they are weird for now, a better mapping is possible
+-
++# Jaleco Chameleon for MiSTerFPGA
++
++A game from Jaleco procuded in 1983. This is a beta port for MiSTerFPGA by Pierco. I did it for fun on my phone during my vacations.
++
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see [basys3/README.md](basys3/README.md).
++It changes core files shared with the MiSTer project (`rtl/core.v`, `rtl/dpram.v`):
++the two CPU interrupt processes on `clk_sys` with the CPU enables (they ran on the
++enable pulses as clocks), the main CPU program ROM as a 32 KB instance (was 64 KB,
++32 KB used), and a ROM contents parameter `INIT_FILE` on `dpram` (default empty: the
++MiSTer build keeps the download).
++
++## Tasks for a stable release
++
++- fix joysticks, they are weird for now, a better mapping is possible
++

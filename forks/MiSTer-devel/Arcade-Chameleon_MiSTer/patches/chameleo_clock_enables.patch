@@ -1,0 +1,25 @@
+# Clock enables: the main CPU NMI and the audio CPU IRQ processes ran on the enable
+# pulses as clocks (posedge clk_en_7, clk_en_6); now on clk_sys with the enable.
+# core.v normalized to LF.
+--- a/rtl/core.v
++++ b/rtl/core.v
+@@ -134,7 +134,8 @@
+ // p2[7:6]=start A/B, p2[5:4]=coin A/B
+ // Is NMI only triggered on coin insertion?
+ reg [1:0] hold_nmi;
+-always @(posedge clk_en_7) begin
++// clk_sys with the CPU enable (was posedge clk_en_7: a clock made in logic)
++always @(posedge clk_sys) if (clk_en_7) begin
+   old_p2 <= p2;
+   if (p2[5:4] != old_p2[5:4]) begin
+     mcpu_nmi_n <= 1'b0;
+@@ -183,7 +184,8 @@
+ wire        acpu_rw_n;
+ 
+ reg [1:0] hold_irq;
+-always @(posedge clk_en_6) begin
++// clk_sys with the CPU enable (was posedge clk_en_6: a clock made in logic)
++always @(posedge clk_sys) if (clk_en_6) begin
+   old_snd_latch <= snd_latch;
+   if (hold_irq != 2'd0) begin
+     hold_irq <= hold_irq - 2'b1;
