@@ -1,0 +1,18 @@
+# Upstream README.MD: Basys 3 port note (branch Port-to-Basys-3, link to
+# basys3/README.md, no core change).
+--- a/README.MD
++++ b/README.MD
+@@ -10,6 +10,13 @@
+ 
+ ---
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3, see basys3/README.md. No core
++file shared with the MiSTer project is changed.
++
++---
++
+ ## Overview
+ 
+ FPGA implementation of **Kyugo Hardware (1984)**, originally developed and released by Orca .

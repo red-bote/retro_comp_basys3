@@ -1,0 +1,128 @@
+--- a/rtl/kyugo_dispatcher.sv
++++ b/basys3/kyugo_basys3.srcs/sources_1/new/kyugo_dispatcher_vivado.sv
+@@ -15,7 +15,21 @@
+ //  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ //  DEALINGS IN THE SOFTWARE.
+ 
+-module kyugo_dispatcher
++//  Basys 3 version (derived from rtl/kyugo_dispatcher.sv, PORTING_SPEC.md decision C):
++//  no MRA download. The ROM blocks are initialized block RAM (kyugo_roms.v, files
++//  written by make roms), the board variant comes from the set (variant_sel port,
++//  package constant VARIANT). CPUs, AYs, RAM pool and board unchanged.
++
++module kyugo_dispatcher #(
++	parameter ROM0_PAGES = 4,
++	parameter ROM1_PAGES = 4,
++	parameter ROM3_PAGES = 2,
++	parameter ROM4_PAGES = 2,
++	parameter ROM5_PAGES = 2,
++	parameter ROM6_PAGES = 4,
++	parameter ROM7_PAGES = 4,
++	parameter ROM8_PAGES = 4
++)
+ (
+ 	input                reset,
+ 	input                clk_49m,
+@@ -38,10 +52,7 @@
+ 
+ 	input          [3:0] h_center, v_center,
+ 
+-	input         [24:0] ioctl_addr,
+-	input          [7:0] ioctl_data,
+-	input                ioctl_wr,
+-	input          [7:0] ioctl_index,
++	input          [2:0] variant_sel,
+ 
+ 	input                pause,
+ 
+@@ -51,38 +62,6 @@
+ 	input                hs_write
+ );
+ 
+-wire main_rom_cs_i, sub_rom_cs_i, fg_rom_cs_i;
+-wire bg0_rom_cs_i, bg1_rom_cs_i, bg2_rom_cs_i;
+-wire spr0_rom_cs_i, spr1_rom_cs_i, spr2_rom_cs_i;
+-wire prom_r_cs_i, prom_g_cs_i, prom_b_cs_i;
+-wire prom_lut_cs_i, prom_tim_cs_i;
+-
+-wire ioctl_wr_cpu = ioctl_wr && (ioctl_index == 8'd0);
+-
+-reg [2:0] variant_sel = 3'd0;
+-always_ff @(posedge clk_49m) begin
+-    if (ioctl_wr && (ioctl_index == 8'd1) && (ioctl_addr == 25'd0))
+-        variant_sel <= ioctl_data[2:0];
+-end
+-
+-// ioctl index 0 download windows (chip selects): main 00000-07FFF, sub 08000-0FFFF (32K window; Gyrodine's 8K sub +
+-// zero pad fits without wrap), fg 10000-10FFF, bg0 / 1 / 2 11000 / 15000 / 19000 (16K), sprites 0 / 1 / 2 1D000 / 25000 /
+-// 2D000 (32K), PROMs R / G / B 35000 / 35100 / 35200, colour LUT 35300, timing 35320
+-assign main_rom_cs_i = (ioctl_addr <  25'h08000);
+-assign sub_rom_cs_i  = (ioctl_addr >= 25'h08000 && ioctl_addr < 25'h10000);
+-assign fg_rom_cs_i   = (ioctl_addr >= 25'h10000 && ioctl_addr < 25'h11000);
+-assign bg0_rom_cs_i  = (ioctl_addr >= 25'h11000 && ioctl_addr < 25'h15000);
+-assign bg1_rom_cs_i  = (ioctl_addr >= 25'h15000 && ioctl_addr < 25'h19000);
+-assign bg2_rom_cs_i  = (ioctl_addr >= 25'h19000 && ioctl_addr < 25'h1D000);
+-assign spr0_rom_cs_i = (ioctl_addr >= 25'h1D000 && ioctl_addr < 25'h25000);
+-assign spr1_rom_cs_i = (ioctl_addr >= 25'h25000 && ioctl_addr < 25'h2D000);
+-assign spr2_rom_cs_i = (ioctl_addr >= 25'h2D000 && ioctl_addr < 25'h35000);
+-assign prom_r_cs_i   = (ioctl_addr >= 25'h35000 && ioctl_addr < 25'h35100);
+-assign prom_g_cs_i   = (ioctl_addr >= 25'h35100 && ioctl_addr < 25'h35200);
+-assign prom_b_cs_i   = (ioctl_addr >= 25'h35200 && ioctl_addr < 25'h35300);
+-assign prom_lut_cs_i = (ioctl_addr >= 25'h35300 && ioctl_addr < 25'h35320);
+-assign prom_tim_cs_i = (ioctl_addr >= 25'h35320 && ioctl_addr < 25'h35340);
+-
+ /////////////////////////////  Shared CPU / sound chip pool  /////////////////////////////
+ 
+ // z80_0: main CPU (kyugo board, every variant)
+@@ -151,40 +130,17 @@
+ wire  [4:0] rom12_a;
+ wire  [7:0] rom0_d, rom1_d, rom2_d, rom3_d, rom4_d, rom5_d, rom6_d, rom7_d, rom8_d, rom9_d, rom10_d, rom11_d, rom12_d;
+ 
+-// download offsets of the windows that do not start on their ROM's size boundary
+-wire [24:0] rom_3_dl_a = ioctl_addr - 25'h11000;
+-wire [24:0] rom_4_dl_a = ioctl_addr - 25'h15000;
+-wire [24:0] rom_5_dl_a = ioctl_addr - 25'h19000;
+-wire [24:0] rom_6_dl_a = ioctl_addr - 25'h1D000;
+-wire [24:0] rom_7_dl_a = ioctl_addr - 25'h25000;
+-wire [24:0] rom_8_dl_a = ioctl_addr - 25'h2D000;
+-
+-dpram_dc #(.widthad_a(15)) rom_0 (.clock_a(clk_49m), .address_a(rom0_a), .q_a(rom0_d),
+-	.clock_b(clk_49m), .address_b(ioctl_addr[14:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & main_rom_cs_i));
+-dpram_dc #(.widthad_a(15)) rom_1 (.clock_a(clk_49m), .address_a(rom1_a), .q_a(rom1_d),
+-	.clock_b(clk_49m), .address_b(ioctl_addr[14:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & sub_rom_cs_i));
+-dpram_dc #(.widthad_a(12)) rom_2 (.clock_a(clk_49m), .address_a(rom2_a), .q_a(rom2_d),
+-	.clock_b(clk_49m), .address_b(ioctl_addr[11:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & fg_rom_cs_i));
+-dpram_dc #(.widthad_a(14)) rom_3 (.clock_a(clk_49m), .address_a(rom3_a), .q_a(rom3_d),
+-	.clock_b(clk_49m), .address_b(rom_3_dl_a[13:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & bg0_rom_cs_i));
+-dpram_dc #(.widthad_a(14)) rom_4 (.clock_a(clk_49m), .address_a(rom4_a), .q_a(rom4_d),
+-	.clock_b(clk_49m), .address_b(rom_4_dl_a[13:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & bg1_rom_cs_i));
+-dpram_dc #(.widthad_a(14)) rom_5 (.clock_a(clk_49m), .address_a(rom5_a), .q_a(rom5_d),
+-	.clock_b(clk_49m), .address_b(rom_5_dl_a[13:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & bg2_rom_cs_i));
+-dpram_dc #(.widthad_a(15)) rom_6 (.clock_a(clk_49m), .address_a(rom6_a), .q_a(rom6_d),
+-	.clock_b(clk_49m), .address_b(rom_6_dl_a[14:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & spr0_rom_cs_i));
+-dpram_dc #(.widthad_a(15)) rom_7 (.clock_a(clk_49m), .address_a(rom7_a), .q_a(rom7_d),
+-	.clock_b(clk_49m), .address_b(rom_7_dl_a[14:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & spr1_rom_cs_i));
+-dpram_dc #(.widthad_a(15)) rom_8 (.clock_a(clk_49m), .address_a(rom8_a), .q_a(rom8_d),
+-	.clock_b(clk_49m), .address_b(rom_8_dl_a[14:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & spr2_rom_cs_i));
+-dpram_dc #(.widthad_a(8)) rom_9 (.clock_a(clk_49m), .address_a(rom9_a), .q_a(rom9_d),
+-	.clock_b(clk_49m), .address_b(ioctl_addr[7:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & prom_r_cs_i));
+-dpram_dc #(.widthad_a(8)) rom_10 (.clock_a(clk_49m), .address_a(rom10_a), .q_a(rom10_d),
+-	.clock_b(clk_49m), .address_b(ioctl_addr[7:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & prom_g_cs_i));
+-dpram_dc #(.widthad_a(8)) rom_11 (.clock_a(clk_49m), .address_a(rom11_a), .q_a(rom11_d),
+-	.clock_b(clk_49m), .address_b(ioctl_addr[7:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & prom_b_cs_i));
+-dpram_dc #(.widthad_a(5)) rom_12 (.clock_a(clk_49m), .address_a(rom12_a), .q_a(rom12_d),
+-	.clock_b(clk_49m), .address_b(ioctl_addr[4:0]), .data_b(ioctl_data), .wren_b(ioctl_wr_cpu & prom_lut_cs_i));
++kyugo_roms #(
++	.ROM0_PAGES(ROM0_PAGES), .ROM1_PAGES(ROM1_PAGES), .ROM3_PAGES(ROM3_PAGES), .ROM4_PAGES(ROM4_PAGES),
++	.ROM5_PAGES(ROM5_PAGES), .ROM6_PAGES(ROM6_PAGES), .ROM7_PAGES(ROM7_PAGES), .ROM8_PAGES(ROM8_PAGES)
++) roms (
++	.clk(clk_49m),
++	.rom0_a(rom0_a), .rom0_d(rom0_d), .rom1_a(rom1_a), .rom1_d(rom1_d), .rom2_a(rom2_a), .rom2_d(rom2_d),
++	.rom3_a(rom3_a), .rom3_d(rom3_d), .rom4_a(rom4_a), .rom4_d(rom4_d), .rom5_a(rom5_a), .rom5_d(rom5_d),
++	.rom6_a(rom6_a), .rom6_d(rom6_d), .rom7_a(rom7_a), .rom7_d(rom7_d), .rom8_a(rom8_a), .rom8_d(rom8_d),
++	.rom9_a(rom9_a), .rom9_d(rom9_d), .rom10_a(rom10_a), .rom10_d(rom10_d), .rom11_a(rom11_a), .rom11_d(rom11_d),
++	.rom12_a(rom12_a), .rom12_d(rom12_d)
++);
+ 
+ /////////////////////////////  Shared RAM pool  /////////////////////////////
+ //   pr 0   2K   kyugo: CPU-shared RAM, main F000 (+ E000 SRD Mission) / sub per variant; port A q = hiscore read

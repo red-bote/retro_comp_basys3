@@ -1,0 +1,125 @@
+--- /dev/null
++++ b/basys3/kyugo_basys3.srcs/sources_1/new/kyugo_roms.v
+@@ -0,0 +1,122 @@
++// Kyugo ROM blocks for the Basys 3 build, in place of the 13 download-loaded dpram_dc
++// ROM blocks of the MiSTer dispatcher (rtl/kyugo_dispatcher.sv). Paged ROM from
++// tenyard_roms.v of the 10-Yard Fight port.
++//
++// The MiSTer framework downloads the MRA image (index 0) into the ROM blocks at
++// start-up. The Basys 3 has no download: make roms writes one $readmemh file per
++// block, cut from the same image (basys3/tools/make_kyugo_roms.py):
++//
++//   kyugo_rom0    main CPU          32 KB window, paged
++//   kyugo_rom1    sub CPU           32 KB window, paged
++//   kyugo_rom2    fg tiles           4 KB
++//   kyugo_rom3-5  bg planes 0-2     16 KB windows, paged
++//   kyugo_rom6-8  sprite planes 0-2 32 KB windows, paged
++//   kyugo_rom9-11 colour PROMs R, G, B, 256 bytes
++//   kyugo_rom12   char lookup PROM, 32 bytes
++//
++// Paged blocks (kyugo_paged_rom): the window in 8 KB pages; a page map
++// (kyugo_romN_map.mem) gives the physical page of each, so a page with fill only
++// (bit 7 of the map entry) is not stored and reads 0x00, as the MiSTer download
++// leaves it (MRA fill bytes 0x00). The *_PAGES parameters (package kyugo_roms_pkg,
++// through the dispatcher) give the stored page counts.
++//
++// Timing: one clock read latency on clk (clk_49m), as the dpram_dc blocks of the
++// dispatcher (registered address, unregistered output).
++
++module kyugo_roms #(
++    parameter ROM0_PAGES = 4,
++    parameter ROM1_PAGES = 4,
++    parameter ROM3_PAGES = 2,
++    parameter ROM4_PAGES = 2,
++    parameter ROM5_PAGES = 2,
++    parameter ROM6_PAGES = 4,
++    parameter ROM7_PAGES = 4,
++    parameter ROM8_PAGES = 4
++) (
++    input         clk,
++    input  [14:0] rom0_a,  output [7:0] rom0_d,
++    input  [14:0] rom1_a,  output [7:0] rom1_d,
++    input  [11:0] rom2_a,  output [7:0] rom2_d,
++    input  [13:0] rom3_a,  output [7:0] rom3_d,
++    input  [13:0] rom4_a,  output [7:0] rom4_d,
++    input  [13:0] rom5_a,  output [7:0] rom5_d,
++    input  [14:0] rom6_a,  output [7:0] rom6_d,
++    input  [14:0] rom7_a,  output [7:0] rom7_d,
++    input  [14:0] rom8_a,  output [7:0] rom8_d,
++    input   [7:0] rom9_a,  output [7:0] rom9_d,
++    input   [7:0] rom10_a, output [7:0] rom10_d,
++    input   [7:0] rom11_a, output [7:0] rom11_d,
++    input   [4:0] rom12_a, output [7:0] rom12_d
++);
++    kyugo_paged_rom #(.AW(15), .PAGES(ROM0_PAGES), .MEM_FILE("kyugo_rom0.mem"),
++        .MAP_FILE("kyugo_rom0_map.mem")) rom_0 (.clk(clk), .addr(rom0_a), .q(rom0_d));
++    kyugo_paged_rom #(.AW(15), .PAGES(ROM1_PAGES), .MEM_FILE("kyugo_rom1.mem"),
++        .MAP_FILE("kyugo_rom1_map.mem")) rom_1 (.clk(clk), .addr(rom1_a), .q(rom1_d));
++    kyugo_plain_rom #(.AW(12), .MEM_FILE("kyugo_rom2.mem"))
++        rom_2 (.clk(clk), .addr(rom2_a), .q(rom2_d));
++    kyugo_paged_rom #(.AW(14), .PAGES(ROM3_PAGES), .MEM_FILE("kyugo_rom3.mem"),
++        .MAP_FILE("kyugo_rom3_map.mem")) rom_3 (.clk(clk), .addr(rom3_a), .q(rom3_d));
++    kyugo_paged_rom #(.AW(14), .PAGES(ROM4_PAGES), .MEM_FILE("kyugo_rom4.mem"),
++        .MAP_FILE("kyugo_rom4_map.mem")) rom_4 (.clk(clk), .addr(rom4_a), .q(rom4_d));
++    kyugo_paged_rom #(.AW(14), .PAGES(ROM5_PAGES), .MEM_FILE("kyugo_rom5.mem"),
++        .MAP_FILE("kyugo_rom5_map.mem")) rom_5 (.clk(clk), .addr(rom5_a), .q(rom5_d));
++    kyugo_paged_rom #(.AW(15), .PAGES(ROM6_PAGES), .MEM_FILE("kyugo_rom6.mem"),
++        .MAP_FILE("kyugo_rom6_map.mem")) rom_6 (.clk(clk), .addr(rom6_a), .q(rom6_d));
++    kyugo_paged_rom #(.AW(15), .PAGES(ROM7_PAGES), .MEM_FILE("kyugo_rom7.mem"),
++        .MAP_FILE("kyugo_rom7_map.mem")) rom_7 (.clk(clk), .addr(rom7_a), .q(rom7_d));
++    kyugo_paged_rom #(.AW(15), .PAGES(ROM8_PAGES), .MEM_FILE("kyugo_rom8.mem"),
++        .MAP_FILE("kyugo_rom8_map.mem")) rom_8 (.clk(clk), .addr(rom8_a), .q(rom8_d));
++    kyugo_plain_rom #(.AW(8), .MEM_FILE("kyugo_rom9.mem"))
++        rom_9 (.clk(clk), .addr(rom9_a), .q(rom9_d));
++    kyugo_plain_rom #(.AW(8), .MEM_FILE("kyugo_rom10.mem"))
++        rom_10 (.clk(clk), .addr(rom10_a), .q(rom10_d));
++    kyugo_plain_rom #(.AW(8), .MEM_FILE("kyugo_rom11.mem"))
++        rom_11 (.clk(clk), .addr(rom11_a), .q(rom11_d));
++    kyugo_plain_rom #(.AW(5), .MEM_FILE("kyugo_rom12.mem"))
++        rom_12 (.clk(clk), .addr(rom12_a), .q(rom12_d));
++endmodule
++
++// Paged 8-bit ROM: 2**AW addresses (AW > 13), PAGES physical pages of 8 KB, page map
++// from MAP_FILE (physical page, bit 7: fill page, reads 0x00). One clock latency.
++module kyugo_paged_rom #(
++    parameter AW = 15,
++    parameter PAGES = 4,
++    parameter MEM_FILE = "",
++    parameter MAP_FILE = ""
++) (
++    input              clk,
++    input     [AW-1:0] addr,
++    output       [7:0] q
++);
++    localparam PB = 13;
++    localparam NV = 1 << (AW - PB);
++
++    (* rom_style = "distributed" *) reg [7:0] map [0:NV - 1];
++    (* rom_style = "block" *) reg [7:0] rom [0:PAGES * (1 << PB) - 1];
++    initial $readmemh(MAP_FILE, map);
++    initial $readmemh(MEM_FILE, rom);
++
++    wire [7:0] m = map[addr >> PB];
++    reg  [7:0] r;
++    reg        fill = 1'b0;
++    always @(posedge clk) begin
++        r <= rom[{m[6:0], addr[PB-1:0]}];
++        fill <= m[7];
++    end
++    assign q = fill ? 8'h00 : r;
++endmodule
++
++// 8-bit ROM, 2**AW bytes from MEM_FILE. One clock latency.
++module kyugo_plain_rom #(
++    parameter AW = 8,
++    parameter MEM_FILE = ""
++) (
++    input              clk,
++    input     [AW-1:0] addr,
++    output reg   [7:0] q
++);
++    reg [7:0] rom [0:(1 << AW) - 1];
++    initial $readmemh(MEM_FILE, rom);
++
++    always @(posedge clk) q <= rom[addr];
++endmodule

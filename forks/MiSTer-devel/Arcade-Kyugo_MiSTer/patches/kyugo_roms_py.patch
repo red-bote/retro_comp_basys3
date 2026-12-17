@@ -1,0 +1,184 @@
+# Creates basys3/tools/make_kyugo_roms.py: the MRA download image (index 0) cut into
+# the 13 ROM blocks of the dispatcher, one $readmemh file each, the large blocks as
+# 8 KB pages with page maps; block RAM budget check; package kyugo_roms_pkg (pages,
+# DIP defaults, variant, ROT180).
+diff --git a/basys3/tools/make_kyugo_roms.py b/basys3/tools/make_kyugo_roms.py
+new file mode 100644
+index 0000000..d235ddb
+--- /dev/null
++++ b/basys3/tools/make_kyugo_roms.py
+@@ -0,0 +1,174 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image (rtl/kyugo_dispatcher.sv, download
++# windows). Each ROM part is found by CRC in the zips, in the given order, as the
++# MiSTer MRA loader does. The image is cut into the 13 ROM blocks of the dispatcher:
++#
++#   kyugo_rom0    0x00000  32 KB   main CPU
++#   kyugo_rom1    0x08000  32 KB   sub CPU
++#   kyugo_rom2    0x10000   4 KB   fg tiles
++#   kyugo_rom3-5  0x11000  16 KB   bg planes 0-2 (0x11000, 0x15000, 0x19000)
++#   kyugo_rom6-8  0x1D000  32 KB   sprite planes 0-2 (0x1D000, 0x25000, 0x2D000)
++#   kyugo_rom9-11 0x35000  256 B   colour PROMs R, G, B (0x35000, 0x35100, 0x35200)
++#   kyugo_rom12   0x35300   32 B   char lookup PROM
++#
++# The blocks of 8 KB and more are paged: 8 KB pages; identical pages are stored once,
++# pages with fill bytes only are not stored (page map bit 7: reads the fill value
++# 0x00, as the MiSTer download leaves the window). kyugo_romN_map.mem: the physical
++# page of each page. Bytes past the end of the image read 0x00 (the MiSTer RAM after
++# power-up, never written).
++#
++# The stored bytes must fit the block RAM budget (ROM_BUDGET_KB): the larger games of
++# the core do not fit the xc7a35t with the core RAMs and the shell (PORTING_SPEC.md
++# decision A).
++#
++# DIP_DEFAULT: the MRA switches default, two bytes (MiSTer sw[0], sw[1]). VARIANT,
++# ROT_FLIP: MRA index 1 (core_config) bits 2-0 and 3, 0 without index 1.
++#
++# Output in <rom dir>: <name>.mem ($readmemh, one hex byte per line) and the VHDL
++# package kyugo_roms_pkg.vhd.
++#
++# Usage: make_kyugo_roms.py <mra> <rom dir> <set> <zip> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, set_name = sys.argv[1:4]
++zips = [zipfile.ZipFile(z) for z in sys.argv[4:]]
++
++# block, first image address, address width
++BLOCKS = [
++    (0, 0x00000, 15), (1, 0x08000, 15), (2, 0x10000, 12),
++    (3, 0x11000, 14), (4, 0x15000, 14), (5, 0x19000, 14),
++    (6, 0x1D000, 15), (7, 0x25000, 15), (8, 0x2D000, 15),
++    (9, 0x35000, 8), (10, 0x35100, 8), (11, 0x35200, 8), (12, 0x35300, 5),
++]
++PAGE_AW = 13
++FILL = 0x00
++ROM_BUDGET_KB = 144
++
++
++def find_crc(crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    return None
++
++
++def part_data(part):
++    if not part.get("crc") or part.get("crc") == "none":
++        data = bytes.fromhex("".join(str(part.text or "").split()))
++        return data * int(str(part.get("repeat", "1")), 0), False
++    crc = int(str(part.get("crc")), 16)
++    data = find_crc(crc)
++    if data is None:
++        sys.exit("error: %s (CRC %08x) not found in %s"
++                 % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++    return data, True
++
++
++def build(rom):
++    """Image bytes and a mask: 1 where the byte comes from a ROM part."""
++    img = bytearray()
++    msk = bytearray()
++    for el in rom:
++        if el.tag == "part":
++            data, real = part_data(el)
++            img += data
++            msk += bytes([1 if real else 0]) * len(data)
++        elif el.tag in ("interleave", "patch"):
++            sys.exit("error: %s has <%s> entries, not supported" % (mra, el.tag))
++    return img, msk
++
++
++root = ET.parse(mra).getroot()
++rom0 = [r for r in root.findall("rom") if r.get("index") == "0"]
++rom1 = [r for r in root.findall("rom") if r.get("index") == "1"]
++if not rom0:
++    sys.exit("error: no index 0 in %s" % mra)
++image, mask = build(rom0[0])
++config = 0
++if rom1:
++    idx1 = build(rom1[0])[0]
++    if len(idx1) != 1:
++        sys.exit("error: index 1 is not one byte in %s" % mra)
++    config = idx1[0]
++
++stored = 0
++pages = {}
++for blk, start, aw in BLOCKS:
++    size = 1 << aw
++    data = bytearray(image[start:start + size])
++    real = bytearray(mask[start:start + size])
++    data += bytes([FILL]) * (size - len(data))
++    real += bytes(size - len(real))
++    if aw > PAGE_AW:
++        psize = 1 << PAGE_AW
++        phys = []
++        pmap = []
++        for pg in range(size // psize):
++            lo = pg * psize
++            if not any(real[lo:lo + psize]):
++                pmap.append(0x80)
++                continue
++            pd = bytes(data[lo:lo + psize])
++            if pd in phys:
++                pmap.append(phys.index(pd))
++            else:
++                pmap.append(len(phys))
++                phys.append(pd)
++        if not phys:
++            phys = [bytes([FILL]) * psize]
++        pages[blk] = len(phys)
++        data = b"".join(phys)
++        with open(os.path.join(rom_dir, "kyugo_rom%d_map.mem" % blk), "w") as f:
++            f.write("".join("%02x\n" % m for m in pmap))
++    stored += len(data)
++    with open(os.path.join(rom_dir, "kyugo_rom%d.mem" % blk), "w") as f:
++        f.write("".join("%02x\n" % b for b in data))
++
++if stored > ROM_BUDGET_KB * 1024:
++    sys.exit("error: %s ROMs %d KB, above the block RAM budget of %d KB "
++             "(basys3/README.md)" % (set_name, stored // 1024, ROM_BUDGET_KB))
++
++sws = root.find("switches")
++if sws is None or not sws.get("default"):
++    sys.exit("error: no switches default in %s" % mra)
++dbytes = [int(x, 16) for x in str(sws.get("default")).split(",")]
++dbytes = (dbytes + [0xFF, 0xFF])[:2]
++dip_default = dbytes[0] | (dbytes[1] << 8)
++
++lines = [
++    "-- Generated by basys3/tools/make_kyugo_roms.py: set %s (no rom data)." % set_name,
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package kyugo_roms_pkg is",
++    "    -- Stored 8 KB pages of the paged ROM blocks (kyugo_roms.v).",
++]
++for blk in sorted(pages):
++    lines.append("    constant ROM%d_PAGES : natural := %d;" % (blk, pages[blk]))
++lines += [
++    "    -- DIP bytes sw[0], sw[1] (bits 7-0, 15-8), all slide switches down (MRA",
++    "    -- default).",
++    '    constant DIP_DEFAULT : std_logic_vector(15 downto 0) := x"%04X";' % dip_default,
++    "    -- MRA index 1 (core_config): board variant (bits 2-0), ROT180 set (bit 3).",
++    '    constant VARIANT : std_logic_vector(2 downto 0) := "%s";' % format(config & 7, "03b"),
++    "    constant ROT_FLIP : std_logic := '%d';" % ((config >> 3) & 1),
++    "end package;",
++]
++with open(os.path.join(rom_dir, "kyugo_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(lines) + "\n")
++print("ROM files (%s, variant %d, rot_flip %d): %d KB stored, pages %s" % (
++    set_name, config & 7, (config >> 3) & 1, stored // 1024,
++    ", ".join("rom%d %d" % (b, pages[b]) for b in sorted(pages))))
