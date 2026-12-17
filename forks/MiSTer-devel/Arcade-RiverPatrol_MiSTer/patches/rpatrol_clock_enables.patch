@@ -1,0 +1,213 @@
+# CPU and sound board on clock enables of clock_12 in place of the logic-made clocks
+# (PORTING_SPEC.md decision C, CrazyKong refactor): video_gen gives cpu_ena and
+# cpu_ena_f (the rising and falling edges of the former 3 MHz cpu_clock, not
+# hcnt(0)); T80se with CLKEN in place of T80s (files.qip: T80se.vhd added for the
+# MiSTer build); interrupt enable latch, sound registers, hdiv, frequency and sample
+# counters on enables; ym2149 on clock_12 with ENA at 1.5 MHz; sample ROM port b on
+# clock_12 (new sound board input clock_12).
+--- a/rtl/video_gen.vhd
++++ b/rtl/video_gen.vhd
+@@ -21,7 +21,8 @@
+ 	x_pixel     : out std_logic_vector(2 downto 0);
+ 	y_pixel     : out std_logic_vector(2 downto 0);
+ 
+-	cpu_clock   : out std_logic
++	cpu_ena     : out std_logic; -- clock enable: rising edge of the former cpu_clock
++	cpu_ena_f   : out std_logic  -- clock enable: falling edge of the former cpu_clock
+ );
+ end video_gen;
+ 
+@@ -38,7 +39,11 @@
+ 
+ begin
+ 
+-cpu_clock  <= not hcnt(0);
++-- Basys 3: clock enables on clock_12 in place of the logic-made 3 MHz cpu_clock
++-- ('not hcnt(0)'): it rose after the edge with ena_pixel = 1 and hcnt(0) = 1, and
++-- fell after the edge with ena_pixel = 1 and hcnt(0) = 0.
++cpu_ena    <= ena_pixel and hcnt(0);
++cpu_ena_f  <= ena_pixel and not hcnt(0);
+ is_sprite  <= not hcnt(8);
+ sprite     <= std_logic_vector(hcnt(6 downto 4));
+ x_tile     <= std_logic_vector(hcnt(7 downto 3));
+--- a/rtl/crazy_climber.vhd
++++ b/rtl/crazy_climber.vhd
+@@ -126,7 +126,8 @@
+ signal video_mux              : std_logic_vector(7 downto 0);
+ 
+ -- Z80 interface 
+-signal cpu_clock  : std_logic;
++signal cpu_ena    : std_logic;
++signal cpu_ena_f  : std_logic;
+ signal cpu_wr_n   : std_logic;
+ signal cpu_addr   : std_logic_vector(15 downto 0);
+ signal cpu_do     : std_logic_vector(7 downto 0);
+@@ -271,10 +272,10 @@
+ ---------------------------
+ -- enable/disable interrupt
+ ---------------------------
+-process (cpu_clock)
++process (clock_12)
+ begin
+-	if falling_edge(cpu_clock) then
+-		if cpu_addr(2 downto 0) = "000" and reg4_we_n = '0' then
++	if rising_edge(clock_12) then
++		if cpu_ena_f = '1' and cpu_addr(2 downto 0) = "000" and reg4_we_n = '0' then
+ 			raz_int_n <= cpu_do(0);
+ 		end if;
+ end if;
+@@ -683,7 +684,8 @@
+   x_pixel    => x_pixel,
+   y_pixel    => y_pixel,
+ 	
+-  cpu_clock  => cpu_clock
++  cpu_ena    => cpu_ena,
++  cpu_ena_f  => cpu_ena_f
+ );
+ 
+ -- sprite palette rom
+@@ -703,11 +705,12 @@
+ );
+ 
+ -- Z80
+-Z80 : entity work.T80s
++Z80 : entity work.T80se
+ generic map(Mode => 0, T2Write => 1, IOWait => 1)
+ port map(
+   RESET_n => reset_n,
+-  CLK_n   => cpu_clock,
++  CLK_n   => clock_12,
++  CLKEN   => cpu_ena,
+   WAIT_n  => '1',
+   INT_n   => '1',
+   NMI_n   => cpu_int_n,
+@@ -863,7 +866,8 @@
+   dn_data      => dn_data,
+   dn_wr        => dn_wr,
+ 
+-  cpu_clock    => cpu_clock,
++  clock_12     => clock_12,
++  cpu_ena_f    => cpu_ena_f,
+   cpu_addr     => cpu_addr,
+   cpu_data     => cpu_do,
+   cpu_iorq_n   => cpu_iorq_n,
+--- a/rtl/crazy_climber_sound.vhd
++++ b/rtl/crazy_climber_sound.vhd
+@@ -11,7 +11,8 @@
+ 	dn_data      : in  std_logic_vector(7 downto 0);
+ 	dn_wr        : in  std_logic;
+ 
+-	cpu_clock    : in std_logic;
++	clock_12     : in std_logic;
++	cpu_ena_f    : in std_logic; -- clock enable: falling edge of the former cpu_clock
+ 	cpu_addr     : in std_logic_vector(15 downto 0);
+ 	cpu_data     : in std_logic_vector( 7 downto 0);
+ 	cpu_iorq_n   : in std_logic;
+@@ -26,8 +27,9 @@
+ architecture struct of crazy_climber_sound is
+ 
+ signal hdiv         : std_logic_vector(1 downto 0);
+-signal clock_1_5mhz : std_logic; -- 1.50Mhz
+-signal clock_750khz : std_logic; -- 0.75MHz
++signal ena_1_5mhz   : std_logic; -- 1.50Mhz clock enable (rising edge of hdiv(0))
++signal ena_750khz   : std_logic; -- 0.75MHz clock enable (rising edge of hdiv(1))
++signal ena_tick     : std_logic; -- clock enable (rising edge of frequency_tick)
+ 
+ signal ym_2149_audio : std_logic_vector(7 downto 0);
+ 
+@@ -51,12 +53,16 @@
+ 
+ rom_cs <= '1' when dn_addr(15 downto 13) = "100" else '0';
+ 
+-clock_1_5mhz <= hdiv(0);
+-clock_750khz <= hdiv(1);
++-- Basys 3: clock enables on clock_12 in place of the logic-made clocks cpu_clock
++-- (falling edge), hdiv(0), hdiv(1) and frequency_tick (rising edges).
++ena_1_5mhz <= cpu_ena_f when hdiv(0) = '0' else '0';
++ena_750khz <= cpu_ena_f when hdiv = "01" else '0';
++ena_tick   <= ena_750khz when frequency_cnt = "11111111" and frequency_tick = '0' else '0';
+ 
+-process(cpu_clock)
++process(clock_12)
+ begin
+-	if falling_edge(cpu_clock) then
++	if rising_edge(clock_12) then
++		if cpu_ena_f = '1' then
+ 
+ 		if hdiv = "11" then
+ 			hdiv <= "00";
+@@ -80,14 +86,16 @@
+ 			sample_volume<= cpu_data(7 downto 0);
+ 		end if;
+ 
++		end if;
+ 	end if;
+ end process;
+ 
+ -- Sample machine
+ 
+-process(clock_750khz)
++process(clock_12)
+ begin
+-	if rising_edge(clock_750khz) then
++	if rising_edge(clock_12) then
++		if ena_750khz = '1' then
+ 		if frequency_cnt = "11111111" then
+ 			frequency_cnt   <= frequency_div;
+ 			frequency_tick  <= '1';
+@@ -95,12 +103,14 @@
+ 			frequency_cnt <= std_logic_vector(unsigned(frequency_cnt) + 1);
+ 			frequency_tick  <= '0';
+ 		end if;
++		end if;
+ 	end if; 
+ end process;
+ 
+-process(frequency_tick)
++process(clock_12)
+ begin
+-	if rising_edge(frequency_tick) then
++	if rising_edge(clock_12) then
++		if ena_tick = '1' then
+ 		if vctr_n = '0' then
+ 			sample_cnt <= sample_start1(5 downto 0) & "000000";
+ 		else
+@@ -110,6 +120,7 @@
+ 				sample_cnt <= std_logic_vector(unsigned(sample_cnt) + 1);
+ 			end if;
+ 		end if;
++		end if;
+ 	end if; 
+ end process;
+ 
+@@ -130,7 +141,7 @@
+ 	address_a => dn_addr(12 downto 0),
+ 	data_a    => dn_data,
+ 
+-	clock_b   => cpu_clock,
++	clock_b   => clock_12,
+ 	address_b => sample_rom_addr,
+ 	q_b       => sound_data
+ );
+@@ -159,9 +170,9 @@
+ 	O_IOB           => sample_start2, --: out std_logic_vector(7 downto 0);
+ 	O_IOB_OE_L      => open,          --: out std_logic;
+ 
+-	ENA             => '1',           --: in  std_logic; -- clock enable for higher speed operation
++	ENA             => ena_1_5mhz,    --: in  std_logic; -- clock enable for higher speed operation
+ 	RESET_L         => '1',           --: in  std_logic;
+-	CLK             => clock_1_5mhz   --: in  std_logic  -- note 6 Mhz!
++	CLK             => clock_12       --: in  std_logic  -- note 6 Mhz!
+ );
+ 
+ end architecture;
+\ No newline at end of file
+--- a/files.qip
++++ b/files.qip
+@@ -1,5 +1,6 @@
+ set_global_assignment -name SYSTEMVERILOG_FILE "Arcade-RiverPatrol.sv"
+ set_global_assignment -name VHDL_FILE rtl/cpu/T80s.vhd
++set_global_assignment -name VHDL_FILE rtl/cpu/T80se.vhd
+ set_global_assignment -name VHDL_FILE rtl/cpu/T80_Reg.vhd
+ set_global_assignment -name VHDL_FILE rtl/cpu/T80_Pack.vhd
+ set_global_assignment -name VHDL_FILE rtl/cpu/T80_MCode.vhd
