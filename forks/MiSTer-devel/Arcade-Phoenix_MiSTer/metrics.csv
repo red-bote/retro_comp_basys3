@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-17T08:24:51,07401e3,2020.2,57,10,5,44,14,2104,1143,33,8,3,38.221,0.077,34,9,phoenix hardware pass

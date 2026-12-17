@@ -1,0 +1,35 @@
+# Vivado/xelab error, accepted by Quartus: the palette ROM outputs (8 bit) were
+# associated in part (data(2 downto 0)). Full-width signals palette_0_q, palette_1_q,
+# bits 2-0 used as before.
+--- a/rtl/phoenix.vhd
++++ b/rtl/phoenix.vhd
+@@ -123,6 +123,8 @@
+  signal color_id  : std_logic_vector(5 downto 0);
+  signal rgb_0     : std_logic_vector(2 downto 0);
+  signal rgb_1     : std_logic_vector(2 downto 0);
++ signal palette_0_q : std_logic_vector(7 downto 0);
++ signal palette_1_q : std_logic_vector(7 downto 0);
+ 
+  signal player2      : std_logic := '0';
+  signal pl2_cocktail : std_logic := '0';
+@@ -394,16 +396,18 @@
+ port map(
+ 	clk  => clk,
+ 	addr => palette_adr(6 downto 0),
+-	data(2 downto 0) => rgb_0
++	data => palette_0_q
+ );
++rgb_0 <= palette_0_q(2 downto 0);
+ 
+ -- color palette ROM RBG high intensity
+ palette_1 : entity work.palette_1
+ port map(
+ 	clk  => clk,
+ 	addr => palette_adr(6 downto 0),
+-	data(2 downto 0) => rgb_1
++	data => palette_1_q
+ );
++rgb_1 <= palette_1_q(2 downto 0);
+ end generate;
+ 
+ G_no_tile_rom: if not C_tile_rom generate

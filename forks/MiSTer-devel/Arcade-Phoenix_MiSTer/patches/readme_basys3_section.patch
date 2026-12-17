@@ -1,0 +1,18 @@
+# Upstream README.txt: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes).
+--- a/README.txt
++++ b/README.txt
+@@ -7,6 +7,13 @@
+ -- Phoenix (Amstar) FPGA - DAR - 2016
+ -- http://darfpga.blogspot.fr
+ ---------------------------------------------------------------------------------
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   It changes core files shared with the MiSTer project: a ROM contents name as a
++--   new dpram generic init_file (rtl/dpram.vhd, unused by the MiSTer build, which
++--   keeps the download at start-up), the entity keyword on the memory instances and
++--   full-width palette outputs (rtl/phoenix.vhd; Vivado).
++---------------------------------------------------------------------------------
+ -- 
+ -- Support screen and controls rotation on HDMI output.
+ -- Only controls are rotated on VGA output.
