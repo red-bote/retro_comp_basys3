@@ -1,0 +1,154 @@
+# ROM contents (PORTING_SPEC.md decision E, Chameleon pattern): dpram.v gets a
+# parameter INIT_FILE (unused by the altsyncram; read by the Basys 3 copy
+# dpram_vivado.v); core.v names the files of the ROMs and PROMs (bankp_cpu0-3, _fg1-2,
+# _bg1-6, _pal, _fglut, _bglut). dpram.v normalized to LF.
+--- a/rtl/dpram.v
++++ b/rtl/dpram.v
+@@ -40,7 +40,9 @@
+ module dpram
+ #(
+   parameter ADDRWIDTH=12,
+-  parameter DATAWIDTH=8
++  parameter DATAWIDTH=8,
++  // ROM contents name, used by the Basys 3 copy (dpram_vivado.v); unused here
++  parameter INIT_FILE=""
+ )
+ (
+ 	address_a,
+--- a/rtl/core.v
++++ b/rtl/core.v
+@@ -326,7 +326,7 @@
+ wire [10:0] avs = ~sad_sel_n ? mcpu_addr[10:0] : { hcount[1], xv[7:3], xh[7:3] };
+ 
+ 
+-dpram #(14,8) mcpu_rom0(
++dpram #(14,8,"bankp_cpu0.mem") mcpu_rom0(
+   .clock     ( clk_sys          ),
+   .address_a ( mcpu_rom0_addr   ),
+   .data_a    ( mcpu_rom_data    ),
+@@ -335,7 +335,7 @@
+   .wren_a    ( mcpu_rom0_wren_a )
+ );
+ 
+-dpram #(14,8) mcpu_rom1(
++dpram #(14,8,"bankp_cpu1.mem") mcpu_rom1(
+   .clock     ( clk_sys          ),
+   .address_a ( mcpu_rom1_addr   ),
+   .data_a    ( mcpu_rom_data    ),
+@@ -344,7 +344,7 @@
+   .wren_a    ( mcpu_rom1_wren_a )
+ );
+ 
+-dpram #(14,8) mcpu_rom2(
++dpram #(14,8,"bankp_cpu2.mem") mcpu_rom2(
+   .clock     ( clk_sys          ),
+   .address_a ( mcpu_rom2_addr   ),
+   .data_a    ( mcpu_rom_data    ),
+@@ -353,7 +353,7 @@
+   .wren_a    ( mcpu_rom2_wren_a )
+ );
+ 
+-dpram #(14,8) mcpu_rom3(
++dpram #(14,8,"bankp_cpu3.mem") mcpu_rom3(
+   .clock     ( clk_sys          ),
+   .address_a ( mcpu_rom3_addr   ),
+   .data_a    ( mcpu_rom_data    ),
+@@ -633,7 +633,7 @@
+ wire sel_n = (rex_n | ~sex_n | u8H[0]) & (rex_n | u8H[1]);
+ wire [3:0] col = sel_n ? scol : rcol;
+ 
+-dpram #(8,4) fg_color_lut(
++dpram #(8,4,"bankp_fglut.mem") fg_color_lut(
+   .clock     ( clk_sys       ),
+   .address_a ( fg_color_addr ),
+   .data_a    ( col_data[3:0] ),
+@@ -642,7 +642,7 @@
+   .wren_a    ( fg_color_wren )
+ );
+ 
+-dpram #(8,4) bg_color_lut(
++dpram #(8,4,"bankp_bglut.mem") bg_color_lut(
+   .clock     ( clk_sys       ),
+   .address_a ( bg_color_addr ),
+   .data_a    ( col_data[3:0] ),
+@@ -654,7 +654,7 @@
+ // back is a palette switch
+ // the only difference between the two palettes is color 7 (2F/40)
+ wire back = u8H[3];
+-dpram #(5,8) palette(
++dpram #(5,8,"bankp_pal.mem") palette(
+   .clock     ( clk_sys  ),
+   .address_a ( pal_addr ),
+   .data_a    ( col_data ),
+@@ -684,7 +684,7 @@
+ 
+ // fg
+ 
+-dpram #(13,8) gfx_rom1(
++dpram #(13,8,"bankp_fg1.mem") gfx_rom1(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom1_addr   ),
+   .data_a    ( gfx_rom_data    ),
+@@ -693,7 +693,7 @@
+   .wren_a    ( gfx_rom1_wren_a )
+ );
+ 
+-dpram #(13,8) gfx_rom2(
++dpram #(13,8,"bankp_fg2.mem") gfx_rom2(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom2_addr   ),
+   .data_a    ( gfx_rom_data    ),
+@@ -704,7 +704,7 @@
+ 
+ // bg
+ 
+-dpram #(13,8) gfx_rom3(
++dpram #(13,8,"bankp_bg1.mem") gfx_rom3(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom3_addr   ),
+   .data_a    ( gfx_rom_data    ),
+@@ -713,7 +713,7 @@
+   .wren_a    ( gfx_rom3_wren_a )
+ );
+ 
+-dpram #(13,8) gfx_rom4(
++dpram #(13,8,"bankp_bg2.mem") gfx_rom4(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom4_addr   ),
+   .data_a    ( gfx_rom_data    ),
+@@ -722,7 +722,7 @@
+   .wren_a    ( gfx_rom4_wren_a )
+ );
+ 
+-dpram #(13,8) gfx_rom5(
++dpram #(13,8,"bankp_bg3.mem") gfx_rom5(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom5_addr   ),
+   .data_a    ( gfx_rom_data    ),
+@@ -731,7 +731,7 @@
+   .wren_a    ( gfx_rom5_wren_a )
+ );
+ 
+-dpram #(13,8) gfx_rom6(
++dpram #(13,8,"bankp_bg4.mem") gfx_rom6(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom6_addr   ),
+   .data_a    ( gfx_rom_data    ),
+@@ -740,7 +740,7 @@
+   .wren_a    ( gfx_rom6_wren_a )
+ );
+ 
+-dpram #(13,8) gfx_rom7(
++dpram #(13,8,"bankp_bg5.mem") gfx_rom7(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom7_addr   ),
+   .data_a    ( gfx_rom_data    ),
+@@ -749,7 +749,7 @@
+   .wren_a    ( gfx_rom7_wren_a )
+ );
+ 
+-dpram #(13,8) gfx_rom8(
++dpram #(13,8,"bankp_bg6.mem") gfx_rom8(
+   .clock     ( clk_sys         ),
+   .address_a ( gfx_rom8_addr   ),
+   .data_a    ( gfx_rom_data    ),

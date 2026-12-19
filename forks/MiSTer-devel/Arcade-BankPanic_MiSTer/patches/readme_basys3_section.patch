@@ -1,0 +1,114 @@
+# Upstream Readme.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes). Normalized to LF.
+--- a/Readme.md
++++ b/Readme.md
+@@ -1,50 +1,59 @@
+-# BankPanic for MiSTerFPGA
+-
+-## General description
+-This is the port of Bank Panic for MiSTerFPGA by Pierco (Pierre Cornier). I tried to reproduce the PCB as much as possible so it should be very close to the original hardware.
+-
+-I would like to give special thanks to Mark Haysman from RetroClinic for sharing the equations of the PAL 315-5075, and to David Shadoff, Alan Steremberg & Chockichoc for their support and friendship!
+-
+-## Patreon contributors!
+-Adrian Vargerson
+-Alan Steremberg
+-Allen Tipper
+-Amosfear
+-Andreas Micklei
+-birdybro
+-Christopher Garland
+-Cory Stargel
+-Cyrille Jouineau
+-Darren Chell
+-Darren Newman
+-Dave Ely
+-Davide Lorigliola
+-Dimitris Zongas
+-Francois P
+-Funkycochise
+-Gentlemen's Pixel Club
+-Grumpy Old Gamer
+-Herbert Krammer
+-Hiddenbyleaves
+-Holger Lagerfeldt
+-Humanoide70
+-J BG
+-Johan Sjöstrand
+-John Stringer
+-José López Navarrete
+-Juan Carlos Pastor (Denymetanol)
+-Matt Hargett
+-Max
+-Michael Packard
+-Mike Holzinger
+-Mike S
+-MiSTerFPGA.co.uk
+-Nicolas VAILLANT
+-Philip Lawson
+-Pons Cremator
+-RaspberryAlpine
+-Rune P
+-Samuel Giroux
+-SwedishGojira
+-Tonton Kaloun
+-wwark
++# BankPanic for MiSTerFPGA
++
++## General description
++This is the port of Bank Panic for MiSTerFPGA by Pierco (Pierre Cornier). I tried to reproduce the PCB as much as possible so it should be very close to the original hardware.
++
++I would like to give special thanks to Mark Haysman from RetroClinic for sharing the equations of the PAL 315-5075, and to David Shadoff, Alan Steremberg & Chockichoc for their support and friendship!
++
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see [basys3/README.md](basys3/README.md).
++It changes core files shared with the MiSTer project (`rtl/core.v`, `rtl/clk_en.v`,
++`rtl/x74161.v`, `rtl/dpram.v`): the processes and counters clocked by the pixel enable
++pulse and by `vclk` (clocks made in logic) on `clk_sys` with the enable of the same
++edge, and a ROM contents parameter `INIT_FILE` on `dpram` (unused by the Quartus
++memory: the MiSTer build keeps the download).
++
++## Patreon contributors!
++Adrian Vargerson
++Alan Steremberg
++Allen Tipper
++Amosfear
++Andreas Micklei
++birdybro
++Christopher Garland
++Cory Stargel
++Cyrille Jouineau
++Darren Chell
++Darren Newman
++Dave Ely
++Davide Lorigliola
++Dimitris Zongas
++Francois P
++Funkycochise
++Gentlemen's Pixel Club
++Grumpy Old Gamer
++Herbert Krammer
++Hiddenbyleaves
++Holger Lagerfeldt
++Humanoide70
++J BG
++Johan Sjöstrand
++John Stringer
++José López Navarrete
++Juan Carlos Pastor (Denymetanol)
++Matt Hargett
++Max
++Michael Packard
++Mike Holzinger
++Mike S
++MiSTerFPGA.co.uk
++Nicolas VAILLANT
++Philip Lawson
++Pons Cremator
++RaspberryAlpine
++Rune P
++Samuel Giroux
++SwedishGojira
++Tonton Kaloun
++wwark

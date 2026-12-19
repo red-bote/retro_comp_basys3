@@ -240,6 +240,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   (hardware pass, 2026-12-17: blueprnt, saturnzi, grasspin; blueprntj not built).
   PenguinKunWars (`pkunwar`, 104 KB, Z80, 2 AY, NinjaKun family): Ported
   (hardware pass, 2026-12-17).
+  BankPanic (`bankp`, 129 KB image, Z80 (TV80), 3 x SN76489, Pierco): base port
+  (2026-12-18; CX78+; clock enables checked by xsim against upstream), not built.
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

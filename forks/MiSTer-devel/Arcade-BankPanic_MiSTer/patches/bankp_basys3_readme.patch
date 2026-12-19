@@ -1,0 +1,148 @@
+# Creates basys3/README.md: build, IO, DIP switches, video, sound, clock and core
+# changes of the Basys 3 version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..46518de
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,140 @@
++# Bank Panic - Digilent Basys 3
++
++Bank Panic (1984 Sanritsu / Sega): MiSTer core by Pierco
++(<https://github.com/MiSTer-devel/Arcade-BankPanic_MiSTer>), a recreation of the PCB.
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the MRA in `releases/`: `bankp.zip`. The files are found by CRC-32, so
++  the MAME names and the MRA names both work. Combat Hawk (`combh`, same board) is not
++  supported: a vertical game with other controls.
++
++```
++make roms        # read ~/roms/bankp.zip; write basys3/roms/
++make bitstream   # Vivado batch build, basys3/bankp_basys3_bankp.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Left / Right    | move                                                |
++| Left Ctrl       | fire 1                                              |
++| X               | fire 2                                              |
++| Space           | fire 3                                              |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU            | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/7     | joystick right/left/fire 1 (active low)             |
++| JXADC 8/9       | CX78+ right/left button: fire 2/fire 1 (sw12 up)    |
++| sw0-sw7         | DSW bits 0-7 (down = MRA default, see below)        |
++| sw12 down       | joystick mode CX40 (fire on pin 7 = fire 1)         |
++| sw12 up         | joystick mode CX78+ (pin 7 driven high, two buttons)|
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls. MAME has the buttons on Ctrl, Alt and Space; the
++keyboard decoder of the Basys 3 builds has no Alt key, so fire 2 is on X. sw12 up
++selects an Atari CX78+ gamepad in its 7800 two-button mode (see
++`retro_comp_basys3/docs/cx78-two-button.md`): left button fire 1, right button fire 2
++(fire 3 on Space only). LEDs 1 and 0 show the two pad buttons (when the volume and
++meter displays are off).
++
++## DIP switches
++
++A switch down gives the MRA default bit (`FC`), up inverts it.
++
++| Switches  | Setting        | Default             |
++|-----------|----------------|---------------------|
++| sw0 sw1   | Coin switch 1  | 1 coin / 1 credit   |
++| sw2       | Coin switch 2  | 2 coins / 1 credit  |
++| sw3       | Lives          | 4                   |
++| sw4       | Bonus life     | 100K 400K 800K      |
++| sw5       | Difficulty     | hard                |
++| sw6       | Demo sounds    | on                  |
++| sw7       | Cabinet        | upright             |
++
++## Video
++
++The core's counters: 320 x 264 pixels at 5.143 MHz (36 / 7), 16.07 kHz lines (32.1
++kHz after the scan doubler), 60.9 Hz frame, 224 x 224 visible. RGB 3-3-2 from the
++palette PROM. Horizontal game.
++
++## Sound
++
++Three SN76489 (2.571 MHz), summed: 16-bit unsigned, mono.
++
++## Clock
++
++One MMCM, VCO 720 MHz (100 x 36 / 5): 36 MHz (core clock, as MiSTer) and 20.571 MHz
++(scan doubler, 720 / 35, 4 x the pixel rate). The CPU, sound and pixel rates are clock
++enables of the 36 MHz clock.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- Clock enables: some processes and 74161 counters of the video timing ran on the
++  pixel enable pulse and on `vclk` (`hs & ~phs`) as clocks. They run on the 36 MHz
++  clock with the enable of the same edge (`clk_en` output `pre`, `x74161` input `ce`):
++  one clock domain on the FPGA. Checked against the upstream core by simulation
++  (`retro_comp_basys3`, dev only).
++- ROM loading: on MiSTer the framework downloads the ROMs into the core at start-up.
++  The Basys 3 has no such download, so they are built into the bitstream from the
++  files that `make roms` writes: parameter `INIT_FILE` on `dpram` (the Quartus memory
++  does not use it; the MiSTer build keeps the download).
++
++The DIP default comes from the package `basys3/roms/bankp_roms_pkg.vhd` that `make
++roms` writes.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/bankp_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `bankp_basys3.vhd` holds
++the clock, the core and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++- `dpram_vivado.v`: Vivado version of `rtl/dpram.v` (the original uses the Quartus
++  `altsyncram`): inferred block RAM, same ports and latency, ROM contents from the
++  files of `make roms` (the Chameleon port copy).
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`basys3/LICENSE`).
++- Upstream files: GPL-2.0 (`LICENSE`); TV80 and SN76489 keep the terms stated in their
++  files.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

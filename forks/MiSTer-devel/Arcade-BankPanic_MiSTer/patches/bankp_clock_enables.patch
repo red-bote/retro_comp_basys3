@@ -1,0 +1,159 @@
+# Clock enables (PORTING_SPEC.md decision C): the processes and 74161 counters clocked
+# by clk_en_514 (a pulse made in logic) and by vclk (hs & ~phs) run on clk_sys with
+# the enable of the edge at which that clock rose: clk_en gets an output pre (cnt ==
+# DIV, the edge at which cen rises), x74161 a clock-enable input ce, core.v the
+# enable vclk_pre from the next values of hs and phs. Same update edges as upstream.
+# Files normalized to LF.
+--- a/rtl/clk_en.v
++++ b/rtl/clk_en.v
+@@ -5,10 +5,14 @@
+ )
+ (
+   input ref_clk,
+-  output reg cen
++  output reg cen,
++  // Basys 3: enable of the ref_clk edge at which cen rises (the edge of a process
++  // clocked by cen), for processes on ref_clk in place of cen as a clock
++  output pre
+ );
+ 
+ reg [15:0] cnt = OFFSET;
++assign pre = (cnt == DIV);
+ always @(posedge ref_clk) begin
+   if (cnt == DIV) begin
+     cnt <= 16'd0;
+--- a/rtl/x74161.v
++++ b/rtl/x74161.v
+@@ -2,6 +2,7 @@
+ module x74161 (
+   input cl_n,
+   input clk,
++  input ce,   // Basys 3: clock enable (clk is the system clock)
+   input ld_n,
+   input ep,
+   input et,
+@@ -13,7 +14,7 @@
+ wire [3:0] nq = Q + 4'd1;
+ assign co = et & (&Q);
+ 
+-always @(posedge clk) begin
++always @(posedge clk) if (ce) begin
+   if (~cl_n) Q <= 4'd0;
+   if (~ld_n) Q <= P;
+   if (ld_n & ep & et) Q <= nq;
+--- a/rtl/core.v
++++ b/rtl/core.v
+@@ -81,8 +81,9 @@
+ // 36/7          =5.1429
+ 
+ wire clk_en_257, clk_en_514;
+-clk_en #(13)  mcpu_clk_en(clk_sys, clk_en_257);
+-clk_en #(6) pxl_clk_en(clk_sys, clk_en_514);
++wire pre_514; // Basys 3: enable of the clk_sys edge at which clk_en_514 rises
++clk_en #(13)  mcpu_clk_en(clk_sys, clk_en_257, );
++clk_en #(6) pxl_clk_en(clk_sys, clk_en_514, pre_514);
+ 
+ 
+ /******** PAL 315-5074 ********/
+@@ -119,7 +120,9 @@
+   | (~rram_cs_n & ~mcpu_wr_n & ~hcount[8] & ~cpusel_n & rf15));
+ 
+ 
+-always @(posedge clk_en_514) begin
++// Basys 3: the processes and counters clocked by clk_en_514 (a clock made in logic)
++// run on clk_sys with pre_514, at the same edge
++always @(posedge clk_sys) if (pre_514) begin
+   o13 <= ~((~vb & ~sram_cs_n & ~rf15)
+     | (~vb & ~rram_cs_n & cpusel_n));
+   rf14 <= ~vb & ~sram_cs_n & ~rf15;
+@@ -140,7 +143,7 @@
+ wire u1H_co;
+ 
+ reg h0;
+-always @(posedge clk_en_514)
++always @(posedge clk_sys) if (pre_514)
+   h0 <= ~h0;
+ 
+ assign hcount[0] = h0;
+@@ -148,7 +151,8 @@
+ 
+ x74161 u1G(
+   .cl_n ( 1'b1        ),
+-  .clk  ( clk_en_514  ),
++  .clk  ( clk_sys     ),
++  .ce   ( pre_514     ),
+   .ld_n ( ~u1G_co     ),
+   .ep   ( u1H_co      ),
+   .et   ( u1H_co      ),
+@@ -159,7 +163,8 @@
+ 
+ x74161 u1H(
+   .cl_n ( 1'b1        ),
+-  .clk  ( clk_en_514  ),
++  .clk  ( clk_sys     ),
++  .ce   ( pre_514     ),
+   .ld_n ( 1'b1        ),
+   .ep   ( h0          ),
+   .et   ( h0          ),
+@@ -179,13 +184,19 @@
+ 
+ reg phs, v0;
+ wire vclk = hs & ~phs;
+-always @(posedge clk_en_514) begin
++
++// Basys 3: enable of the clk_sys edge at which vclk (a clock made in logic) rises,
++// from the next values of hs (1C above) and phs
++wire hs_next  = (~oldh2 & hc2[2]) ? (hc2[8] ? 1'b0 : ~|hc2[5:4]) : hs;
++wire phs_next = pre_514 ? hs : phs;
++wire vclk_pre = ~vclk & hs_next & ~phs_next;
++always @(posedge clk_sys) if (pre_514) begin
+   phs <= hs;
+   if (vclk) v0 <= ~v0;
+ end
+ 
+ reg pv4;
+-always @(posedge clk_en_514) begin
++always @(posedge clk_sys) if (pre_514) begin
+   pv4 <= vcount[4];
+   if (~pv4 & vcount[4]) vb <= &vcount[7:5];
+ end
+@@ -195,7 +206,8 @@
+ 
+ x74161 u1D(
+   .cl_n ( 1'b1        ),
+-  .clk  ( vclk        ),
++  .clk  ( clk_sys     ),
++  .ce   ( vclk_pre    ),
+   .ld_n ( ~u1D_co     ),
+   .ep   ( u1E_co      ),
+   .et   ( u1E_co      ),
+@@ -206,7 +218,8 @@
+ 
+ x74161 u1E(
+   .cl_n ( 1'b1        ),
+-  .clk  ( vclk        ),
++  .clk  ( clk_sys     ),
++  .ce   ( vclk_pre    ),
+   .ld_n ( ~u1D_co     ),
+   .ep   ( v0          ),
+   .et   ( v0          ),
+@@ -452,7 +465,8 @@
+ 
+ x74161 u2H(
+   .cl_n ( 1'b1       ),
+-  .clk  ( clk_en_514 ),
++  .clk  ( clk_sys    ),
++  .ce   ( pre_514    ),
+   .ld_n ( ~load      ),
+   .P    ( u2J[7:4]   ),
+   .ep   ( u2I_co     ),
+@@ -467,7 +481,8 @@
+ // My quick fix for now is +1 on scroll value.
+ x74161 u2I(
+   .cl_n ( 1'b1       ),
+-  .clk  ( clk_en_514 ),
++  .clk  ( clk_sys    ),
++  .ce   ( pre_514    ),
+   .ld_n ( ~load      ),
+   .P    ( u2J[3:0]+1 ),
+   .ep   ( 1'b1       ),
