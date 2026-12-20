@@ -1,0 +1,125 @@
+--- a/rtl/vastar_dispatcher.sv
++++ b/basys3/vastar_basys3.srcs/sources_1/new/vastar_dispatcher_vivado.sv
+@@ -26,6 +26,16 @@
+ //  DEALINGS IN THE SOFTWARE.
+ //
+ //============================================================================
++//
++//  Copy of rtl/vastar_dispatcher.sv for the Basys 3 build. The MiSTer build uses the
++//  original. Changes:
++//   - The 11 ROMs (rtl/dispatcher/rom_loader.sv eprom_*) are rom_mem.v ROMs with
++//     contents from the files of make roms (vastar_<rom>.mem, $readmemh), one clock
++//     from address to q as the dpram_dc blocks; the OVG-40c PROM register array is
++//     loaded from vastar_ovg_prom.mem. The Basys 3 has no MiSTer download: the ioctl
++//     ports and the download selector are removed.
++//
++//============================================================================
+ 
+ module vastar_dispatcher
+ (
+@@ -55,11 +65,6 @@
+ 
+ 	input          [3:0] h_center, v_center,
+ 
+-	input         [24:0] ioctl_addr,
+-	input          [7:0] ioctl_data,
+-	input                ioctl_wr,
+-	input          [7:0] ioctl_index,
+-
+ 	input                pause,
+ 
+ 	input         [15:0] hs_address,
+@@ -69,31 +74,6 @@
+ 	input                hs_access          // hiscore read / write in progress
+ );
+ 
+-wire main_rom_cs_i, sub_rom_cs_i, fgtile_cs_i;
+-wire sprite0_cs_i, sprite1_cs_i;
+-wire bgtile0_cs_i, bgtile1_cs_i;
+-wire prom_r_cs_i, prom_g_cs_i, prom_b_cs_i, prom_unk_cs_i;
+-wire ovg_prom_cs_i;
+-
+-wire ioctl_wr_cpu = ioctl_wr && (ioctl_index == 8'd0);
+-
+-selector DLSEL
+-(
+-	.ioctl_addr(ioctl_addr),
+-	.main_rom_cs(main_rom_cs_i),
+-	.sub_rom_cs(sub_rom_cs_i),
+-	.fgtile_cs(fgtile_cs_i),
+-	.sprite0_cs(sprite0_cs_i),
+-	.sprite1_cs(sprite1_cs_i),
+-	.bgtile0_cs(bgtile0_cs_i),
+-	.bgtile1_cs(bgtile1_cs_i),
+-	.prom_r_cs(prom_r_cs_i),
+-	.prom_g_cs(prom_g_cs_i),
+-	.prom_b_cs(prom_b_cs_i),
+-	.prom_unk_cs(prom_unk_cs_i),
+-	.ovg_prom_cs(ovg_prom_cs_i)
+-);
+-
+ /////////////////////////////  Shared CPU / sound chip pool  /////////////////////////////
+ 
+ // z80_0: main CPU (Vastar CPU board, Zodiack CPU board); z80_1: sub CPU (Vastar) / audio CPU (Zodiack). Both must stay
+@@ -150,10 +130,10 @@
+ wire  [7:0] main_rom_d, sub_rom_d, fgtile_rom_d, bgtile0_rom_d, bgtile1_rom_d, sprite0_rom_d, sprite1_rom_d;
+ wire  [7:0] prom_r_d, prom_g_d, prom_b_d, prom_unk_d, ovg_gfx_d, ovg_prom_d;
+ 
+-eprom_32k main_rom (.CLK(clk_49m), .ADDR(main_rom_a), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(main_rom_cs_i), .WR(ioctl_wr_cpu), .DATA(main_rom_d));
+-eprom_8k sub_rom (.CLK(clk_49m), .ADDR(sub_rom_a), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(sub_rom_cs_i), .WR(ioctl_wr_cpu), .DATA(sub_rom_d));
++rom_mem #(.AW(15), .DW(8), .DEPTH(32768), .MEM_FILE("vastar_main.mem"), .PORT_B(0)) main_rom (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(main_rom_a), .q_a(main_rom_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(15'd0), .q_b());
++rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("vastar_sub.mem"), .PORT_B(0)) sub_rom (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(sub_rom_a), .q_a(sub_rom_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(13'd0), .q_b());
+ // OVG-40c video board gfx (0x3000) lives in the fgtile block (0000-1FFF) and sprite0's first 4K (2000-2FFF): the
+ // OVG sets have no Vastar tiles / sprites, so in OVG mode those two read ports take the OVG address
+ wire [12:0] fgtile_addr = ovg ? ovg_gfx_a[12:0]        : fgtile_rom_a;
+@@ -161,27 +141,27 @@
+ reg   [1:0] ovg_gfx_sel;
+ always @(posedge clk_49m) ovg_gfx_sel <= ovg_gfx_a[13:12];
+ assign ovg_gfx_d = ovg_gfx_sel[1] ? (ovg_gfx_sel[0] ? 8'h00 : sprite0_rom_d) : fgtile_rom_d;
+-eprom_8k fgtile_rom (.CLK(clk_49m), .ADDR(fgtile_addr), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(fgtile_cs_i), .WR(ioctl_wr_cpu), .DATA(fgtile_rom_d));
+-eprom_8k bgtile_rom0 (.CLK(clk_49m), .ADDR(bgtile0_rom_a), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(bgtile1_cs_i), .WR(ioctl_wr_cpu), .DATA(bgtile0_rom_d));
+-eprom_8k bgtile_rom1 (.CLK(clk_49m), .ADDR(bgtile1_rom_a), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(bgtile0_cs_i), .WR(ioctl_wr_cpu), .DATA(bgtile1_rom_d));
+-eprom_8k sprite_rom0 (.CLK(clk_49m), .ADDR(sprite0_addr), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(sprite0_cs_i), .WR(ioctl_wr_cpu), .DATA(sprite0_rom_d));
+-eprom_8k sprite_rom1 (.CLK(clk_49m), .ADDR(sprite_rom_a), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(sprite1_cs_i), .WR(ioctl_wr_cpu), .DATA(sprite1_rom_d));
+-eprom_256b prom_r_rom (.CLK(clk_49m), .ADDR(prom_a), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(prom_r_cs_i), .WR(ioctl_wr_cpu), .DATA(prom_r_d));
+-eprom_256b prom_g_rom (.CLK(clk_49m), .ADDR(prom_a), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(prom_g_cs_i), .WR(ioctl_wr_cpu), .DATA(prom_g_d));
+-eprom_256b prom_b_rom (.CLK(clk_49m), .ADDR(prom_a), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(prom_b_cs_i), .WR(ioctl_wr_cpu), .DATA(prom_b_d));
+-eprom_256b prom_unk_rom (.CLK(clk_49m), .ADDR(prom_unk_a), .CLK_DL(clk_49m),
+-	.ADDR_DL(ioctl_addr), .DATA_IN(ioctl_data), .CS_DL(prom_unk_cs_i), .WR(ioctl_wr_cpu), .DATA(prom_unk_d));
++rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("vastar_fgtile.mem"), .PORT_B(0)) fgtile_rom (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(fgtile_addr), .q_a(fgtile_rom_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(13'd0), .q_b());
++rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("vastar_bgtile0.mem"), .PORT_B(0)) bgtile_rom0 (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(bgtile0_rom_a), .q_a(bgtile0_rom_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(13'd0), .q_b());
++rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("vastar_bgtile1.mem"), .PORT_B(0)) bgtile_rom1 (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(bgtile1_rom_a), .q_a(bgtile1_rom_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(13'd0), .q_b());
++rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("vastar_sprite0.mem"), .PORT_B(0)) sprite_rom0 (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(sprite0_addr), .q_a(sprite0_rom_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(13'd0), .q_b());
++rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("vastar_sprite1.mem"), .PORT_B(0)) sprite_rom1 (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(sprite_rom_a), .q_a(sprite1_rom_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(13'd0), .q_b());
++rom_mem #(.AW(8), .DW(8), .DEPTH(256), .MEM_FILE("vastar_prom_r.mem"), .PORT_B(0)) prom_r_rom (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(prom_a), .q_a(prom_r_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(8'd0), .q_b());
++rom_mem #(.AW(8), .DW(8), .DEPTH(256), .MEM_FILE("vastar_prom_g.mem"), .PORT_B(0)) prom_g_rom (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(prom_a), .q_a(prom_g_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(8'd0), .q_b());
++rom_mem #(.AW(8), .DW(8), .DEPTH(256), .MEM_FILE("vastar_prom_b.mem"), .PORT_B(0)) prom_b_rom (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(prom_a), .q_a(prom_b_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(8'd0), .q_b());
++rom_mem #(.AW(8), .DW(8), .DEPTH(256), .MEM_FILE("vastar_prom_unk.mem"), .PORT_B(0)) prom_unk_rom (.clk_a(clk_49m), .en_a(1'b1),
++	.addr_a(prom_unk_a), .q_a(prom_unk_d), .clk_b(clk_49m), .en_b(1'b0), .addr_b(8'd0), .q_b());
+ 
+ reg [7:0] ovg_prom[64];
+-always @(posedge clk_49m) if (ioctl_wr_cpu & ovg_prom_cs_i) ovg_prom[ioctl_addr[5:0]] <= ioctl_data;
++initial $readmemh("vastar_ovg_prom.mem", ovg_prom);
+ assign ovg_prom_d = ovg_prom[ovg_prom_a];
+ 
+ /////////////////////////////  Board RAM pool  /////////////////////////////

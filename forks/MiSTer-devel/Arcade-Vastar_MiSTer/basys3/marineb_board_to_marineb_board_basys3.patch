@@ -1,0 +1,29 @@
+--- a/rtl/boards/marineb/marineb_board.sv
++++ b/basys3/vastar_basys3.srcs/sources_1/new/marineb_board_basys3.sv
+@@ -5,8 +5,10 @@
+ //
+ //  One Z80 at 3 MHz, AY-3-8910 (or two AY-3-8912: Wanted, Battle Cruiser M-12), 32x32 tilemap (2bpp 8x8, colour RAM,
+ //  column scroll, 2 palette bank bits), up to 14 sprites (16x16 / 32x32, 2bpp) from video / colour RAM (Hoccer: its
+-//  own sprite RAM), 256-colour palette from two PROMs. Everything runs on clk (49.152 MHz): pixel 6 MHz (125 / 1024),
+-//  CPU = pixel / 2, AY = pixel / 4. Raster 384 x 260 (60.1 Hz), visible x 0-255, y 16-239.
++//  own sprite RAM), 256-colour palette from two PROMs. Everything runs on clk: pixel = clk / 8, CPU = pixel / 2,
++//  AY = pixel / 4. Raster 384 x 260 (60.1 Hz), visible x 0-255, y 16-239.
++//  Basys 3 copy: 48 MHz clk (clk_wiz_mb) gives an exact 6 MHz pixel, matching the shell's 24 MHz clk_vid / 4.
++//  The MiSTer original runs at 49.152 MHz with a 125 / 1024 fractional pixel enable.
+ //  Each line is rendered during the line before into the line buffer (pr 6): tiles (all 256 pixels), then sprites in
+ //  the driver's order; scan-out reads it through the colour PROMs.
+ //  flags2[2:0] = screen variant: 0 marineb, 1 changes, 2 springer, 3 hoccer, 4 hopprobo, 5 wanted, 6 bcruzm12.
+@@ -73,10 +75,9 @@
+ 
+ /////////////////////////////  clock enables  /////////////////////////////
+ 
+-reg  [9:0] pacc = 10'd0;
+-wire [10:0] pacc_n = {1'b0, pacc} + 11'd125;
+-always_ff @(posedge clk) pacc <= pacc_n[9:0];
+-wire cep = pacc_n[10];                                       // 6 MHz pixel
++reg  [2:0] pcnt = 3'd0;
++always_ff @(posedge clk) pcnt <= pcnt + 3'd1;
++wire cep = (pcnt == 3'd7);                                   // 6 MHz pixel (clk / 8)
+ reg  [1:0] pdiv = 2'd0;
+ always_ff @(posedge clk) if (cep) pdiv <= pdiv + 2'd1;
+ wire ce_cpu = cep & ~pdiv[0];                                // 3 MHz

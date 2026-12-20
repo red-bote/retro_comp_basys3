@@ -14,7 +14,10 @@
 # A last argument "safe" (machine.conf CLK_SAFE=1) enables the safe clock startup:
 # each output goes through a BUFGCE, enabled a few clocks after LOCKED, so the logic
 # sees no clock edges before the MMCM locks.
+# The module name comes from the environment CLK_WIZ_MODULE (default clk_wiz_0), so a
+# second clock configuration (e.g. a per-set pixel clock) can coexist in the project.
 
+set module [expr {[info exists ::env(CLK_WIZ_MODULE)] ? $::env(CLK_WIZ_MODULE) : "clk_wiz_0"}]
 set safe 0
 if { [lindex $argv end] eq "safe" } {
     set safe 1
@@ -33,9 +36,9 @@ set outs [list $out_mhz $o0 $out2_mhz $o1]
 if { $n >= 10 } { lappend outs $out3_mhz $o2 }
 if { $n == 12 } { lappend outs $out4_mhz $o3 }
 
-create_project clk_wiz_gen $work_dir -part $part -force
+create_project clk_wiz_gen_$module $work_dir -part $part -force
 create_ip -name clk_wiz -vendor xilinx.com -library ip -version 6.0 \
-    -module_name clk_wiz_0 -dir $work_dir
+    -module_name $module -dir $work_dir
 set cfg [list \
     CONFIG.PRIMITIVE {MMCM} \
     CONFIG.PRIM_SOURCE {Single_ended_clock_capable_pin} \
@@ -81,9 +84,9 @@ if { $n >= 8 } {
 if { $safe } {
     lappend cfg CONFIG.USE_SAFE_CLOCK_STARTUP {true}
 }
-set_property -dict $cfg [get_ips clk_wiz_0]
+set_property -dict $cfg [get_ips $module]
 if { $safe &&
-     [get_property CONFIG.USE_SAFE_CLOCK_STARTUP [get_ips clk_wiz_0]] ne "true" } {
+     [get_property CONFIG.USE_SAFE_CLOCK_STARTUP [get_ips $module]] ne "true" } {
     puts "ERROR: clk_wiz USE_SAFE_CLOCK_STARTUP not set"
     exit 1
 }
@@ -93,12 +96,12 @@ if { $n >= 8 } {
     if { $n >= 10 } { lappend want_cfg MMCM_CLKOUT2_DIVIDE $o2 }
     if { $n == 12 } { lappend want_cfg MMCM_CLKOUT3_DIVIDE $o3 }
     foreach {key want} $want_cfg {
-        set got [get_property CONFIG.$key [get_ips clk_wiz_0]]
+        set got [get_property CONFIG.$key [get_ips $module]]
         if { $got != $want } {
             puts "ERROR: clk_wiz $key = $got, expected $want"
             exit 1
         }
     }
 }
-generate_target all [get_ips clk_wiz_0]
+generate_target all [get_ips $module]
 close_project

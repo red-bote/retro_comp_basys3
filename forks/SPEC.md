@@ -359,6 +359,10 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
     first output (`CLK_MHZ`, CLKOUT0) takes a fractional divide.
   - `CLK_SAFE=1`: `clk_wiz_0` with the safe clock startup (BUFGCE per output,
     enabled after LOCKED), no clock edges before the MMCM locks (section 7).
+  - `CLK_WIZ_MODULE` (environment of `clk_wiz.tcl`, default `clk_wiz_0`): generate a
+    clock configuration with another module name, e.g. a second clock selected by the
+    wrapper (Vastar `clk_wiz_mb`); copy it to `sources_1/new/` and track it as
+    `NEW_SRCS`.
   - `DERIVED="<upstream path>:<name> ..."`: a modified copy of an upstream file,
     generated as `sources_1/new/<name>` by `make project`, like the wrapper. Its patch
     `basys3/<upstream stem>_to_<name stem>.patch` is written by `make diffs`.

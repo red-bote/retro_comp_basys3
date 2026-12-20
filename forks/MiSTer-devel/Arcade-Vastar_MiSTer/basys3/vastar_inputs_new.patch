@@ -1,0 +1,62 @@
+--- /dev/null
++++ b/basys3/vastar_basys3.srcs/sources_1/new/vastar_inputs.sv
+@@ -0,0 +1,59 @@
++//-------------------------------------------------------------------------------
++// Input ports of the Vastar core for the Basys 3 build
++//-------------------------------------------------------------------------------
++//
++// 12/18/2026: initial Basys 3 release by Red~Bote
++//
++//-------------------------------------------------------------------------------
++// License: MIT (see LICENSE). Follows the input path of the MiSTer top
++// Arcade-Vastar.sv (Rodimus, MIT) and uses its modules in
++// rtl/mister_custom/controllers.sv unchanged.
++//-------------------------------------------------------------------------------
++//
++// joy0 / joy1: MiSTer joystick bits (0 R, 1 L, 2 D, 3 U, 4-7 button 1-4, 8 coin,
++// 9 start 1, 10 start 2). ctl_joy4way (game_flags bit 0) as the MiSTer top; plain
++// coins (no impulse); ctl_ids gives the control ids 0-35, ctl_port_map (IDW 6,
++// BASE_MODE 1) the port bytes from the MRA index 1 tables (idle bytes, DIP selects,
++// input map) and the DIP bytes. Not used here: keyboard ids (ctl_keyboard), pause.
++//
++//-------------------------------------------------------------------------------
++
++module vastar_inputs #(parameter int NP = 6)
++(
++    input              clk,
++    input       [15:0] joy0,
++    input       [15:0] joy1,
++    input        [7:0] game_flags,
++    input   [NP*8-1:0] port_idle,
++    input   [NP*8-1:0] port_sel,
++    input  [NP*64-1:0] in_map,
++    input       [63:0] dip_bytes,
++    output  [NP*8-1:0] ports
++);
++
++wire [3:0] dir1, dir2;
++ctl_joy4way u_j4w1(.clk(clk), .en(game_flags[0]), .in(joy0[3:0]), .out(dir1));
++ctl_joy4way u_j4w2(.clk(clk), .en(game_flags[0]), .in(joy1[3:0]), .out(dir2));
++
++wire [35:0] ids;
++ctl_ids u_ids(.joy0(joy0), .joy1(joy1), .kb(13'd0), .dir1(dir1), .dir2(dir2),
++              .coin1(joy0[8]), .coin2(joy1[8]), .coin3(1'b0), .ctl(ids));
++
++wire [63:0] ctl = {28'd0, ids};
++
++wire [NP*64-1:0] map8;
++genvar gi;
++generate
++    for (gi = 0; gi < NP*8; gi = gi + 1) begin : g_map
++        assign map8[gi*8 +: 8] = {2'b00, in_map[gi*8 +: 6]};
++    end
++endgenerate
++
++ctl_port_map #(.NP(NP), .IDW(6), .BASE_MODE(1)) u_ports
++(
++    .clk(clk), .idle(port_idle), .in_map(map8), .dips(32'd0), .port_sel(port_sel),
++    .dip_bytes(dip_bytes), .dip_bit({NP*24{1'b0}}), .ctl(ctl), .ovr_mask({NP*8{1'b0}}),
++    .ovr_val({NP*8{1'b0}}), .ports(ports)
++);
++
++endmodule
