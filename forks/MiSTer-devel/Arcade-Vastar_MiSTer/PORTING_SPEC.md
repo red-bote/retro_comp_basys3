@@ -1,8 +1,6 @@
 # Vastar (MiSTer) Basys 3 port: porting specification
 
-Status: base port done, synthesis-only check passed (section 3a); Marine Boy clock
-fix implemented (section 3b), checks passed; hardware verification complete (user,
-2026-12-20).
+Status: hardware pass (user, 2026-12-20; section 3b).
 
 Selected outside the shortlist of `forks/MiSTer-devel/SURVEY.md` 7.3 (user,
 2026-12-17: "vastar works", from the agent's list of one-stick class A cores; Crazy
@@ -95,9 +93,7 @@ Approach as the BluePrint port (same framework, same input path).
 - C. Marine Boy board pixel rate 6.000 MHz: the shell samples at `clk_vid` / 4 =
   6.144 MHz (2.4 % more samples per line: one pixel in about 41 shown twice
   horizontally). Proposed: accept, check on hardware (7 sets, 5 local); a per-set
-  pixel clock is a separate change if the picture needs it. **Superseded 2026-12-19:**
-  the hardware picture was shaky/jittery; fixed with an exact per-set clock, section
-  3b.
+  pixel clock is a separate change if the picture needs it.
 - D. ROMs: `DERIVED=vastar_dispatcher.sv:vastar_dispatcher_vivado.sv`: the 11 ROM
   `eprom_*` instances replaced by `rom_mem.v` (`B3_COMMON`, one clock latency as
   `dpram_dc`), the OVG PROM register array initialized by `$readmemh`; ioctl ports
@@ -180,25 +176,28 @@ build and hardware test by the user.
   all zero), so Vivado removes those ROMs; Vastar board sets use all of them
   (estimate about 33 tiles).
 
-## 3b. Marine Boy clock (2026-12-19)
+## 3b. Builds and hardware test (user, 2026-12-20)
 
-Hardware test: the Marine Boy sets (`bcruzm12`, `changes`, `hoccer`, `hopprobo`,
-`marineb`) had a shaky/jittery picture; the Vastar, Zodiack, Espial and Funky Bee sets
-were clean. The 6.000 MHz fractional pixel enable (125/1024 of 49.1489 MHz) drifts
-against the shell's fixed 6.1436 MHz sampling grid (`clk_vid` / 4), so hsync edge
-detection moves per line.
+- User built all 18 sets (`basys3/vastar_basys3_<set>.bit`). Hardware: "Hardware
+  tested, looks good" (sets tested not named).
+- Routed timing per set (`basys3/vastar_basys3_<set>_timing.rpt`): WNS 4.136
+  (`dogfight`) to 6.047 (`springer`), WHS 0.010 (`changes`) to 0.114 (`hoccer`); no
+  negative slack.
+- `metrics.csv` (last run, `zodiack`): 4462 LUT, 1875 FF, 21.5 BRAM, 1 DSP, WNS 4.379,
+  WHS 0.023.
 
-Fix (decision C superseded): a second MMCM configuration, selected at synthesis by
-`CORE_CONFIG(5)` (Marine Boy):
+## 3c. DIP switch assignment change (2026-12-20)
 
-- `clk_wiz_mb`: VCO 960 MHz (100 / 5 x 48), 48.0 MHz core, 24.0 MHz `clk_vid`
-  (exact 6.000 MHz pixel, 3.0 MHz Z80, 1.5 MHz AY, 60.1 Hz frame). Generated with
-  `clk_wiz.tcl` (`CLK_WIZ_MODULE=clk_wiz_mb`), tracked as `NEW_SRCS`.
-- `marineb_board_basys3.sv` (`DERIVED`): pixel = clk / 8, CPU = pixel / 2,
-  AY = pixel / 4. The `.xpr` uses this copy instead of `rtl/boards/marineb/`.
-- Non-Marine Boy sets keep `clk_wiz_0` (49.1489 / 24.5745 MHz).
-- Checks: `make diffs`, `make check`, `make elab` for a Marine Boy and a non-Marine
-  Boy set; hardware verification complete (user, 2026-12-20).
+User: "yes skip unused DIPs and fix blueprint too".
+
+- `make_vastar_roms.py`: MRA entries named Unused or Unknown (36 Unknown, 2 Unused
+  in the 18 MRAs) get no switch; their bits keep the MRA default. Freed switches go
+  to the next settings (`dogfight`: sw8-sw11 now Invulnerability, Bonus Life,
+  Cabinet, Freeze). `make roms` lists the skipped entries. Changes plan G.
+- `basys3/README.md`: DIP tables regenerated (skipped entries shown with "-").
+- BluePrint generator: `bits` read as a range (BluePrint spec 3d).
+- Checks: `make roms` `dogfight`, `bcruzm12`; `make check` passed. The hardware
+  pass of 3b predates the change; the switch mapping change is not hardware tested.
 
 ## 4. Status
 
@@ -208,6 +207,5 @@ Fix (decision C superseded): a second MMCM configuration, selected at synthesis 
 | 2026-12-17 | plan                         | approved (user)              |
 | 2026-12-18 | base port, elab, audit, check| passed                       |
 | 2026-12-18 | synthesis-only (`moguchan`)  | passed, no timing loop       |
-| 2026-12-19 | hardware test (user)         | non-MB ok, MB sets shaky     |
-| 2026-12-19 | MB clock fix (3b), checks    | diffs/check/elab passed      |
-| 2026-12-20 | hardware verification (user) | complete                     |
+| 2026-12-20 | 18 builds, hardware test     | pass (user)                  |
+| 2026-12-20 | skip Unused/Unknown DIPs     | check passed, not on hardware|

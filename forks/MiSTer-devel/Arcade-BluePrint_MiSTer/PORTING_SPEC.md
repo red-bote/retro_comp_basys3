@@ -174,6 +174,14 @@ audit`, `make check`; build and hardware test by the user.
   1 DSP (`metrics.csv`). Block RAM below the estimate of about 20 (section 2).
 - Hardware (user, 2026-12-17): "all tested, all good".
 
+## 3d. DIP bit ranges (user, 2026-12-20: "fix blueprint too")
+
+- `make_blueprint_roms.py` read MRA `bits="first,last"` as two single bits; the MiSTer
+  MRA format gives a range (found in the Vastar port, `bcruzm12` `bits="4,7"`). Now
+  expanded as a range. No BluePrint MRA has a range over more than two bits: package
+  output for `blueprnt`, `saturnzi`, `grasspin` byte-identical before and after
+  (`blueprntj` romset not local). `make check` passed. No rebuild needed.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |

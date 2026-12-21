@@ -3,10 +3,10 @@
 # blueprint_roms_pkg (MRA index 1 input tables, DIP bytes, switch table, Grasspin).
 diff --git a/basys3/tools/make_blueprint_roms.py b/basys3/tools/make_blueprint_roms.py
 new file mode 100644
-index 0000000..a9c194c
+index 0000000..b43a12f
 --- /dev/null
 +++ b/basys3/tools/make_blueprint_roms.py
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,156 @@
 +#!/usr/bin/env python3
 +# Write the ROM files of the Basys 3 build from the MRA and its zips.
 +#
@@ -126,8 +126,10 @@ index 0000000..a9c194c
 +        for i, x in enumerate(str(sws.get("default")).split(",")[:8]):
 +            dip[i] = int(x, 16)
 +    for d in sws.findall("dip"):
-+        for b in str(d.get("bits")).split(","):
-+            dips.append((int(b), str(d.get("name"))))
++        # bits="n" one bit, bits="first,last" a range (MiSTer MRA format).
++        rng = [int(b) for b in str(d.get("bits")).split(",")]
++        for b in range(rng[0], rng[-1] + 1):
++            dips.append((b, str(d.get("name"))))
 +if len(dips) > SWITCHES:
 +    print("warning: %s has %d DIP bits, sw0-sw%d take the first %d"
 +          % (set_name, len(dips), SWITCHES - 1, SWITCHES))

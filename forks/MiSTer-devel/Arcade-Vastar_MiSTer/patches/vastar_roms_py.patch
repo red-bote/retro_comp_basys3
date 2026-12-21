@@ -3,10 +3,10 @@
 # vastar_roms_pkg (board select, input tables, DIP defaults, switch table, orientation).
 diff --git a/basys3/tools/make_vastar_roms.py b/basys3/tools/make_vastar_roms.py
 new file mode 100644
-index 0000000..1025759
+index 0000000..ddf6ba5
 --- /dev/null
 +++ b/basys3/tools/make_vastar_roms.py
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,191 @@
 +#!/usr/bin/env python3
 +# Write the ROM files of the Basys 3 build from the MRA and its zips.
 +#
@@ -34,7 +34,8 @@ index 0000000..1025759
 +# DIP bytes: 0, the first ones replaced by the MRA switches default.
 +#
 +# SW_BIT: slide switch n (0-11) inverts DIP bit SW_BIT(n) (bit k = byte k / 8, bit
-+# k mod 8), the bits of the MRA <dip> entries in MRA order; -1: unused.
++# k mod 8), the bits of the MRA <dip> entries in MRA order, entries named Unused or
++# Unknown left out (MRA default); -1: unused.
 +#
 +# CRT_FLIP: '1' for vertical ccw sets (rot_flip 0, not horizontal): the board's 180
 +# degree flip puts the top of the picture on the left (forks/shell/SPEC.md 17).
@@ -135,6 +136,7 @@ index 0000000..1025759
 +dip = bytearray(8)
 +sws = root.find("switches")
 +dips = []
++skipped = []
 +if sws is not None:
 +    if sws.get("default"):
 +        for i, x in enumerate(str(sws.get("default")).split(",")[:8]):
@@ -142,6 +144,10 @@ index 0000000..1025759
 +    for d in sws.findall("dip"):
 +        # bits="n" one bit, bits="first,last" a range (MiSTer MRA format).
 +        rng = [int(b) for b in str(d.get("bits")).split(",")]
++        # Entries named Unused or Unknown get no switch (bits stay at the MRA default).
++        if str(d.get("name")).strip().lower() in ("unused", "unknown"):
++            skipped.append((rng, str(d.get("name"))))
++            continue
 +        for b in range(rng[0], rng[-1] + 1):
 +            dips.append((b, str(d.get("name"))))
 +if len(dips) > SWITCHES:
@@ -189,3 +195,6 @@ index 0000000..1025759
 +    print("  sw%-2d DIP bit %2d  %s" % (n, b, name))
 +for b, name in dips[SWITCHES:]:
 +    print("  (no switch) DIP bit %2d  %s: MRA default" % (b, name))
++for rng, name in skipped:
++    bits = "bit %2d" % rng[0] if len(rng) == 1 else "bits %d-%d" % (rng[0], rng[-1])
++    print("  (no switch) DIP %s  %s: MRA default" % (bits, name))
