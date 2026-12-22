@@ -244,6 +244,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   (2026-12-18; CX78+; clock enables checked by xsim against upstream), not built.
   Vastar (`moguchan` default, 81 KB, Z80 x2, 2 AY, RodimusFVC SystemVerilog, 18 sets
   on five boards): Ported (base port, 2026-12-18; hardware pass, 2026-12-20).
+  Exerion (`exeriont`, 88 KB, Z80 x2, 2 AY, Anton Gale gate-level Verilog, derived
+  clocks kept): Ported (base port, 2026-12-21; hardware test pending).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

@@ -1,0 +1,172 @@
+--- a/rtl/rom_loader.sv
++++ b/basys3/exerion_basys3.srcs/sources_1/new/rom_loader_vivado.sv
+@@ -1,4 +1,13 @@
+ //============================================================================
++//
++//  Copy of rtl/rom_loader.sv for the Basys 3 build. The MiSTer build uses the
++//  original. Changes: the eight EPROM modules (eprom_1 to eprom_8) keep their ports;
++//  the download dpram_dc in each is a rom_mem.v ROM with contents from the files of
++//  make roms (exerion_eprom<n>.mem, $readmemh), one clock from address to q as
++//  dpram_dc. The download ports are left unused (no MiSTer download on the Basys 3).
++//
++//============================================================================
++//============================================================================
+ // 
+ //  SD card ROM loader and ROM selector for MISTer.
+ //  Copyright (C) 2019 Kitrinx (aka Rysha)
+@@ -73,15 +82,10 @@
+ 	always @(posedge CLK) DATA <= (CEN) ? 0 : DATA_out;
+ 
+ 
+-	dpram_dc #(.widthad_a(13)) eprom_1
++	rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("exerion_eprom1.mem"), .PORT_B(0)) eprom_1
+ 	(
+-		.clock_a(CLK),
+-		.address_a(ADDR[12:0]),
+-		.q_a(DATA_out),
+-		.clock_b(CLK_DL),
+-		.address_b(ADDR_DL[12:0]),
+-		.data_b(DATA_IN),
+-		.wren_b(WR & CS_DL)
++		.clk_a(CLK), .en_a(1'b1), .addr_a(ADDR[12:0]), .q_a(DATA_out),
++		.clk_b(CLK), .en_b(1'b0), .addr_b(13'd0), .q_b()
+ 	);
+ endmodule
+ 
+@@ -100,15 +104,10 @@
+ 	reg [7:0] DATA_out;
+ 	always @(posedge CLK) DATA <= (CEN) ? 0 : DATA_out;
+ 	
+-	dpram_dc #(.widthad_a(13)) eprom_2
++	rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("exerion_eprom2.mem"), .PORT_B(0)) eprom_2
+ 	(
+-		.clock_a(CLK),
+-		.address_a(ADDR[12:0]),
+-		.q_a(DATA_out),
+-		.clock_b(CLK_DL),
+-		.address_b(ADDR_DL[12:0]),
+-		.data_b(DATA_IN),
+-		.wren_b(WR & CS_DL)
++		.clk_a(CLK), .en_a(1'b1), .addr_a(ADDR[12:0]), .q_a(DATA_out),
++		.clk_b(CLK), .en_b(1'b0), .addr_b(13'd0), .q_b()
+ 	);
+ endmodule
+ 
+@@ -128,15 +127,10 @@
+ 	reg [7:0] DATA_out;
+ 	always @(posedge CLK) DATA <= (CEN) ? 0 : DATA_out;
+ 
+-	dpram_dc #(.widthad_a(13)) eprom_3
++	rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("exerion_eprom3.mem"), .PORT_B(0)) eprom_3
+ 	(
+-		.clock_a(CLK),
+-		.address_a(ADDR[12:0]),
+-		.q_a(DATA_out),
+-		.clock_b(CLK_DL),
+-		.address_b(ADDR_DL[12:0]),
+-		.data_b(DATA_IN),
+-		.wren_b(WR & CS_DL)
++		.clk_a(CLK), .en_a(1'b1), .addr_a(ADDR[12:0]), .q_a(DATA_out),
++		.clk_b(CLK), .en_b(1'b0), .addr_b(13'd0), .q_b()
+ 	);
+ endmodule
+ 
+@@ -155,15 +149,10 @@
+ 	reg [7:0] DATA_out;
+ 	always @(posedge CLK) DATA <= (CEN) ? 0 : DATA_out;
+ 
+-	dpram_dc #(.widthad_a(13)) eprom_4
++	rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("exerion_eprom4.mem"), .PORT_B(0)) eprom_4
+ 	(
+-		.clock_a(CLK),
+-		.address_a(ADDR[12:0]),
+-		.q_a(DATA_out),
+-		.clock_b(CLK_DL),
+-		.address_b(ADDR_DL[12:0]),
+-		.data_b(DATA_IN),
+-		.wren_b(WR & CS_DL)
++		.clk_a(CLK), .en_a(1'b1), .addr_a(ADDR[12:0]), .q_a(DATA_out),
++		.clk_b(CLK), .en_b(1'b0), .addr_b(13'd0), .q_b()
+ 	);
+ endmodule
+ 
+@@ -178,16 +167,10 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(14)) eprom_5
++	rom_mem #(.AW(14), .DW(8), .DEPTH(16384), .MEM_FILE("exerion_eprom5.mem"), .PORT_B(0)) eprom_5
+ 	(
+-		.clock_a(CLK),
+-		.address_a(ADDR[13:0]),
+-		.q_a(DATA[7:0]),
+-
+-		.clock_b(CLK_DL),
+-		.address_b(ADDR_DL[13:0]),
+-		.data_b(DATA_IN),
+-		.wren_b(WR & CS_DL)
++		.clk_a(CLK), .en_a(1'b1), .addr_a(ADDR[13:0]), .q_a(DATA[7:0]),
++		.clk_b(CLK), .en_b(1'b0), .addr_b(14'd0), .q_b()
+ 	);
+ endmodule
+ 
+@@ -202,16 +185,10 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_6
++	rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("exerion_eprom6.mem"), .PORT_B(0)) eprom_6
+ 	(
+-		.clock_a(CLK),
+-		.address_a(ADDR[12:0]),
+-		.q_a(DATA[7:0]),
+-
+-		.clock_b(CLK_DL),
+-		.address_b(ADDR_DL[12:0]),
+-		.data_b(DATA_IN),
+-		.wren_b(WR & CS_DL)
++		.clk_a(CLK), .en_a(1'b1), .addr_a(ADDR[12:0]), .q_a(DATA[7:0]),
++		.clk_b(CLK), .en_b(1'b0), .addr_b(13'd0), .q_b()
+ 	);
+ endmodule
+ 
+@@ -227,16 +204,10 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_7
++	rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("exerion_eprom7.mem"), .PORT_B(0)) eprom_7
+ 	(
+-		.clock_a(CLK),
+-		.address_a(ADDR[12:0]),
+-		.q_a(DATA[7:0]),
+-
+-		.clock_b(CLK_DL),
+-		.address_b(ADDR_DL[12:0]),
+-		.data_b(DATA_IN),
+-		.wren_b(WR & CS_DL)
++		.clk_a(CLK), .en_a(1'b1), .addr_a(ADDR[12:0]), .q_a(DATA[7:0]),
++		.clk_b(CLK), .en_b(1'b0), .addr_b(13'd0), .q_b()
+ 	);
+ endmodule
+ 
+@@ -253,16 +224,10 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(15)) eprom_8
++	rom_mem #(.AW(15), .DW(8), .DEPTH(32768), .MEM_FILE("exerion_eprom8.mem"), .PORT_B(0)) eprom_8
+ 	(
+-		.clock_a(CLK),
+-		.address_a(ADDR[14:0]),
+-		.q_a(DATA[7:0]),
+-
+-		.clock_b(CLK_DL),
+-		.address_b(ADDR_DL[14:0]),
+-		.data_b(DATA_IN),
+-		.wren_b(WR & CS_DL)
++		.clk_a(CLK), .en_a(1'b1), .addr_a(ADDR[14:0]), .q_a(DATA[7:0]),
++		.clk_b(CLK), .en_b(1'b0), .addr_b(15'd0), .q_b()
+ 	);
+ endmodule
+ 

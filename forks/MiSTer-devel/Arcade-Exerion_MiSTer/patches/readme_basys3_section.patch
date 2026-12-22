@@ -1,0 +1,16 @@
+# Upstream README.md: Basys 3 port note (branch Port-to-Basys-3, link to
+# basys3/README.md, the Vivado core changes).
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,11 @@
+ # EXERION
+ KiCAD PCB schematic & FPGA core for the MiSTer platform developed by Anton Gale.
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3, see basys3/README.md. Two core
++files are changed for Vivado (rtl/excore.v, rtl/ttl_chips.v), same function.
++
+ This was my first foray into FPGA programming and it has proven to be a very rewarding process.
+ 
+ Thank you to the following members of the MiSTer community: misterretrowolf, Sorgelig, Jotego, JimmyStones, Kitrinx & BirdyBro.

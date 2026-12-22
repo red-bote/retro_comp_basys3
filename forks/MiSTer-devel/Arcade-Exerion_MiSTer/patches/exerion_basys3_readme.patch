@@ -1,0 +1,160 @@
+# Creates basys3/README.md: build, IO, DIP switches, video timing, sound, clock,
+# Basys 3 files, core changes, board side, licenses.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..27cc7e0
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,152 @@
++# Exerion - Digilent Basys 3
++
++Exerion (1983 Jaleco; set `exeriont`, the Taito licence) on the MiSTer core by Anton
++Gale (<https://github.com/MiSTer-devel/Arcade-Exerion_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick or Atari CX78+ two-button pad on Pmod JXADC,
++  Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the MRA in `releases/`: `exeriont.zip` with its parent `exerion.zip`.
++  The files are found by CRC-32, so the MAME names and the MRA names both work.
++
++```
++make roms        # read ~/roms/exeriont.zip, exerion.zip; write basys3/roms/
++make bitstream   # Vivado batch build, basys3/exerion_basys3_exeriont.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrow keys      | move (8-way)                                        |
++| Left Ctrl, Space| fire                                                |
++| X               | button 2 (rapid fire)                               |
++| 1 / 2           | start 1 player / 2 players                          |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 player / 2 players                          |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| JXADC 7         | sw12 down: CX40 fire; sw12 up: driven high          |
++| JXADC 9 / 8     | sw12 up: CX78+ left button fire, right button       |
++|                 | button 2 (LEDs 1 / 0 show them)                     |
++| sw0-sw10        | DIP switches (down = MRA default, see below)        |
++| sw12 up         | CX78+ two-button pad (down: CX40 joystick)          |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls (alternating play). High scores are not saved;
++no pause.
++
++## DIP switches
++
++sw0-sw10 are the MRA DIP bits 8-18 (core `DIP1` bits 0-7, `DIP2` bits 0-2). A switch
++down gives the MRA default bit (`FF,0A,00`), up inverts it.
++
++| Switches  | Bits   | Setting         | Default (down)  | Values (bit value)          |
++|-----------|--------|-----------------|-----------------|-----------------------------|
++| sw0-sw2   | 8-10   | Space fighters  | 3               | 1, 2, 3, 4, 5A, 5B, 5C,     |
++|           |        |                 |                 | free (0-7)                  |
++| sw3-sw4   | 11-12  | Bonus score     | 20000           | 10000-40000 (0-3)           |
++| sw5-sw6   | 13-14  | Difficulty      | easy            | easy, hard, harder, hardest |
++| sw7       | 15     | Cocktail        | no              | no, yes                     |
++| sw8-sw10  | 16-18  | Credit          | 1 coin/1 play   | 1C/1P, 1C/2P, 1C/3P, 1C/4P, |
++|           |        |                 |                 | 2C/1P, 3C/1P, 4C/1P, 5C/1P  |
++
++## Video timing
++
++The core's line counts 424 pixel clocks at 6.667 MHz (20 / 3): 15.72 kHz (31.45 kHz
++after the scan doubler), 256 lines, a 61.4 Hz frame. 3-3-2 RGB from the colour
++PROMs. The game is vertical; the picture is not rotated: turn the monitor to
++portrait, top of the playfield on the left.
++
++## Sound
++
++Two AY-3-8910 (jt49) with the jtframe filters, 16 bit signed, mono.
++
++## Clock
++
++One MMCM, VCO 960 MHz (100 / 5 x 48), all outputs exact and as the MiSTer PLL:
++20 MHz (`clk_sys`), 40 MHz (`clk_sys40`), 53.333 MHz (`clkaudio`: Z80 3.33 MHz and AY
++1.67 MHz enables), and 26.667 MHz for the scan doubler (4 x the pixel rate). The core
++divides the 6.667 MHz pixel clock and other clocks from its counters (as the board);
++these stay as upstream.
++
++## Basys 3 files
++
++The MiSTer top (`Arcade-Exerion.sv`) is not used. In
++`basys3/exerion_basys3.srcs/sources_1/new/`:
++
++- `exerion_basys3.vhd`: clocks, the core, the CX78+ pad, the input and DIP switch
++  mapping, the shell.
++- `rom_loader_vivado.sv` (from `rtl/rom_loader.sv`): the eight EPROM modules with
++  `rom_mem.v` ROMs (contents from the files that `make roms` writes, MRA patches
++  applied), same read timing as on MiSTer (one clock); no download.
++- `dpram_dc_vivado.vhd` (from `rtl/dpram_dc.vhd`): the main CPU work RAM as block RAM
++  inferable by Vivado (the original uses the Quartus `altsyncram`).
++
++The colour and other PROMs are the upstream files `rtl/roms/*.txt`.
++
++## Core changes for the Basys 3 port
++
++Vivado-only problems in upstream code accepted by Quartus; each change keeps the
++function:
++
++- `rtl/excore.v`: the two flip-flops with asynchronous preset and clear (`U9F_A`,
++  `U9F_B`) in `if`/`else` form (Vivado rejects the `?:` form: "ambiguous clock in
++  event control"). The pixel counter reload `9'b00101100z` with the `z` bit as 0
++  (count from 88, as the upstream comment says; Vivado built tristate logic for it).
++- `rtl/ttl_chips.v`: the set/reset latch of `async_preset_counter` (`one_shot`)
++  written as a latch instead of combinational feedback (Vivado stops the bitstream
++  on the loop, DRC LUTLP-1).
++
++No other file in `rtl/` or `modules/` is changed.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/exerion_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `exerion_basys3.vhd`
++holds the clock, the core and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++- `rom_mem.v` (Basys 3 common): ROM from a `$readmemh` file.
++
++## License
++
++- The core, its modules and this repository's upstream files: GPL-3.0 (`../LICENSE`),
++  Anton Gale and others; T80 (Daniel Wallner): BSD-style; jt49 and the jtframe
++  filters (Jose Tejada): GPL-3.0. See their file headers.
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`LICENSE` in this directory).
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

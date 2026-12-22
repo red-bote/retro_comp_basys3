@@ -1,0 +1,33 @@
+# rtl/excore.v (Vivado): the two flip-flops with asynchronous preset/clear (U9F_A,
+# U9F_B) in if/else form; Vivado rejects the ?: form (Synth 8-91 ambiguous clock in
+# event control). Same function. The pixH reload value 9'b00101100z with the z bit as
+# 0 (count from 88, as the upstream comment); Vivado built tristate registers for it.
+--- a/rtl/excore.v
++++ b/rtl/excore.v
+@@ -366,7 +366,7 @@
+ 	//simplified pixel clock counter. The horizontal counts from 88 to 511, the vertical counts from 0 to 255
+ 	if (pixH==9'b111111111) 
+ 	begin
+-		pixH <= 9'b00101100z;
++		pixH <= 9'b001011000; // count from 88 (upstream 9'b00101100z: z bit as 0, Vivado)
+ 		pixV <= pixVcntz;//pixVcnt+1;
+ 	end
+ 	else pixH <= pixHcntz;
+@@ -480,8 +480,15 @@
+ 	spbitdata_10 <= (rpixelbusV[0]) ? U10H_data :4'b0000 ;
+ end
+ 
+-always @(posedge U10nRCO or negedge RAMB or negedge spRAMsel) U9F_A_q <= 	(!RAMB) ?	1'b1 : (!spRAMsel) ? 1'b0 : spRAMsel;
+-always @(posedge spnH4CA or negedge RAMB) U9F_B_nq <= 	~((!RAMB) ?	1'b1 : spnH8CA);
++// Asynchronous preset/clear in if/else form (Vivado Synth 8-91 rejects the ?: form);
++// same function as the ?: form.
++always @(posedge U10nRCO or negedge RAMB or negedge spRAMsel)
++	if (!RAMB)          U9F_A_q <= 1'b1;
++	else if (!spRAMsel) U9F_A_q <= 1'b0;
++	else                U9F_A_q <= spRAMsel;
++always @(posedge spnH4CA or negedge RAMB)
++	if (!RAMB)          U9F_B_nq <= 1'b0;
++	else                U9F_B_nq <= ~spnH8CA;
+ 
+ wire [8:0] U12_sum;
+ 
