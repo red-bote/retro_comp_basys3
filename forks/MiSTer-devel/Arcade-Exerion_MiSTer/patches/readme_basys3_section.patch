@@ -1,15 +1,16 @@
 # Upstream README.md: Basys 3 port note (branch Port-to-Basys-3, link to
-# basys3/README.md, the Vivado core changes).
+# basys3/README.md, the Vivado copies of the core files).
 --- a/README.md
 +++ b/README.md
-@@ -1,6 +1,11 @@
+@@ -1,6 +1,12 @@
  # EXERION
  KiCAD PCB schematic & FPGA core for the MiSTer platform developed by Anton Gale.
  
 +## Basys 3 port
 +
-+Digilent Basys 3 version on branch Port-to-Basys-3, see basys3/README.md. Two core
-+files are changed for Vivado (rtl/excore.v, rtl/ttl_chips.v), same function.
++Digilent Basys 3 version on branch Port-to-Basys-3, see basys3/README.md. The core
++files are unchanged; the Vivado build uses copies of rtl/excore.v and
++rtl/exer_background.v with clock enables in place of the derived clocks.
 +
  This was my first foray into FPGA programming and it has proven to be a very rewarding process.
  

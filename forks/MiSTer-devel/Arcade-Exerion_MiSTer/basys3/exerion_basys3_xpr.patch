@@ -305,14 +305,14 @@
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../rtl/exer_background.v">
++      <File Path="$PSRCDIR/sources_1/new/exer_background_vivado.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>
 +          <Attr Name="UsedIn" Val="simulation"/>
 +        </FileInfo>
 +      </File>
-+      <File Path="$PPRDIR/../rtl/excore.v">
++      <File Path="$PSRCDIR/sources_1/new/excore_vivado.v">
 +        <FileInfo>
 +          <Attr Name="UsedIn" Val="synthesis"/>
 +          <Attr Name="UsedIn" Val="implementation"/>

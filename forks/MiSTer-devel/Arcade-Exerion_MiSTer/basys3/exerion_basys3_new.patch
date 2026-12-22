@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/basys3/exerion_basys3.srcs/sources_1/new/exerion_basys3.vhd
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,329 @@
 +---------------------------------------------------------------------------------
 +-- Basys 3 top level for Exerion (Jaleco 1983; set exeriont)
 +-- Core: Exerion by Anton Gale
@@ -147,6 +147,8 @@
 +    signal video_g6        : std_logic_vector(5 downto 0);
 +    signal video_b6        : std_logic_vector(5 downto 0);
 +    signal audio           : std_logic_vector(15 downto 0);
++    signal audio_s         : std_logic_vector(15 downto 0) := (others => '0');
++    signal reset_53        : std_logic_vector(1 downto 0) := (others => '1');
 +    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
 +    signal kbd_btn         : std_logic_vector(2 downto 0);
 +    signal fn_pulse        : std_logic_vector(7 downto 0);
@@ -224,10 +226,26 @@
 +
 +---------------------------------------------------------------------------
 +    -- Core: ROMs built in (rom_loader_vivado.sv), no download. No pause, no high
-+    -- scores (work RAM port b tied off). Clocks as MiSTer, derived clocks inside the
-+    -- core unchanged (PORTING_SPEC decision B). Orientation: FLIP '0', top of the
-+    -- picture on the left (forks/shell/SPEC.md section 17).
-+    reset_n <= not reset;
++    -- scores (work RAM port b tied off). Clocks as MiSTer; inside the core every
++    -- derived clock is a clock enable (excore_vivado.v, exer_background_vivado.v,
++    -- PORTING_SPEC section 3d). Orientation: FLIP '0', top of the picture on the left
++    -- (forks/shell/SPEC.md section 17). Reset (shell, clock_20) registered on
++    -- clock_53, the clock of everything it resets (both Z80, both AY, filters).
++    process (clock_53)
++    begin
++        if rising_edge(clock_53) then
++            reset_53 <= reset_53(0) & reset;
++        end if;
++    end process;
++    reset_n <= not reset_53(1);
++
++    -- Sound (clock_53, filter output register) registered on clock_20, the shell clock.
++    process (clock_20)
++    begin
++        if rising_edge(clock_20) then
++            audio_s <= audio;
++        end if;
++    end process;
 +
 +    core : exerion_fpga
 +    port map (
@@ -302,7 +320,7 @@
 +        vs => video_vs_n,
 +        hblank => video_hblank,
 +        vblank => video_vblank,
-+        audio => audio,
++        audio => audio_s,
 +        joy => joy_BBBBFRLDU,
 +        fn_pulse => fn_pulse,
 +        fn_toggle => fn_toggle,

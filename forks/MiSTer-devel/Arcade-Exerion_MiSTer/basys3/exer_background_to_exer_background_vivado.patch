@@ -1,0 +1,219 @@
+--- a/rtl/exer_background.v
++++ b/basys3/exerion_basys3.srcs/sources_1/new/exer_background_vivado.v
+@@ -1,8 +1,13 @@
++// Basys 3 (Vivado) copy of rtl/exer_background.v (PORTING_SPEC.md section 3d): the
++// processes on SLD, CDCK, SNHI, the layer clocks L4x_clk1/2 and the pixel clock run on
++// clk_sys (clk_sys40 of the core) with clock enables; async_preset_counter_ce in place
++// of async_preset_counter (ttl_chips.v), the 7474 U8T_B as a register.
+ module exer_background(
+ 	input RESET_n,
+ 	input clk_sys,
+ 	input clk_cpuf,	
+ 	input clk2_6MHZ,
++	input pce,					//Basys 3: clk2_6MHZ rises at this clk_sys edge
+ 	input clk3_3MHZ,
+ 	input clk3_3MHZn,
+ 	
+@@ -128,7 +133,18 @@
+ end
+ 
+ reg [7:0] U3K_Q; //background scene selection
+-always @(posedge CDCK) U3K_Q<=BGRAM_out; //U3K
++// Basys 3: SLD and CDCK edges one clk_sys cycle after the change (BGRAM data read at
++// that edge).
++reg [11:0] SLD_d = 12'hFFF;
++reg CDCK_d = 1'b1;
++always @(posedge clk_sys) begin
++	SLD_d  <= SLD;
++	CDCK_d <= CDCK;
++end
++wire [11:0] SLD_rise = SLD & ~SLD_d;
++wire [11:0] SLD_fall = ~SLD & SLD_d;
++
++always @(posedge clk_sys) if (CDCK & ~CDCK_d) U3K_Q<=BGRAM_out; //U3K
+ 
+ wire [3:0] U4KJ_Q;
+ 
+@@ -142,14 +158,15 @@
+ reg [1:0] U4ML;
+ wire u4ML_EN;
+ 
+-ttl_7474 #(.BLOCKS(1), .DELAY_RISE(0), .DELAY_FALL(0)) U8T_B(
+-	.n_pre(1'b1),
+-	.n_clr(~nVDSP),
+-	.d(1'b1),
+-	.clk(SNHI),
+-	.q(),
+-	.n_q(u4ML_EN)
+-);
++// Basys 3: 7474 U8T_B (D 1, clock SNHI, clear while nVDSP) as a register; SNHI edge
++// one clk_sys cycle after the change.
++reg SNHI_d = 1'b1, U8T_B_q;
++always @(posedge clk_sys) begin
++	SNHI_d <= SNHI;
++	if (nVDSP) U8T_B_q <= 1'b0;
++	else if (SNHI & ~SNHI_d) U8T_B_q <= 1'b1;
++end
++assign u4ML_EN = ~U8T_B_q;
+ 
+ always @(*) begin
+    if (u4ML_EN) 
+@@ -248,41 +265,64 @@
+ assign L4H_clk1 = (nr2UP^BG4HaddrL[4]);
+ assign L4H_clk2 = (nr2UP^BG4HaddrL[1]);
+ 
+-always @(posedge L4B_clk2) U5B_out<=bg_gfx4B_out; 
+-always @(posedge L4D_clk2) U5D_out<=bg_gfx4D_out;  
+-always @(posedge L4E_clk2) U5E_out<=bg_gfx4E_out; 
+-always @(posedge L4H_clk2) U5H_out<=bg_gfx4H_out;
++// Basys 3: layer clock edges at this clk_sys edge: BG4xaddrL changes with the pixel
++// clock (value after the edge from pce), nr2UP (CPU) one cycle late.
++reg nr2UP_d;
++always @(posedge clk_sys) nr2UP_d <= nr2UP;
++wire [7:0] BG4BaddrL_nx = pce ? ((rSSEL) ? (r2UP) ? BG4BaddrL-8'd1 : BG4BaddrL+8'd1 : BG4BaddrL_base) : BG4BaddrL;
++wire [7:0] BG4DaddrL_nx = pce ? ((rSSEL) ? (r2UP) ? BG4DaddrL-8'd1 : BG4DaddrL+8'd1 : BG4DaddrL_base) : BG4DaddrL;
++wire [7:0] BG4EaddrL_nx = pce ? ((rSSEL) ? (r2UP) ? BG4EaddrL-8'd1 : BG4EaddrL+8'd1 : BG4EaddrL_base) : BG4EaddrL;
++wire [7:0] BG4HaddrL_nx = pce ? ((rSSEL) ? (r2UP) ? BG4HaddrL-8'd1 : BG4HaddrL+8'd1 : BG4HaddrL_base) : BG4HaddrL;
++wire L4B_clk1_ce = (nr2UP^BG4BaddrL_nx[4]) & ~(nr2UP_d^BG4BaddrL[4]);
++wire L4B_clk2_ce = (nr2UP^BG4BaddrL_nx[1]) & ~(nr2UP_d^BG4BaddrL[1]);
++wire L4D_clk1_ce = (nr2UP^BG4DaddrL_nx[4]) & ~(nr2UP_d^BG4DaddrL[4]);
++wire L4D_clk2_ce = (nr2UP^BG4DaddrL_nx[1]) & ~(nr2UP_d^BG4DaddrL[1]);
++wire L4E_clk1_ce = (nr2UP^BG4EaddrL_nx[4]) & ~(nr2UP_d^BG4EaddrL[4]);
++wire L4E_clk2_ce = (nr2UP^BG4EaddrL_nx[1]) & ~(nr2UP_d^BG4EaddrL[1]);
++wire L4H_clk1_ce = (nr2UP^BG4HaddrL_nx[4]) & ~(nr2UP_d^BG4HaddrL[4]);
++wire L4H_clk2_ce = (nr2UP^BG4HaddrL_nx[1]) & ~(nr2UP_d^BG4HaddrL[1]);
++
++always @(posedge clk_sys) begin
++	if (L4B_clk2_ce) U5B_out<=bg_gfx4B_out; 
++	if (L4D_clk2_ce) U5D_out<=bg_gfx4D_out;  
++	if (L4E_clk2_ce) U5E_out<=bg_gfx4E_out; 
++	if (L4H_clk2_ce) U5H_out<=bg_gfx4H_out;
++end
+ 
+ //display background layer graphics when ena_ signals are high
+ wire ena_4B,ena_4D,ena_4E,ena_4H;
+  
+-async_preset_counter L8(
+-    .clk1(L4B_clk1),      			// Clock input
+-	 .clk2(L4B_clk2),      			// Clock input
++async_preset_counter_ce L8(
++    .clk(clk_sys),
++    .clk1_ce(L4B_clk1_ce),
++    .clk2_ce(L4B_clk2_ce),
+     .load(!SLD[8]),     			// Async load input to preset the counter
+     .preset_value(BGRAM_out), 	// 5-bit preset value
+     .ena_bg(ena_4B)
+ );
+ 
+-async_preset_counter L9(
+-    .clk1(L4D_clk1),      			// Clock input
+-    .clk2(L4D_clk2),      			// Clock input	 
++async_preset_counter_ce L9(
++    .clk(clk_sys),
++    .clk1_ce(L4D_clk1_ce),
++    .clk2_ce(L4D_clk2_ce),
+     .load(!SLD[9]),     			// Async load input to preset the counter
+     .preset_value(BGRAM_out), 	// 5-bit preset value
+     .ena_bg(ena_4D)
+ );
+ 
+-async_preset_counter L10(
+-    .clk1(L4E_clk1),      			// Clock input
+-    .clk2(L4E_clk2),      			// Clock input	 
++async_preset_counter_ce L10(
++    .clk(clk_sys),
++    .clk1_ce(L4E_clk1_ce),
++    .clk2_ce(L4E_clk2_ce),
+     .load(!SLD[10]),     			// Async load input to preset the counter
+     .preset_value(BGRAM_out), 	// 5-bit preset value
+     .ena_bg(ena_4E)
+ );
+ 
+-async_preset_counter L11(
+-    .clk1(L4H_clk1),      			// Clock input
+-    .clk2(L4H_clk2),      			// Clock input	 
++async_preset_counter_ce L11(
++    .clk(clk_sys),
++    .clk1_ce(L4H_clk1_ce),
++    .clk2_ce(L4H_clk2_ce),
+     .load(!SLD[11]),     			// Async load input to preset the counter
+     .preset_value(BGRAM_out), 	// 5-bit preset value
+     .ena_bg(ena_4H)
+@@ -342,17 +382,19 @@
+ reg  [7:0] BG4BaddrL,BG4BaddrH,BG4DaddrL,BG4DaddrH,BG4EaddrL,BG4EaddrH,BG4HaddrL,BG4HaddrH;
+ reg  [7:0] BG4BaddrL_base,BG4DaddrL_base,BG4EaddrL_base,BG4HaddrL_base;
+ 
+-always @(negedge SLD[1]) BG4BaddrH <= BGRAM_out;
+-always @(negedge SLD[3]) BG4DaddrH <= BGRAM_out;
+-always @(negedge SLD[5]) BG4EaddrH <= BGRAM_out;
+-always @(negedge SLD[7]) BG4HaddrH <= BGRAM_out;
+-
+-always @(posedge SLD[0]) BG4BaddrL_base <= BGRAM_out;
+-always @(posedge SLD[2]) BG4DaddrL_base <= BGRAM_out;
+-always @(posedge SLD[4]) BG4EaddrL_base <= BGRAM_out;
+-always @(posedge SLD[6]) BG4HaddrL_base <= BGRAM_out;
++always @(posedge clk_sys) begin
++	if (SLD_fall[1]) BG4BaddrH <= BGRAM_out;
++	if (SLD_fall[3]) BG4DaddrH <= BGRAM_out;
++	if (SLD_fall[5]) BG4EaddrH <= BGRAM_out;
++	if (SLD_fall[7]) BG4HaddrH <= BGRAM_out;
++
++	if (SLD_rise[0]) BG4BaddrL_base <= BGRAM_out;
++	if (SLD_rise[2]) BG4DaddrL_base <= BGRAM_out;
++	if (SLD_rise[4]) BG4EaddrL_base <= BGRAM_out;
++	if (SLD_rise[6]) BG4HaddrL_base <= BGRAM_out;
++end
+ 
+-always @(posedge clk2_6MHZ) begin
++always @(posedge clk_sys) if (pce) begin
+ 	BG4BaddrL <= (rSSEL) ?   (r2UP) ? BG4BaddrL-8'd1 : BG4BaddrL+8'd1 : BG4BaddrL_base;
+ 	BG4DaddrL <= (rSSEL) ?   (r2UP) ? BG4DaddrL-8'd1 : BG4DaddrL+8'd1 : BG4DaddrL_base;
+ 	BG4EaddrL <= (rSSEL) ?   (r2UP) ? BG4EaddrL-8'd1 : BG4EaddrL+8'd1 : BG4EaddrL_base;
+@@ -376,3 +418,47 @@
+ );
+ 
+ endmodule
++
++
++// Basys 3: async_preset_counter (ttl_chips.v) on one clock with enables. one_shot (set by
++// load, cleared by one_shot_clear) is a register; the load edge one cycle after the
++// change (BGRAM data read at that edge).
++module async_preset_counter_ce (
++    input wire clk,
++    input wire clk1_ce,          // clk1 rises at this clk edge
++    input wire clk2_ce,          // clk2 rises at this clk edge
++    input wire load,             // load input to preset the counter
++    input wire [7:0] preset_value,
++	 output wire ena_bg
++);
++
++reg [4:0] count_regl;
++reg [4:0] count_regh;
++reg [4:0] store_LO;
++reg [4:0] store_HI;
++reg one_shot;
++reg one_shot_clear;
++reg ena;
++reg load_d = 1'b0;
++
++wire enable_gfx  = (&count_regl[3:0] )|count_regl[4];
++wire disable_gfx = (&count_regh[3:0] )|count_regh[4];
++
++always @(posedge clk) begin
++	load_d   <= load;
++	one_shot <= (load|one_shot)&!one_shot_clear;
++	if (clk1_ce) begin
++		count_regl <= (one_shot) ? store_LO : count_regl+1 ;
++		count_regh <= (one_shot) ? store_HI : count_regh+1 ;
++		one_shot_clear<=one_shot; //clear one shot
++	end
++	if (load & ~load_d) begin
++		store_LO <= ({1'b0,preset_value[3:0]});
++		store_HI <= ({1'b0,preset_value[7:4]});
++	end
++	if (clk2_ce) ena<=!(enable_gfx^disable_gfx);
++end
++
++assign ena_bg=ena;
++
++endmodule

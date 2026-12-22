@@ -1,0 +1,357 @@
+--- a/rtl/excore.v
++++ b/basys3/exerion_basys3.srcs/sources_1/new/excore_vivado.v
+@@ -10,6 +10,16 @@
+ //  https://github.com/antongale/EXERION
+ //
+ //============================================================================
++//
++//  Basys 3 (Vivado) copy of rtl/excore.v (PORTING_SPEC.md section 3d): every
++//  process on a clock made in the fabric (pixel clock, 10 MHz sprite pulses, CPU
++//  and AY pulses, sprite and address strobes, gated line-buffer clocks, address
++//  decodes) runs on its base clock (clk_sys40, clkaudio) with a clock enable at
++//  the base edge where the derived clock edge falls, so that Vivado times every
++//  path. Each process reads the values that the zero-delay simulation of the
++//  upstream code reads.
++//
++//============================================================================
+ `timescale 1ns/1ps
+ 
+ module exerion_fpga(
+@@ -99,6 +109,14 @@
+    ayclk_1p66 		<= cencnt[4:0] == 5'd0;		
+ end
+ 
++// Basys 3: edges of the pulse clocks above, as enables of the clock that makes them
++// (the pulse register changes at this edge).
++wire cesp_r  = cen40cnt[1:0] == 2'd0;		// clksp_10MHZ rises
++wire cesp_f  = cen40cnt[1:0] == 2'd1;		// clksp_10MHZ falls
++wire cespn_r = cen40cnt[1:0] == 2'd2;		// clksp_10MHZn rises
++wire cecpu   = cencnt[3:0] == 4'd0;			// cpuclk_3p33 rises (clkaudio)
++wire ceay    = cencnt[4:0] == 5'd0;			// ayclk_1p66 rises (clkaudio)
++
+ //clocks
+ wire U2A_Aq,U2A_Anq,U2A_Aqi;
+ wire U2A_Bq,U2A_Bnq,U2A_Bqi;
+@@ -147,6 +165,14 @@
+ );
+ 
+ buf (clk1_10MHZ,U2B_Aq);  	//10MHz Clock
++
++// Basys 3: clk2_6MHZ (= ~U2A_Aq, U2A_Aq changes at falling clk_sys edges) rises at
++// this clk_sys40 edge. U2A_Aq takes U2A_Aqi at each falling edge, and U2A_Aqi equals
++// U2A_Aq before each rising edge, so the value after the edge is ~U2A_Aqi.
++wire pce     = U2A_Aq & ~U2A_Aqi;
++wire clk2_nx = ~U2A_Aqi;
++wire [8:0] pixH_nx;					// assigned after the pixel counter
++wire       nVDSP_nx;
+ not (clk2_6MHZ,U2A_Aq);		//6.66Mhz Clock
+ buf (clk3_3MHZ,U2B_Bnq);	//3.33Mhz Clock
+ 
+@@ -157,7 +183,7 @@
+ 
+ assign core_pix_clk=clk2_6MHZ;
+ 
+-always @(posedge nVDSP) nCOIN <= m_coin;
++always @(posedge clk_sys40) if (pce & nVDSP_nx & ~nVDSP) nCOIN <= m_coin;
+ 
+ //First Z80 CPU responsible for main game logic, sound, sprites
+ T80pa Z80A(
+@@ -287,7 +313,7 @@
+ 	.q(U6N_VRAM_Q)
+ );	
+ 
+-always @(negedge pixH[2]) vramdata0out<=U6N_VRAM_Q; //pixH[2]
++always @(posedge clk_sys40) if (pce & pixH[2] & ~pixH_nx[2]) vramdata0out<=U6N_VRAM_Q; //pixH[2]
+ always @(posedge clk_sys)  fgramaddr  	<= {char_ROMA12,vramdata0out[7:4],rpixelbusV[2:0],vramdata0out[3:0],rpixelbusH[2]};
+ 
+ 
+@@ -310,7 +336,7 @@
+ reg [1:0] U8K;
+ reg [7:0] fglayeraddr;
+ 
+-always @(negedge pixH[1]) begin
++always @(posedge clk_sys40) if (pce & pixH[1] & ~pixH_nx[1]) begin
+ 	u7K_data <= u6k_data ;
+ 	U7L <= vramdata0out[7:4];
+ end
+@@ -347,7 +373,15 @@
+ reg char_ROMA12 ;
+ reg [1:0] U8L_A76,CD54;
+ 
+-always @(posedge IO1) begin
++// Basys 3: IO1, IO2 (address decodes) as edges on clkaudio, one cycle late; the data
++// bus holds until the next T80 enable (8 clkaudio cycles).
++reg IO1_d = 1'b1, IO2_d = 1'b1;
++always @(posedge clkaudio) begin
++	IO1_d <= IO1;
++	IO2_d <= IO2;
++end
++
++always @(posedge clkaudio) if (IO1 & ~IO1_d) begin
+ 	game2UP<=Z80A_databus_out[0];			//screen inversion for player 2
+ 	U8L_A76[1:0]<=Z80A_databus_out[2:1];
+ 	char_ROMA12<=Z80A_databus_out[3];
+@@ -356,17 +390,17 @@
+ 
+ reg [7:0] Z80A_IO2;
+ 
+-always @(posedge IO2) Z80A_IO2 = Z80A_databus_out;
++always @(posedge clkaudio) if (IO2 & ~IO2_d) Z80A_IO2 <= Z80A_databus_out;
+ 
+ reg spnH4CA,spnH8CA;
+ assign pixHcntz=pixH+9'd1;
+ assign pixVcntz=pixV+8'd1;
+ 
+-always @(posedge clk2_6MHZ) begin
++always @(posedge clk_sys40) if (pce) begin
+ 	//simplified pixel clock counter. The horizontal counts from 88 to 511, the vertical counts from 0 to 255
+ 	if (pixH==9'b111111111) 
+ 	begin
+-		pixH <= 9'b00101100z;
++		pixH <= 9'b001011000; // count from 88 (upstream 9'b00101100z: z bit as 0)
+ 		pixV <= pixVcntz;//pixVcnt+1;
+ 	end
+ 	else pixH <= pixHcntz;
+@@ -376,6 +410,13 @@
+ 
+ end
+ 
++// Basys 3: values after this clk_sys40 edge, for the processes on edges of signals
++// that change at it. rpixelbusV is r2UP ? ~pixV : pixV one clk_sys rising edge
++// after pixV changes (at a falling edge), so its next value is always that function.
++assign     pixH_nx       = pce ? ((pixH==9'b111111111) ? 9'b001011000 : pixHcntz) : pixH;
++wire [7:0] rpixelbusV_nx = r2UP ? ~pixV : pixV;
++assign     nVDSP_nx      = pixV<16 | pixV>239;
++
+ 
+ 
+ 
+@@ -413,7 +454,11 @@
+ assign sROM_A0 =   (BIG1) ? U12H_cnt[3]^UDINV1 : U12H_cnt[2]^UDINV1; //12J
+ assign sROM_A1 =   (BIG1) ?       UDPNT^UDINV1 : U12H_cnt[3]^UDINV1; //12J
+ 
+-always @(posedge P[3]) begin			//U12L
++// Basys 3: P[4:1] edges, one clk_sys40 cycle after P changes (the processes read the
++// sprite RAM data of the new address); P_d after the declaration of P.
++wire [4:1] P_rise, P_fall;
++
++always @(posedge clk_sys40) if (P_rise[3]) begin			//U12L
+ 	CHLF<=rSPRITE_databus[7];
+ 	sROM_A11<=rSPRITE_databus[6];
+ 	sROM_A10<=rSPRITE_databus[5];
+@@ -441,7 +486,11 @@
+ 
+ reg [7:0] U8H_Q;
+ 
+-always @(negedge U12H_cnt[1]) U8H_Q<=sprom_data;
++// Basys 3: falling U12H_cnt[1], one clk_sys40 cycle after the change (sprite ROM data
++// read at that edge).
++reg U12H_cnt1_d;
++always @(posedge clk_sys40) U12H_cnt1_d <= U12H_cnt[1];
++always @(posedge clk_sys40) if (~U12H_cnt[1] & U12H_cnt1_d) U8H_Q<=sprom_data;
+ 
+ reg [1:0] U11J;
+ always @(*) begin 
+@@ -473,15 +522,13 @@
+ assign U9H_d = |U11J;
+ 
+ 
+-always @(posedge clksp_10MHZ) U9H_A_nq <= 	~U9H_d;
++always @(posedge clk_sys40) if (cesp_r) U9H_A_nq <= 	~U9H_d;
+ 
+-always @(posedge clksp_10MHZ) begin
+-	spbitdata_11 <= (rpixelbusV[0]) ? 4'b0000 : U10H_data;
+-	spbitdata_10 <= (rpixelbusV[0]) ? U10H_data :4'b0000 ;
++always @(posedge clk_sys40) if (cesp_r) begin
++	spbitdata_11 <= (rpixelbusV_nx[0]) ? 4'b0000 : U10H_data;
++	spbitdata_10 <= (rpixelbusV_nx[0]) ? U10H_data :4'b0000 ;
+ end
+ 
+-always @(posedge U10nRCO or negedge RAMB or negedge spRAMsel) U9F_A_q <= 	(!RAMB) ?	1'b1 : (!spRAMsel) ? 1'b0 : spRAMsel;
+-always @(posedge spnH4CA or negedge RAMB) U9F_B_nq <= 	~((!RAMB) ?	1'b1 : spnH8CA);
+ 
+ wire [8:0] U12_sum;
+ 
+@@ -493,10 +540,10 @@
+ reg BIG2,UDINV2,ERS,CD3,CD2,CD1,CD0,U11V_ZB,CAD9;
+ reg [7:0] U12_Q;
+ 
+-always @(posedge P[1]) {U12P_UDINV,U12P_RLINV,U12P_UDPNT,U12P_BIG,U12P_Y2,U12P_CA1,U12P_CA0,U12P_H0} <= rSPRITE_databus; //U12P
+-always @(negedge P[2]) U12_Q <= (U12P_BIG) ? {1'b0,U12_sum[7:1]} : U12_sum[7:0]; //U12U
+-always @(posedge P[3]) {sum4,sum3,sum2,sum1,UDPNT,BIG1,UDINV1} <= {U12_Q[3]^U12P_RLINV,U12_Q[2]^U12P_RLINV,U12_Q[1]^U12P_RLINV,U12_Q[0]^U12P_RLINV,U12P_UDPNT,U12P_BIG,U12P_UDINV}; //U10N
+-always @(posedge P[4]) {UDINV2,BIG2,ERS,CD3,CD2,CD1,CD0} <= {U12P_UDINV,U12P_BIG,U11V_ZB,CHDN,CHLF,U12P_CA1,U12P_CA0}; //U10P
++always @(posedge clk_sys40) if (P_rise[1]) {U12P_UDINV,U12P_RLINV,U12P_UDPNT,U12P_BIG,U12P_Y2,U12P_CA1,U12P_CA0,U12P_H0} <= rSPRITE_databus; //U12P
++always @(posedge clk_sys40) if (P_fall[2]) U12_Q <= (U12P_BIG) ? {1'b0,U12_sum[7:1]} : U12_sum[7:0]; //U12U
++always @(posedge clk_sys40) if (P_rise[3]) {sum4,sum3,sum2,sum1,UDPNT,BIG1,UDINV1} <= {U12_Q[3]^U12P_RLINV,U12_Q[2]^U12P_RLINV,U12_Q[1]^U12P_RLINV,U12_Q[0]^U12P_RLINV,U12P_UDPNT,U12P_BIG,U12P_UDINV}; //U10N
++always @(posedge clk_sys40) if (P_rise[4]) {UDINV2,BIG2,ERS,CD3,CD2,CD1,CD0} <= {U12P_UDINV,U12P_BIG,U11V_ZB,CHDN,CHLF,U12P_CA1,U12P_CA0}; //U10P
+ 
+ 
+ 
+@@ -523,37 +570,39 @@
+ reg [8:0] spramaddrb_10_cnt;
+ reg [8:0] spramaddrb_10_up;
+ //this 'should' mimic the U12A, U12D & D12E counters  
+-always @(posedge sp10_CK) spramaddrb_10_cnt <= spramaddrb_10_up;
+-
+ reg [8:0] spramaddrb_11_cnt;
+ reg [8:0] spramaddrb_11_up;
+ 
+ 
+-always @(posedge sp11_CK) spramaddrb_11_cnt = spramaddrb_11_up;
+ 
+ wire [3:0] spram_out_10;
+ wire [3:0] spram_out_11;
+ 
+-always @(posedge clk2_6MHZ) {ZB} <= (rpixelbusV[0]) ? {spram_out_11} : {spram_out_10}; //U9A
+-always @(negedge clksp_10MHZ) U10nRCO=!(&spramaddr_cnt[3:0]);
++always @(posedge clk_sys40) if (pce) {ZB} <= (rpixelbusV[0]) ? {spram_out_11} : {spram_out_10}; //U9A
++always @(posedge clk_sys40) if (cesp_f) U10nRCO <= U10nRCO_nx;
+ 
+ reg [4:0] P;
+ 
+-always @(negedge clksp_10MHZ) begin
++reg [4:1] P_d;
++always @(posedge clk_sys40) P_d <= P[4:1];
++assign P_rise = P[4:1] & ~P_d;
++assign P_fall = ~P[4:1] & P_d;
++
++always @(posedge clk_sys40) if (cesp_f) begin
+ 	 if (spramaddr_cnt[1:0]==2'b10) begin
+ 		case (spramaddr_cnt[3:2])
+-		  2'b00: P[4:1]=4'b1110;
+-		  2'b01: P[4:1]=4'b1101;
+-		  2'b10: P[4:1]=4'b1011;
+-		  2'b11: P[4:1]=4'b0111;
++		  2'b00: P[4:1]<=4'b1110;
++		  2'b01: P[4:1]<=4'b1101;
++		  2'b10: P[4:1]<=4'b1011;
++		  2'b11: P[4:1]<=4'b0111;
+ 		endcase
+ 	 end
+ 	 else begin //
+-		P[4:1] = 4'b1111;
++		P[4:1] <= 4'b1111;
+ 	 end
+ end
+ 
+-always @(posedge clksp_10MHZ) begin
++always @(posedge clk_sys40) if (cesp_r) begin
+ 
+ //U11H     - 161 counter that increments on the 10Mhz clock and is reset to 0 by P4, this can be a simple add counter
+ //U10J     - Takes the output of U11H and switches the output based on signal 'BIG2'
+@@ -573,7 +622,7 @@
+ 	spramaddr_cntz3 <= spramaddr_cntz2; //spramaddr_cntz2;
+ end
+ 
+-always @(posedge clksp_10MHZn) begin
++always @(posedge clk_sys40) if (cespn_r) begin
+ 	U11H_cnt2 <= (!P[4]) ? 4'b0000 : U11H_cnt+4'd1;
+ 	U12H_cnt2 <= (!P[3]) ? 4'b0000 : U12H_cnt+4'd1;
+ end
+@@ -610,6 +659,47 @@
+ reg U10nRCO=1'b1;
+ reg [7:0] rSPRITE_databus;
+ 
++// Basys 3: U9F_A (clock U10nRCO, preset RAMB, clear spRAMsel) and U9F_B (clock
++// spnH4CA, clear RAMB) on clk_sys40; preset and clear take effect at the next edge.
++wire spRAMsel_nx  = cesp_r ? spramaddr_cnt[9] : spRAMsel;
++wire U10nRCO_nx   = cesp_f ? !(&spramaddr_cnt[3:0]) : U10nRCO;
++wire U9F_A_q_nx   = (!RAMB) ? 1'b1 : (!spRAMsel_nx) ? 1'b0 :
++                    (U10nRCO_nx & ~U10nRCO) ? spRAMsel_nx : U9F_A_q;
++wire U9F_B_nq_nx  = (!RAMB) ? 1'b0 : (pce & ~(&pixH[4:1]) & ~spnH4CA) ? (&pixH[8:5]) : U9F_B_nq;
++always @(posedge clk_sys40) begin
++	U9F_A_q  <= U9F_A_q_nx;
++	U9F_B_nq <= U9F_B_nq_nx;
++end
++
++// Basys 3: rising edges of the gated clocks sp10_CK and sp11_CK at this clk_sys40
++// edge. In the simulation the clock takes its value in steps: before the edge (L_pre,
++// = sp1x_CK), after the clock registers (L0: clksp_10MHZ, clk2_6MHZ, rpixelbusV),
++// after U9F_A (L1, clocked by U10nRCO), after U9F_B (L2, clocked by spnH4CA). A rising
++// step is a clock edge; the counter reads the load and count direction after L0, and
++// U10nRCO after the edge.
++wire sp_gate_L0 = cesp_r | U9F_B_nq    | U9F_A_q;
++wire sp_gate_L1 = cesp_r | U9F_B_nq    | U9F_A_q_nx;
++wire sp_gate_L2 = cesp_r | U9F_B_nq_nx | U9F_A_q_nx;
++wire sp10_L0 = rpixelbusV_nx[0] ? sp_gate_L0 : clk2_nx;
++wire sp10_L1 = rpixelbusV_nx[0] ? sp_gate_L1 : clk2_nx;
++wire sp10_L2 = rpixelbusV_nx[0] ? sp_gate_L2 : clk2_nx;
++wire sp11_L0 = rpixelbusV_nx[0] ? clk2_nx : sp_gate_L0;
++wire sp11_L1 = rpixelbusV_nx[0] ? clk2_nx : sp_gate_L1;
++wire sp11_L2 = rpixelbusV_nx[0] ? clk2_nx : sp_gate_L2;
++wire sp10_ce = (~sp10_CK & sp10_L0) | (~sp10_L0 & sp10_L1) | (~sp10_L1 & sp10_L2);
++wire sp11_ce = (~sp11_CK & sp11_L0) | (~sp11_L0 & sp11_L1) | (~sp11_L1 & sp11_L2);
++wire sp10_nLD_nx = rpixelbusV_nx[0] ? U10nRCO_nx : 1'b1;
++wire sp11_nLD_nx = rpixelbusV_nx[0] ? 1'b1 : U10nRCO_nx;
++wire sp10_UD_nx  = ( rpixelbusV_nx[0]) ? 1'b1 : nr2UP;
++wire sp11_UD_nx  = (!rpixelbusV_nx[0]) ? 1'b1 : nr2UP;
++
++always @(posedge clk_sys40) begin
++	if (sp10_ce) spramaddrb_10_cnt <= (!sp10_nLD_nx) ? spaddr_x :
++	                                  ((sp10_UD_nx) ? spramaddrb_10_cnt + 9'd1 : spramaddrb_10_cnt - 9'd1);
++	if (sp11_ce) spramaddrb_11_cnt <= (!sp11_nLD_nx) ? spaddr_x :
++	                                  ((sp11_UD_nx) ? spramaddrb_11_cnt + 9'd1 : spramaddrb_11_cnt - 9'd1);
++end
++
+ // *************** SOUND CHIPS *****************
+ wire [7:0] AY_12V_ioa_in;
+ wire [7:0] AY_12V_ioa_out;
+@@ -626,11 +716,11 @@
+ //sound chip selection logic
+ reg IOA0,IOA1,IOA2,IOA3;
+ 
+-always @(posedge cpuclk_3p33) begin
+-	IOA0 		= !(Z80A_addrbus[0]|AY1); //D000
+-	IOA1 		= !(Z80A_addrbus[1]|AY1); //D001
+-	IOA2 		= !(Z80A_addrbus[0]|AY2); //D800
+-	IOA3 		= !(Z80A_addrbus[1]|AY2); //D801
++always @(posedge clkaudio) if (cecpu) begin
++	IOA0 		<= !(Z80A_addrbus[0]|AY1); //D000
++	IOA1 		<= !(Z80A_addrbus[1]|AY1); //D001
++	IOA2 		<= !(Z80A_addrbus[0]|AY2); //D800
++	IOA3 		<= !(Z80A_addrbus[1]|AY2); //D801
+ end
+ 
+ jt49_bus AY_12F(
+@@ -694,7 +784,7 @@
+ reg [7:0] zAY_12V_iob_out;
+ reg [7:0] outercounter;
+ 
+-always @(posedge ayclk_1p66/*U1D_B_q*/) begin
++always @(posedge clkaudio) if (ceay) begin
+ 
+ 	tmrcounter <= tmrcounter +3'd1;
+ 	if (tmrcounter==0)	tmrmask <= AY_12V_iob_out^8'h40;
+@@ -746,6 +836,7 @@
+ 	.RESET_n(RESET_n),
+ 	.clk_sys(clk_sys40),
+ 	.clk2_6MHZ(clk2_6MHZ),
++	.pce(pce),
+ 	.clk_cpuf(clkaudio),
+ 	.clk3_3MHZ(cpuclk_3p33),
+ 	.clk3_3MHZn(cpuclk_3p33n),
+@@ -783,13 +874,13 @@
+ 
+ //select layer with priority
+ 
+- always @(posedge clk2_6MHZ) begin
++ always @(posedge clk_sys40) if (pce) begin
+ 	//equivalent of VID_B.  If the 5th bit is used the upper part of the pallet ROM is
+ 	//utilized and the sprite layer is selected.
+ 	sp_clr_addr <= (ZB[3:0]) 		? 	{1'b1,ZB[3:0]}	: 5'b00000;
+  end
+ 
+- always @(posedge clk2_6MHZ) begin
++ always @(posedge clk_sys40) if (pce) begin
+ 
+ 	//the background layer is drawn when a background pixel is present.  The
+ 	//background layer uses the bottom half of the pallet ROM (darker shades)
+@@ -797,7 +888,7 @@
+  end
+  
+  //send synchronized pixel to the screen
+- always @(posedge clk2_6MHZ) begin 
++ always @(posedge clk_sys40) if (pce) begin 
+ 
+ 	nHDSP <= pixH<107 | pixH>428; //horizontal blanking
+ 	nVDSP <= pixV<16 | pixV>239;  //vertical blanking

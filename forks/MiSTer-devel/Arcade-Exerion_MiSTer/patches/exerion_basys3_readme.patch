@@ -2,10 +2,10 @@
 # Basys 3 files, core changes, board side, licenses.
 diff --git a/basys3/README.md b/basys3/README.md
 new file mode 100644
-index 0000000..27cc7e0
+index 0000000..c5b0e31
 --- /dev/null
 +++ b/basys3/README.md
-@@ -0,0 +1,152 @@
+@@ -0,0 +1,159 @@
 +# Exerion - Digilent Basys 3
 +
 +Exerion (1983 Jaleco; set `exeriont`, the Taito licence) on the MiSTer core by Anton
@@ -99,7 +99,8 @@ index 0000000..27cc7e0
 +20 MHz (`clk_sys`), 40 MHz (`clk_sys40`), 53.333 MHz (`clkaudio`: Z80 3.33 MHz and AY
 +1.67 MHz enables), and 26.667 MHz for the scan doubler (4 x the pixel rate). The core
 +divides the 6.667 MHz pixel clock and other clocks from its counters (as the board);
-+these stay as upstream.
++in the Basys 3 build each of them is a clock enable on its base clock (see Core
++changes).
 +
 +## Basys 3 files
 +
@@ -113,23 +114,29 @@ index 0000000..27cc7e0
 +  applied), same read timing as on MiSTer (one clock); no download.
 +- `dpram_dc_vivado.vhd` (from `rtl/dpram_dc.vhd`): the main CPU work RAM as block RAM
 +  inferable by Vivado (the original uses the Quartus `altsyncram`).
++- `excore_vivado.v` (from `rtl/excore.v`), `exer_background_vivado.v` (from
++  `rtl/exer_background.v`): the core with clock enables (see Core changes).
 +
 +The colour and other PROMs are the upstream files `rtl/roms/*.txt`.
 +
 +## Core changes for the Basys 3 port
 +
-+Vivado-only problems in upstream code accepted by Quartus; each change keeps the
-+function:
++No file in `rtl/` or `modules/` is changed. The Vivado project uses
++`excore_vivado.v` and `exer_background_vivado.v` in place of `rtl/excore.v` and
++`rtl/exer_background.v`:
 +
-+- `rtl/excore.v`: the two flip-flops with asynchronous preset and clear (`U9F_A`,
-+  `U9F_B`) in `if`/`else` form (Vivado rejects the `?:` form: "ambiguous clock in
-+  event control"). The pixel counter reload `9'b00101100z` with the `z` bit as 0
-+  (count from 88, as the upstream comment says; Vivado built tristate logic for it).
-+- `rtl/ttl_chips.v`: the set/reset latch of `async_preset_counter` (`one_shot`)
-+  written as a latch instead of combinational feedback (Vivado stops the bitstream
-+  on the loop, DRC LUTLP-1).
-+
-+No other file in `rtl/` or `modules/` is changed.
++- The core makes many clocks in logic: the pixel clock, the 10 MHz sprite pulses,
++  the CPU and AY pulses, sprite and background strobes, the gated clocks of the
++  sprite line buffers. On the FPGA such a clock arrives a few nanoseconds after the
++  data it clocks, and registers take a mix of old and new values (ghosted picture).
++  In the copies each of these processes runs on its base clock (40 MHz video, 53.333
++  MHz CPU) with a clock enable at the base edge where the derived clock changes, and
++  reads the values that the simulation of the upstream code reads. Checked cycle by
++  cycle against the upstream core in simulation.
++- Asynchronous preset and clear (`U9F_A`, `U9F_B`, `U8T_B`) and the set/reset latch of
++  the background counters (`one_shot`) are registers on the 40 MHz clock.
++- The pixel counter reload `9'b00101100z` with the `z` bit as 0 (count from 88, as the
++  upstream comment says).
 +
 +## Board side
 +
