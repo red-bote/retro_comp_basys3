@@ -1,0 +1,192 @@
+# Creates basys3/tools/make_sonson_roms.py: the MRA download image (index 0; sonsonj:
+# main program parts replaced) cut into one $readmemh file per ROM of sonson_roms.v
+# and dprom_2r_vivado.vhd, and the package sonson_roms_pkg (DIP defaults, GAME,
+# power-on video and colour RAM from rtl/roms/vram.hex, cram.hex).
+diff --git a/basys3/tools/make_sonson_roms.py b/basys3/tools/make_sonson_roms.py
+new file mode 100755
+index 0000000..4fc1275
+--- /dev/null
++++ b/basys3/tools/make_sonson_roms.py
+@@ -0,0 +1,182 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does; <interleave> joins parts
++# byte by byte (map: one digit per output byte, most significant first, the part's
++# byte number + 1, 0 = not this part). The image goes to the ROMs by the SDRAM read
++# address of Arcade-Sonson.sv:
++#
++#   sonson_main.mem      0x04000 48 KB  main program, CPU 0x4000-0xFFFF
++#   sonson_snd.mem       0x00000  8 KB  sound program, CPU 0xE000-0xFFFF
++#   sonson_tile.mem      0x10000 16 KB  tiles, 8K 16-bit words {odd, even byte}
++#   sonson_ss_<n>_<p>.mem 0x14000 6 x 8 KB  sprites, in MRA order (ss_9.m5 ...
++#                        ss_14.m2), read by rtl/dprom_2r (init_file ./roms/ss_<n>_<p>.hex)
++#
++# Set sonsonj (Sonson (Japan), no MRA upstream): the sonson MRA with the main program
++# parts replaced by MAIN_PARTS[sonsonj] (MAME sonsonj, 6 x 8 KB at 0x4000-0xFFFF).
++#
++# The PROMs are VHDL constants of the core (rtl/platform_pkg.vhd) and not used here.
++#
++# Output in <rom dir>:
++#   *.mem                $readmemh, one hex byte (tile: one 16-bit word) per line
++#   sonson_roms_pkg.vhd  package sonson_roms_pkg: DIP_DEFAULT (MRA switches default
++#                        bytes 0, 1 as bits 7-0, 15-8), GAME (set), VRAM_INIT and
++#                        CRAM_INIT (power-on video and colour RAM, from the core's
++#                        Intel HEX files rtl/roms/vram.hex, cram.hex)
++#
++# Usage: make_sonson_roms.py <mra> <core roms dir> <rom dir> <set> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, core_roms, rom_dir, game = sys.argv[1:5]
++zips = [zipfile.ZipFile(z) for z in sys.argv[5:]]
++
++# Main program parts per set when not the MRA's (name, CRC).
++MAIN_PARTS = {
++    "sonsonj": [
++        ("ss_0.l9", 0x705C168F),
++        ("ss_1.j9", 0x0F03B57D),
++        ("ss_2.l8", 0xA243A15D),
++        ("ss_3.j8", 0xCB64681A),
++        ("ss_4.l7", 0x4C3E9441),
++        ("ss_5.j7", 0x847F660C),
++    ],
++}
++MAIN_MRA = ["ss.01e", "ss.02e", "ss.03e"]
++
++SPRITES = ["ss_9_m5", "ss_10_m6", "ss_11_m3", "ss_12_m4", "ss_13_m1", "ss_14_m2"]
++IMAGE_LEN = 0x20000 + 3 * 0x100 + 2 * 0x20
++
++
++def by_crc(name, crc):
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (name, crc, ", ".join(str(z.filename) for z in zips)))
++
++
++def part_data(part):
++    if not part.get("crc"):
++        data = bytes(int(b, 16) for b in str(part.text).split())
++        return data * int(str(part.get("repeat", "1")), 0)
++    return by_crc(part.get("name"), int(str(part.get("crc")), 16))
++
++
++def interleave(il):
++    # Output words of <output> bits; each map digit (most significant byte first)
++    # names the part byte (1-based) that goes into that output byte.
++    width = int(str(il.get("output")), 0) // 8
++    parts = [(part_data(p), str(p.get("map"))) for p in il.findall("part")]
++    per_part = [len(m) - m.count("0") for _, m in parts]
++    words = len(parts[0][0]) // per_part[0]
++    out = bytearray(words * width)
++    for (data, m), k in zip(parts, per_part):
++        if len(m) != width or len(data) != words * k:
++            sys.exit("error: interleave map %s, part size %d" % (m, len(data)))
++        for j, c in enumerate(m):
++            if c != "0":
++                byte = width - 1 - j
++                src = int(c) - 1
++                for w in range(words):
++                    out[w * width + byte] = data[w * k + src]
++    return bytes(out)
++
++
++root = ET.parse(mra).getroot()
++image = bytearray()
++for rom in root.findall("rom"):
++    if rom.get("index") != "0":
++        continue
++    for el in rom:
++        if el.tag == "part":
++            if game in MAIN_PARTS and el.get("name") == MAIN_MRA[0]:
++                for name, crc in MAIN_PARTS[game]:
++                    image += by_crc(name, crc)
++                continue
++            if game in MAIN_PARTS and el.get("name") in MAIN_MRA:
++                continue
++            image += part_data(el)
++        elif el.tag == "interleave":
++            image += interleave(el)
++if len(image) != IMAGE_LEN:
++    sys.exit("error: image is %d bytes, expected %d" % (len(image), IMAGE_LEN))
++
++
++def write_mem(name, data, width=1):
++    with open(os.path.join(rom_dir, "sonson_%s.mem" % name), "w") as f:
++        if width == 1:
++            f.write("".join("%02x\n" % b for b in data))
++        else:
++            f.write("".join("%02x%02x\n" % (data[i + 1], data[i])
++                            for i in range(0, len(data), 2)))
++
++
++write_mem("main", image[0x04000:0x10000])
++write_mem("snd", image[0x00000:0x02000])
++write_mem("tile", image[0x10000:0x14000], 2)
++for i, name in enumerate(SPRITES):
++    write_mem(name, image[0x14000 + i * 0x2000:0x16000 + i * 0x2000])
++
++dip = [0, 0]
++sws = root.find("switches")
++if sws is not None and sws.get("default"):
++    for i, x in enumerate(str(sws.get("default")).split(",")[:2]):
++        dip[i] = int(x, 16)
++
++
++def intel_hex(path, size):
++    mem = bytearray(size)
++    for line in open(path):
++        line = line.strip()
++        if not line.startswith(":"):
++            continue
++        rec = bytes.fromhex(line[1:])
++        if sum(rec) & 0xFF:
++            sys.exit("error: checksum in %s: %s" % (path, line))
++        n, addr, typ = rec[0], (rec[1] << 8) | rec[2], rec[3]
++        if typ == 0:
++            mem[addr:addr + n] = rec[4:4 + n]
++        elif typ == 1:
++            break
++    return mem[:size]
++
++
++def vhdl_table(name, data):
++    rows = [", ".join('x"%02X"' % b for b in data[i:i + 8])
++            for i in range(0, len(data), 8)]
++    return (["    constant %s : ram_init_t := (" % name]
++            + ["        " + r + ("," if k < len(rows) - 1 else "")
++               for k, r in enumerate(rows)]
++            + ["    );"])
++
++
++pkg = [
++    "-- Generated by make_sonson_roms.py from %s: do not edit." % os.path.basename(mra),
++    "library ieee;",
++    "use ieee.std_logic_1164.all;",
++    "",
++    "package sonson_roms_pkg is",
++    "    -- MRA switches default: emu dip_sw[0] (bits 7-0), dip_sw[1] (bits 15-8).",
++    '    constant DIP_DEFAULT : std_logic_vector(15 downto 0) := x"%02X%02X";'
++    % (dip[1], dip[0]),
++    '    constant GAME : string := "%s";' % game,
++    "    -- Power-on video and colour RAM (rtl/roms/vram.hex, cram.hex).",
++    "    type ram_init_t is array(0 to 1023) of std_logic_vector(7 downto 0);",
++]
++pkg += vhdl_table("VRAM_INIT", intel_hex(os.path.join(core_roms, "vram.hex"), 1024))
++pkg += vhdl_table("CRAM_INIT", intel_hex(os.path.join(core_roms, "cram.hex"), 1024))
++pkg += ["end package;", ""]
++with open(os.path.join(rom_dir, "sonson_roms_pkg.vhd"), "w") as f:
++    f.write("\n".join(pkg))

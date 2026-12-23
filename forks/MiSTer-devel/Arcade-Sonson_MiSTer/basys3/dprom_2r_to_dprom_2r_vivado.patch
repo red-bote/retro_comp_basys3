@@ -1,0 +1,190 @@
+--- a/rtl/dprom_2r.vhd
++++ b/basys3/sonson_basys3.srcs/sources_1/new/dprom_2r_vivado.vhd
+@@ -1,21 +1,29 @@
++-- Copy of rtl/dprom_2r.vhd for the Basys 3 build. The MiSTer build uses the original.
++--
++-- The original is a Quartus altsyncram ROM with two read ports, contents from
++-- init_file (the sprite ROMs, ./roms/ss_<n>_<pos>.hex in the core). Vivado has no
++-- altsyncram, and the ROM data comes from the user's romset.
++--
++-- Changes:
++--   - The altsyncram is replaced by rom_mem (forks/common/rom_mem.v, $readmemh) with
++--     the same behaviour: registered address on both ports, output unregistered (one
++--     clock read latency), outdata_reg_a/b not used by the core.
++--   - Contents: init_file "./roms/<name>.hex" reads sonson_<name>.mem, which make
++--     roms writes from the romset (basys3/tools/make_sonson_roms.py).
++
+ LIBRARY ieee;
+ USE ieee.std_logic_1164.all;
+ 
+-LIBRARY altera_mf;
+-USE altera_mf.all;
+-
+ ENTITY dprom_2r IS
+ 	GENERIC
+ 	(
+ 		INIT_FILE			: string := "";
+-		--NUMWORDS_A		: natural;
+ 		WIDTHAD_A			: natural;
+ 		WIDTH_A				: natural := 8;
+-		--NUMWORDS_B		: natural;
+ 		WIDTHAD_B			: natural;
+ 		WIDTH_B				: natural := 8;
+-    outdata_reg_a : string := "UNREGISTERED";
+-    outdata_reg_b : string := "UNREGISTERED"
++		outdata_reg_a : string := "UNREGISTERED";
++		outdata_reg_b : string := "UNREGISTERED"
+ 	);
+ 	PORT
+ 	(
+@@ -30,106 +38,53 @@
+ 
+ ARCHITECTURE SYN OF dprom_2r IS
+ 
+-	SIGNAL sub_wire0	: STD_LOGIC_VECTOR (WIDTH_A-1 DOWNTO 0);
+-	SIGNAL sub_wire1	: STD_LOGIC_VECTOR (WIDTH_B-1 DOWNTO 0);
+-	SIGNAL sub_wire2	: STD_LOGIC ;
+-	SIGNAL sub_wire3_bv	: BIT_VECTOR (WIDTH_A-1 DOWNTO 0);
+-	SIGNAL sub_wire3	: STD_LOGIC_VECTOR (WIDTH_A-1 DOWNTO 0);
+-	SIGNAL sub_wire4_bv	: BIT_VECTOR (WIDTH_B-1 DOWNTO 0);
+-	SIGNAL sub_wire4	: STD_LOGIC_VECTOR (WIDTH_B-1 DOWNTO 0);
+-
+-
+-
+-	COMPONENT altsyncram
+-	GENERIC (
+-		address_reg_b		: STRING;
+-		clock_enable_input_a		: STRING;
+-		clock_enable_input_b		: STRING;
+-		clock_enable_output_a		: STRING;
+-		clock_enable_output_b		: STRING;
+-		indata_reg_b		: STRING;
+-		init_file		: STRING;
+-		init_file_layout		: STRING;
+-		intended_device_family		: STRING;
+-		lpm_type		: STRING;
+-		numwords_a		: NATURAL;
+-		numwords_b		: NATURAL;
+-		operation_mode		: STRING;
+-		outdata_aclr_a		: STRING;
+-		outdata_aclr_b		: STRING;
+-		outdata_reg_a		: STRING;
+-		outdata_reg_b		: STRING;
+-		power_up_uninitialized		: STRING;
+-		ram_block_type		: STRING;
+-		widthad_a		: NATURAL;
+-		widthad_b		: NATURAL;
+-		width_a		: NATURAL;
+-		width_b		: NATURAL;
+-		width_byteena_a		: NATURAL;
+-		width_byteena_b		: NATURAL;
+-		wrcontrol_wraddress_reg_b		: STRING
+-	);
+-	PORT (
+-			wren_a	: IN STD_LOGIC ;
+-			wren_b	: IN STD_LOGIC ;
+-			clock0	: IN STD_LOGIC ;
+-			address_a	: IN STD_LOGIC_VECTOR (WIDTHAD_A-1 DOWNTO 0);
+-			address_b	: IN STD_LOGIC_VECTOR (WIDTHAD_B-1 DOWNTO 0);
+-			q_a	: OUT STD_LOGIC_VECTOR (WIDTH_A-1 DOWNTO 0);
+-			q_b	: OUT STD_LOGIC_VECTOR (WIDTH_B-1 DOWNTO 0);
+-			data_a	: IN STD_LOGIC_VECTOR (WIDTH_A-1 DOWNTO 0);
+-			data_b	: IN STD_LOGIC_VECTOR (WIDTH_B-1 DOWNTO 0)
+-	);
+-	END COMPONENT;
++	-- "./roms/<name>.hex" -> "sonson_<name>.mem".
++	constant MEM_FILE : string :=
++		"sonson_" & INIT_FILE(INIT_FILE'low + 7 to INIT_FILE'high - 4) & ".mem";
++
++	component rom_mem is
++		generic (
++			AW    : integer;
++			DW    : integer;
++			DEPTH : integer;
++			MEM_FILE : string
++		);
++		port (
++			clk_a  : in  std_logic;
++			en_a   : in  std_logic;
++			addr_a : in  std_logic_vector(AW-1 downto 0);
++			q_a    : out std_logic_vector(DW-1 downto 0);
++			clk_b  : in  std_logic;
++			en_b   : in  std_logic;
++			addr_b : in  std_logic_vector(AW-1 downto 0);
++			q_b    : out std_logic_vector(DW-1 downto 0)
++		);
++	end component;
+ 
+ BEGIN
+-	sub_wire2    <= '0';
+-	sub_wire3_bv(WIDTH_A-1 DOWNTO 0) <= (others => '0');
+-	sub_wire3    <= To_stdlogicvector(sub_wire3_bv);
+-	sub_wire4_bv(WIDTH_B-1 DOWNTO 0) <= (others => '0');
+-	sub_wire4    <= To_stdlogicvector(sub_wire4_bv);
+-	q_a    <= sub_wire0(WIDTH_A-1 DOWNTO 0);
+-	q_b    <= sub_wire1(WIDTH_B-1 DOWNTO 0);
+-
+-	altsyncram_component : altsyncram
+-	GENERIC MAP (
+-		address_reg_b => "CLOCK0",
+-		clock_enable_input_a => "BYPASS",
+-		clock_enable_input_b => "BYPASS",
+-		clock_enable_output_a => "BYPASS",
+-		clock_enable_output_b => "BYPASS",
+-		indata_reg_b => "CLOCK0",
+-		init_file => INIT_FILE,
+-		init_file_layout => "PORT_A",
+-		intended_device_family => "Cyclone III",
+-		lpm_type => "altsyncram",
+-		numwords_a => 2**WIDTHAD_A,
+-		numwords_b => 2**WIDTHAD_B,
+-		operation_mode => "BIDIR_DUAL_PORT",
+-		outdata_aclr_a => "NONE",
+-		outdata_aclr_b => "NONE",
+-		outdata_reg_a => outdata_reg_a,
+-		outdata_reg_b => outdata_reg_b,
+-		power_up_uninitialized => "FALSE",
+-		ram_block_type => "M9K",
+-		widthad_a => WIDTHAD_A,
+-		widthad_b => WIDTHAD_B,
+-		width_a => WIDTH_A,
+-		width_b => WIDTH_B,
+-		width_byteena_a => 1,
+-		width_byteena_b => 1,
+-		wrcontrol_wraddress_reg_b => "CLOCK0"
++
++	assert WIDTHAD_A = WIDTHAD_B and WIDTH_A = WIDTH_B
++		report "dprom_2r: port shapes differ" severity failure;
++	assert INIT_FILE'length > 11 and
++		INIT_FILE(INIT_FILE'low to INIT_FILE'low + 6) = "./roms/"
++		report "dprom_2r: init_file is not ./roms/<name>.hex" severity failure;
++
++	rom : rom_mem
++	generic map (
++		AW    => WIDTHAD_A,
++		DW    => WIDTH_A,
++		DEPTH => 2**WIDTHAD_A,
++		MEM_FILE => MEM_FILE
+ 	)
+-	PORT MAP (
+-		wren_a => sub_wire2,
+-		wren_b => sub_wire2,
+-		clock0 => clock,
+-		address_a => address_a,
+-		address_b => address_b,
+-		data_a => sub_wire3,
+-		data_b => sub_wire4,
+-		q_a => sub_wire0,
+-		q_b => sub_wire1
++	port map (
++		clk_a  => clock,
++		en_a   => '1',
++		addr_a => address_a,
++		q_a    => q_a,
++		clk_b  => clock,
++		en_b   => '1',
++		addr_b => address_b,
++		q_b    => q_b
+ 	);
+ 
+ END SYN;

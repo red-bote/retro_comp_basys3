@@ -1,6 +1,6 @@
 # Exerion (MiSTer) Basys 3 port: porting specification
 
-Status: build 1 video glitches (3c); clock-enable rewrite in progress (3d).
+Status: hardware pass after the clock-enable rewrite (sections 3d-3f).
 
 Selected outside the shortlist of `forks/MiSTer-devel/SURVEY.md` 7.3 (user,
 2026-12-21: "exerion is good", from the agent's list of unported class A cores
@@ -318,6 +318,14 @@ if the user agrees; build and hardware test by the user.
   MHz crossing, 6.25 ns requirement; 53.333 to 40 MHz +1.681 ns); hold negative before
   routing (-0.214 ns, the router adds delay). Routed figures from the user build.
 
+## 3f. Build 2 and hardware test (user, 2026-12-22)
+
+- Build of the clock-enable rewrite (3e): routed WNS +0.464 ns, WHS +0.047 ns, 5065
+  LUT, 3814 FF, 8 LUTRAM, 28.5 BRAM, 2 DSP (`metrics.csv`).
+- Hardware (user): "Looks good"; the build 1 ghosting gone.
+- The long equivalence run (gameplay, about 300 frames, 2.8 h) was not run; hardware
+  test passed first. Backlog item if a fault appears.
+
 ## 4. Status
 
 | Date       | Step                         | Result                       |
@@ -331,3 +339,4 @@ if the user agrees; build and hardware test by the user.
 | 2026-12-22 | build 1, hardware (user)     | video glitches, WNS -1.723   |
 | 2026-12-22 | clock-enable rewrite         | approved (user), in progress |
 | 2026-12-22 | rewrite, check, elab, sim    | 5 frames, 0 differences (3e) |
+| 2026-12-22 | build 2, hardware (user)     | pass, WNS +0.464 (3f)        |

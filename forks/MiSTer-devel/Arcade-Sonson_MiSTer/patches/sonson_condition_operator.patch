@@ -1,0 +1,31 @@
+# Explicit comparison for the std_logic conditions on vid_timing: xsim does not
+# support the VHDL-2008 implicit condition (XSIM 43-4187, make elab and simulation);
+# Vivado synthesis and Quartus accept both forms, same logic.
+--- a/rtl/sonson_video_controller.vhd
++++ b/rtl/sonson_video_controller.vhd
+@@ -59,14 +59,14 @@
+     elsif rising_edge(clk) and clk_ena = '1'then
+       hcnt <= hcnt + 1;
+       if hcnt = '0'&x"FF" then
+-        if vid_timing then
++        if vid_timing = '1' then
+           hcnt <= '1'&x"80";
+         else
+           hcnt <= '1'&x"83";
+         end if;
+         vcnt <= vcnt + 1;
+         if vcnt = '0'&x"FF" then
+-          if vid_timing then
++          if vid_timing = '1' then
+             vcnt <= '1'&x"E6"; -- Checked from FA to push the VSync freq to 55.3Hz
+           else
+             vcnt <= '1'&x"F8"; -- Checked from FA to push the VSync freq to 59.6Hz
+@@ -99,7 +99,7 @@
+       end if;
+ 
+       -- display sync
+-        if vid_timing then -- Adjust v_center offset so it does not travel outside its range
++        if vid_timing = '1' then -- Adjust v_center offset so it does not travel outside its range
+           vid_offset <= B"10110"; -- -10
+         else
+           vid_offset <= B"00000"; -- 0

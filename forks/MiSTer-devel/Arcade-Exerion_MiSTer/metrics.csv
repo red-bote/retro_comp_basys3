@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-22T13:39:29,361e743,2020.2,180,7,99,102,17,5065,3814,8,28.5,2,0.464,0.047,125,63,clock-enable rewrite; hardware pass

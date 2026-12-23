@@ -1,0 +1,17 @@
+# Upstream Readme.md: Basys 3 port note (branch Port-to-Basys-3, link to
+# basys3/README.md, the Vivado copies of the core files).
+--- a/Readme.md
++++ b/Readme.md
+@@ -8,6 +8,12 @@
+ 
+ Ported to MiSTer by [Mike Simone](https://github.com/MikeS11)
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3, see basys3/README.md. The Vivado
++build uses copies of rtl/platform.vhd and rtl/sonson_soundboard.vhd (the 6809 CPUs on
++clock enables, mc6809is) and of the RAM/ROM primitives.
++
+ ## Description
+ 
+ This is a simulation model of the **Capcom SonSon** Arcade hardware.

@@ -1,0 +1,150 @@
+--- a/rtl/sonson_soundboard.vhd
++++ b/basys3/sonson_basys3.srcs/sources_1/new/sonson_soundboard_vivado.vhd
+@@ -1,3 +1,16 @@
++-- Copy of rtl/sonson_soundboard.vhd for the Basys 3 build. The MiSTer build uses the
++-- original.
++--
++-- Changes: the 6809 is mc6809is (rtl/MC6809/mc6809is.v, the same core on one clock
++-- with enables) in place of mc6809i, whose E and Q clock inputs are registers of
++-- clk here (derived clocks). The 4-bit counter of the E/Q process is a signal
++-- (snd_cnt); fallE_en and fallQ_en are 1 at the clk edges where the original E and
++-- Q fall (counter 2 -> 3 and 14 -> 15).
++-- clk_en_snd (AY clock enable) from the same counter: 1 after the edge where it
++-- reaches 0, as the original.
++-- The YM2149 instances get the entity keyword (Vivado VRFC 10-2945, as
++-- patches/sonson_entity_keyword for YM2149.vhd).
++
+ library ieee;
+ 
+ use work.pace_pkg.all;
+@@ -22,36 +35,38 @@
+ 
+ architecture SYN of sonson_soundboard is
+ 
+-  COMPONENT mc6809i
+-  GENERIC ( ILLEGAL_INSTRUCTIONS : STRING := "GHOST" );
+-  PORT
+-  (
+-    D		:	 IN STD_LOGIC_VECTOR(7 DOWNTO 0);
+-    DOut		:	 OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
+-    ADDR		:	 OUT STD_LOGIC_VECTOR(15 DOWNTO 0);
+-    RnW		:	 OUT STD_LOGIC;
+-    E		:	 IN STD_LOGIC;
+-    Q		:	 IN STD_LOGIC;
+-    BS		:	 OUT STD_LOGIC;
+-    BA		:	 OUT STD_LOGIC;
+-    nIRQ		:	 IN STD_LOGIC;
+-    nFIRQ		:	 IN STD_LOGIC;
+-    nNMI		:	 IN STD_LOGIC;
+-    AVMA		:	 OUT STD_LOGIC;
+-    BUSY		:	 OUT STD_LOGIC;
+-    LIC		:	 OUT STD_LOGIC;
+-    nHALT		:	 IN STD_LOGIC;
+-    nRESET		:	 IN STD_LOGIC;
+-    nDMABREQ		:	 IN STD_LOGIC;
+-    RegData		:	 OUT STD_LOGIC_VECTOR(111 DOWNTO 0)
+-  );
++  COMPONENT mc6809is
++	GENERIC ( ILLEGAL_INSTRUCTIONS : STRING := "GHOST" );
++	PORT
++	(
++		CLK		:	 IN STD_LOGIC;
++		fallE_en		:	 IN STD_LOGIC;
++		fallQ_en		:	 IN STD_LOGIC;
++		D		:	 IN STD_LOGIC_VECTOR(7 DOWNTO 0);
++		DOut		:	 OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
++		ADDR		:	 OUT STD_LOGIC_VECTOR(15 DOWNTO 0);
++		RnW		:	 OUT STD_LOGIC;
++		BS		:	 OUT STD_LOGIC;
++		BA		:	 OUT STD_LOGIC;
++		nIRQ		:	 IN STD_LOGIC;
++		nFIRQ		:	 IN STD_LOGIC;
++		nNMI		:	 IN STD_LOGIC;
++		AVMA		:	 OUT STD_LOGIC;
++		BUSY		:	 OUT STD_LOGIC;
++		LIC		:	 OUT STD_LOGIC;
++		nHALT		:	 IN STD_LOGIC;
++		nRESET		:	 IN STD_LOGIC;
++		nDMABREQ		:	 IN STD_LOGIC;
++		RegData		:	 OUT STD_LOGIC_VECTOR(111 DOWNTO 0)
++	);
+ END COMPONENT;
+ 
+   alias clk         : std_logic is clkrst_i.clk(0);
+   alias reset       : std_logic is clkrst_i.rst(0);  
+ 
+-  signal clk_E      : std_logic;
+-  signal clk_Q      : std_logic;
++  signal snd_cnt    : unsigned(3 downto 0) := (others => '0');
++  signal snd_fallE  : std_logic;
++  signal snd_fallQ  : std_logic;
+   signal cpu_addr   : std_logic_vector(15 downto 0);
+   signal cpu_di     : std_logic_vector( 7 downto 0);
+   signal cpu_do     : std_logic_vector( 7 downto 0);
+@@ -101,25 +116,18 @@
+             snd_rom_do when rom_cs = '1' else X"FF";
+ 
+   process (clk)
+-    variable count : unsigned(3 downto 0);
+   begin
+     if rising_edge(clk) then
+-      count := count + 1;
+-      if count(1 downto 0) = "11" then
+-        case count(3 downto 2) is
+-        when "00" => clk_E <= '0';
+-        when "01" => clk_Q <= '1';
+-        when "10" => clk_E <= '1';
+-        when "11" => clk_Q <= '0';
+-        end case;
+-      end if;
++      snd_cnt <= snd_cnt + 1;
+ 
+       clk_en_snd <= '0';
+-      if count = "0000" then
++      if snd_cnt = "1111" then
+         clk_en_snd <= '1';
+       end if;
+     end if;
+   end process;
++  snd_fallE <= '1' when snd_cnt = "0010" else '0';
++  snd_fallQ <= '1' when snd_cnt = "1110" else '0';
+ 
+   process (clk, reset)
+     variable count : unsigned(16 downto 0);
+@@ -137,14 +145,15 @@
+     end if;
+   end process;
+ 
+-  cpu_inst : mc6809i
++  cpu_inst : mc6809is
+   port map (
++    CLK       => clk,
++    fallE_en  => snd_fallE,
++    fallQ_en  => snd_fallQ,
+     D         => cpu_di,
+     DOut      => cpu_do,
+     ADDR      => cpu_addr,
+     RnW       => cpu_rw,
+-    E         => clk_E,
+-    Q         => clk_Q,
+     BS        => cpu_bs,
+     BA        => cpu_ba,
+     nIRQ      => not cpu_irq,
+@@ -171,7 +180,7 @@
+     q    		=> wram_do
+   );
+ 
+-  ay83910_inst1: work.YM2149
++  ay83910_inst1: entity work.YM2149
+   port map (
+     CLK         => clk,
+     ENA         => clk_en_snd,
+@@ -190,7 +199,7 @@
+     I_IOB       => (others => '0')
+     );
+ 
+-  ay83910_inst2: work.YM2149
++  ay83910_inst2: entity work.YM2149
+   port map (
+     CLK         => clk,
+     ENA         => clk_en_snd,

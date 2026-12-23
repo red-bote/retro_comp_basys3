@@ -1,0 +1,51 @@
+--- /dev/null
++++ b/basys3/sonson_basys3.srcs/sources_1/new/sonson_roms.v
+@@ -0,0 +1,48 @@
++// Sonson ROMs for the Basys 3 build, in place of the ROM side of the MiSTer emu
++// (Arcade-Sonson.sv: SDRAM controller rtl/sdram.sv and its download).
++//
++// The MiSTer framework downloads the MRA image (index 0) into SDRAM at start-up. The
++// Basys 3 has no download: make roms writes one $readmemh file per ROM, cut from the
++// same image (basys3/tools/make_sonson_roms.py):
++//
++//   sonson_main.mem   image 0x04000-0x0FFFF   8 bit, main CPU 0x4000-0xFFFF
++//   sonson_snd.mem    image 0x00000-0x01FFF   8 bit, sound CPU 0xE000-0xFFFF
++//   sonson_tile.mem   image 0x10000-0x13FFF   16 bit words {odd byte, even byte}
++//
++// The sprite ROMs (image 0x14000-0x1FFFF) are read by rtl/dprom_2r (Basys 3 copy
++// dprom_2r_vivado.vhd), the PROMs are VHDL constants of the core.
++//
++// Timing: the SDRAM controller starts a read when an address changes and returns the
++// data a few clk_sys cycles later (port priority, 72 MHz). Here: one clk_sys cycle,
++// shorter. The main and sound CPUs take the data 16 clk_sys cycles after the address
++// change (one E cycle), the tile controller (rtl/tilemapctl.vhd) 5 pixel enables (20
++// clk_sys cycles) after it: neither depends on the latency (PORTING_SPEC.md 3a).
++
++module sonson_roms (
++    input             clk_sys,
++    input      [15:0] cpu_rom_addr,
++    output      [7:0] cpu_rom_do,
++    input      [12:0] snd_rom_addr,
++    output      [7:0] snd_rom_do,
++    input      [12:0] tile_rom_addr,
++    output     [15:0] tile_rom_do
++);
++
++    // Main CPU ROM: 48 KB at 0x4000-0xFFFF (rom_cs: address above 0x3FFF).
++    wire [15:0] main_a = cpu_rom_addr - 16'h4000;
++    rom_mem #(.AW(16), .DW(8), .DEPTH(16'hC000), .MEM_FILE("sonson_main.mem"),
++        .PORT_B(0)) main (
++        .clk_a(clk_sys), .en_a(1'b1), .addr_a(main_a), .q_a(cpu_rom_do),
++        .clk_b(clk_sys), .en_b(1'b0), .addr_b(16'd0), .q_b());
++
++    rom_mem #(.AW(13), .DW(8), .DEPTH(8192), .MEM_FILE("sonson_snd.mem"),
++        .PORT_B(0)) snd (
++        .clk_a(clk_sys), .en_a(1'b1), .addr_a(snd_rom_addr), .q_a(snd_rom_do),
++        .clk_b(clk_sys), .en_b(1'b0), .addr_b(13'd0), .q_b());
++
++    rom_mem #(.AW(13), .DW(16), .DEPTH(8192), .MEM_FILE("sonson_tile.mem"),
++        .PORT_B(0)) tile (
++        .clk_a(clk_sys), .en_a(1'b1), .addr_a(tile_rom_addr), .q_a(tile_rom_do),
++        .clk_b(clk_sys), .en_b(1'b0), .addr_b(13'd0), .q_b());
++
++endmodule
