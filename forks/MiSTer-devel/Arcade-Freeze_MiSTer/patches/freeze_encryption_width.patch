@@ -1,0 +1,14 @@
+# Constant 0 of the decrypt port encryption (8 bits) written with 8 bits: with the 1-bit
+# constant xsim leaves bits 7-1 open, the case in decrypt.v matches no value and the main
+# CPU reads unknown opcodes. Quartus extends the constant with zeros: no change there.
+--- a/rtl/core.v
++++ b/rtl/core.v
+@@ -203,7 +203,7 @@
+ );
+ 
+ decrypt decrypt(
+-  .encryption ( 1'b0             ),
++  .encryption ( 8'd0             ),
+   .data_in    ( mcpu_rom1_data   ),
+   .addr       ( mcpu_ab          ),
+   .data_out   ( decrypt_data_out )

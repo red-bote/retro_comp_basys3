@@ -1,0 +1,50 @@
+# Upstream Readme.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes). Normalized to LF.
+--- a/Readme.md
++++ b/Readme.md
+@@ -1,18 +1,27 @@
+-# Jack the Giantkiller
+-
+-## General description
+-This is a port of Jack the Giantkiller from Cinematronics. It includes:
+-- Jack the Giantkiller
+-- Freeze
+-- Zzyzzyxx
+-- SuperCasino
+-- Tri-Pool
+-
+-### TODO
+-
+-- Fix MRA names and information.
+-- Some of the H/V switches are not working. The CPU reads it but whatever the value is, it always clears the flip register. We need to check in the original games. Cocktail mode works on Jack.
+-- HS/VS timings are certainly wrong.
+-- Fix OSD options that are not working well: reset & aspect ratio.
+-
+-Thanks to all my contributors as usual!
++# Jack the Giantkiller
++
++## General description
++This is a port of Jack the Giantkiller from Cinematronics. It includes:
++- Jack the Giantkiller
++- Freeze
++- Zzyzzyxx
++- SuperCasino
++- Tri-Pool
++
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see [basys3/README.md](basys3/README.md).
++It changes core files shared with the MiSTer project, without a change for the MiSTer
++build: a ROM contents parameter `INIT_FILE` on `rtl/fw/ram.v` and `rtl/fw/dpram.v`
++(default empty), a parameter `FLIP` on `rtl/core.v` and `rtl/video/video.v` (default
++0), a guarded `TV80_REFRESH` define in `rtl/tv80/tv80s.v` and `tv80_core.v`, and the
++full width of a constant in `rtl/core.v`.
++
++### TODO
++
++- Fix MRA names and information.
++- Some of the H/V switches are not working. The CPU reads it but whatever the value is, it always clears the flip register. We need to check in the original games. Cocktail mode works on Jack.
++- HS/VS timings are certainly wrong.
++- Fix OSD options that are not working well: reset & aspect ratio.
++
++Thanks to all my contributors as usual!

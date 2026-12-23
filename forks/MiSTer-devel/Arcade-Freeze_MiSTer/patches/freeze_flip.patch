@@ -1,0 +1,65 @@
+# Parameter FLIP (default 0: upstream flips) on core.v and video.v: 1 inverts vflip and
+# hflip together, the picture turned by 180 degrees for a build without the MiSTer screen
+# rotation. video.v normalized to LF.
+--- a/rtl/core.v
++++ b/rtl/core.v
+@@ -1,5 +1,9 @@
+ 
+-module core(
++module core #(
++  // 1: picture turned by 180 degrees (Basys 3, no screen rotation)
++  parameter FLIP=0
++)
++(
+   input reset,
+   input clk_sys,
+ 
+@@ -269,7 +273,7 @@
+   .ioctl_wr       ( ioctl_wr       )
+ );
+ 
+-video video(
++video #(.FLIP(FLIP)) video(
+   .reset       ( reset       ),
+   .clk_sys     ( clk_sys     ),
+   .hb          ( hb          ),
+--- a/rtl/video/video.v
++++ b/rtl/video/video.v
+@@ -1,5 +1,9 @@
+ 
+-module video(
++module video #(
++  // 1: both flips inverted, the picture turned by 180 degrees
++  parameter FLIP=0
++)
++(
+ 
+   input             reset,
+   input             clk_sys,
+@@ -36,18 +40,20 @@
+ 
+ );
+ 
+-reg vflip;
+-reg hflip;
++reg vflip_r;
++reg hflip_r;
++wire vflip = FLIP ? ~vflip_r : vflip_r;
++wire hflip = FLIP ? ~hflip_r : hflip_r;
+ 
+ always @(posedge clk_sys) begin
+   if (mcpu_flip_en) begin
+     if (mcpu_ab[0]) begin // flip set
+-      vflip <= 1'b1;
+-      hflip <= 1'b0;
++      vflip_r <= 1'b1;
++      hflip_r <= 1'b0;
+     end
+     else begin // flip clear
+-      vflip <= 1'b0;
+-      hflip <= 1'b1;
++      vflip_r <= 1'b0;
++      hflip_r <= 1'b1;
+     end
+   end
+ end

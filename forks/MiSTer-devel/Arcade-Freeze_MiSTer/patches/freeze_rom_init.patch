@@ -1,0 +1,94 @@
+# ROM contents for builds without the MiSTer download: parameter INIT_FILE (default
+# empty, $readmemh only when set) on ram.v and dpram.v (unused by the altsyncram
+# version, read by the Basys 3 copy dpram_vivado.v). Names freeze_prog1, _prog2, _snd,
+# _gfx1, _gfx2 on the ROM instances. Files normalized to LF.
+--- a/rtl/fw/ram.v
++++ b/rtl/fw/ram.v
+@@ -2,7 +2,8 @@
+ module ram
+ #(
+   parameter addr_width=12,
+-  parameter data_width=8
++  parameter data_width=8,
++  parameter INIT_FILE=""
+ )
+ (
+   input clk,
+@@ -19,6 +20,11 @@
+ 
+ assign q = ~ce_n ? data : 0;
+ 
++// ROM contents for builds without the download (Basys 3); empty: no contents
++generate if (INIT_FILE != "") begin : g_init
++  initial $readmemh(INIT_FILE, mem);
++end endgenerate
++
+ always @(posedge clk) begin
+ 
+   if (~rd_n) data <= mem[addr];
+--- a/rtl/fw/dpram.v
++++ b/rtl/fw/dpram.v
+@@ -40,7 +40,9 @@
+ module dpram
+ #(
+   parameter ADDRWIDTH=12,
+-  parameter DATAWIDTH=8
++  parameter DATAWIDTH=8,
++  // ROM contents name, used by the Basys 3 copy (dpram_vivado.v); unused here
++  parameter INIT_FILE=""
+ )
+ (
+ 	address_a,
+--- a/rtl/mcpu/mcpu_rom1.v
++++ b/rtl/mcpu/mcpu_rom1.v
+@@ -13,7 +13,7 @@
+ wire [14:0] rom_addr = ioctl_download ? ioctl_addr[13:0] : cpu_ab[13:0];
+ wire        rom_wr   = ioctl_download && ioctl_addr < 27'h4000 ? ioctl_wr : 1'b0;
+ 
+-ram #(14,8) rom(
++ram #(14,8,"freeze_prog1.mem") rom(
+   .clk  ( clk_sys    ),
+   .addr ( rom_addr   ),
+   .din  ( ioctl_dout ),
+--- a/rtl/mcpu/mcpu_rom2.v
++++ b/rtl/mcpu/mcpu_rom2.v
+@@ -13,7 +13,7 @@
+ wire [14:0] rom_addr = ioctl_download ? ioctl_addr[13:0] - 14'h4000 : cpu_ab[13:0];
+ wire        rom_wr   = ioctl_download && ioctl_addr >= 27'h4000 && ioctl_addr < 27'h8000 ? ioctl_wr : 1'b0;
+ 
+-ram #(14,8) rom(
++ram #(14,8,"freeze_prog2.mem") rom(
+   .clk  ( clk_sys    ),
+   .addr ( rom_addr   ),
+   .din  ( ioctl_dout ),
+--- a/rtl/scpu/scpu_rom.v
++++ b/rtl/scpu/scpu_rom.v
+@@ -13,7 +13,7 @@
+ wire [12:0] rom_addr = ioctl_download ? ioctl_addr[12:0] - 27'h8000 : cpu_ab[12:0];
+ wire        rom_wr   = ioctl_download && ioctl_addr >= 27'h8000 && ioctl_addr < 27'ha000 ? ioctl_wr : 1'b0;
+ 
+-ram #(13,8) rom(
++ram #(13,8,"freeze_snd.mem") rom(
+   .clk  ( clk_sys    ),
+   .addr ( rom_addr   ),
+   .din  ( ioctl_dout ),
+--- a/rtl/video/vdata.v
++++ b/rtl/video/vdata.v
+@@ -23,7 +23,7 @@
+ wire        gfx_wr1   = ioctl_download && ioctl_addr >= 27'ha000 && ioctl_addr < 27'hc000 ? ioctl_wr : 1'b0;
+ wire        gfx_wr2   = ioctl_download && ioctl_addr >= 27'hc000 && ioctl_addr < 27'he000 ? ioctl_wr : 1'b0;
+ 
+-dpram #(13,8) gfx_rom1(
++dpram #(13,8,"freeze_gfx1.mem") gfx_rom1(
+   .address_a    ( chr_addr1     ),
+   .address_b    ( spr_rom_addr  ),
+   .clock        ( clk_sys       ),
+@@ -37,7 +37,7 @@
+   .q_b          ( spr_data1    )
+ );
+ 
+-dpram #(13,8) gfx_rom2(
++dpram #(13,8,"freeze_gfx2.mem") gfx_rom2(
+   .address_a    ( chr_addr2     ),
+   .address_b    ( spr_rom_addr  ),
+   .clock        ( clk_sys       ),

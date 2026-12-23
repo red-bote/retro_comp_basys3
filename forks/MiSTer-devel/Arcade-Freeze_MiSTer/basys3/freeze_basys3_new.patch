@@ -1,0 +1,348 @@
+--- /dev/null
++++ b/basys3/freeze_basys3.srcs/sources_1/new/freeze_basys3.vhd
+@@ -0,0 +1,345 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Freeze (Cinematronics 1984) and other sets of its hardware
++-- Core: Jack the Giantkiller / Freeze by Pierco (Pierre Cornier), MiSTer core
++--   (https://github.com/MiSTer-devel/Arcade-Freeze_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/23/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): GPL-2.0 (upstream LICENSE); TV80 MIT, JT49 GPL-3.0 (headers)
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4 = right/left/down/up.
++--    sw12 down: CX40 joystick, fire on pin 7 = button 1.
++--    sw12 up: Atari CX78+ gamepad (7800 two-button mode), pin 7 driven high, pin 9 =
++--    left button (button 1), pin 8 = right button (button 2)
++--    (retro_comp_basys3/docs/cx78-two-button.md).
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard          stick / pad          button
++--   move          arrows            directions
++--   button 1      Left Ctrl, Space  fire / left
++--   button 2      X                 right (CX78+)
++--   coin          5                                      btnU, btnD
++--   start1/2      1, 2                                   btnL, btnR
++--   reset                                                btnC
++--   tripool: button 1 = shot button center; button 2 held: the directions are the shot
++--   buttons up, down, left, right; F1, F2, F3 = game A, B, C
++--  Switches (down: default, up: inverted):
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw12      joystick mode, down = CX40, up = CX78+ two buttons
++--   sw11      jack: service mode
++--   sw0-sw7   DSW1 bits 0-7
++--  Set (freeze, jack, tripool): make roms SET=, package freeze_roms_pkg
++--  Vertical game, not rotated (monitor on its side, top on the left)
++--  Clock: 1 MMCM, 48 MHz (core clk_sys), 24 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++library unisim;
++use unisim.vcomponents.all;
++use work.basys3_shell_pkg.all;
++use work.freeze_roms_pkg.all;
++---------------------------------------------------------------------------------
++entity freeze_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : inout std_logic_vector(6 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end freeze_basys3;
++------------------------------------------------------------------------------
++architecture struct of freeze_basys3 is
++
++    component core is
++        generic (
++            FLIP           : integer := 0
++        );
++        port (
++            reset          : in  std_logic;
++            clk_sys        : in  std_logic;
++            dsw1           : in  std_logic_vector(7 downto 0);
++            dsw2           : in  std_logic_vector(7 downto 0);
++            p0             : in  std_logic_vector(7 downto 0);
++            p1             : in  std_logic_vector(7 downto 0);
++            p2             : in  std_logic_vector(7 downto 0);
++            p3             : in  std_logic_vector(7 downto 0);
++            red            : out std_logic_vector(2 downto 0);
++            green          : out std_logic_vector(2 downto 0);
++            blue           : out std_logic_vector(1 downto 0);
++            hb             : out std_logic;
++            vb             : out std_logic;
++            hs             : out std_logic;
++            vs             : out std_logic;
++            ce_pix         : out std_logic;
++            sound          : out std_logic_vector(9 downto 0);
++            ioctl_download : in  std_logic;
++            ioctl_addr     : in  std_logic_vector(26 downto 0);
++            ioctl_dout     : in  std_logic_vector(15 downto 0);
++            ioctl_wr       : in  std_logic
++        );
++    end component;
++
++    signal clock_48        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal m_fire          : std_logic;
++    signal m_fire2         : std_logic;
++    signal m_up            : std_logic;
++    signal m_down          : std_logic;
++    signal m_left          : std_logic;
++    signal m_right         : std_logic;
++    signal m_shot          : std_logic_vector(3 downto 0);
++    signal m_dir           : std_logic_vector(3 downto 0);
++    signal m_btn           : std_logic_vector(7 downto 0);
++    signal p0              : std_logic_vector(7 downto 0);
++    signal p1              : std_logic_vector(7 downto 0);
++    signal p2              : std_logic_vector(7 downto 0);
++    signal p3              : std_logic_vector(7 downto 0);
++    signal dsw1            : std_logic_vector(7 downto 0);
++    signal dsw2            : std_logic_vector(7 downto 0);
++    signal jxadc4_in       : std_logic;
++    signal stick_in        : std_logic_vector(4 downto 0);
++    signal pad_meta        : std_logic_vector(2 downto 0) := (others => '0');
++    signal pad_s           : std_logic_vector(2 downto 0) := (others => '0');
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of pad_meta, pad_s : signal is "TRUE";
++    signal pad_a           : std_logic;
++    signal pad_b           : std_logic;
++    signal led_in          : std_logic_vector(15 downto 0);
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs_n      : std_logic;
++    signal video_vs_n      : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal sound           : std_logic_vector(9 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal kbd_btn         : std_logic_vector(2 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: MMCM VCO 960 MHz (100 x 48 / 5): 48 MHz (clk_sys, as MiSTer) and 24 MHz
++    -- (scandoubler, 4 x the 6 MHz pixel rate of the core's 1/8 enable), both exact.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_48,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- JXADC gamepad (TP84 form). Pins 1/2/3/4 (JXADC 0-3) = R/L/D/U, active low,
++    -- pull-ups (read by the shell). Pin 7 (JXADC 4): sw12 down (CX40) fire input,
++    -- active low, pull-up. sw12 up (CX78+) driven high, the button supply (7800
++    -- mode). Pins 8 and 9 (JXADC 5, 6) = right and left button, active high,
++    -- pull-downs, read with sw12 up. Pin 7 through an explicit IOBUF (Defender,
++    -- Opt 31-430).
++    process(clock_48)
++    begin
++        if rising_edge(clock_48) then
++            pad_meta <= JXADC(6 downto 5) & jxadc4_in;
++            pad_s <= pad_meta;
++        end if;
++    end process;
++
++    JXADC(3 downto 0) <= (others => 'Z');
++    JXADC(6 downto 5) <= (others => 'Z');
++    jxadc4_buf : IOBUF
++    port map (
++        I  => '1',
++        T  => not sw(12),
++        O  => jxadc4_in,
++        IO => JXADC(4)
++    );
++    stick_in <= jxadc4_in & JXADC(3 downto 0);
++
++    -- Pad buttons: sw12 up CX78+ left (pin 9) = button 1, right (pin 8) = button 2.
++    -- sw12 down CX40 fire (pin 7) = button 1. The shell's fire 1 holds the CX40 fire
++    -- (pin 7 reads high with sw12 up).
++    pad_a <= pad_s(2) when sw(12) = '1' else not pad_s(0);
++    pad_b <= pad_s(1) when sw(12) = '1' else '0';
++
++    -- Pad button 1 on led1, button 2 on led0, for the adapter check.
++    led_in <= "00000000000000" & pad_a & pad_b;
++
++---------------------------------------------------------------------------
++    -- DIP bytes from the defaults (package): sw0-sw7 invert DSW1 (MiSTer sw[0]), sw11
++    -- the service mode bit of jack in DSW2.
++    dsw1 <= DIP1_DEFAULT xor sw(7 downto 0);
++    dsw2 <= DIP2_DEFAULT xor ("00" & sw(11) & "00000") when GAME = "jack" else
++            DIP2_DEFAULT;
++
++    -- Inputs, active high, with the port bits of the MAME driver (the MiSTer menu
++    -- names differ from them). Button 1 on Left Ctrl, Space or the pad, button 2 on X
++    -- or the pad right button.
++    m_up    <= joy_BBBBFRLDU(0);
++    m_down  <= joy_BBBBFRLDU(1);
++    m_left  <= joy_BBBBFRLDU(2);
++    m_right <= joy_BBBBFRLDU(3);
++    m_fire  <= joy_BBBBFRLDU(4) or kbd_btn(2) or pad_a;
++    m_fire2 <= joy_BBBBFRLDU(8) or pad_b;
++
++    -- freeze: one player's controls. p0 = coin (5), start 2, start 1 (1, 0); p1 = up,
++    -- down, left, right (3-0); p2 = button 1 (1), button 2 (0).
++    inputs_freeze : if GAME = "freeze" generate
++        m_shot <= (others => '0');
++        m_dir  <= m_up & m_down & m_left & m_right;
++        m_btn  <= "000000" & m_fire & m_fire2;
++        p0 <= "00" & joy_BBBBFRLDU(7) & "000" & joy_BBBBFRLDU(6) & joy_BBBBFRLDU(5);
++        p1 <= "0000" & m_dir;
++        p2 <= m_btn;
++        p3 <= (others => '0');
++    end generate;
++
++    -- jack: p0 = coin 1 (6), start 2, start 1 (1, 0); p1 = left, right, down, up (3-0,
++    -- player 2 in 7-4); p2, p3 = button 2, button 1 (1, 0) of player 1, 2. Player 2
++    -- uses the player 1 controls.
++    inputs_jack : if GAME = "jack" generate
++        m_shot <= (others => '0');
++        m_dir  <= m_left & m_right & m_down & m_up;
++        m_btn  <= "000000" & m_fire2 & m_fire;
++        p0 <= '0' & joy_BBBBFRLDU(7) & "0000" & joy_BBBBFRLDU(6) & joy_BBBBFRLDU(5);
++        p1 <= m_dir & m_dir;
++        p2 <= m_btn;
++        p3 <= m_btn;
++    end generate;
++
++    -- tripool: as jack, with game C, B, A in p0 (4-2) and the shot buttons left,
++    -- right, down, up, center in p2, p3 (4-0). With button 2 held the directions go to
++    -- the shot buttons in place of the joystick.
++    inputs_tripool : if GAME = "tripool" generate
++        m_shot <= m_left & m_right & m_down & m_up when m_fire2 = '1' else "0000";
++        m_dir  <= m_left & m_right & m_down & m_up when m_fire2 = '0' else "0000";
++        m_btn  <= "000" & m_shot & m_fire;
++        p0 <= '0' & joy_BBBBFRLDU(7) & '0' & fn_pulse(2) & fn_pulse(1) & fn_pulse(0) &
++              joy_BBBBFRLDU(6) & joy_BBBBFRLDU(5);
++        p1 <= m_dir & m_dir;
++        p2 <= m_btn;
++        p3 <= m_btn;
++    end generate;
++
++---------------------------------------------------------------------------
++    -- ROMs built in (INIT_FILE on ram.v and dpram_vivado.v), no download. FLIP 1: top of
++    -- the picture on the left, as the other vertical ports (forks/shell/SPEC.md 17).
++    u_core : core
++    generic map (
++        FLIP => 1
++    )
++    port map (
++        reset          => reset,
++        clk_sys        => clock_48,
++        dsw1           => dsw1,
++        dsw2           => dsw2,
++        p0             => p0,
++        p1             => p1,
++        p2             => p2,
++        p3             => p3,
++        red            => video_r,
++        green          => video_g,
++        blue           => video_b,
++        hb             => video_hblank,
++        vb             => video_vblank,
++        hs             => video_hs_n,
++        vs             => video_vs_n,
++        ce_pix         => open,
++        sound          => sound,
++        ioctl_download => '0',
++        ioctl_addr     => (others => '0'),
++        ioctl_dout     => (others => '0'),
++        ioctl_wr       => '0'
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = 6 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, 10-bit unsigned audio (JT49). Syncs active low (as
++    -- the core), blanks active high. RGB 3-3-2.
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 10,
++        AUDIO_SIGNED => false,
++        SYS_MHZ => 48,
++        LED_EXT => true
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => stick_in,
++        led => led,
++        clk_sys => clock_48,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs_n,
++        vs => video_vs_n,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => sound,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        led_in => led_in,
++        kbd_btn => kbd_btn
++    );
++
++------------------------------------------------------------------------
++end struct;

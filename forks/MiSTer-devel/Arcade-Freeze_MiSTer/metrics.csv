@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-23T14:35:10,5ce17bd+,2020.2,140,9,0,156,21,12480,4068,64,23,1,4.370,0.023,102,48,
