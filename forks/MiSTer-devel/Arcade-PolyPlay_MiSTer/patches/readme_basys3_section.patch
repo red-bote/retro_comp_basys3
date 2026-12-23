@@ -1,0 +1,20 @@
+# Upstream README.md: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes).
+--- a/README.md
++++ b/README.md
+@@ -24,6 +24,15 @@
+ 1. the ext. DS8205D setting outputs the signals to user port bits 2:0 that were passed to a DS8205 on original hardware. 74xx137 are functionally identical and could be used for a modern recreation.
+ 1. off, ignore it
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch Port-to-Basys-3: see [basys3/README.md](basys3/README.md).
++It changes core files shared with the MiSTer project, without a change for the MiSTer
++build: generics for the clock dividers on `rtl/PolyPlay.vhd` and `rtl/sysclock.vhd`
++(defaults for 50 MHz), a generic `init_file` on `rtl/sram.vhd` and `rtl/dualsram.vhd`
++(unused by MiSTer), and inputs `service_n` (default 1) and `frame60` (default 0) on
++`rtl/PolyPlay.vhd`.
++
+ ## The Copyright Notice that came with the Sources of the KC87 and KC85/4 cores
+ 
+ Copyright (c) 2015, $ME

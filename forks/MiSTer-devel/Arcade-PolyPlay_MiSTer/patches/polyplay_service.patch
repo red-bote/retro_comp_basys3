@@ -1,0 +1,21 @@
+# Input service_n on PolyPlay.vhd (default 1, the upstream constant): PIO port A bit 6,
+# the bookkeeping switch of the machine.
+--- a/rtl/PolyPlay.vhd
++++ b/rtl/PolyPlay.vhd
+@@ -47,6 +47,7 @@
+ 		reset_sig		: in  std_logic;
+ 		
+ 		joystick_0		: in  std_logic_vector(31 downto 0);
++		service_n		: in  std_logic := '1';	-- bookkeeping, active low
+ 
+ 		HBlank			: out std_logic;
+ 		HSync				: out std_logic;
+@@ -278,7 +279,7 @@
+ 			rd_n    => cpuRD_n,
+ 			intAck  => intAckPeriph(5 downto 4),
+ 			int     => intPeriph(5 downto 4),
+-			aIn     => joystick_0(5) & b"11" & not joystick_0(2) & not joystick_0(3) & not joystick_0(1) & not joystick_0(0) & not joystick_0(4),
++			aIn     => joystick_0(5) & service_n & '1' & not joystick_0(2) & not joystick_0(3) & not joystick_0(1) & not joystick_0(0) & not joystick_0(4),
+ 			aOut    => pioAOut,
+ 			aRdy    => pioARdy,
+ 			aStb    => pioAStb,

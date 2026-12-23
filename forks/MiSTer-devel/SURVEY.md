@@ -252,7 +252,9 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   Ported (base port, 2026-12-22; sonson, sonsonj; hardware pass, 2026-12-23, sets not
   stated). Two players simultaneous: player 2 idle (controls not covered).
   Freeze (`freeze`, 52 KB, Z80 x2 (TV80), AY, Pierco): base port (2026-12-23;
-  freeze, jack, tripool; CX78+), hardware pass (user, 2026-12-23).
+  freeze, jack, tripool; CX78+), hardware pass (all three sets; user, 2026-12-23).
+  PolyPlay (`polyplay`, 36 KB, Z80 (T80), CTC, PIO, VHDL): Ported (hardware
+  pass, 2026-12-23; 50 Hz frame, 60 Hz on sw12).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

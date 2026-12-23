@@ -1,0 +1,222 @@
+--- /dev/null
++++ b/basys3/polyplay_basys3.srcs/sources_1/new/polyplay_basys3.vhd
+@@ -0,0 +1,219 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Poly Play (VEB Polytechnik 1985)
++-- Core: Poly-Play by Niels Lueddecke, from the KC87 and KC85/4 cores of beokim, MiSTer
++--   core (https://github.com/MiSTer-devel/Arcade-PolyPlay_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/23/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): terms in the file headers; T80 BSD-style
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler), 50 Hz frame, 60 Hz with sw12 up. 15 kHz RGB
++--    with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4 = right/left/down/up, 7 = fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard          joystick             button
++--   move          arrows            directions
++--   button        Left Ctrl, Space  fire                 btnL
++--                 1
++--   coin          5                                      btnU, btnD
++--   reset                                                btnC
++--  Switches (down: default, up: inverted):
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw12      frame rate, down = 50 Hz (machine), up = 60 Hz
++--   sw11      bookkeeping info
++--  LEDs 7-0: light organ, the selected lamp
++--  Clock: 1 MMCM, 42 MHz (CPU, scandoubler), 10.5 MHz (pixel clock)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.polyplay_roms_pkg.all;
++---------------------------------------------------------------------------------
++entity polyplay_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : in  std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end polyplay_basys3;
++---------------------------------------------------------------------------------
++architecture struct of polyplay_basys3 is
++
++    signal clock_42        : std_logic;
++    signal clock_10p5      : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal joystick_0      : std_logic_vector(31 downto 0);
++    signal service_n       : std_logic;
++    signal user_out        : std_logic_vector(6 downto 0);
++    signal led_in          : std_logic_vector(15 downto 0);
++    --
++    signal video_r         : std_logic_vector(7 downto 0);
++    signal video_g         : std_logic_vector(7 downto 0);
++    signal video_b         : std_logic_vector(7 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal audio_l         : std_logic_vector(15 downto 0);
++    signal audio_r         : std_logic_vector(15 downto 0);
++    signal audio_sum       : unsigned(16 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal kbd_btn         : std_logic_vector(2 downto 0);
++
++---------------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------------
++    -- Clocks: MMCM VCO 1050 MHz (100 x 10.5): 42 MHz (CPU side, scandoubler, 4 x the
++    -- pixel rate) and 10.5 MHz (pixel clock, as MiSTer), both exact.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_42,
++        clk_out2 => clock_10p5,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------------
++    -- Inputs in the MiSTer order, active high: coin (5), button (4), up, down, left,
++    -- right (3-0). The machine has no start button: start 1 is the button. sw11: the
++    -- bookkeeping switch.
++    joystick_0(31 downto 6) <= (others => '0');
++    joystick_0(5) <= joy_BBBBFRLDU(7);
++    joystick_0(4) <= joy_BBBBFRLDU(4) or joy_BBBBFRLDU(5) or kbd_btn(2);
++    joystick_0(3) <= joy_BBBBFRLDU(0);
++    joystick_0(2) <= joy_BBBBFRLDU(1);
++    joystick_0(1) <= joy_BBBBFRLDU(2);
++    joystick_0(0) <= joy_BBBBFRLDU(3);
++    service_n <= not sw(11);
++
++---------------------------------------------------------------------------------
++    -- ROMs built in (init_file on the copies of sram.vhd and dualsram.vhd), no download.
++    -- CPU enable 42 / 17.0909 = 2.45745 MHz (machine: 2.4576), NMI 100 Hz. organ "01":
++    -- the light organ bits on USER_OUT(2-0). sw12 up: 262 lines (59.5 Hz) in place of
++    -- 313 (49.8 Hz), the game speed does not depend on it.
++    u_core : entity work.PolyPlay
++    generic map (
++        CPU_DIV   => 17,
++        CPU_FRACT => 11,
++        NMI_DIV   => 419999
++    )
++    port map (
++        cpuclk     => clock_42,
++        vgaclk     => clock_10p5,
++        clkLocked  => pll_lock,
++        reset_sig  => reset,
++        joystick_0 => joystick_0,
++        service_n  => service_n,
++        frame60    => sw(12),
++        HBlank     => video_hblank,
++        HSync      => video_hs,
++        VBlank     => video_vblank,
++        VSync      => video_vs,
++        VGA_R      => video_r,
++        VGA_G      => video_g,
++        VGA_B      => video_b,
++        clk_audio  => clock_42,
++        AUDIO_L    => audio_l,
++        AUDIO_R    => audio_r,
++        LED_USER   => open,
++        LED_POWER  => open,
++        LED_DISK   => open,
++        organ      => "01",
++        USER_OUT   => user_out,
++        dn_addr    => (others => '0'),
++        dn_data    => (others => '0'),
++        dn_wr      => '0',
++        tno        => TNO
++    );
++
++    -- Light organ: 1 of 8 lamps, as the decoder (DS8205) of the machine.
++    process(user_out)
++    begin
++        led_in <= (others => '0');
++        led_in(to_integer(unsigned(user_out(2 downto 0)))) <= '1';
++    end process;
++
++    -- Left + right for the mono PmodAMP2.
++    audio_sum <= resize(unsigned(audio_l), 17) + resize(unsigned(audio_r), 17);
++
++---------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = 10.5 MHz, the pixel rate), keyboard,
++    -- joystick and buttons, reset, 16-bit unsigned audio. Syncs and blanks active high.
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 16,
++        AUDIO_SIGNED => false,
++        SYNC_HIGH => true,
++        SYS_MHZ => 42,
++        LED_EXT => true
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_42,
++        clk_vid => clock_42,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r(7 downto 2),
++        g => video_g(7 downto 2),
++        b => video_b(7 downto 2),
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => std_logic_vector(audio_sum(16 downto 1)),
++        joy => joy_BBBBFRLDU,
++        fn_pulse => open,
++        fn_toggle => open,
++        led_in => led_in,
++        kbd_btn => kbd_btn
++    );
++
++---------------------------------------------------------------------------------
++end struct;

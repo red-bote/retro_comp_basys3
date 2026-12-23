@@ -1,0 +1,53 @@
+# ROM contents for builds without the MiSTer download: generic init_file on sram.vhd and
+# dualsram.vhd (unused here, read by the Basys 3 copies sram_vivado.vhd and
+# dualsram_vivado.vhd), names polyplay_main and polyplay_char on the two instances.
+--- a/rtl/sram.vhd
++++ b/rtl/sram.vhd
+@@ -6,7 +6,9 @@
+ entity sram is
+ 	generic(
+ 		AddrWidth	: integer := 11;
+-		DataWidth	: integer := 8
++		DataWidth	: integer := 8;
++		-- contents name, unused here (read by the Basys 3 copy sram_vivado.vhd)
++		init_file	: string := ""
+ 	);
+ 	port (
+ 		clk	: in std_logic;
+--- a/rtl/dualsram.vhd
++++ b/rtl/dualsram.vhd
+@@ -29,7 +29,9 @@
+ entity dualsram is
+     generic(
+         ADDRWIDTH   : integer := 11;
+-        DATAWIDTH   : integer := 8
++        DATAWIDTH   : integer := 8;
++        -- contents name, unused here (read by the Basys 3 copy dualsram_vivado.vhd)
++        init_file   : string := ""
+     );
+     port (
+         clk1,clk2    : in std_logic;
+--- a/rtl/memcontrol.vhd
++++ b/rtl/memcontrol.vhd
+@@ -175,7 +175,8 @@
+ 	ram_main : entity work.sram
+ 		generic map (
+ 			AddrWidth => 16,
+-			DataWidth => 8
++			DataWidth => 8,
++			init_file => "polyplay_main"
+ 		)
+ 		port map (
+ 			clk  => clk,
+--- a/rtl/vga/video.vhd
++++ b/rtl/vga/video.vhd
+@@ -203,7 +203,8 @@
+ 	-- char rom
+ 	rom_char : entity work.dualsram
+ 		generic map (
+-			AddrWidth => 10
++			AddrWidth => 10,
++			init_file => "polyplay_char"
+ 		)
+ 		port map (
+ 			clk1  => clk,

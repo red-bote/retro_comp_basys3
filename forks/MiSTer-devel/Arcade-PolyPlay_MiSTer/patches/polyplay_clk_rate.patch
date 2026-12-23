@@ -1,0 +1,58 @@
+# Generics CPU_DIV, CPU_FRACT, NMI_DIV on sysclock.vhd, set through PolyPlay.vhd: the
+# dividers of the CPU enable and the 100 Hz NMI for a cpuclk other than 50 MHz. The
+# defaults are the upstream constants.
+--- a/rtl/sysclock.vhd
++++ b/rtl/sysclock.vhd
+@@ -31,6 +31,12 @@
+ use IEEE.numeric_std.all;
+ 
+ entity sysclock is
++	generic (
++		-- clk / 2,4576 MHz = CPU_DIV + 1 / CPU_FRACT, defaults for 50 MHz
++		CPU_DIV		: natural := 20;
++		CPU_FRACT	: natural := 3;
++		NMI_DIV		: natural := 499999	-- clk / 100 Hz - 1
++	);
+ 	port (
+ 		clk			: in  std_logic;
+ 		cpuClkEn	: out std_logic; -- 2,4576 MHz
+@@ -41,9 +47,9 @@
+ 
+ architecture rtl of sysclock is
+ 
+-	constant c_DIVIDER		: unsigned(7 downto 0) := x"14";	-- 20
+-	constant c_FRACT_DIVIER	: unsigned(7 downto 0) := x"03";	-- 3
+-	constant DIVIDER100hz	: unsigned(19 downto 0) := x"7a11f";	-- 499999
++	constant c_DIVIDER		: unsigned(7 downto 0) := to_unsigned(CPU_DIV, 8);
++	constant c_FRACT_DIVIER	: unsigned(7 downto 0) := to_unsigned(CPU_FRACT, 8);
++	constant DIVIDER100hz	: unsigned(19 downto 0) := to_unsigned(NMI_DIV, 20);
+ 
+ 	signal DIVIDER			: unsigned(7 downto 0);
+ 	signal FRACT_DIVIER		: unsigned(7 downto 0);
+--- a/rtl/PolyPlay.vhd
++++ b/rtl/PolyPlay.vhd
+@@ -34,7 +34,11 @@
+ 
+ entity PolyPlay is
+ 		generic (
+-			RESET_DELAY : integer := 100000
++			RESET_DELAY : integer := 100000;
++			-- dividers of sysclock, defaults for cpuclk 50 MHz
++			CPU_DIV     : natural := 20;
++			CPU_FRACT   : natural := 3;
++			NMI_DIV     : natural := 499999
+ 		);
+ 		port(
+ 		cpuclk			: in  std_logic;		-- 50Mhz
+@@ -296,6 +300,11 @@
+ 	
+ 	-- system clocks
+ 	sysclock : entity work.sysclock
++		generic map (
++			CPU_DIV   => CPU_DIV,
++			CPU_FRACT => CPU_FRACT,
++			NMI_DIV   => NMI_DIV
++		)
+ 		port map (
+ 			clk      => cpuclk,
+ 			cpuClkEn => cpuTick,

@@ -1,0 +1,125 @@
+# Creates basys3/README.md: build, IO, video timing, clock and core changes of the Basys 3
+# version.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..9ff0b35
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,117 @@
++# Poly Play - Digilent Basys 3
++
++Poly Play (1985 VEB Polytechnik Karl-Marx-Stadt), FPGA core by Niels Lueddecke from the
++KC87 and KC85/4 cores of beokim, MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-PolyPlay_MiSTer>). Eight games in a menu.
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested). A monitor that does not
++  accept a 50 Hz frame needs sw12 up, see Video timing.
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick (CX40) on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset `polyplay.zip` (MAME). The files are found by CRC-32.
++
++```
++make roms       # read ~/roms/polyplay.zip, write basys3/roms/
++make bitstream  # Vivado batch build, basys3/polyplay_basys3_polyplay.bit
++make load       # program the xc7 over JTAG
++make clean      # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++- Poly Play 2 (MRA in `releases/`) is not supported.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrows          | move, select in the menu                            |
++| Left Ctrl       | button (also Space and 1)                           |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD      | coin                                                |
++| btnL            | button                                              |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| JXADC 7         | joystick fire = button (active low)                 |
++| sw11 up         | bookkeeping info                                    |
++| sw12            | frame rate: down 50 Hz, up 60 Hz                    |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++The machine has one joystick, one button and no DIP switches. After a coin the button
++starts the game selected in the menu.
++
++LEDs 7-0 show the light organ of the cabinet: the LED of the selected lamp is on. The two
++sound channels are added for the mono PmodAMP2.
++
++## Video timing
++
++The core's frame is 673 x 313 pixels at 10.5 MHz: 15.60 kHz lines (31.20 kHz after the
++scan doubler) and a 49.85 Hz frame, 512 x 256 visible, horizontal. Some VGA monitors do
++not accept 50 Hz. With sw12 up the frame has 262 lines (59.55 Hz). The game speed stays
++the same. The picture has 512 lines after the scan doubler, more than the 480 of the
++usual 60 Hz mode: a monitor can cut lines off at the top or bottom. F5 shows the outline
++of the picture, for the position setting of the monitor.
++
++50 Hz results of another port:
++
++| Monitor                 | 50 Hz |
++|-------------------------|-------|
++| RCA LED24G45RQ          | yes   |
++| LG FLATRON L2000CP      | yes   |
++| Dell UltraSharp 1704FPV | no    |
++
++## Clock
++
++One MMCM, VCO 1050 MHz (100 x 10.5): 42 MHz (CPU, peripherals, scan doubler) and 10.5 MHz
++(pixel clock, as MiSTer). MiSTer runs the CPU side at 50 MHz. The CPU enable is
++42 / 17.0909 = 2.457 MHz (machine: 2.4576 MHz), the NMI 100 Hz.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project):
++
++- Clock dividers: new generics `CPU_DIV`, `CPU_FRACT`, `NMI_DIV` on `PolyPlay.vhd` and
++  `sysclock.vhd` for a CPU clock other than 50 MHz. The defaults are the old constants.
++- ROM loading: the Basys 3 has no MiSTer download, so the ROMs are built into the
++  bitstream. A new generic `init_file` on `sram.vhd` and `dualsram.vhd` names the
++  contents. The MiSTer build does not use it.
++- Frame rate: a new input `frame60` on `PolyPlay.vhd` and `vga/video.vhd`, 0 by default:
++  1 gives a frame of 262 lines in place of 313.
++- Bookkeeping: a new input `service_n` on `PolyPlay.vhd`, 1 by default as before.
++- T80: a constant in `t80/T80.vhd` has the width of the other operand, which Vivado
++  requires. Same function.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic.
++- `sram_vivado.vhd`, `dualsram_vivado.vhd`: Basys 3 versions of `rtl/sram.vhd` and
++  `rtl/dualsram.vhd` with ROM contents, same ports and latency.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`basys3/LICENSE`).
++- Upstream files keep the terms stated in their files. The copyright notice of the KC87
++  and KC85/4 cores is in `README.md` at the repository root and applies to the
++  bitstream too.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

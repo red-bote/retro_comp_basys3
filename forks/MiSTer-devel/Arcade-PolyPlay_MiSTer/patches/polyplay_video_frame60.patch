@@ -1,0 +1,69 @@
+# Input frame60 on PolyPlay.vhd and video.vhd (default 0, the upstream 313 lines): 1 gives
+# 262 lines (59.5 Hz) for monitors that do not accept 50 Hz, vertical sync in the blank
+# lines above the picture. The CPU side has no input from the video counters.
+--- a/rtl/vga/video.vhd
++++ b/rtl/vga/video.vhd
+@@ -37,6 +37,7 @@
+ 		--clk				: in  std_logic;		-- orig: 8,867238 MHz / real: 8,865248 MHz
+ 		clk				: in  std_logic;		-- 10,5 MHz
+ 		cpuclk			: in  std_logic;
++		frame60			: in  std_logic := '0';	-- 1: 262 lines (59.5 Hz), 0: 313 (49.8 Hz)
+ 
+ 		red				: out std_logic_vector(7 downto 0);
+ 		green				: out std_logic_vector(7 downto 0);
+@@ -85,6 +86,8 @@
+ 	-- counter
+ 	signal cnt_h			: unsigned(11 downto 0) := (others => '0');
+ 	signal cnt_v			: unsigned(11 downto 0) := (others => '0');
++	-- last line of the frame
++	signal v_last			: unsigned(11 downto 0);
+ 
+ 	-- char rom
+ 	signal cg_rom_Addr	: std_logic_vector(9 downto 0);
+@@ -92,6 +95,8 @@
+ 	signal cg_rom_cs		: std_logic;
+ 
+ begin
++	v_last <= to_unsigned(261, 12) when frame60 = '1' else to_unsigned(312, 12);
++
+ 	process
+ 	begin 
+ 		wait until rising_edge(clk);
+@@ -103,7 +108,7 @@
+ 		else
+ 			cnt_h <= x"000";
+ 			-- vsync counter
+-			if cnt_v < 312 then
++			if cnt_v < v_last then
+ 				cnt_v <= cnt_v + 1;
+ 			else
+ 				cnt_v <= x"000";
+@@ -132,6 +137,10 @@
+ 			if s0.cnt_v > 280 and s0.cnt_v < 284 then		-- seems ok? B&O seems to like it
+ 				s1.sync_v <= V_SYNC_ACTIVE;
+ 			end if;
++			-- 262 lines: the picture ends with the frame, sync in the 6 blank lines above it
++			if frame60 = '1' and (s0.cnt_v = 1 or s0.cnt_v = 2) then
++				s1.sync_v <= V_SYNC_ACTIVE;
++			end if;
+ 		end if;
+ 		-- stage 1
+ 		s2 <= s1;
+--- a/rtl/PolyPlay.vhd
++++ b/rtl/PolyPlay.vhd
+@@ -48,6 +48,7 @@
+ 		
+ 		joystick_0		: in  std_logic_vector(31 downto 0);
+ 		service_n		: in  std_logic := '1';	-- bookkeeping, active low
++		frame60			: in  std_logic := '0';	-- 1: 59.5 Hz frame, 0: 49.8 Hz
+ 
+ 		HBlank			: out std_logic;
+ 		HSync				: out std_logic;
+@@ -168,6 +169,7 @@
+ 		port map (
+ 			clk    => vgaclk,
+ 			cpuclk => cpuclk,
++			frame60 => frame60,
+ 			red    => VGA_R,
+ 			green  => VGA_G,
+ 			blue   => VGA_B,
