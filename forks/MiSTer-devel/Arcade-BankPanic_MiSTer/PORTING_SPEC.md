@@ -1,6 +1,6 @@
 # BankPanic Basys 3 port: porting specification
 
-Status: base port (agent, 2026-12-18), not built.
+Status: ported, hardware pass (user, 2026-12-23).
 Selected from `../SURVEY.md` class A (user, 2026-12-17: "bankpanic sounds good").
 
 ## 1. Upstream
@@ -152,3 +152,4 @@ Decisions (proposed, agent; approved, user, 2026-12-18):
 | 2026-12-18 | clone (user)                 | `e262cf9`                    |
 | 2026-12-18 | spec, decisions A-I          | approved (user)              |
 | 2026-12-18 | base port                    | elab, check, xsim; see 3a    |
+| 2026-12-23 | build, hardware (user)       | pass                         |
