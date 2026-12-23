@@ -1,6 +1,7 @@
 # Freeze Basys 3 port: porting specification
 
-Status: base port (section 3a), hardware pass (user, 2026-12-23).
+Status: base port (section 3a), hardware pass, all three sets
+(user, 2026-12-23).
 Selected outside the shortlist of `../SURVEY.md` 7.3 (user, 2026-12-23: "start the
 Freeze port", from the agent's effort ranking of the unported class A cores).
 
@@ -142,7 +143,7 @@ Decisions (proposed, agent; approved, user, 2026-12-23, with `tripool` added):
 - `dpram_vivado.v`: Mr. Jong copy. XDC: Exerion copy (JXADC 7 pins). Wrapper
   `freeze_basys3.vhd`: Exerion CX78+ structure, one input `generate` per `GAME`.
 - Inputs (F) follow the MAME bits of section 2, not the MiSTer top.
-- `tripool` (agent choice, to confirm on hardware): the shell keyboard has no keys for
+- `tripool` (agent choice; hardware pass, user, 2026-12-23): the shell keyboard has no keys for
   five shot buttons. Button 1 = center; with button 2 held the directions work the shot
   buttons up, down, left, right in place of the joystick. F1, F2, F3 = game A, B, C.
 - Checks (2026-12-23): `make roms` (three sets), `make elab` (three sets; `freeze` again
@@ -169,4 +170,4 @@ Decisions (proposed, agent; approved, user, 2026-12-23, with `tripool` added):
 | 2026-12-23 | clone, branch, archive pin   | `5ce17bd`                    |
 | 2026-12-23 | survey, plan                 | approved (user), + `tripool` |
 | 2026-12-23 | base port                    | elab, audit, check, xsim: 3a |
-| 2026-12-23 | hardware test (user)         | pass, sets not stated        |
+| 2026-12-23 | hardware test (user)         | pass, all three sets         |
