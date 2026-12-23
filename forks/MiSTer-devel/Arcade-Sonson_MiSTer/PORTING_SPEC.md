@@ -1,6 +1,6 @@
 # Sonson: MiSTer core to Basys 3 (porting spec)
 
-Status: base port (section 3a), awaiting the user build and hardware test.
+Status: ported, hardware pass (user, 2026-12-23).
 
 ## 1. Upstream
 
@@ -153,3 +153,4 @@ Checks (2026-12-22):
 | 2026-12-22 | survey, plan                 | proposed (sections 2, 3)     |
 | 2026-12-22 | plan, with sonsonj           | approved (user)              |
 | 2026-12-22 | base port (agent)            | roms, elab, audit, check     |
+| 2026-12-23 | build, hardware (user)       | pass (sets not stated)       |
