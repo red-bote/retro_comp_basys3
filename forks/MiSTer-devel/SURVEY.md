@@ -240,16 +240,19 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   (hardware pass, 2026-12-17: blueprnt, saturnzi, grasspin; blueprntj not built).
   PenguinKunWars (`pkunwar`, 104 KB, Z80, 2 AY, NinjaKun family): Ported
   (hardware pass, 2026-12-17).
-  BankPanic (`bankp`, 129 KB image, Z80 (TV80), 3 x SN76489, Pierco): base port
-  (2026-12-18; CX78+; clock enables checked by xsim against upstream), not built.
+  BankPanic (`bankp`, 129 KB image, Z80 (TV80), 3 x SN76489, Pierco): Ported
+  (base port, 2026-12-18; CX78+; clock enables checked by xsim against upstream;
+  hardware pass, 2026-12-23).
   Vastar (`moguchan` default, 81 KB, Z80 x2, 2 AY, RodimusFVC SystemVerilog, 18 sets
   on five boards): Ported (base port, 2026-12-18; hardware pass, 2026-12-20).
   Exerion (`exeriont`, 88 KB, Z80 x2, 2 AY, Anton Gale gate-level Verilog, derived
   clocks rewritten to clock enables): Ported (base port, 2026-12-21; hardware pass,
   2026-12-22).
   Sonson (`sonson`, 121 KB, 6809 x2, 2 AY, PACE VHDL, mc6809is on clock enables):
-  base port (2026-12-22; sonson, sonsonj), not built. Two players simultaneous:
-  player 2 idle (controls not covered).
+  Ported (base port, 2026-12-22; sonson, sonsonj; hardware pass, 2026-12-23, sets not
+  stated). Two players simultaneous: player 2 idle (controls not covered).
+  Freeze (`freeze`, 52 KB, Z80 x2 (TV80), AY, Pierco): base port (2026-12-23;
+  freeze, jack, tripool; CX78+), hardware pass (user, 2026-12-23).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).
