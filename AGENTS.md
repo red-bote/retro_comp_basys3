@@ -88,7 +88,8 @@ Owners: `MiSTer-devel` (MiSTer cores, no board top, wrapper is a new file) and
 ## Fork dev commands (run from `forks/`)
 
 ```
-make port   FORK=<fork tree>            # fetch, normalize, patch, project
+make port   FORK=<fork tree> [FORCE=1]  # fetch, normalize, patch, project
+make fetch|normalize|patch|project FORK=<fork tree>  # single port steps
 make diffs  FORK=<fork tree>            # regenerate <META>/basys3/*.patch
 make corepatch FORK=<f> FILE=<path> TOPIC=<name>   # write <META>/patches/<TOPIC>.patch
 make check  FORK=<fork tree>            # regenerate in /tmp and compare; no writes
@@ -96,16 +97,26 @@ make elab   FORK=<fork tree> [GENERICS="N=v ..."]  # xvlog/xvhdl/xelab, no synth
 make audit  FORK=<fork tree>            # VHDL inputs left unconnected from Verilog
 make metrics FORK=<fork tree> [NOTE=..] # append last build figures to metrics.csv
 make quartus FORK=<fork tree> [REF=..]  # MiSTer build check (Quartus 17.0)
+make gowin  FORK=<fork tree> [GW_SH=..] # pinballwizz original Gowin build, in /tmp
 make build-all DEST=<dir> [OWNER=..] [SETS=..] [FORCE=1]
 ```
 
 - `project` and `diffs` overwrite files in `FORK`: commit or stash there first.
+- `project` refuses to replace an existing `.xpr` while `<META>/basys3/*.patch` are
+  missing; `FORCE=1` overrides (also accepted by `port`, `build-all`).
+- Workspace layout: fork working trees are siblings of this repo at
+  `../MiSTer-devel/<repo>` (the `DEST` of `build-all`), with per-fork
+  `<repo>.port.log`, `<repo>.build.log`, `<repo>.check.log` beside them.
 - In the fork: `make roms`, `make bitstream` (on request only), `make load`.
 
 ## Verification
 
 - Patch or tooling change: `make check FORK=...` for the affected forks.
-- HDL change: `make elab FORK=...` (compile and elaborate only).
+- HDL change: `make elab FORK=...` (compile and elaborate only). `elab` also runs
+  `verilog_lint.py` (unnamed-decl, no-default-param) and `vhdl_lint.py` (dup-assoc,
+  t80-ioq): constructs Quartus accepts and Vivado synthesis rejects. Standalone:
+  `forks/tools/dev/vhdl_lint.py <check> <.xpr | directory>` (same for
+  `verilog_lint.py`); exit status 1 on a finding.
 - xsim (dev only): `forks/<owner>/<repo>/sim/` scripts, e.g.
   `forks/MiSTer-devel/Arcade-MissileCommand_MiSTer/sim/run.sh`; arguments in the header.
 - Routed checkpoint: `forks/tools/dev/xdc_check.tcl`, `timing_paths.tcl`; WNS and WHS
@@ -116,5 +127,14 @@ make build-all DEST=<dir> [OWNER=..] [SETS=..] [FORCE=1]
 - `.agent/README.md`, `.agent/rules/` - operational, writing style, doc partitioning, repo
   layout, HDL conventions, copyright, sources/patches
 - `.agent/workflows/` - porting, board-top conversion, Vivado batch, romset forensics,
-  publish
+  xpr dependency closure, publish
+- `.agent/templates/` - Basys 3 wrapper header, Basys 3 README
 - `docs/sf-darfpga-overview.md`, `docs/pinballwizz-overview.md` - upstream sources
+- `docs/host-setup.md` - VirtualBox guest, Vivado dependencies, USB-JTAG
+- `docs/audio-levels.md`, `docs/pam8403-audio.md` - audio level inventory, PAM8403A
+  adapter spec
+- `docs/cx78-two-button.md`, `docs/cx30-paddle.md` - CX78+ two-button and CX30 paddle
+  input specs
+- `docs/hiscore-flash.md` - high score saving in configuration flash (on hold)
+- `forks/shell/SPEC.md` - shared Basys 3 HDL shell
+- `tools/SPEC.md` - host tools

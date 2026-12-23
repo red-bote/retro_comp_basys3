@@ -254,6 +254,13 @@ Porting analysis, BRAM memory budgeting, and clock derivation notes are document
   clocks).
 - `docs/host-setup.md`: VirtualBox guest host setup (Vivado 2020.2 dependencies, USB-JTAG,
   sizing, open items).
+- `docs/audio-levels.md`: audio levels of the ports (inventory, draft).
+- `docs/pam8403-audio.md`: PAM8403A audio adapter (spec, proposed).
+- `docs/cx78-two-button.md`: Atari CX78+ two-button input (spec, in use).
+- `docs/cx30-paddle.md`: Atari CX30 paddle input (spec, backlog).
+- `docs/hiscore-flash.md`: high score saving in the configuration flash (spec, on hold).
 - `forks/SPEC.md`: fork layout, metadata, dev lifecycle.
+- `forks/shell/SPEC.md`: shared Basys 3 HDL shell.
+- `tools/SPEC.md`: host tools (`openfpgaloader_log.sh`).
 - `forks/pinballwizz/TangNano20K-DonkeyKongJr/PORTING_SPEC.md`: Donkey Kong Jr. fork
   (design intent, patches, status).
