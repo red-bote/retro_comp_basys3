@@ -95,12 +95,17 @@ if ver:
     for e in errs:
         print(e)
     status |= bool(errs)
+# VHDL-2008 for all files. Environment ELAB_VHDL93 (machine.conf, paths relative to the
+# fork root): files compiled as VHDL-93, the Vivado default for a .vhd, for a file that
+# uses a VHDL-2008 keyword as a name (e.g. "default" in the Poly Play core).
+vhdl93 = os.environ.get("ELAB_VHDL93", "").split()
 pending = vhd[:]
 failed = []
 for _ in range(8):
     failed = []
     for f in pending:
-        r = subprocess.run([V + "xvhdl", "--2008", "--relax", f], capture_output=True, text=True)
+        std = [] if any(f.endswith("/" + p) for p in vhdl93) else ["--2008"]
+        r = subprocess.run([V + "xvhdl"] + std + ["--relax", f], capture_output=True, text=True)
         if "ERROR" in r.stdout:
             failed.append((f, [l for l in r.stdout.splitlines() if l.startswith("ERROR")][:2]))
     if len(failed) == len(pending):

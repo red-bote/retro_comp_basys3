@@ -16,6 +16,8 @@ rm -rf "$work"
 read -r -a generics <<< "${GENERICS:-}"
 # machine.conf ELAB_VERILOG: files compiled as Verilog, not SystemVerilog (xpr_elab.py).
 export ELAB_VERILOG="${ELAB_VERILOG:-}"
+# machine.conf ELAB_VHDL93: files compiled as VHDL-93, not VHDL-2008 (xpr_elab.py).
+export ELAB_VHDL93="${ELAB_VHDL93:-}"
 rc=0
 python3 -I "$TOOLS/xpr_elab.py" "$XPR" "$work" "$TOP" "$bin" \
     ${generics[@]+"${generics[@]}"} || rc=1

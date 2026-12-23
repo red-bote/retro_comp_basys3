@@ -212,6 +212,9 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   root): files compiled as Verilog instead (2026-11-20, first use: Centipede
   `rtl/centipede.v`, the T65 port `do` is an SV keyword). A tried change to Verilog
   for all `.v` files failed DK, DK Jr and Robotron and was reverted.
+- `machine.conf` `ELAB_VHDL93="<path> ..."` (paths relative to the fork root): files
+  `elab` compiles as VHDL-93, as Vivado reads a `.vhd` without `VHDL2008` in the `.xpr`,
+  in place of VHDL-2008 (2026-12-23, first use: Poly Play, `default` as a name).
 - `elab` compiles VHDL files with the extension `.vhd` or `.vhdl` (any case), as
   Vivado does (2026-12-15, first use: Atari Tetris POKEY files; before, `.vhdl` files
   were skipped without notice).
