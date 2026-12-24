@@ -1,0 +1,280 @@
+--- /dev/null
++++ b/basys3/arabian_basys3.srcs/sources_1/new/arabian_basys3.vhd
+@@ -0,0 +1,277 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Arabian (Sun Electronics 1983)
++-- Core: Arabian by Rodimus, MiSTer core
++--   (https://github.com/MiSTer-devel/Arcade-Arabian_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/24/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see LICENSE)
++--  - Core (rtl/*): terms in the files and in the LICENSE files of rtl/rodimus/
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4 = right/left/down/up, 7 = fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard          joystick             button
++--   move          arrows            directions
++--   kick          Left Ctrl         fire
++--   start 1, 2    1, 2                                   btnL, btnR
++--   coin          5                                      btnU, btnD
++--   reset                                                btnC
++--  Switches (down: default, up: inverted):
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw12      service mode
++--   sw11      picture turned by 180 degrees (down: top on the left)
++--   sw10-9    bonus life
++--   sw8       demo sounds
++--   sw7-4     coinage
++--   sw3       difficulty
++--   sw2       flip screen (game)
++--   sw1       cabinet upright / cocktail
++--   sw0       lives 3 / 5
++--  Clock: 1 MMCM, 12 MHz (core), 24 MHz (scandoubler, board side)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++---------------------------------------------------------------------------------
++entity arabian_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : in  std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end arabian_basys3;
++---------------------------------------------------------------------------------
++architecture struct of arabian_basys3 is
++
++    signal clock_24        : std_logic;
++    signal clock_12        : std_logic;
++    signal pll_lock        : std_logic;
++    signal reset           : std_logic;
++    signal reset_n         : std_logic;
++    signal flip            : std_logic;
++    signal in0             : std_logic_vector(2 downto 0);
++    signal dsw1            : std_logic_vector(7 downto 0);
++    signal com0            : std_logic_vector(3 downto 0);
++    signal com1            : std_logic_vector(3 downto 0);
++    signal com2            : std_logic_vector(3 downto 0);
++    signal com3            : std_logic_vector(3 downto 0);
++    signal com4            : std_logic_vector(3 downto 0);
++    signal com5            : std_logic_vector(3 downto 0);
++    signal video_r         : std_logic_vector(7 downto 0);
++    signal video_g         : std_logic_vector(7 downto 0);
++    signal video_b         : std_logic_vector(7 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal audio           : std_logic_vector(15 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal mmcm_reset      : std_logic := '0';
++
++    -- Upstream defaults (MRA). DSW1: 3 lives, upright, flip off, easy, 1 coin 1 credit.
++    -- COM5: coin counters 1, demo sounds on, bonus life at 30000, 70000, then every 40000.
++    constant DSW1_DEFAULT  : std_logic_vector(7 downto 0) := x"06";
++    constant COM5_DEFAULT  : std_logic_vector(3 downto 0) := x"D";
++
++    component arabian_dispatcher is
++    generic (
++        ROM0_FILE   : string;
++        ROM1_FILE   : string;
++        ROM2_FILE   : string;
++        ROM3_FILE   : string;
++        MCU_FILE    : string;
++        GFX_LO_FILE : string;
++        GFX_HI_FILE : string
++    );
++    port (
++        reset        : in  std_logic;
++        clk_12m      : in  std_logic;
++        in0          : in  std_logic_vector(2 downto 0);
++        dsw1         : in  std_logic_vector(7 downto 0);
++        com0         : in  std_logic_vector(3 downto 0);
++        com1         : in  std_logic_vector(3 downto 0);
++        com2         : in  std_logic_vector(3 downto 0);
++        com3         : in  std_logic_vector(3 downto 0);
++        com4         : in  std_logic_vector(3 downto 0);
++        com5         : in  std_logic_vector(3 downto 0);
++        video_hsync  : out std_logic;
++        video_vsync  : out std_logic;
++        video_hblank : out std_logic;
++        video_vblank : out std_logic;
++        ce_pix       : out std_logic;
++        video_r      : out std_logic_vector(7 downto 0);
++        video_g      : out std_logic_vector(7 downto 0);
++        video_b      : out std_logic_vector(7 downto 0);
++        sound_l      : out std_logic_vector(15 downto 0);
++        sound_r      : out std_logic_vector(15 downto 0);
++        ioctl_addr   : in  std_logic_vector(24 downto 0);
++        ioctl_data   : in  std_logic_vector(7 downto 0);
++        ioctl_wr     : in  std_logic;
++        ioctl_index  : in  std_logic_vector(7 downto 0);
++        pause        : in  std_logic;
++        crt_flip     : in  std_logic;
++        hs_access    : in  std_logic;
++        hs_address   : in  std_logic_vector(15 downto 0);
++        hs_data_in   : in  std_logic_vector(7 downto 0);
++        hs_data_out  : out std_logic_vector(7 downto 0);
++        hs_write     : in  std_logic
++    );
++    end component;
++
++---------------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------------
++    -- Clocks: MMCM VCO 1200 MHz (100 x 12): 24 MHz (board side, scandoubler, 4 x the pixel
++    -- rate) and 12 MHz (core, as MiSTer), both exact.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_24,
++        clk_out2 => clock_12,
++        locked   => pll_lock
++    );
++
++    process(clock_12)
++    begin
++        if rising_edge(clock_12) then
++            reset_n <= not reset;
++        end if;
++    end process;
++
++---------------------------------------------------------------------------------
++    -- Inputs, active high, bits as in the MRA (index 1). IN0 and DSW1 go to the Z80,
++    -- COM0-COM5 to the MB8841. Both players on the one joystick (player 2 plays with the
++    -- cocktail setting only).
++    in0 <= sw(12) & '0' & joy_BBBBFRLDU(7);
++    dsw1 <= DSW1_DEFAULT xor sw(7 downto 0);
++    com0 <= '0' & joy_BBBBFRLDU(6) & joy_BBBBFRLDU(5) & '1';
++    -- down, up, left, right
++    com1 <= joy_BBBBFRLDU(1) & joy_BBBBFRLDU(0) & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(3);
++    com2 <= "000" & joy_BBBBFRLDU(4);
++    com3 <= com1;
++    com4 <= com2;
++    com5 <= COM5_DEFAULT xor (sw(10 downto 8) & '0');
++
++---------------------------------------------------------------------------------
++    -- ROMs built in (file names on the core), no download. The core shows the top on the
++    -- right: turned (crt_flip), sw11 up as the core.
++    flip <= not sw(11);
++
++    u_core : arabian_dispatcher
++    generic map (
++        ROM0_FILE   => "arabian_rom0.mem",
++        ROM1_FILE   => "arabian_rom1.mem",
++        ROM2_FILE   => "arabian_rom2.mem",
++        ROM3_FILE   => "arabian_rom3.mem",
++        MCU_FILE    => "arabian_mcu.mem",
++        GFX_LO_FILE => "arabian_gfx_lo.mem",
++        GFX_HI_FILE => "arabian_gfx_hi.mem"
++    )
++    port map (
++        reset        => reset_n,
++        clk_12m      => clock_12,
++        in0          => in0,
++        dsw1         => dsw1,
++        com0         => com0,
++        com1         => com1,
++        com2         => com2,
++        com3         => com3,
++        com4         => com4,
++        com5         => com5,
++        video_hsync  => video_hs,
++        video_vsync  => video_vs,
++        video_hblank => video_hblank,
++        video_vblank => video_vblank,
++        ce_pix       => open,
++        video_r      => video_r,
++        video_g      => video_g,
++        video_b      => video_b,
++        sound_l      => audio,
++        sound_r      => open,
++        ioctl_addr   => (others => '0'),
++        ioctl_data   => (others => '0'),
++        ioctl_wr     => '0',
++        ioctl_index  => (others => '0'),
++        pause        => '0',
++        crt_flip     => flip,
++        hs_access    => '0',
++        hs_address   => (others => '0'),
++        hs_data_in   => (others => '0'),
++        hs_data_out  => open,
++        hs_write     => '0'
++    );
++
++---------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = 6 MHz, the pixel rate), keyboard, joystick
++    -- and buttons, reset, 16-bit signed audio. Syncs and blanks active high.
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 16,
++        AUDIO_SIGNED => true,
++        SYNC_HIGH => true,
++        SYS_MHZ => 24
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_24,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r(7 downto 2),
++        g => video_g(7 downto 2),
++        b => video_b(7 downto 2),
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => open,
++        fn_toggle => open
++    );
++
++---------------------------------------------------------------------------------
++end struct;

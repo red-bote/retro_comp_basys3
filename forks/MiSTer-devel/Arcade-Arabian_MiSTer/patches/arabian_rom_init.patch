@@ -1,0 +1,53 @@
+# Parameters with the ROM file names on arabian_dispatcher.sv, passed to init_file of
+# dpram_dc. Default " ", the default of init_file: no contents, download through ioctl.
+--- a/rtl/arabian_dispatcher.sv
++++ b/rtl/arabian_dispatcher.sv
+@@ -2,6 +2,16 @@
+ // Based on MAME arabian.cpp (Dan Boris, BSD-3-Clause)
+ 
+ module arabian_dispatcher
++#(
++    // ROM contents built in at synthesis (Basys 3); " " = none, loaded through ioctl
++    parameter ROM0_FILE   = " ",
++    parameter ROM1_FILE   = " ",
++    parameter ROM2_FILE   = " ",
++    parameter ROM3_FILE   = " ",
++    parameter MCU_FILE    = " ",
++    parameter GFX_LO_FILE = " ",
++    parameter GFX_HI_FILE = " "
++)
+ (
+     input                reset,
+     input                clk_12m,
+@@ -49,24 +59,24 @@
+ 
+ // main CPU ROMs: index 0 0x0000-0x7FFF, one 8 KB block each, block = ioctl_addr[14:13]
+ wire cpu_rom_dl = idx0_wr & (ioctl_addr[24:15] == 10'd0);
+-dpram_dc #(.widthad_a(13)) rom0 (.clock_a(clk_12m), .address_a(rom_cpu_a), .q_a(rom0_D), .clock_b(clk_12m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(cpu_rom_dl & (ioctl_addr[14:13] == 2'd0)));
+-dpram_dc #(.widthad_a(13)) rom1 (.clock_a(clk_12m), .address_a(rom_cpu_a), .q_a(rom1_D), .clock_b(clk_12m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(cpu_rom_dl & (ioctl_addr[14:13] == 2'd1)));
+-dpram_dc #(.widthad_a(13)) rom2 (.clock_a(clk_12m), .address_a(rom_cpu_a), .q_a(rom2_D), .clock_b(clk_12m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(cpu_rom_dl & (ioctl_addr[14:13] == 2'd2)));
+-dpram_dc #(.widthad_a(13)) rom3 (.clock_a(clk_12m), .address_a(rom_cpu_a), .q_a(rom3_D), .clock_b(clk_12m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(cpu_rom_dl & (ioctl_addr[14:13] == 2'd3)));
++dpram_dc #(.widthad_a(13), .init_file(ROM0_FILE)) rom0 (.clock_a(clk_12m), .address_a(rom_cpu_a), .q_a(rom0_D), .clock_b(clk_12m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(cpu_rom_dl & (ioctl_addr[14:13] == 2'd0)));
++dpram_dc #(.widthad_a(13), .init_file(ROM1_FILE)) rom1 (.clock_a(clk_12m), .address_a(rom_cpu_a), .q_a(rom1_D), .clock_b(clk_12m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(cpu_rom_dl & (ioctl_addr[14:13] == 2'd1)));
++dpram_dc #(.widthad_a(13), .init_file(ROM2_FILE)) rom2 (.clock_a(clk_12m), .address_a(rom_cpu_a), .q_a(rom2_D), .clock_b(clk_12m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(cpu_rom_dl & (ioctl_addr[14:13] == 2'd2)));
++dpram_dc #(.widthad_a(13), .init_file(ROM3_FILE)) rom3 (.clock_a(clk_12m), .address_a(rom_cpu_a), .q_a(rom3_D), .clock_b(clk_12m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(cpu_rom_dl & (ioctl_addr[14:13] == 2'd3)));
+ 
+-dpram_dc #(.widthad_a(11), .width_a(8)) mcu_prog
++dpram_dc #(.widthad_a(11), .width_a(8), .init_file(MCU_FILE)) mcu_prog
+ (
+     .clock_a(clk_12m), .address_a(mcu_rom_a), .data_a(8'd0), .wren_a(1'b0), .q_a(mcu_rom_d),
+     .clock_b(clk_12m), .address_b(ioctl_addr[10:0]), .data_b(ioctl_data), .wren_b(mcu_wr), .q_b()
+ );
+ 
+-dpram_dc #(.widthad_a(14), .width_a(8)) gfx_plane_lo
++dpram_dc #(.widthad_a(14), .width_a(8), .init_file(GFX_LO_FILE)) gfx_plane_lo
+ (
+     .clock_a(clk_12m), .address_a(gfx_a), .data_a(8'd0), .wren_a(1'b0), .q_a(gfx_lo_q),
+     .clock_b(clk_12m), .address_b(ioctl_addr[13:0]), .data_b(ioctl_data), .wren_b(gfx_wr & ~ioctl_addr[14]), .q_b()
+ );
+ 
+-dpram_dc #(.widthad_a(14), .width_a(8)) gfx_plane_hi
++dpram_dc #(.widthad_a(14), .width_a(8), .init_file(GFX_HI_FILE)) gfx_plane_hi
+ (
+     .clock_a(clk_12m), .address_a(gfx_a), .data_a(8'd0), .wren_a(1'b0), .q_a(gfx_hi_q),
+     .clock_b(clk_12m), .address_b(ioctl_addr[13:0]), .data_b(ioctl_data), .wren_b(gfx_wr & ioctl_addr[14]), .q_b()

@@ -1,0 +1,134 @@
+# Creates basys3/README.md: Basys 3 build, sets, IO, DIP switches, core changes.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..3932325
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,127 @@
++# Arabian - Digilent Basys 3
++
++Arabian (1983 Sun Electronics), FPGA core by Rodimus, MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Arabian_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested). The game is vertical: the
++  top of the picture is on the left of the monitor, with sw11 up on the right.
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick (CX40) on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset `arabian.zip` (MAME). The files are found by CRC-32.
++
++```
++make roms       # read ~/roms/arabian.zip, write basys3/roms/
++make bitstream  # Vivado batch build, basys3/arabian_basys3_arabian.bit
++make load       # program the xc7 over JTAG
++make clean      # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++- `SET=<set>` selects the game, for all targets:
++
++| SET        | Game                      | Romset                         |
++|------------|---------------------------|--------------------------------|
++| `arabian`  | Arabian (Sun Electronics) | `arabian.zip`                  |
++| `arabiana` | Arabian (Atari)           | `arabiana.zip` + `arabian.zip` |
++
++`arabian.zip` must contain the MCU ROM `sun-8212.ic3` (CRC 8869611e). Older versions of
++the romset do not have it.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrows          | move                                                |
++| Left Ctrl       | kick                                                |
++| 1 / 2           | start 1 / 2 players                                 |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 / 2 players                                 |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| JXADC 7         | joystick fire = kick (active low)                   |
++| sw10-0          | DIP switches, see below                             |
++| sw11            | top of the picture: down left, up right             |
++| sw12 up         | service mode                                        |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++Both players use the same joystick in turn.
++
++### DIP switches
++
++All switches down give the MiSTer defaults. A switch that is up inverts its bit.
++
++| Switch | Down                             | Up                                  |
++|--------|----------------------------------|-------------------------------------|
++| sw10-9 | bonus life 30000, 70000, + 40000 | sw9: 40000, sw10: 20000, both: none |
++| sw8    | demo sounds on                   | demo sounds off                     |
++| sw7-4  | 1 coin 1 credit                  | see below                           |
++| sw3    | easy                             | hard                                |
++| sw2    | flip screen off                  | flip screen on (as sw11)            |
++| sw1    | upright                          | cocktail (turns for player 2)       |
++| sw0    | 3 lives                          | 5 lives                             |
++
++Coinage for coin 1 (`x` = up, `.` = down, sw7 first):
++
++| sw7-4            | Coinage          |
++|------------------|------------------|
++| `...x` `..x.`    | 2 coins 1 credit |
++| `x...` to `xxx.` | 1 coin 2 credits |
++| `xxxx`           | free play        |
++| all others       | 1 coin 1 credit  |
++
++## Video timing
++
++384 x 260 pixels at 6 MHz: 15.63 kHz lines (31.25 kHz after the scan doubler), 60.1 Hz
++frame, 256 x 234 visible.
++
++## Clock
++
++One MMCM, VCO 1200 MHz (100 x 12): 12 MHz (core, as MiSTer) and 24 MHz (scan doubler and
++board side). Z80 3 MHz, AY-3-8910 1.5 MHz.
++
++## Core changes for the Basys 3 port
++
++Changes to the core files in `rtl/` (shared with the MiSTer project), both in
++`arabian_dispatcher.sv`:
++
++- ROM loading: the Basys 3 has no MiSTer download, so the ROMs are built into the
++  bitstream. New parameters name the files. By default they are empty and the MiSTer
++  build loads the ROMs as before.
++- `WAIT_n` of the Z80 is tied to 1. It was not connected, Vivado can read that as 0.
++
++`dpram_dc_vivado.sv` is a Basys 3 copy of `rtl/ram_rom/dpram_dc.sv` without the Altera
++macro. High score saving, pause and artwork of the MiSTer version are not included.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`basys3/LICENSE`).
++- Upstream files keep the terms stated in their files and in the `LICENSE` files of
++  `rtl/rodimus/`. The file of `mb88sv` (MB8841) states no terms yet ("TBD").
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

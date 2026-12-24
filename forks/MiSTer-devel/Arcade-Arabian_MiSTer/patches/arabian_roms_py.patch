@@ -1,0 +1,70 @@
+# Creates basys3/tools/make_arabian_roms.py: the MRA download image (index 0), cut by the
+# download decode of the core into one $readmemh file per ROM.
+diff --git a/basys3/tools/make_arabian_roms.py b/basys3/tools/make_arabian_roms.py
+new file mode 100755
+index 0000000..7fd42f9
+--- /dev/null
++++ b/basys3/tools/make_arabian_roms.py
+@@ -0,0 +1,62 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does. The core's download decode
++# routes the image by ioctl_addr (rtl/arabian_dispatcher.sv).
++#
++# Output in <rom dir> ($readmemh, one hex byte per line):
++#   arabian_rom0.mem .. arabian_rom3.mem  image 00000-07FFF, program, 8 KB each
++#   arabian_gfx_lo.mem                    image 08000-0BFFF, graphics
++#   arabian_gfx_hi.mem                    image 0C000-0FFFF, graphics
++#   arabian_mcu.mem                       image 10000-107FF, MB8841 program
++#
++# Usage: make_arabian_roms.py <mra> <rom dir> <set> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, game = sys.argv[1:4]
++zips = [zipfile.ZipFile(z) for z in sys.argv[4:]]
++
++SETS = ("arabian", "arabiana")
++if game not in SETS:
++    sys.exit("error: SET=%s is not supported by the Basys 3 build (%s)"
++             % (game, ", ".join(SETS)))
++
++IMAGE_LEN = 0x10800
++
++
++def part_data(part):
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if len(image) != IMAGE_LEN:
++    sys.exit("error: image is %d bytes, expected %d" % (len(image), IMAGE_LEN))
++
++
++FILES = (("rom0", 0x00000, 0x2000), ("rom1", 0x02000, 0x2000), ("rom2", 0x04000, 0x2000),
++         ("rom3", 0x06000, 0x2000), ("gfx_lo", 0x08000, 0x4000), ("gfx_hi", 0x0C000, 0x4000),
++         ("mcu", 0x10000, 0x0800))
++for name, start, size in FILES:
++    with open(os.path.join(rom_dir, "arabian_%s.mem" % name), "w") as f:
++        f.write("".join("%02x\n" % b for b in image[start:start + size]))

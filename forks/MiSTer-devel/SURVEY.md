@@ -255,6 +255,10 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   freeze, jack, tripool; CX78+), hardware pass (all three sets; user, 2026-12-23).
   PolyPlay (`polyplay`, 36 KB, Z80 (T80), CTC, PIO, VHDL): Ported (hardware
   pass, 2026-12-23; 50 Hz frame, 60 Hz on sw12).
+  CrazyBalloon (`crbaloon`, 16 KB, Z80 (T80), samples, VHDL): Ported (hardware
+  pass, 2026-12-24; clock enables, frame buffer for the orientation).
+  Arabian (`arabian`, 66 KB, Z80, MB8841, AY, SystemVerilog): base port
+  (2026-12-24), hardware test pending.
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

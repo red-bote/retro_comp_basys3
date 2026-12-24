@@ -1,0 +1,26 @@
+# Basys 3 build: roms, generated ROM files, bitstreams, timing summaries and Vivado
+# outputs ignored.
+--- a/.gitignore
++++ b/.gitignore
+@@ -4,4 +4,19 @@
+ incremental_db/
+ output_files/
+ verilator/
+-.token-savior-cache.json
+\ No newline at end of file
++.token-savior-cache.json
++
++/basys3/roms/
++/basys3/tools/__pycache__/
++/basys3/*.cache/
++/basys3/*.gen/
++/basys3/*.hw/
++/basys3/*.ip_user_files/
++/basys3/*.runs/
++/basys3/*.sim/
++/basys3/*.bit
++/basys3/*_timing.rpt
++.Xil/
++*.jou
++*.log
++*.str
