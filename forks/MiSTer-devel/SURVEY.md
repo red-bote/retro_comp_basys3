@@ -257,8 +257,8 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   pass, 2026-12-23; 50 Hz frame, 60 Hz on sw12).
   CrazyBalloon (`crbaloon`, 16 KB, Z80 (T80), samples, VHDL): Ported (hardware
   pass, 2026-12-24; clock enables, frame buffer for the orientation).
-  Arabian (`arabian`, 66 KB, Z80, MB8841, AY, SystemVerilog): base port
-  (2026-12-24), hardware test pending.
+  Arabian (`arabian`, 66 KB, Z80, MB8841, AY, SystemVerilog): ported,
+  hardware pass (user, 2026-12-24).
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).

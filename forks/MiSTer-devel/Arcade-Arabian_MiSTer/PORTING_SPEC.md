@@ -1,7 +1,6 @@
 # Arabian Basys 3 port: porting specification
 
-Status: base port written and simulated (section 3a). Awaiting the user build and hardware
-test.
+Status: complete. Set `arabian`: hardware pass (user, 2026-12-24).
 Selected as rank 4 of the agent's effort ranking after Crazy Balloon (user, 2026-12-24:
 "start the next port").
 
@@ -9,7 +8,7 @@ Selected as rank 4 of the agent's effort ranking after Crazy Balloon (user, 2026
 
 - `MiSTer-devel/Arcade-Arabian_MiSTer`, HEAD `9f264c4a3f333ee15a8c19c9a08cd69fd021e476`
   (2026-12-12). Fork tree `MiSTer-devel/Arcade-Arabian_MiSTer`, branch
-  `Port-to-Basys-3`, no changes.
+  `Port-to-Basys-3`.
 - Core: Rodimus, SystemVerilog: `arabian_dispatcher.sv`, `boards/arabian/` (CPU, video,
   blitter, sound), `rodimus/` (`t80sv`, `mb88sv`, `ay8910sv`), `ram_rom/dpram_dc.sv`.
 - Archive SHA-256 `e3c11ace1afc56fdb7f5f5142f1590c334a5d2cefdd1bf9cadac7d4dc5295d6a`. Line
@@ -109,7 +108,10 @@ Checks (agent):
   256 us. The picture has 468 lines after the scan doubler.
 - Not simulated: the game itself (from about frame 520), joystick and kick, DIP switches,
   service mode, player 2, sw11 up.
-- No synthesis run (not requested). Block RAM and timing: from the user build.
+- Build 1 (user, `arabian`): WNS 30.793 ns, WHS 0.010 ns, 3182 LUT, 34 block RAM tiles
+  (`metrics.csv`).
+- Hardware (user, 2026-12-24): "checks out good". Single items (sw11, DIP switches,
+  service mode, 2 players) not reported separately. `arabiana` on hardware: not reported.
 
 ## 4. Status
 
@@ -120,3 +122,4 @@ Checks (agent):
 | 2026-12-24 | new romset (user)          | both sets good (MAME)    |
 | 2026-12-24 | plan                       | approved (user)          |
 | 2026-12-24 | base port                  | elab, check, xsim: 3a    |
+| 2026-12-24 | build 1, hardware (user)   | pass                     |
