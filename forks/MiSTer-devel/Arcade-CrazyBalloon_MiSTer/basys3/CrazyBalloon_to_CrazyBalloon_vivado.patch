@@ -1,0 +1,148 @@
+--- a/rtl/CrazyBalloon.vhd
++++ b/basys3/crazyballoon_basys3.srcs/sources_1/new/CrazyBalloon_vivado.vhd
+@@ -58,6 +58,9 @@
+ 	signal vsync_end			: std_logic_vector(8 downto 0);
+ 	
+ 	-- cpu
++	signal ce_cpu_p         : std_logic; -- Basys 3: CPU_CLK rises at this CLK edge
++	signal ce_cpu_n         : std_logic; -- CPU_CLK falls at this CLK edge
++	signal ce_hcnt5         : std_logic; -- hcnt(5) rises at this CLK edge
+ 	signal cpu_m1_l         : std_logic;
+ 	signal cpu_mreq_l       : std_logic;
+ 	signal cpu_iorq_l       : std_logic;
+@@ -71,6 +74,9 @@
+ 
+ 	-- Memory mapping
+ 	signal rom_ld           : std_logic := '0';
++	signal rom_we           : std_logic;
++	signal vid_en           : std_logic;
++	signal col_en           : std_logic;
+ 	signal rom_rd           : std_logic := '0';
+ 	signal ram_rd           : std_logic := '0';
+ 	signal vid_rd           : std_logic := '0';
+@@ -126,6 +132,12 @@
+ 	
+ begin
+ 
++  -- Basys 3: clock enables on CLK in place of the clocks PIX_CLK, CPU_CLK and hcnt(5).
++  -- PIX_CLK and CPU_CLK are the two bits of one counter on CLK.
++  ce_cpu_p <= PIX_CLK and not CPU_CLK;
++  ce_cpu_n <= PIX_CLK and CPU_CLK;
++  ce_hcnt5 <= '1' when PIX_CLK = '1' and hcnt(5 downto 0) = "011111" else '0';
++
+   O_HBLANK <= hblank;
+   O_VBLANK <= vblank;
+   
+@@ -248,7 +260,9 @@
+ 	cpu : entity work.T80as
+ 	port map (
+ 		RESET_n       => Global_Reset,
+-		CLK_n         => CPU_CLK,
++		CLK_n         => CLK,
++		CEN_P         => ce_cpu_p,
++		CEN_N         => ce_cpu_n,
+ 		WAIT_n        => '1',
+ 		INT_n         => cpu_int_l,
+ 		NMI_n         => '1',
+@@ -277,6 +291,9 @@
+ -- IO            00-  FF
+ 
+ rom_ld <= '1' when dn_addr(15 downto 14)  = "00" and dn_ld='1' else '0';
++rom_we <= dn_wr and rom_ld;
++vid_en <= vid_wr or vid_rd;
++col_en <= col_wr or col_rd;
+ bus_ad <= dn_addr(15 downto 0) when dn_ld='1' else cpu_addr;
+ 
+ p_mem_decode : process(cpu_addr,cpu_iorq_l,cpu_rd_l,cpu_wr_l,cpu_mreq_l,cpu_m1_l,cpu_rfsh_l)
+@@ -343,13 +360,14 @@
+  -- rom : 0000-3FFF
+  program_rom : entity work.spram
+ 	generic map (
+-	  addr_width => 14
++	  addr_width => 14,
++	  mem_init_file => "crazyballoon_prog.mem"
+ 	)
+ 	port map (
+ 	  q        => rom_data,
+ 	  data     => dn_data(7 downto 0),
+ 	  address  => bus_ad(13 downto 0),
+-	  wren     => dn_wr and rom_ld,
++	  wren     => rom_we,
+ 	  clock    => clk
+    );
+ 
+@@ -377,7 +395,7 @@
+ 	  data_a     => cpu_data_out,
+ 	  address_a  => cpu_addr(9 downto 0),
+ 	  wren_a     => vid_wr,
+-	  enable_a   => vid_wr or vid_rd,
++	  enable_a   => vid_en,
+ 	  clock      => clk,
+ 	  
+ 	  address_b  => vid_addr(9 downto 0),
+@@ -395,7 +413,7 @@
+ 	  data_a     => cpu_data_out(3 downto 0),
+ 	  address_a  => cpu_addr(9 downto 0),
+ 	  wren_a     => col_wr,
+-	  enable_a   => col_wr or col_rd,
++	  enable_a   => col_en,
+ 	  clock      => clk,
+ 	  
+ 	  address_b  => vid_addr(9 downto 0),
+@@ -407,9 +425,9 @@
+ ---
+ 
+ -- Register Write
+-IO_Write : Process (CPU_CLK)
++IO_Write : Process (CLK)
+ begin
+-	if rising_edge(CPU_CLK) then
++	if rising_edge(CLK) then if ce_cpu_p = '1' then
+ 		watchdog_clear <= '0';
+ 		-- Reset if collision position has been cleared
+ 		if ClearCollision='1' and Sprite_Collision=x"000" then
+@@ -466,13 +484,13 @@
+ 				 when others => null;
+ 			  end case;
+ 		end if;
+-	end if;
++	end if; end if;
+ end process;
+ 
+ -- register read
+-IO_Read : Process (CPU_CLK)
++IO_Read : Process (CLK)
+ begin
+-	if rising_edge(CPU_CLK) then
++	if rising_edge(CLK) then if ce_cpu_p = '1' then
+ 		if IO_rd = '1' then
+ 			  case cpu_addr(1 downto 0) is
+ 				 when "00" =>
+@@ -501,13 +519,13 @@
+ 					IO_Data <= x"FF";
+ 			  end case;
+ 		end if;
+-	end if;
++	end if; end if;
+ end process;
+ 	 
+ --
+ -- video subsystem
+ --
+-video : work.CRAZYBALLOON_VIDEO
++video : entity work.CRAZYBALLOON_VIDEO
+ port map (
+ 	I_HCNT    => hcnt,
+ 	I_VCNT    => vcnt,
+@@ -541,9 +559,9 @@
+ --
+ -- audio subsystem
+ --
+-audio : work.CRAZYBALLOON_AUDIO
++audio : entity work.CRAZYBALLOON_AUDIO
+ port map (
+-	I_HCNT        => hcnt(5),
++	I_HCNT        => ce_hcnt5,
+ 	--
+ 	I_MUSIC_ON    => Music_EN,
+ 	I_TONE        => Tone,

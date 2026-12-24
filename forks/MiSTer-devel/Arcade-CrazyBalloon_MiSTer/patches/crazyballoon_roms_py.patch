@@ -1,0 +1,86 @@
+# Creates basys3/tools/make_crazyballoon_roms.py: the MRA download image (index 0), cut by
+# the download decode of the core into one $readmemh file per ROM, and the sample table of
+# rtl/samples.vhd as two files.
+diff --git a/basys3/tools/make_crazyballoon_roms.py b/basys3/tools/make_crazyballoon_roms.py
+new file mode 100755
+index 0000000..ba43ff0
+--- /dev/null
++++ b/basys3/tools/make_crazyballoon_roms.py
+@@ -0,0 +1,77 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA, its zips and the core's sample
++# table.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does. The core's download decode
++# routes the image by dn_addr (rtl/CrazyBalloon.vhd, rtl/CrazyBalloon_video.vhd).
++#
++# Output in <rom dir> ($readmemh, one hex word per line):
++#   crazyballoon_prog.mem     image 0000-3FFF, program
++#   crazyballoon_char.mem     image 4000-47FF, characters
++#   crazyballoon_sprite.mem   image 4800-4FFF, balloon
++#   crazyballoon_sample0.mem  rtl/samples.vhd, words 0-32767
++#   crazyballoon_sample1.mem  rtl/samples.vhd, words 32768-36863 (0 after the last)
++#
++# Usage: make_crazyballoon_roms.py <mra> <rom dir> <set> <samples.vhd> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import re
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, game, samples_vhd = sys.argv[1:5]
++zips = [zipfile.ZipFile(z) for z in sys.argv[5:]]
++
++SETS = ("crbaloon",)
++if game not in SETS:
++    sys.exit("error: SET=%s is not supported by the Basys 3 build (%s)"
++             % (game, ", ".join(SETS)))
++
++IMAGE_LEN = 0x5000
++SAMPLE_WORDS = 35135
++
++
++def part_data(part):
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if len(image) != IMAGE_LEN:
++    sys.exit("error: image is %d bytes, expected %d" % (len(image), IMAGE_LEN))
++
++with open(samples_vhd) as f:
++    samples = re.findall(r'X"([0-9A-Fa-f]{4})"', f.read())
++if len(samples) != SAMPLE_WORDS:
++    sys.exit("error: %d words in %s, expected %d"
++             % (len(samples), samples_vhd, SAMPLE_WORDS))
++samples += ["0000"] * (0x9000 - len(samples))
++
++
++def write(name, words):
++    with open(os.path.join(rom_dir, "crazyballoon_%s.mem" % name), "w") as f:
++        f.write("".join(w + "\n" for w in words))
++
++
++write("prog", ["%02x" % b for b in image[0x0000:0x4000]])
++write("char", ["%02x" % b for b in image[0x4000:0x4800]])
++write("sprite", ["%02x" % b for b in image[0x4800:0x5000]])
++write("sample0", samples[0x0000:0x8000])
++write("sample1", samples[0x8000:0x9000])

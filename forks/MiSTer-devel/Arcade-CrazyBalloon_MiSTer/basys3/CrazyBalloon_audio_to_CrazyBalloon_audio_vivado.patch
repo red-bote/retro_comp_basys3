@@ -1,0 +1,231 @@
+--- a/rtl/CrazyBalloon_audio.vhd
++++ b/basys3/crazyballoon_basys3.srcs/sources_1/new/CrazyBalloon_audio_vivado.vhd
+@@ -13,7 +13,7 @@
+ 
+ entity CRAZYBALLOON_AUDIO is
+   port (
+-    I_HCNT            : in  std_logic;
++    I_HCNT            : in  std_logic; -- Basys 3: enable, hcnt(5) rises
+     --
+     I_MUSIC_ON        : in  std_logic;
+ 	 I_TONE				 : in  std_logic_vector(7 downto 0);
+@@ -34,7 +34,11 @@
+ 	-- global
+ 	signal AUDIO_CLK    : std_logic := '0';
+ 	signal LAUGH_OUT    : std_logic_vector(7 downto 0) := (others => '0');
+-	signal WAVE_CLK     : std_logic := '0';
++	-- Basys 3: enables on CLK, high in the cycle after the edge of the upstream clock
++	signal AUDIO_FALL   : std_logic := '0';
++	signal WAVE_RISE    : std_logic;
++	signal WAVE_CE      : std_logic := '0';
++	signal LEFT_RISE    : std_logic;
+ 	-- Music --
+ 	signal W_2CD_LDn    : std_logic := '0';
+ 	signal W_2CD_Q      : std_logic_vector(7 downto 0) := (others => '0');
+@@ -45,11 +49,11 @@
+ 	-- Laugh 
+ 	signal L_COUNT      : natural range 150 to 810 := 150;
+ 	signal L_STOP       : natural range 150 to 810 := 150;
+-	signal W_4J_L_OUT   : std_logic := '0';
+ 	signal R_COUNT      : natural range 0 to 480 := 0;
+ 	signal W_4J_R_OUT   : std_logic := '0';
+ 	-- SN74677 (Samples)	
+ 	signal SAMPLE_OUT   : std_logic_vector(15 downto 0) := (others => '0');
++	signal SAMPLE_Q     : std_logic_vector(15 downto 0);
+ 	signal SAMPLE_DATA  : std_logic_vector(15 downto 0) := (others => '0');
+ 	signal SAMPLE_ADDR  : std_logic_vector(15 downto 0) := (others => '1');
+ 	signal SAMPLE_END   : std_logic_vector(15 downto 0) := (others => '0');
+@@ -60,7 +64,7 @@
+ 	--
+ 	-- Generate work clock for audio (48Khz)
+ 	--
+-	AudioClock : work.NE555V
++	AudioClock : entity work.NE555V
+ 	generic map(
+ 	 freq_in  	=> 9987000,
+ 	 freq_out 	=> 48000.0,
+@@ -69,13 +73,22 @@
+ 	port map(
+ 		reset 	=> '1',
+ 		clk_in 	=> CLK,
++		rise 	=> open,
+ 		clk_out 	=> AUDIO_CLK
+ 	);
+ 
++	process (CLK)
++	begin
++		if rising_edge(CLK) then
++			AUDIO_FALL <= AUDIO_CLK;
++			WAVE_CE    <= WAVE_RISE;
++		end if;
++	end process;
++
+ 	--
+ 	-- Output final wave at this speed 
+ 	--
+-	WaveClock : work.NE555V
++	WaveClock : entity work.NE555V
+ 	generic map(
+ 	 freq_in  	=> 9987000,
+ 	 freq_out 	=> 22050.0
+@@ -83,7 +96,8 @@
+ 	port map(
+ 		reset 	=> '1',
+ 		clk_in 	=> CLK,
+-		clk_out 	=> WAVE_CLK
++		rise 	=> WAVE_RISE,
++		clk_out 	=> open
+ 	);
+ 
+ 	--
+@@ -102,21 +116,24 @@
+ 		end if;
+ 	end process;
+ 
+-	process (I_HCNT)
++	process (CLK)
+ 	begin
+-		if rising_edge(I_HCNT) then  
++		if rising_edge(CLK) then if I_HCNT = '1' then
+ 			if (W_2CD_LDn = '0') then
+ 				W_2CD_Q <= I_TONE;
+ 			else
+ 				W_2CD_Q <= W_2CD_Q + 1;
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 
+-	process (W_2CD_LDn)
++	process (CLK)
+ 	begin
+-		if falling_edge(W_2CD_LDn) then
++		if rising_edge(CLK) then
++			-- W_2CD_LDn falls at this edge
++			if W_2CD_LDn = '1' and W_2CD_Q = x"ff" then
+ 			W_4E_Q <= W_4E_Q + 1;
++			end if;
+ 		end if;
+ 	end process;
+ 
+@@ -154,31 +171,33 @@
+ 	-- original freq is 6.8hz, we want the count to loop that many times a second, so 4488Hz instead (660 count x 6.8 times a second)
+ 	--
+ 	
+-	left4J : work.NE555V
++	left4J : entity work.NE555V
+ 	generic map(
+ 	 freq_out 	=> 4488.0
+ 	)
+ 	port map(
+ 		reset 	=> '1',
+-		clk_in 	=> AUDIO_CLK,
+-		clk_out 	=> W_4J_L_OUT
++		clk_in 	=> CLK,
++		ce_in 	=> AUDIO_FALL,
++		rise 	=> LEFT_RISE,
++		clk_out 	=> open
+ 	);
+ 
+-	process (W_4J_L_OUT)
++	process (CLK)
+ 	begin
+-		if rising_edge(W_4J_L_OUT) then
++		if rising_edge(CLK) then if LEFT_RISE = '1' then
+ 			if L_COUNT = 150 then
+ 				L_COUNT <= 810;
+ 			else
+ 				L_COUNT <= L_COUNT - 1;
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 
+ 	-- feed this second NE555 (change the count, change the frequency)
+-	process (WAVE_CLK)
++	process (CLK)
+ 	begin
+-		if rising_edge(WAVE_CLK) then			
++		if rising_edge(CLK) then if WAVE_CE = '1' then			
+ 			if I_LAUGH='0' then				-- I_LAUGH connected to reset
+ 				R_COUNT    <= 0;
+ 				W_4J_R_OUT <= '0';
+@@ -195,19 +214,19 @@
+ 					R_COUNT <= R_COUNT + 1;
+ 				end if;
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 	
+-	process (WAVE_CLK)
++	process (CLK)
+ 	begin
+-		if rising_edge(WAVE_CLK) then
++		if rising_edge(CLK) then if WAVE_CE = '1' then
+ 			-- 4J right feeds to audio output
+ 			if W_4J_R_OUT='1' then
+ 				LAUGH_OUT <= x"99";
+ 			else
+ 				LAUGH_OUT <= (others => '0');
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 	
+ 	-- SN74677 (done using samples from my cab)
+@@ -216,17 +235,24 @@
+ 	-- 2 - Breath.wav          1 22050 32A7-7340
+ 	-- 3 - Explode.wav         1 22050 7341-893E
+ 
+-	SN74677_data : work.SAMPLE
++	SN74677_data : entity work.SAMPLE
+ 	port map(
+-		clk   => WAVE_CLK,
++		clk   => CLK,
+ 		addr 	=> SAMPLE_ADDR,
+-		data 	=> SAMPLE_DATA
++		data 	=> SAMPLE_Q
+ 	);
++
++	process (CLK)
++	begin
++		if rising_edge(CLK) then if WAVE_CE = '1' then
++			SAMPLE_DATA <= SAMPLE_Q;
++		end if; end if;
++	end process;
+ 	
+ 	-- Sample trigger and output
+-	process (WAVE_CLK)
++	process (CLK)
+ 	begin
+-		if rising_edge(WAVE_CLK) then
++		if rising_edge(CLK) then if WAVE_CE = '1' then
+ 			if I_RESET='0' then
+ 				SAMPLE_PLAY <= '0';
+ 			else
+@@ -266,20 +292,20 @@
+ 				-- Save last setting
+ 				LAST_EXPLODE <= I_EXPLODE;
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 		
+ 	-- Audio Output - max 2 at once, so just add them together
+-	process (WAVE_CLK,MUSIC_OUT,LAUGH_OUT,SAMPLE_OUT)
++	process (CLK)
+ 	variable Music, Laugh, Sample : integer;
+ 	begin
+-		if rising_edge(WAVE_CLK) then			
++		if rising_edge(CLK) then if WAVE_CE = '1' then
+ 			Music  := to_integer(unsigned(MUSIC_OUT & "0000000"));
+ 			Laugh  := to_integer(unsigned(LAUGH_OUT & "0000000"));
+ 			Sample := to_integer(signed(SAMPLE_OUT));
+ 		
+ 			O_AUDIO <= std_logic_vector(to_signed(Music + Laugh + Sample,16));
+-		end if;
++		end if; end if;
+ 	end process;
+ 
+ end architecture RTL;

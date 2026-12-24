@@ -1,0 +1,245 @@
+--- a/rtl/bram.vhd
++++ b/basys3/crazyballoon_basys3.srcs/sources_1/new/bram_vivado.vhd
+@@ -4,9 +4,7 @@
+ 
+ LIBRARY ieee;
+ USE ieee.std_logic_1164.all;
+-
+-LIBRARY altera_mf;
+-USE altera_mf.altera_mf_components.all;
++USE ieee.numeric_std.all;
+ 
+ ENTITY spram IS
+ 	generic (
+@@ -31,34 +29,70 @@
+ ARCHITECTURE SYN OF spram IS
+ 	signal q0 : std_logic_vector((data_width - 1) downto 0);
+ 
++	component rom_mem is
++	generic (
++		AW : integer;
++		DW : integer;
++		DEPTH : integer;
++		MEM_FILE : string;
++		XPM : integer;
++		PORT_B : integer
++	);
++	port (
++		clk_a : in std_logic;
++		en_a : in std_logic;
++		addr_a : in std_logic_vector(AW - 1 downto 0);
++		q_a : out std_logic_vector(DW - 1 downto 0);
++		clk_b : in std_logic;
++		en_b : in std_logic;
++		addr_b : in std_logic_vector(AW - 1 downto 0);
++		q_b : out std_logic_vector(DW - 1 downto 0)
++	);
++	end component;
++
+ BEGIN
+ 	q<= q0 when cs = '1' else (others => '1');
+ 
+-	altsyncram_component : altsyncram
+-	GENERIC MAP (
+-		clock_enable_input_a => "BYPASS",
+-		clock_enable_output_a => "BYPASS",
+-		intended_device_family => "Cyclone V",
+-		lpm_hint => "ENABLE_RUNTIME_MOD=YES,INSTANCE_NAME="&mem_name,
+-		lpm_type => "altsyncram",
+-		numwords_a => 2**addr_width,
+-		operation_mode => "SINGLE_PORT",
+-		outdata_aclr_a => "NONE",
+-		outdata_reg_a => "UNREGISTERED",
+-		power_up_uninitialized => "FALSE",
+-		read_during_write_mode_port_a => "NEW_DATA_NO_NBE_READ",
+-		init_file => mem_init_file, 
+-		widthad_a => addr_width,
+-		width_a => data_width,
+-		width_byteena_a => 1
+-	)
+-	PORT MAP (
+-		address_a => address,
+-		clock0 => clock,
+-		data_a => data,
+-		wren_a => wren and cs,
+-		q_a => q0
+-	);
++	-- Basys 3: ROM with contents from mem_init_file (not writable), or RAM. Read
++	-- latency 1 clock, a read during a write gives the written word.
++	g_rom : if mem_init_file /= " " generate
++		rom : rom_mem
++		generic map (
++			AW => addr_width,
++			DW => data_width,
++			DEPTH => 2**addr_width,
++			MEM_FILE => mem_init_file,
++			XPM => 1,
++			PORT_B => 0
++		)
++		port map (
++			clk_a => clock,
++			en_a => '1',
++			addr_a => address,
++			q_a => q0,
++			clk_b => clock,
++			en_b => '0',
++			addr_b => address,
++			q_b => open
++		);
++	end generate;
++
++	g_ram : if mem_init_file = " " generate
++		type ram_t is array(0 to 2**addr_width - 1) of std_logic_vector(data_width - 1 downto 0);
++		signal ram : ram_t := (others => (others => '0'));
++	begin
++		process(clock)
++		begin
++			if rising_edge(clock) then
++				if (wren and cs) = '1' then
++					ram(to_integer(unsigned(address))) <= data;
++					q0 <= data;
++				else
++					q0 <= ram(to_integer(unsigned(address)));
++				end if;
++			end if;
++		end process;
++	end generate;
+ 
+ END SYN;
+ 
+@@ -67,9 +101,7 @@
+ --------------------------------------------------------------
+ LIBRARY ieee;
+ USE ieee.std_logic_1164.all;
+-
+-LIBRARY altera_mf;
+-USE altera_mf.altera_mf_components.all;
++USE ieee.numeric_std.all;
+ 
+ entity dpram is
+ 	generic (
+@@ -99,101 +131,31 @@
+ 
+ 
+ ARCHITECTURE SYN OF dpram IS
+-BEGIN
+-	ram : work.dpram_dif generic map(addr_width,data_width,addr_width,data_width,mem_init_file)
+-	port map(clock,address_a,data_a,enable_a,wren_a,q_a,cs_a,address_b,data_b,enable_b,wren_b,q_b,cs_b);
+-END SYN;
+-
+---------------------------------------------------------------
+--- Dual port Block RAM different parameters on ports
+---------------------------------------------------------------
+-LIBRARY ieee;
+-USE ieee.std_logic_1164.all;
+-
+-LIBRARY altera_mf;
+-USE altera_mf.altera_mf_components.all;
+-
+-entity dpram_dif is
+-	generic (
+-		addr_width_a  : integer := 8;
+-		data_width_a  : integer := 8;
+-		addr_width_b  : integer := 8;
+-		data_width_b  : integer := 8;
+-		mem_init_file : string := " "
+-	);
+-	PORT
+-	(
+-		clock			: in  STD_LOGIC;
+-
+-		address_a	: in  STD_LOGIC_VECTOR (addr_width_a-1 DOWNTO 0);
+-		data_a		: in  STD_LOGIC_VECTOR (data_width_a-1 DOWNTO 0) := (others => '0');
+-		enable_a		: in  STD_LOGIC := '1';
+-		wren_a		: in  STD_LOGIC := '0';
+-		q_a			: out STD_LOGIC_VECTOR (data_width_a-1 DOWNTO 0);
+-		cs_a        : in  std_logic := '1';
+-
+-		address_b	: in  STD_LOGIC_VECTOR (addr_width_b-1 DOWNTO 0) := (others => '0');
+-		data_b		: in  STD_LOGIC_VECTOR (data_width_b-1 DOWNTO 0) := (others => '0');
+-		enable_b		: in  STD_LOGIC := '1';
+-		wren_b		: in  STD_LOGIC := '0';
+-		q_b			: out STD_LOGIC_VECTOR (data_width_b-1 DOWNTO 0);
+-		cs_b        : in  std_logic := '1'
+-	);
+-end entity;
+-
+ 
+-ARCHITECTURE SYN OF dpram_dif IS
+-
+-	signal q0 : std_logic_vector((data_width_a - 1) downto 0);
+-	signal q1 : std_logic_vector((data_width_b - 1) downto 0);
++	-- Basys 3: port B is read only (data_b and wren_b not used).
++	type ram_t is array(0 to 2**addr_width - 1) of std_logic_vector(data_width - 1 downto 0);
++	signal ram : ram_t := (others => (others => '0'));
++	signal q0 : std_logic_vector(data_width - 1 downto 0);
++	signal q1 : std_logic_vector(data_width - 1 downto 0);
+ 
+ BEGIN
+-	q_a<= q0 when cs_a = '1' else (others => '1');
+-	q_b<= q1 when cs_b = '1' else (others => '1');
+-
+-	altsyncram_component : altsyncram
+-	GENERIC MAP (
+-		address_reg_b => "CLOCK1",
+-		clock_enable_input_a => "NORMAL",
+-		clock_enable_input_b => "NORMAL",
+-		clock_enable_output_a => "BYPASS",
+-		clock_enable_output_b => "BYPASS",
+-		indata_reg_b => "CLOCK1",
+-		intended_device_family => "Cyclone V",
+-		lpm_type => "altsyncram",
+-		numwords_a => 2**addr_width_a,
+-		numwords_b => 2**addr_width_b,
+-		operation_mode => "BIDIR_DUAL_PORT",
+-		outdata_aclr_a => "NONE",
+-		outdata_aclr_b => "NONE",
+-		outdata_reg_a => "UNREGISTERED",
+-		outdata_reg_b => "UNREGISTERED",
+-		power_up_uninitialized => "FALSE",
+-		read_during_write_mode_port_a => "NEW_DATA_NO_NBE_READ",
+-		read_during_write_mode_port_b => "NEW_DATA_NO_NBE_READ",
+-		init_file => mem_init_file, 
+-		widthad_a => addr_width_a,
+-		widthad_b => addr_width_b,
+-		width_a => data_width_a,
+-		width_b => data_width_b,
+-		width_byteena_a => 1,
+-		width_byteena_b => 1,
+-		wrcontrol_wraddress_reg_b => "CLOCK1"
+-	)
+-	PORT MAP (
+-		address_a => address_a,
+-		address_b => address_b,
+-		clock0 => clock,
+-		clock1 => clock,
+-		clocken0 => enable_a,
+-		clocken1 => enable_b,
+-		data_a => data_a,
+-		data_b => data_b,
+-		wren_a => wren_a and cs_a,
+-		wren_b => wren_b and cs_b,
+-		q_a => q0,
+-		q_b => q1
+-	);
++	q_a <= q0 when cs_a = '1' else (others => '1');
++	q_b <= q1 when cs_b = '1' else (others => '1');
+ 
++	process(clock)
++	begin
++		if rising_edge(clock) then
++			if enable_a = '1' then
++				if (wren_a and cs_a) = '1' then
++					ram(to_integer(unsigned(address_a))) <= data_a;
++					q0 <= data_a;
++				else
++					q0 <= ram(to_integer(unsigned(address_a)));
++				end if;
++			end if;
++			if enable_b = '1' then
++				q1 <= ram(to_integer(unsigned(address_b)));
++			end if;
++		end if;
++	end process;
+ END SYN;
+-

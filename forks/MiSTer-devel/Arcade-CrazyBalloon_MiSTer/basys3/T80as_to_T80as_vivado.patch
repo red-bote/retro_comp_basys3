@@ -1,0 +1,113 @@
+--- a/rtl/cpu/T80as.vhd
++++ b/basys3/crazyballoon_basys3.srcs/sources_1/new/T80as_vivado.vhd
+@@ -84,6 +84,9 @@
+ 	port(
+ 		RESET_n		: in std_logic;
+ 		CLK_n		: in std_logic;
++		-- Basys 3: enables for the rising and the falling CPU clock edge.
++		CEN_P		: in std_logic;
++		CEN_N		: in std_logic;
+ 		WAIT_n		: in std_logic;
+ 		INT_n		: in std_logic;
+ 		NMI_n		: in std_logic;
+@@ -133,7 +136,7 @@
+ 
+ begin
+ 
+-	CEN <= '1';
++	CEN <= CEN_P;
+ 
+ 	BUSAK_n <= BUSAK_n_i;
+ 	MREQ_n_i <= not MREQ or (Req_Inhibit and MReq_Inhibit);
+@@ -159,9 +162,9 @@
+ 	begin
+ 		if RESET_n = '0' then
+ 			Reset_s <= '0';
+-		elsif CLK_n'event and CLK_n = '1' then
++		elsif CLK_n'event and CLK_n = '1' then if CEN_P = '1' then
+ 			Reset_s <= '1';
+-		end if;
++		end if; end if;
+ 	end process;
+ 
+ 	u0 : T80
+@@ -194,7 +197,7 @@
+ 
+ 	process (CLK_n)
+ 	begin
+-		if CLK_n'event and CLK_n = '0' then
++		if CLK_n'event and CLK_n = '1' then if CEN_N = '1' then
+ 			Wait_s <= WAIT_n;
+ 			if TState = "011" and BUSAK_n_i = '1' then
+ --AS--				DI_Reg <= to_x01(D);
+@@ -202,45 +205,45 @@
+ 				DI_Reg <= to_x01(DI);
+ --<<AS
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 
+ 	process (Reset_s,CLK_n)
+ 	begin
+ 		if Reset_s = '0' then
+ 			WR_n_i <= '1';
+-		elsif CLK_n'event and CLK_n = '1' then
++		elsif CLK_n'event and CLK_n = '1' then if CEN_P = '1' then
+ 			WR_n_i <= '1';
+ 			if TState = "001" then	-- To short for IO writes !!!!!!!!!!!!!!!!!!!
+ 				WR_n_i <= not Write;
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 
+ 	process (Reset_s,CLK_n)
+ 	begin
+ 		if Reset_s = '0' then
+ 			Req_Inhibit <= '0';
+-		elsif CLK_n'event and CLK_n = '1' then
++		elsif CLK_n'event and CLK_n = '1' then if CEN_P = '1' then
+ 			if MCycle = "001" and TState = "010" then
+ 				Req_Inhibit <= '1';
+ 			else
+ 				Req_Inhibit <= '0';
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 
+ 	process (Reset_s,CLK_n)
+ 	begin
+ 		if Reset_s = '0' then
+ 			MReq_Inhibit <= '0';
+-		elsif CLK_n'event and CLK_n = '0' then
++		elsif CLK_n'event and CLK_n = '1' then if CEN_N = '1' then
+ 			if MCycle = "001" and TState = "010" then
+ 				MReq_Inhibit <= '1';
+ 			else
+ 				MReq_Inhibit <= '0';
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 
+ 	process(Reset_s,CLK_n)
+@@ -249,7 +252,7 @@
+ 			RD <= '0';
+ 			IORQ_n_i <= '1';
+ 			MREQ <= '0';
+-		elsif CLK_n'event and CLK_n = '0' then
++		elsif CLK_n'event and CLK_n = '1' then if CEN_N = '1' then
+ 
+ 			if MCycle = "001" then
+ 				if TState = "001" then
+@@ -277,7 +280,7 @@
+ 					MREQ <= '0';
+ 				end if;
+ 			end if;
+-		end if;
++		end if; end if;
+ 	end process;
+ 
+ end;

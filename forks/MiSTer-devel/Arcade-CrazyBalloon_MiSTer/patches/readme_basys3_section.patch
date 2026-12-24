@@ -1,0 +1,15 @@
+# Upstream README.txt: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md).
+--- a/README.txt
++++ b/README.txt
+@@ -4,6 +4,10 @@
+ --
+ -- V 1.0 15/06/2020 - Mike Coates
+ ---------------------------------------------------------------------------------
++-- Basys 3 port
++--   Digilent Basys 3 version on branch Port-to-Basys-3: see basys3/README.md.
++--   The core files in rtl/ are not changed, the Basys 3 build uses copies.
++--
+ -- Support screen and controls rotation on HDMI output.
+ -- Only controls are rotated on VGA output.
+ -- 

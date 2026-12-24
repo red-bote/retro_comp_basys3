@@ -1,0 +1,153 @@
+--- /dev/null
++++ b/basys3/crazyballoon_basys3.srcs/sources_1/new/frame_flip.vhd
+@@ -0,0 +1,150 @@
++---------------------------------------------------------------------------------
++-- Frame buffer that turns the picture by 180 degrees, for Basys 3 builds
++---------------------------------------------------------------------------------
++--
++-- 12/23/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License: MIT (see LICENSE)
++---------------------------------------------------------------------------------
++--
++-- Two buffers of 256 x LINES pixels of 4 bits. One takes the picture of the core, the
++-- other gives the previous picture, from the last pixel to the first (flip = '1') or in
++-- order (flip = '0'). They change over at the start of the vertical blanking. The output
++-- is one frame and one pixel late, with the syncs and blanks of the core.
++--
++-- clk     core clock
++-- ce      pixel enable
++-- rgb_in  pixel, sampled with ce while hblank_in and vblank_in are low
++--
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++---------------------------------------------------------------------------------
++entity frame_flip is
++generic (
++    LINES : natural := 224
++);
++port (
++    clk        : in  std_logic;
++    ce         : in  std_logic;
++    flip       : in  std_logic;
++    rgb_in     : in  std_logic_vector(3 downto 0);
++    hs_in      : in  std_logic;
++    vs_in      : in  std_logic;
++    hblank_in  : in  std_logic;
++    vblank_in  : in  std_logic;
++    rgb_out    : out std_logic_vector(3 downto 0) := (others => '0');
++    hs_out     : out std_logic := '0';
++    vs_out     : out std_logic := '0';
++    hblank_out : out std_logic := '1';
++    vblank_out : out std_logic := '1'
++);
++end frame_flip;
++---------------------------------------------------------------------------------
++architecture rtl of frame_flip is
++
++    type buffer_t is array(0 to LINES * 256 - 1) of std_logic_vector(3 downto 0);
++    signal ram0 : buffer_t := (others => (others => '0'));
++    signal ram1 : buffer_t := (others => (others => '0'));
++    attribute ram_style : string;
++    attribute ram_style of ram0 : signal is "block";
++    attribute ram_style of ram1 : signal is "block";
++
++    signal x        : unsigned(8 downto 0) := (others => '0');
++    signal y        : unsigned(7 downto 0) := (others => '0');
++    signal hblank_d : std_logic := '1';
++    signal vblank_d : std_logic := '1';
++    signal bank     : std_logic := '0';
++    signal active   : std_logic;
++    signal we0      : std_logic;
++    signal we1      : std_logic;
++    signal waddr    : unsigned(15 downto 0);
++    signal raddr    : unsigned(15 downto 0);
++    signal addr0    : unsigned(15 downto 0);
++    signal addr1    : unsigned(15 downto 0);
++    signal q0       : std_logic_vector(3 downto 0) := (others => '0');
++    signal q1       : std_logic_vector(3 downto 0) := (others => '0');
++
++begin
++
++    active <= '1' when hblank_in = '0' and vblank_in = '0' and x < 256 and y < LINES
++        else '0';
++
++    -- x, y: the pixel at the input.
++    process(clk)
++    begin
++        if rising_edge(clk) then
++            if ce = '1' then
++                hblank_d <= hblank_in;
++                vblank_d <= vblank_in;
++                if hblank_in = '1' then
++                    x <= (others => '0');
++                elsif x < 256 then
++                    x <= x + 1;
++                end if;
++                if vblank_in = '1' then
++                    y <= (others => '0');
++                elsif hblank_in = '1' and hblank_d = '0' and y < LINES then
++                    y <= y + 1;
++                end if;
++                if vblank_in = '1' and vblank_d = '0' then
++                    bank <= not bank;
++                end if;
++            end if;
++        end if;
++    end process;
++
++    waddr <= y & x(7 downto 0) when y < LINES else (others => '0');
++    raddr <= waddr when flip = '0' or y = LINES else
++        (LINES - 1 - y) & not x(7 downto 0);
++
++    -- bank '0': ram0 takes the picture, ram1 gives the previous one.
++    addr0 <= waddr when bank = '0' else raddr;
++    addr1 <= raddr when bank = '0' else waddr;
++    we0 <= ce and active and not bank;
++    we1 <= ce and active and bank;
++
++    process(clk)
++    begin
++        if rising_edge(clk) then
++            if we0 = '1' then
++                ram0(to_integer(addr0)) <= rgb_in;
++            end if;
++            q0 <= ram0(to_integer(addr0));
++        end if;
++    end process;
++
++    process(clk)
++    begin
++        if rising_edge(clk) then
++            if we1 = '1' then
++                ram1(to_integer(addr1)) <= rgb_in;
++            end if;
++            q1 <= ram1(to_integer(addr1));
++        end if;
++    end process;
++
++    -- The read data of x, y is there before the next ce (at least 2 clocks per pixel).
++    process(clk)
++    begin
++        if rising_edge(clk) then
++            if ce = '1' then
++                hs_out <= hs_in;
++                vs_out <= vs_in;
++                vblank_out <= vblank_in;
++                hblank_out <= hblank_in;
++                rgb_out <= (others => '0');
++                if active = '1' then
++                    if bank = '0' then
++                        rgb_out <= q1;
++                    else
++                        rgb_out <= q0;
++                    end if;
++                end if;
++            end if;
++        end if;
++    end process;
++
++end rtl;

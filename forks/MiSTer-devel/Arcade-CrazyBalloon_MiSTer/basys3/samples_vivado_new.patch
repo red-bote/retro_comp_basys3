@@ -1,0 +1,89 @@
+--- /dev/null
++++ b/basys3/crazyballoon_basys3.srcs/sources_1/new/samples_vivado.vhd
+@@ -0,0 +1,86 @@
++---------------------------------------------------------------------------------
++-- Sound samples of Crazy Balloon from ROM files, for Basys 3 builds
++---------------------------------------------------------------------------------
++--
++-- 12/23/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License: MIT (see LICENSE)
++---------------------------------------------------------------------------------
++--
++-- Replaces rtl/samples.vhd (same entity): the table as $readmemh files (make roms) in
++-- block RAM macros, in place of 35135 VHDL constants. Two ROMs (32768 and 4096 words):
++-- a macro takes the block RAM of the next power of two. Addresses after the table give
++-- 0. Read latency 1 clock.
++--
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++---------------------------------------------------------------------------------
++entity SAMPLE is
++port (
++    clk  : in  std_logic;
++    addr : in  std_logic_vector(15 downto 0);
++    data : out std_logic_vector(15 downto 0)
++);
++end SAMPLE;
++---------------------------------------------------------------------------------
++architecture struct of SAMPLE is
++
++    signal q0   : std_logic_vector(15 downto 0);
++    signal q1   : std_logic_vector(15 downto 0);
++    signal high : std_logic := '0';
++
++    component rom_mem is
++    generic (
++        AW : integer;
++        DW : integer;
++        DEPTH : integer;
++        MEM_FILE : string;
++        XPM : integer;
++        PORT_B : integer
++    );
++    port (
++        clk_a : in std_logic;
++        en_a : in std_logic;
++        addr_a : in std_logic_vector(AW - 1 downto 0);
++        q_a : out std_logic_vector(DW - 1 downto 0);
++        clk_b : in std_logic;
++        en_b : in std_logic;
++        addr_b : in std_logic_vector(AW - 1 downto 0);
++        q_b : out std_logic_vector(DW - 1 downto 0)
++    );
++    end component;
++
++begin
++
++    rom0 : rom_mem
++    generic map (
++        AW => 15, DW => 16, DEPTH => 32768,
++        MEM_FILE => "crazyballoon_sample0.mem", XPM => 1, PORT_B => 0
++    )
++    port map (
++        clk_a => clk, en_a => '1', addr_a => addr(14 downto 0), q_a => q0,
++        clk_b => clk, en_b => '0', addr_b => addr(14 downto 0), q_b => open
++    );
++
++    rom1 : rom_mem
++    generic map (
++        AW => 15, DW => 16, DEPTH => 4096,
++        MEM_FILE => "crazyballoon_sample1.mem", XPM => 1, PORT_B => 0
++    )
++    port map (
++        clk_a => clk, en_a => '1', addr_a => addr(14 downto 0), q_a => q1,
++        clk_b => clk, en_b => '0', addr_b => addr(14 downto 0), q_b => open
++    );
++
++    process(clk)
++    begin
++        if rising_edge(clk) then
++            high <= addr(15);
++        end if;
++    end process;
++
++    data <= q1 when high = '1' else q0;
++
++end struct;

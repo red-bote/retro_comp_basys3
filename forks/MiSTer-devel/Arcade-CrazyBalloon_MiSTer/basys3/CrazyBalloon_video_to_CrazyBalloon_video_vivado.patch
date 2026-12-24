@@ -1,0 +1,118 @@
+--- a/rtl/CrazyBalloon_video.vhd
++++ b/basys3/crazyballoon_basys3.srcs/sources_1/new/CrazyBalloon_video_vivado.vhd
+@@ -43,6 +43,8 @@
+ 
+ signal char_cs			: std_logic;
+ signal sprite_cs		: std_logic;
++signal char_we			: std_logic;
++signal sprite_we		: std_logic;
+ signal char_pix		: std_logic_vector(7 downto 0);
+ signal char_pix_n		: std_logic_vector(7 downto 0);
+ signal char_pix_l		: std_logic_vector(7 downto 0);
+@@ -65,37 +67,42 @@
+ begin
+ 	char_cs   <= '1' when dn_addr(15 downto 11) = "01000" else '0'; -- 4000-47FF
+ 	sprite_cs <= '1' when dn_addr(15 downto 11) = "01001" else '0'; -- 4800-4FFF
++	char_we   <= dn_wr and char_cs;
++	sprite_we <= dn_wr and sprite_cs;
+ 	char_ad <= dn_addr(10 downto 0) when dn_ld='1' else char_addr;
+ 	sprite_ad <= dn_addr(10 downto 0) when dn_ld='1' else sprite_addr;
+ 	
+ 	char_rom : entity work.spram
+ 	generic map (
+-	  addr_width => 11
++	  addr_width => 11,
++	  mem_init_file => "crazyballoon_char.mem"
+ 	)
+ 	port map (
+ 	  q        => char_pix,
+ 	  data     => dn_data(7 downto 0),
+ 	  address  => char_ad,
+-	  wren     => dn_wr and char_cs,
++	  wren     => char_we,
+ 	  clock    => clk
+    );
+ 
+ 	sprite_rom : entity work.spram 
+ 	generic map (
+-	  addr_width => 11
++	  addr_width => 11,
++	  mem_init_file => "crazyballoon_sprite.mem"
+ 	)
+ 	port map (
+ 	  q        => sprite_pix,
+ 	  data     => dn_data(7 downto 0),
+ 	  address  => sprite_ad,
+-	  wren     => dn_wr and sprite_cs,
++	  wren     => sprite_we,
+ 	  clock    => clk
+    );	
+ 
+ vid_address : process
+ variable HADD, VADD : std_logic_vector(8 downto 0);
+ begin
+-	wait until rising_edge(PIX_CLK);
++	wait until rising_edge(CLK);
++	if PIX_CLK = '0' then -- Basys 3: PIX_CLK rises at this CLK edge
+ 	
+ 	if ((I_HCNT(8)='1' and I_VCNT(8)='1' and I_HCNT(2 downto 0)="101") or (I_HCNT="011111101")) then
+ 		-- set address for character ram and colour ram
+@@ -130,12 +137,14 @@
+ 		end if;
+ 	end if;
+ 
++	end if;
+ end process;
+ 
+ backround_draw : process
+ variable pixel : std_logic;
+ begin
+-	wait until rising_edge(PIX_CLK);
++	wait until rising_edge(CLK);
++	if PIX_CLK = '0' then -- Basys 3: PIX_CLK rises at this CLK edge
+ 
+ 	-- Clear collision position
+ 	if I_CLEAR='1' then
+@@ -154,6 +163,7 @@
+ 			when "101" => pixel := char_pix_l(5);
+ 			when "110" => pixel := char_pix_l(6);
+ 			when "111" => pixel := char_pix_l(7);
++			when others => null;
+ 		 end case;
+ 	
+ 		 if pixel='1' then
+@@ -177,6 +187,7 @@
+ 		O_RED <= "00";
+ 	end if;
+ 
++	end if;
+ end process;
+ 	
+ -- ditto for sprite drawing (sprite block, which could be any position H & V!)
+@@ -185,7 +196,8 @@
+ variable V_OFF,H_OFF : integer;
+ variable pixel : std_logic;
+ begin
+-	wait until rising_edge(PIX_CLK);
++	wait until rising_edge(CLK);
++	if PIX_CLK = '0' then -- Basys 3: PIX_CLK rises at this CLK edge
+ 	
+ 	-- sprite draws from position to position+31 in each direction
+ 	
+@@ -196,7 +208,7 @@
+ 	
+ 		case H_OFF is
+ 		
+-			WHEN -1 =>
++			WHEN 255 => -- Basys 3: -1 as the unsigned 8-bit difference gives it (upstream: -1)
+ 				-- Set sprite address to get sprite pixel data 
+ 				sprite_addr <= I_SPRITE_I & "00" & std_logic_vector(to_unsigned(V_OFF, 5));
+ 				pixel := '0';
+@@ -231,6 +243,7 @@
+ 		  sprite_red <= "00";	
+ 	end if;	
+ 				
++	end if;
+ end process;
+ 
+ end architecture;

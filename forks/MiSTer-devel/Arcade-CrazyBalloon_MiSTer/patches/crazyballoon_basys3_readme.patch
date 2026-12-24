@@ -1,0 +1,130 @@
+# Creates basys3/README.md: Basys 3 build, IO, DIP switches, video timing, core copies.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..1155199
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,123 @@
++# Crazy Balloon - Digilent Basys 3
++
++Crazy Balloon (1980 Taito), FPGA core by Mike Coates, MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-CrazyBalloon_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested). The game is vertical: the
++  top of the picture is on the left of the monitor, with sw11 up on the right.
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick (CX40) on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset `crbaloon.zip` (MAME). The files are found by CRC-32.
++
++```
++make roms       # read ~/roms/crbaloon.zip, write basys3/roms/
++make bitstream  # Vivado batch build, basys3/crazyballoon_basys3_crbaloon.bit
++make load       # program the xc7 over JTAG
++make clean      # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input           | Function                                            |
++|-----------------|-----------------------------------------------------|
++| Arrows          | move the balloon                                    |
++| 1 / 2           | start 1 / 2 players                                 |
++| 5               | coin                                                |
++| F5              | window outline on/off (monitor test)                |
++| F6 / F7         | volume down / up, 3 dB steps, LEDs show it          |
++| F8              | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD      | coin                                                |
++| btnL / btnR     | start 1 / 2 players                                 |
++| btnC            | reset                                               |
++| JXADC 1/2/3/4   | joystick right/left/down/up (active low)            |
++| sw7-0           | DIP switches, see below                             |
++| sw11            | top of the picture: down left, up right             |
++| sw13 down       | 31 kHz VGA                                          |
++| sw13 up         | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up         | scanlines off (down: on, 31 kHz only)               |
++| sw15 up         | audio off (PmodAMP2 shutdown)                       |
++
++The game has no fire button. Both players use the same joystick in turn.
++
++### DIP switches
++
++All switches down give the MiSTer defaults. A switch that is up inverts its bit.
++
++| sw7-5 (up)    | Coinage                    |
++|---------------|----------------------------|
++| none          | 1 coin 1 credit            |
++| sw5           | 1 coin 2 credits           |
++| sw6           | 1 coin 3 credits           |
++| sw6, sw5      | 1 coin 4 credits           |
++| sw7           | coin input off             |
++| sw7, sw5      | 4 coins 1 credit           |
++| sw7, sw6      | 3 coins 1 credit           |
++| sw7, sw6, sw5 | 2 coins 1 credit           |
++
++| Switch        | Down               | Up                             |
++|---------------|--------------------|--------------------------------|
++| sw4           | bonus life at 5000 | bonus life at 10000            |
++| sw3-2         | 3 lives            | sw2: 2, sw3: 5, sw3 and sw2: 4 |
++| sw1           | upright            | cocktail                       |
++| sw0           | game               | test                           |
++
++## Video timing
++
++320 x 264 pixels at 4.994 MHz: 15.60 kHz lines (31.21 kHz after the scan doubler), 59.1 Hz
++frame, 256 x 224 visible.
++
++The core draws the picture with the top on the right. A frame buffer in the Basys 3 top
++level turns it by 180 degrees. The picture is one frame (17 ms) late.
++
++## Clock
++
++One MMCM, VCO 968.75 MHz (100 / 2 x 19.375): 9.987 MHz (core) and 19.974 MHz (scan doubler
++and board side). CPU 2.497 MHz, as the machine.
++
++## Core changes for the Basys 3 port
++
++The core files in `rtl/` (shared with the MiSTer project) are not changed. The Basys 3
++build uses copies of six files, in `crazyballoon_basys3.srcs/sources_1/new/`:
++
++- `CrazyBalloon_vivado.vhd`, `CrazyBalloon_video_vivado.vhd`,
++  `CrazyBalloon_audio_vivado.vhd`, `ne555v_vivado.vhd`, `T80as_vivado.vhd`: one clock with
++  clock enables, in place of clocks made in logic (CPU, pixel, sound).
++- `CrazyBalloon_video_vivado.vhd` also: the row address of the balloon is loaded at the
++  value 255 of an 8-bit difference. The original compares it with -1, which is the same
++  for Quartus but never true by the VHDL standard.
++- `bram_vivado.vhd`: block RAM without the Altera macro. ROM contents are built into the
++  bitstream, there is no MiSTer download.
++
++New files:
++
++- `samples_vivado.vhd`: the sound samples of `rtl/samples.vhd` from files that `make roms`
++  writes.
++- `frame_flip.vhd`: the frame buffer.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic.
++
++## License
++
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`basys3/LICENSE`).
++- Upstream files keep the terms stated in their files. The core files state no license.
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.
