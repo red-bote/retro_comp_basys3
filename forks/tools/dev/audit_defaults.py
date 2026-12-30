@@ -26,8 +26,8 @@ def strip_vhdl(t):
 
 
 def strip_v(t):
-    t = re.sub(r"/\*.*?\*/", "", t, flags=re.S)
-    return re.sub(r"//[^\n]*", "", t)
+    # One pass: "//***" does not open a block comment.
+    return re.sub(r"//[^\n]*|/\*.*?\*/", "", t, flags=re.S)
 
 
 def balanced(t, i):
