@@ -1,0 +1,134 @@
+--- a/rtl/sound/VLM5030/vlm5030_subcircuits.vhd
++++ b/basys3/jailbreak_basys3.srcs/sources_1/new/vlm5030_subcircuits_vivado.vhd
+@@ -1,3 +1,5 @@
++-- Copy of rtl/sound/VLM5030/vlm5030_subcircuits.vhd for the Basys 3 build (entities
++-- vlm5030_*_ce): clock i_clk with the enable i_cen in place of the record t_clk.
+ ----------------------------------------------------------------------
+ --                           VLM5030
+ --                      www.fpgaarcade.com
+@@ -22,7 +24,7 @@
+ library ieee;
+ use ieee.std_logic_1164.all;
+ 
+-entity vlm5030_srlatch is
++entity vlm5030_srlatch_ce is
+ 
+   port (
+     i_clk : in  std_logic;
+@@ -33,7 +35,7 @@
+ 
+ end;
+ 
+-architecture rtl of vlm5030_srlatch is
++architecture rtl of vlm5030_srlatch_ce is
+   signal q : std_logic := '0';
+ begin
+ 
+@@ -61,12 +63,12 @@
+ use ieee.std_logic_1164.all;
+ 
+ use work.vlm5030_pack.t_clk;
+-use work.vlm5030_pack.rising_edge;
+ 
+-entity vlm5030_srlatchclk is
++entity vlm5030_srlatchclk_ce is
+ 
+   port (
+-    i_clk : in  t_clk;
++    i_clk : in  std_logic;
++    i_cen : in  std_logic;
+     i_res : in  t_clk;
+     i_set : in  t_clk;
+     o_q   : out t_clk
+@@ -74,13 +76,13 @@
+ 
+ end;
+ 
+-architecture rtl of vlm5030_srlatchclk is
++architecture rtl of vlm5030_srlatchclk_ce is
+   signal q : std_logic := '0';
+ begin
+ 
+   process (i_clk)
+   begin
+-    if rising_edge(i_clk) then
++    if rising_edge(i_clk) and i_cen = '1' then
+       if i_res.val = '1' then
+         q <= '0';
+       elsif i_set.val = '1' then
+@@ -89,7 +91,7 @@
+     end if;
+   end process;
+ 
+-  o_q <= (base => i_clk.base,
++  o_q <= (base => '0',
+           val  => q,
+           rise => not q and i_set.val,
+           fall =>     q and i_res.val);
+@@ -110,27 +112,28 @@
+ use ieee.std_logic_1164.all;
+ use work.vlm5030_pack.all;
+ 
+-entity vlm5030_delay is
++entity vlm5030_delay_ce is
+ 
+   generic (
+     g_numclks : integer := 3
+   );
+   port (
+-    i_clk : in  t_clk;
++    i_clk : in  std_logic;
++    i_cen : in  std_logic;
+     i_in  : in  std_logic;
+     o_out : out std_logic
+   );
+ 
+ end;
+ 
+-architecture rtl of vlm5030_delay is
++architecture rtl of vlm5030_delay_ce is
+ begin
+ 
+   delay_p : process (i_clk)
+     variable cnt : natural := 0;
+     variable inq : std_logic := '0';
+   begin
+-    if rising_edge(i_clk) then
++    if rising_edge(i_clk) and i_cen = '1' then
+       if i_in /= inq then
+         cnt := g_numclks-2;
+         inq := i_in;
+@@ -161,20 +164,21 @@
+ use ieee.std_logic_1164.all;
+ use work.vlm5030_pack.all;
+ 
+-entity vlm5030_delay_inv is
++entity vlm5030_delay_inv_ce is
+ 
+   generic (
+     g_numclks : integer := 3
+   );
+   port (
+-    i_clk : in  t_clk;
++    i_clk : in  std_logic;
++    i_cen : in  std_logic;
+     i_in  : in  std_logic;
+     o_out : out std_logic
+   );
+ 
+ end;
+ 
+-architecture rtl of vlm5030_delay_inv is
++architecture rtl of vlm5030_delay_inv_ce is
+   signal outq : std_logic;
+ begin
+ 
+@@ -182,7 +186,7 @@
+     variable cnt : natural := 0;
+     variable inq : std_logic := '0';
+   begin
+-    if rising_edge(i_clk) then
++    if rising_edge(i_clk) and i_cen = '1' then
+       if i_in /= inq then
+         cnt := g_numclks-2;
+         inq := i_in;

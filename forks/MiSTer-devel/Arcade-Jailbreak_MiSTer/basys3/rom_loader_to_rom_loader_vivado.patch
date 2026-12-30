@@ -1,0 +1,137 @@
+--- a/rtl/ram_rom/rom_loader.sv
++++ b/basys3/jailbreak_basys3.srcs/sources_1/new/rom_loader_vivado.sv
+@@ -1,5 +1,7 @@
++// Copy of rtl/ram_rom/rom_loader.sv for the Basys 3 build: names of the ROM files that
++// make roms writes (init_file of dpram_dc).
+ //============================================================================
+-// 
++//
+ //  SD card ROM loader and ROM selector for MISTer.
+ //  Copyright (C) 2019, 2020 Kitrinx (aka Rysha)
+ //
+@@ -7,7 +9,7 @@
+ //  copy of this software and associated documentation files (the "Software"),
+ //  to deal in the Software without restriction, including without limitation
+ //  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+-//  and/or sell copies of the Software, and to permit persons to whom the 
++//  and/or sell copies of the Software, and to permit persons to whom the
+ //  Software is furnished to do so, subject to the following conditions:
+ //
+ //  The above copyright notice and this permission notice shall be included in
+@@ -92,7 +94,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(14)) eprom_1
++	dpram_dc #(.widthad_a(14), .init_file("jb_ep1")) eprom_1
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[13:0]),
+@@ -116,7 +118,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(14)) eprom_2
++	dpram_dc #(.widthad_a(14), .init_file("jb_ep2")) eprom_2
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[13:0]),
+@@ -140,7 +142,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(14)) eprom_3
++	dpram_dc #(.widthad_a(14), .init_file("jb_ep3")) eprom_3
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[13:0]),
+@@ -164,7 +166,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(14)) eprom_4
++	dpram_dc #(.widthad_a(14), .init_file("jb_ep4")) eprom_4
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[13:0]),
+@@ -188,7 +190,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(14)) eprom_5
++	dpram_dc #(.widthad_a(14), .init_file("jb_ep5")) eprom_5
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[13:0]),
+@@ -212,7 +214,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(14)) eprom_6
++	dpram_dc #(.widthad_a(14), .init_file("jb_ep6")) eprom_6
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[13:0]),
+@@ -236,7 +238,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(14)) eprom_7
++	dpram_dc #(.widthad_a(14), .init_file("jb_ep7")) eprom_7
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[13:0]),
+@@ -260,7 +262,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(14)) eprom_8
++	dpram_dc #(.widthad_a(14), .init_file("jb_ep8")) eprom_8
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[13:0]),
+@@ -284,7 +286,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(13)) eprom_9
++	dpram_dc #(.widthad_a(13), .init_file("jb_ep9")) eprom_9
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[12:0]),
+@@ -312,7 +314,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(5)) color_prom_1
++	dpram_dc #(.widthad_a(5), .init_file("jb_cp1")) color_prom_1
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[4:0]),
+@@ -336,7 +338,7 @@
+ 	input logic        WR,
+ 	output logic [7:0] DATA
+ );
+-	dpram_dc #(.widthad_a(5)) color_prom_2
++	dpram_dc #(.widthad_a(5), .init_file("jb_cp2")) color_prom_2
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[4:0]),
+@@ -360,7 +362,7 @@
+ 	input logic        WR,
+ 	output logic [3:0] DATA
+ );
+-	dpram_dc #(.widthad_a(8)) tile_lut_prom
++	dpram_dc #(.widthad_a(8), .init_file("jb_tl")) tile_lut_prom
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[7:0]),
+@@ -384,7 +386,7 @@
+ 	input logic        WR,
+ 	output logic [3:0] DATA
+ );
+-	dpram_dc #(.widthad_a(8)) sprite_lut_prom
++	dpram_dc #(.widthad_a(8), .init_file("jb_sl")) sprite_lut_prom
+ 	(
+ 		.clock_a(CLK),
+ 		.address_a(ADDR[7:0]),

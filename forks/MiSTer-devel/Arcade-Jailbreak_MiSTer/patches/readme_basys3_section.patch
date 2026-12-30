@@ -1,0 +1,14 @@
+# README: pointer to the Basys 3 port.
+--- a/README.md
++++ b/README.md
+@@ -19,6 +19,10 @@
+ - All audio filters modeled
+ - Option for normalized video timings to use with picky HDTVs and monitors (underclocks the game by ~1%)
+ 
++## Basys 3 port
++Digilent Basys 3 version on branch `Port-to-Basys-3`, see `basys3/README.md`. The core files
++are unchanged, the Vivado build uses copies of the changed files.
++
+ ## Installation
+ Place `*.rbf` into the "_Arcade/cores" folder on your SD card.  Then, place `*.mra` into the "_Arcade" folder and ROM files from MAME into "games/mame".
+ 

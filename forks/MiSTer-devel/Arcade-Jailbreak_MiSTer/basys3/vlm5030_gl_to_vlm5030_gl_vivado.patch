@@ -1,0 +1,772 @@
+--- a/rtl/sound/VLM5030/vlm5030_gl.vhd
++++ b/basys3/jailbreak_basys3.srcs/sources_1/new/vlm5030_gl_vivado.vhd
+@@ -1,3 +1,7 @@
++-- Copy of rtl/sound/VLM5030/vlm5030_gl.vhd for the Basys 3 build (entity vlm5030_gl_ce):
++-- every register on the rising edge of i_clk with a clock enable, set and reset synchronous.
++-- Upstream hides the edge in the functions rising_edge and falling_edge of vlm5030_pack:
++-- Vivado makes latches with a gated clock from them.
+ ----------------------------------------------------------------------
+ --                           VLM5030
+ --                      www.fpgaarcade.com
+@@ -126,7 +130,7 @@
+ use ieee.numeric_std.all;
+ 
+ 
+-entity vlm5030_gl is
++entity vlm5030_gl_ce is
+ 
+   port (
+     i_clk   : in  std_logic;
+@@ -156,7 +160,7 @@
+ 
+ use work.vlm5030_pack.all;
+ 
+-architecture gl of vlm5030_gl is
++architecture gl of vlm5030_gl_ce is
+ 
+   signal osc   : t_clk;
+   signal clk2  : t_clk := z_clk;
+@@ -293,8 +297,8 @@
+   ksa(4) <= '0';
+ 
+   -- main clock, corresponds to oscillator output
+-  osc  <= (base => i_clk,
+-           val  => i_clk,
++  osc  <= (base => '0',
++           val  => '0',
+            rise => i_oscen,
+            fall => '0');
+ 
+@@ -311,9 +315,9 @@
+     signal npor   : std_logic := '0';
+     signal del    : std_logic_vector(1 downto 0) := (others => '0');
+   begin
+-    por_p : process (osc)
++    por_p : process (i_clk)
+     begin
+-      if rising_edge(osc) then
++      if rising_edge(i_clk) and osc.rise = '1' then
+         if porcnt > 0 then
+           porcnt <= porcnt - 1;
+         end if;
+@@ -327,9 +331,9 @@
+ 
+     rst <= '1' when npor = '0' and i_tst3 = '1' else i_rst;
+ 
+-    rstdel_p : process (clk2)
++    rstdel_p : process (i_clk)
+     begin
+-      if rising_edge(clk2) then
++      if rising_edge(i_clk) and clk2.rise = '1' then
+         del <= del(0) & rst;
+       end if;
+     end process;
+@@ -349,9 +353,9 @@
+     signal maskdq53m, maskdq53s : std_logic := '1';
+ 
+   begin
+-    rstclk_p : process (osc.base)
++    rstclk_p : process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         rstq <= rst;
+       end if;
+     end process;
+@@ -361,27 +365,31 @@
+                rise => not rstq and     rst,
+                fall =>     rstq and not rst);
+ 
+-    dq_p : process (rstclk)
++    dq_p : process (i_clk)
+     begin
+-      if falling_edge(rstclk) then
++      if rising_edge(i_clk) and rstclk.fall = '1' then
+         ldq <= i_d;
+       end if;
+     end process;
+ 
+-    maskqm_p : process(startrise, enpitchlat)
++    maskqm_p : process (i_clk)
+     begin
+-      if startrise = '1' then
+-        maskdq53m <= '1';
+-      elsif rising_edge(enpitchlat) then
+-        maskdq53m <= rfdo97zero;
++      if rising_edge(i_clk) then
++        if startrise = '1' then
++          maskdq53m <= '1';
++        elsif enpitchlat.rise = '1' then
++          maskdq53m <= rfdo97zero;
++        end if;
+       end if;
+     end process;
+-    maskqs_p : process(startrise, enpitchlat)
++    maskqs_p : process (i_clk)
+     begin
+-      if startrise = '1' then
+-        maskdq53s <= '1';
+-      elsif falling_edge(enpitchlat) then
+-        maskdq53s <= maskdq53m;
++      if rising_edge(i_clk) then
++        if startrise = '1' then
++          maskdq53s <= '1';
++        elsif enpitchlat.fall = '1' then
++          maskdq53s <= maskdq53m;
++        end if;
+       end if;
+     end process;
+     maskdq53 <= maskdq53s;
+@@ -444,9 +452,9 @@
+ 
+     clk2.base <= osc.base;
+ 
+-    process (osc)
++    process (i_clk)
+     begin
+-      if rising_edge(osc) then
++      if rising_edge(i_clk) and osc.rise = '1' then
+         if tststopclk2 = '1' then
+           clk2.val  <= '0';
+ 
+@@ -487,9 +495,9 @@
+ 
+   begin
+     -- the 10 bit shift register chain for CLK2DIV
+-    process (clk2)
++    process (i_clk)
+     begin
+-      if rising_edge(clk2) then
++      if rising_edge(i_clk) and clk2.rise = '1' then
+         clk2divq <= clk2divq(9 downto 0) & feedback;
+       end if;
+     end process;
+@@ -513,25 +521,28 @@
+ 
+ 
+     -- SR-latches
+-    c2d5fin_b : entity work.vlm5030_srlatchclk
++    c2d5fin_b : entity work.vlm5030_srlatchclk_ce
+       port map (
+-        i_clk => osc,
++        i_clk => i_clk,
++        i_cen => osc.rise,
+         i_res => c2d0,
+         i_set => c2d5,
+         o_q   => c2d5fin
+       );
+-    c2d7fin_b : entity work.vlm5030_srlatchclk
++    c2d7fin_b : entity work.vlm5030_srlatchclk_ce
+       port map (
+-        i_clk => osc,
++        i_clk => i_clk,
++        i_cen => osc.rise,
+         i_res => c2d0,
+         i_set => c2d7,
+         o_q   => c2d7fin
+       );
+     nc2d7fin <= not c2d7fin;
+ 
+-    c2d9fin_b : entity work.vlm5030_srlatchclk
++    c2d9fin_b : entity work.vlm5030_srlatchclk_ce
+       port map (
+-        i_clk => osc,
++        i_clk => i_clk,
++        i_cen => osc.rise,
+         i_res => c2d0,
+         i_set => c2d9,
+         o_q   => c2d9fin
+@@ -557,9 +568,9 @@
+ 
+     agen_block : block
+     begin
+-      process (clk2ena)
++      process (i_clk)
+       begin
+-        if rising_edge(clk2ena) then
++        if rising_edge(i_clk) and clk2ena.rise = '1' then
+           if (fsromnorlow nand nvcufinal) = '0' then
+             -- shift chain
+             fsroma <= fsroma(4 downto 0) & (fsroma(0) xor fsroma(5));
+@@ -653,9 +664,9 @@
+       nclk2ctrlncen3 <= ncen3 nor clk2ctrl;
+ 
+ 
+-      process (clk2ctrl)
++      process (i_clk)
+       begin
+-        if rising_edge(clk2ctrl) then
++        if rising_edge(i_clk) and clk2ctrl.rise = '1' then
+           seqroma(0) <= rstdel nor not (cen3 or xromdo(36) or not (seqroma(4) xor not seqroma(1)));
+ 
+           if cen3 = '0' then
+@@ -800,9 +811,9 @@
+   cntdown_block : block
+     signal cntq : unsigned(7 downto 3) := (others => '0');
+   begin
+-    process (clkcntdn)
++    process (i_clk)
+     begin
+-      if rising_edge(clkcntdn) then
++      if rising_edge(i_clk) and clkcntdn.rise = '1' then
+         if ncntdnload = '0' then
+           cntq(7 downto 4) <= unsigned(dinalq(7 downto 4));
+           cntq(3)          <= '1';
+@@ -832,9 +843,9 @@
+     signal latchhq, latchh : std_logic_vector(15 downto 8);
+ 
+   begin
+-    process (osc.base)
++    process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         if clkdin = '0' then
+           dinlat <= i_d;
+         end if;
+@@ -843,18 +854,20 @@
+ 
+     ndincom <= norf(dinlat and xromdo(7 downto 0));
+ 
+-    process (clrdinal, c2d3gated)
++    process (i_clk)
+     begin
+-      if clrdinal = '1' then
+-        dinalq <= (others => '0');
+-      elsif rising_edge(c2d3gated) then
+-        dinalq <= not ndincom & dinalq(7 downto 1);
++      if rising_edge(i_clk) then
++        if clrdinal = '1' then
++          dinalq <= (others => '0');
++        elsif c2d3gated.rise = '1' then
++          dinalq <= not ndincom & dinalq(7 downto 1);
++        end if;
+       end if;
+     end process;
+ 
+-    process (osc.base)
++    process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         if ealatchh = '1' then
+           latchhq <= dinalq;
+         end if;
+@@ -866,9 +879,9 @@
+     latchh(15 downto 9) <= (others => '0') when eavcu = '1' else
+                            latchhq(15 downto 9);
+ 
+-    process (clk2ena)
++    process (i_clk)
+     begin
+-      if rising_edge(clk2ena) then
++      if rising_edge(i_clk) and clk2ena.rise = '1' then
+         if neaload = '0' then
+           -- parallel load
+           aq( 0)          <= eavcu nor (not dinalq(0));
+@@ -900,9 +913,9 @@
+ 
+     feedback <= (lfsr(9) xor lfsr(2)) nor all0;
+ 
+-    process (clk2ena)
++    process (i_clk)
+     begin
+-      if rising_edge(clk2ena) then
++      if rising_edge(i_clk) and clk2ena.rise = '1' then
+         lfsr <= lfsr(8 downto 0) & (rstdel nor feedback);
+       end if;
+     end process;
+@@ -966,16 +979,18 @@
+ 
+     vcufinal <= not nvcufinal;
+ 
+-    process (rstdel, clk2ena)
++    process (i_clk)
+     begin
+-      if rstdel = '1' then
+-        startq     <= (others => '0');
+-        startriseq <= '1';
+-
+-      elsif rising_edge(clk2ena) then
+-        startq     <= startq(1 downto 0) & starttst;
+-        startriseq <= startrise nand vcu;
++      if rising_edge(i_clk) then
++        if rstdel = '1' then
++          startq     <= (others => '0');
++          startriseq <= '1';
++
++        elsif clk2ena.rise = '1' then
++          startq     <= startq(1 downto 0) & starttst;
++          startriseq <= startrise nand vcu;
+ 
++        end if;
+       end if;
+     end process;
+ 
+@@ -984,24 +999,26 @@
+ 
+ 
+     ffsset <= rstdel or n005x;
+-    process (ffsset, clk2ena)
++    process (i_clk)
+     begin
+-      if ffsset = '1' then
+-        ffs1q <= '1';
+-        ffs1q <= '1';
+-        ffs4q <= '1';
+-        ffs5q <= '0';
+-      elsif rising_edge(clk2ena) then
+-        ffs1q <= (ffs1nq  and ffsloop)   nor (nvcu    and startrise);  -- async set
+-        ffs2q <= (ffs2nq  and ffsloop)   nor ( vcu    and startrise);  -- async set
+-        ffs4q <= (ffs4q   nor startrise) nor (startq1  nor ffs3nq);    -- async set
+-        ffs5q <= ffs5nq  nand ffsloop;  -- async clr
++      if rising_edge(i_clk) then
++        if ffsset = '1' then
++          ffs1q <= '1';
++          ffs1q <= '1';
++          ffs4q <= '1';
++          ffs5q <= '0';
++        elsif clk2ena.rise = '1' then
++          ffs1q <= (ffs1nq  and ffsloop)   nor (nvcu    and startrise);  -- async set
++          ffs2q <= (ffs2nq  and ffsloop)   nor ( vcu    and startrise);  -- async set
++          ffs4q <= (ffs4q   nor startrise) nor (startq1  nor ffs3nq);    -- async set
++          ffs5q <= ffs5nq  nand ffsloop;  -- async clr
+ 
++        end if;
+       end if;
+     end process;
+-    process (clk2ena)
++    process (i_clk)
+     begin
+-      if rising_edge(clk2ena) then
++      if rising_edge(i_clk) and clk2ena.rise = '1' then
+         ffs3q <= ffs1nq;               -- no async set/clr
+       end if;
+     end process;
+@@ -1014,20 +1031,21 @@
+     ffsloop <= ffs1q or (not ffs3q) or (not fsromdo(6));
+ 
+ 
+-    process (vcufinal, clk2enb)
++    process (i_clk)
+     begin
+-      if vcufinal = '1' then
+-        vcufinal1q <= '1';
+-        vcufinal2q <= '1';
++      if rising_edge(i_clk) then
++        if vcufinal = '1' then
++          vcufinal1q <= '1';
++          vcufinal2q <= '1';
+ 
+-      elsif rising_edge(clk2enb) then
+-        vcufinal1q <= not vcufinal1q;
++        elsif clk2enb.rise = '1' then
++          vcufinal1q <= not vcufinal1q;
+ 
+-        if vcufinal1q = '1' then
+-          vcufinal2q <= not vcufinal2q;
++          if vcufinal1q = '1' then
++            vcufinal2q <= not vcufinal2q;
++          end if;
+         end if;
+       end if;
+-
+     end process;
+ 
+     vcufinal12  <= (not vcufinal1q) nor (not vcufinal2q);
+@@ -1038,13 +1056,14 @@
+ 
+     neaload <= (nvcumode or (ffs3q and (ffs2nq or (not fsromdo(6)) or nvcufinal12)));
+ 
+-    xromdo7nqdel_b : entity work.vlm5030_delay_inv
++    xromdo7nqdel_b : entity work.vlm5030_delay_inv_ce
+       generic map (
+         -- delay by ~558ns = 2 clocks
+         g_numclks => 2
+       )
+       port map (
+-        i_clk => osc,
++        i_clk => i_clk,
++        i_cen => osc.rise,
+         i_in  => xromdo7q,
+         o_out => xromdo7nqdel
+       );
+@@ -1056,29 +1075,33 @@
+ 
+     msffset <= rstdel or startrise;
+     --
+-    process (msffset, c2d0)
++    process (i_clk)
+     begin
+-      if msffset = '1' then
+-        msff1q <= '1';
+-      elsif rising_edge(c2d0) then
+-        msff1q <= n008x nor (pmsff3nq and xromdo(7));
++      if rising_edge(i_clk) then
++        if msffset = '1' then
++          msff1q <= '1';
++        elsif c2d0.rise = '1' then
++          msff1q <= n008x nor (pmsff3nq and xromdo(7));
++        end if;
+       end if;
+     end process;
+     msff1nq <= not msff1q;
+     --
+-    process (msffset, c2d6)
++    process (i_clk)
+     begin
+-      if msffset = '1' then
+-        msff2q <= '1';
+-      elsif rising_edge(c2d6) then
+-        msff2q <= msff2nq nor (xromdo(1) and n007x and pmsff3nq);
++      if rising_edge(i_clk) then
++        if msffset = '1' then
++          msff2q <= '1';
++        elsif c2d6.rise = '1' then
++          msff2q <= msff2nq nor (xromdo(1) and n007x and pmsff3nq);
++        end if;
+       end if;
+     end process;
+     msff2nq <= not msff2q;
+     --
+-    process (c2d6)
++    process (i_clk)
+     begin
+-      if rising_edge(c2d6) then
++      if rising_edge(i_clk) and c2d6.rise = '1' then
+         pmsff3q <= (n007x and xromdo(0)) nor (pmsff3nq and msff1q);
+       end if;
+     end process;
+@@ -1111,21 +1134,25 @@
+ 
+ 
+     setbusy1 <= startq1 nor startriseqvcu;
+-    process (setbusy1, clk2ctrl)
++    process (i_clk)
+     begin
+-      if setbusy1 = '1' then
+-        busy1q <= '1';
+-      elsif rising_edge(clk2ctrl) then
+-        busy1q <= startriseqvcu nor (not busy1q);
++      if rising_edge(i_clk) then
++        if setbusy1 = '1' then
++          busy1q <= '1';
++        elsif clk2ctrl.rise = '1' then
++          busy1q <= startriseqvcu nor (not busy1q);
++        end if;
+       end if;
+     end process;
+ 
+-    process (ffsset, clk2ctrl)
++    process (i_clk)
+     begin
+-      if ffsset = '1' then
+-        busy2q <= '1';
+-      elsif rising_edge(clk2ctrl) then
+-        busy2q <= vcumode nor (not busy2q);
++      if rising_edge(i_clk) then
++        if ffsset = '1' then
++          busy2q <= '1';
++        elsif clk2ctrl.rise = '1' then
++          busy2q <= vcumode nor (not busy2q);
++        end if;
+       end if;
+     end process;
+ 
+@@ -1163,22 +1190,24 @@
+ 
+       ka  <= dinalq(7 downto 3);
+ 
+-      process (fsromdo(6), clkksa)
++      process (i_clk)
+         variable toggle : std_logic_vector(ksaq'high+1 downto 0);
+       begin
+-        if fsromdo(6) = '1' then
+-          ksaq <= "1011";
+-
+-        elsif rising_edge(clkksa) then
+-          toggle(0) := '1';
+-          for idx in 0 to ksaq'high loop
+-            if toggle(idx) = '1' then
+-              ksaq(idx) <= not ksaq(idx);
+-            end if;
++        if rising_edge(i_clk) then
++          if fsromdo(6) = '1' then
++            ksaq <= "1011";
++
++          elsif clkksa.rise = '1' then
++            toggle(0) := '1';
++            for idx in 0 to ksaq'high loop
++              if toggle(idx) = '1' then
++                ksaq(idx) <= not ksaq(idx);
++              end if;
+ 
+-            toggle(idx+1) := ksaq(idx) nor (not toggle(idx));
+-          end loop;
++              toggle(idx+1) := ksaq(idx) nor (not toggle(idx));
++            end loop;
+ 
++          end if;
+         end if;
+       end process;
+ 
+@@ -1383,9 +1412,9 @@
+   begin
+     a <= to_integer(unsigned(ksa));
+ 
+-    process (osc.base)
++    process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         if rflatchwen = '1' then
+           case a is
+             when  0 => rf0  <= nkdo;
+@@ -1456,9 +1485,9 @@
+     addshift_slice : for idx in nID'high downto 0 generate
+ 
+       -- nID bus latch cell
+-      process (osc.base)
++      process (i_clk)
+       begin
+-        if rising_edge(osc.base) then
++        if rising_edge(i_clk) then
+           if c2d1 = '1' then
+             nIDlat(idx) <= nID(idx);
+           end if;
+@@ -1478,9 +1507,9 @@
+ 
+       -- sum latch cell
+       -- note: sumlat[0] is omitted on the die
+-      process (osc.base)
++      process (i_clk)
+       begin
+-        if rising_edge(osc.base) then
++        if rising_edge(i_clk) then
+           if c2d4 = '1' then
+             sumlat(idx) <= sum(idx);
+           end if;
+@@ -1490,9 +1519,9 @@
+ 
+     -- extra cells
+     sum(nID'high+1) <= cin(nID'high+1) xor port_nID(nID'high) xor port_rf(nID'high);
+-    process (osc.base)
++    process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         if c2d4 = '1' then
+           sumlat(nID'high+1) <= sum(nID'high+1);
+         end if;
+@@ -1517,33 +1546,35 @@
+ 
+     enpitchlat <= not (c2d4 nand updtpitch);
+ 
+-    process (osc.base)
++    process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         if enpitchlat = '1' then
+           pitchlat <= nID(pitchlat'range);
+         end if;
+       end if;
+     end process;
+ 
+-    process (rstdel, clk2ena)
++    process (i_clk)
+     begin
+-      if rstdel = '1' then
+-        pitchreg <= (others => '0');
++      if rising_edge(i_clk) then
++        if rstdel = '1' then
++          pitchreg <= (others => '0');
++
++        elsif clk2ena.rise = '1' then
++          if pitchoverflow = '1' then
++            -- load
++            pitchreg <= pitchlat;
++          else
++            -- toggle reg
++            for idx in pitchreg'range loop
++              if toggle(idx) = '1' then
++                pitchreg(idx) <= not pitchreg(idx);
++              end if;
++            end loop;
++          end if;
+ 
+-      elsif rising_edge(clk2ena) then
+-        if pitchoverflow = '1' then
+-          -- load
+-          pitchreg <= pitchlat;
+-        else
+-          -- toggle reg
+-          for idx in pitchreg'range loop
+-            if toggle(idx) = '1' then
+-              pitchreg(idx) <= not pitchreg(idx);
+-            end if;
+-          end loop;
+         end if;
+-
+       end if;
+     end process;
+ 
+@@ -1600,9 +1631,9 @@
+     enIDlinv2IE <= (not( (maskdq53 and random) or ((not maskdq53) and pitchoverflow) )) nor n;
+     enIDl2IE    <= not( n or random or idlatall1 or (not maskdq53) );
+ 
+-    process (osc.base)
++    process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         if idlaten = '1' then
+           idlat <= nID(7 downto 0);
+         end if;
+@@ -1643,9 +1674,9 @@
+     clkmem0   <= not( xromdo(7) or (not fsromdo(6)) or (xromdo7q and yromdo(4)) or nc2d8 );
+     enmem02ID <= not( tstend2ID or (xromdo7q and yromdo(4)) or nc2d1 );
+ 
+-    mem0_p : process (osc.base)
++    mem0_p : process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         if clkmem0 = '1' then
+           if a <= t_mem0'high then
+             mem0(a) <= nID;
+@@ -1665,9 +1696,9 @@
+     clkmem1   <= yromdo(4) nor nc2d10;
+     enmem12IE <= not( yromdo(4) or tstend2IE or c2d7fin );
+ 
+-    mem1_p : process (osc.base)
++    mem1_p : process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         if clkmem1 = '1' then
+           if a <= t_mem1'high then
+             mem1(a) <= nIE;
+@@ -1686,9 +1717,9 @@
+     clkmem2   <= yromdo(4) and c2d10;
+     enmem22IE <= not( tstend2IE or (not xromdo(7)) or nc2d10 );
+ 
+-    mem2_p : process (osc.base)
++    mem2_p : process (i_clk)
+     begin
+-      if rising_edge(osc.base) then
++      if rising_edge(i_clk) then
+         if clkmem2 = '1' then
+           if a <= t_mem2'high then
+             mem2(a) <= nIE;
+@@ -2036,9 +2067,9 @@
+     --
+     -- MEMLATMUX
+     --
+-    memlatmux_p : process (c2d7fin)
++    memlatmux_p : process (i_clk)
+     begin
+-      if rising_edge(c2d7fin) then
++      if rising_edge(i_clk) and c2d7fin.rise = '1' then
+         memlatmuxq <= not ieregdrv;
+       end if;
+     end process;
+@@ -2061,9 +2092,9 @@
+     iereg_gen : for slice in 0 to nIE'high generate
+ 
+       -- IEREG
+-      iereg_p : process (ieregload)
++      iereg_p : process (i_clk)
+       begin
+-        if falling_edge(ieregload) then
++        if rising_edge(i_clk) and ieregload.fall = '1' then
+           iereg.q(slice) <= nIE(map_slice_ie_f(slice));
+         end if;
+       end process;
+@@ -2096,9 +2127,9 @@
+     c2d10xr9 <= c2d10 and xromdo(9);
+     enIE2A <= i_tst1 nor xromdo7q;
+ 
+-    ieaddr_p : process (c2d10xr9)
++    ieaddr_p : process (i_clk)
+     begin
+-      if falling_edge(c2d10xr9) then
++      if rising_edge(i_clk) and c2d10xr9.fall = '1' then
+         ieaddrreg <= not nIE;
+       end if;
+     end process;
+@@ -2162,13 +2193,14 @@
+       pwm1 <= ieaddrreg(3) when tstenIE2DAC = '0' else nIE(3);
+       pwm0 <= ieaddrreg(2) when tstenIE2DAC = '0' else nIE(2);
+ 
+-      nc2d10xr9del_b : entity work.vlm5030_delay_inv
++      nc2d10xr9del_b : entity work.vlm5030_delay_inv_ce
+         generic map (
+           -- delay by ~1.1us = 4 osc clocks
+           g_numclks => 4
+         )
+         port map (
+-          i_clk => osc,
++          i_clk => i_clk,
++          i_cen => osc.rise,
+           i_in  => c2d10xr9.val,
+           o_out => nc2d10xr9del
+         );
+@@ -2178,9 +2210,9 @@
+       pwmreg1toggle <= pwmreg0;
+       pwmreg2toggle <= (not pwmreg1) nor (not pwmreg0);
+ 
+-      process (clk2gd5)
++      process (i_clk)
+       begin
+-        if rising_edge(clk2gd5) then
++        if rising_edge(i_clk) and clk2gd5.rise = '1' then
+           if nc2d10xr9del = '0' then
+             -- clear
+             pwmreg0 <= '0';
+@@ -2201,13 +2233,14 @@
+       end process;
+ 
+       pwmcomm <= norf(pwmreg0 & pwmreg1 & pwmreg2);
+-      pwmcommdel_b : entity work.vlm5030_delay
++      pwmcommdel_b : entity work.vlm5030_delay_ce
+         generic map (
+           -- delay by ~1.1us = 4 osc clocks
+           g_numclks => 4
+         )
+         port map (
+-          i_clk => osc,
++          i_clk => i_clk,
++          i_cen => osc.rise,
+           i_in  => pwmcomm,
+           o_out => pwmcommdel
+         );
+@@ -2215,9 +2248,9 @@
+ 
+       pwmcomp <= norif(pwm2 & pwm1 & pwm0, pwmreg2 & pwmreg1 & pwmreg0);
+ 
+-      pwmsr_b : entity work.vlm5030_srlatch
++      pwmsr_b : entity work.vlm5030_srlatch_ce
+         port map (
+-          i_clk => osc.base,
++          i_clk => i_clk,
+           i_res => pwmcomp,
+           i_set => pwmcommand,
+           o_q   => pwmsr
+@@ -2290,13 +2323,14 @@
+ 
+   o_me_l <= not me;
+ 
+-  mte_delay_b : entity work.vlm5030_delay
++  mte_delay_b : entity work.vlm5030_delay_ce
+     generic map (
+       -- delay for ~6us ==> 21 osc clocks
+       g_numclks => 21
+     )
+     port map (
+-      i_clk => osc,
++      i_clk => i_clk,
++      i_cen => osc.rise,
+       i_in  => xromdo(35),
+       o_out => o_mte
+     );

@@ -1,0 +1,152 @@
+--- a/rtl/Jailbreak.sv
++++ b/basys3/jailbreak_basys3.srcs/sources_1/new/Jailbreak_vivado.sv
+@@ -1,5 +1,8 @@
++// Copy of rtl/Jailbreak.sv for the Basys 3 build: output ports on vectors, unconnected
++// VLM5030 inputs tied to their defaults, SN76489 chip enable held in a register, VLM5030
++// on a clock of half the rate (same 3.58 MHz enable rate), VLM5030 copy vlm5030_gl_ce.
+ //============================================================================
+-// 
++//
+ //  Jailbreak PCB model
+ //  Copyright (C) 2021 Ace
+ //
+@@ -7,7 +10,7 @@
+ //  copy of this software and associated documentation files (the "Software"),
+ //  to deal in the Software without restriction, including without limitation
+ //  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+-//  and/or sell copies of the Software, and to permit persons to whom the 
++//  and/or sell copies of the Software, and to permit persons to whom the
+ //  Software is furnished to do so, subject to the following conditions:
+ //
+ //  The above copyright notice and this permission notice shall be included in
+@@ -26,19 +29,20 @@
+ module Jailbreak
+ (
+ 	input                reset,
++	input                clk_24m,  //clk_49m / 2, same MMCM (VLM5030)
+ 	input                clk_49m, //Actual frequency: 49.152MHz
+ 	input          [1:0] coin,
+ 	input                btn_service,
+ 	input          [1:0] btn_start, //1 = Player 2, 0 = Player 1
+ 	input          [3:0] p1_joystick, p2_joystick, //3 = up, 2 = down, 1 = right, 0 = left
+ 	input          [1:0] p1_buttons, p2_buttons,   //2 buttons per player
+-	
++
+ 	input         [19:0] dipsw,
+-	
++
+ 	//This input serves to select a fractional divider to acheive 1.576MHz for the SN76489 depending on whether Jailbreak
+ 	//runs with original or underclocked timings to normalize sync frequencies
+ 	input                underclock,
+-	
++
+ 	//Screen centering (alters HSync and VSync timing of the Konami 005849 to reposition the video output)
+ 	input          [3:0] h_center, v_center,
+ 
+@@ -119,25 +123,27 @@
+ end
+ 
+ //Fractional divider to obtain 3.579545MHz clock for the VLM5030
+-wire [9:0] vlm5030_cen_n = underclock ? 10'd62 : 10'd60;
++wire [9:0] vlm5030_cen_n = underclock ? 10'd124 : 10'd120;
+ wire [9:0] vlm5030_cen_m = underclock ? 10'd843 : 10'd824;
+-wire cen_3m58;
++wire [1:0] vlm5030_cen_out;
++wire cen_3m58 = vlm5030_cen_out[0];
+ jtframe_frac_cen vlm5030_cen
+ (
+-	.clk(clk_49m),
++	.clk(clk_24m),
+ 	.n(vlm5030_cen_n),
+ 	.m(vlm5030_cen_m),
+-	.cen({1'bZ, cen_3m58})
++	.cen(vlm5030_cen_out)
+ );
+ 
+ //Extra fractional divider to maintain a steady 1.536MHz for the SN76489 when Jailbreak runs at underclocked timings
+-wire cen_1m5_adjust;
++wire [1:0] sn76489_cen_out;
++wire cen_1m5_adjust = sn76489_cen_out[0];
+ jtframe_frac_cen sn76489_cen
+ (
+ 	.clk(clk_49m),
+ 	.n(10'd25),
+ 	.m(10'd792),
+-	.cen({1'bZ, cen_1m5_adjust})
++	.cen(sn76489_cen_out)
+ );
+ 
+ //------------------------------------------------------------ CPU -------------------------------------------------------------//
+@@ -252,7 +258,7 @@
+ 	.OCD(sprite_lut_D),
+ 	.COL(color_A),
+ 	.XCS(~cs_k005849),
+-	.BUSE(0),
++	.BUSE(1'b0),
+ 	.SYNC(video_csync),
+ 	.HSYC(video_hsync),
+ 	.VSYC(video_vsync),
+@@ -268,8 +274,8 @@
+ 	.SD(spriterom_D),
+ 	.HCTR(h_center),
+ 	.VCTR(v_center),
+-	.SPFL(1),
+-	
++	.SPFL(1'b1),
++
+ 	.hs_address(hs_address),
+ 	.hs_data_out(hs_data_out),
+ 	.hs_data_in(hs_data_in),
+@@ -386,8 +392,14 @@
+ 
+ //--------------------------------------------------------- Sound chips --------------------------------------------------------//
+ 
++wire sn76489_ready;
+ //Generate chip enable for SN76489
+-wire n_sn76489_ce = (~cs_sn76489 & sn76489_ready);
++//The hold until ready is a register (ready_o follows ce_n_i combinationally: a loop upstream)
++reg sn76489_hold = 0;
++wire n_sn76489_ce = ~(cs_sn76489 | sn76489_hold);
++always_ff @(posedge clk_49m) begin
++	sn76489_hold <= ~n_sn76489_ce & ~sn76489_ready;
++end
+ 
+ //Select whether to use a fractional or integer clock divider for the SN76489 to maintain consistent sound pitch at both original
+ //and underclocked timings
+@@ -395,7 +407,6 @@
+ 
+ //Sound chip 1 (Texas Instruments SN76489 - uses Arnim Laeuger's SN76489 implementation with bugfixes)
+ wire [7:0] sn76489_raw;
+-wire sn76489_ready;
+ sn76489_top u6D
+ (
+ 	.clock_i(clk_49m),
+@@ -410,19 +421,22 @@
+ 
+ //Sound chip 2 (VLM5030 - uses Arnim Laeuger's gate-level VLM5030 implementation)
+ //Sourced from https://github.com/FPGAArcade/replay_common/tree/master/lib/sound/vlm5030
+-wire [12:0] vlm5030_rom_A;
++wire [15:0] vlm5030_A;
++wire [12:0] vlm5030_rom_A = vlm5030_A[12:0];
+ wire signed [9:0] vlm5030_raw;
+ wire vlm5030_busy, n_vlm5030_rom_en;
+-vlm5030_gl u6A
++vlm5030_gl_ce u6A
+ (
+-	.i_clk(clk_49m),
++	.i_clk(clk_24m),
+ 	.i_oscen(cen_3m58),
+ 	.i_rst(vlm5030_reset),
+ 	.i_start(vlm5030_start),
+-	.i_vcu(0),
+-	.i_tst1(0),
++	.i_vcu(1'b0),
++	.i_vref(1'b1),
++	.i_tst1(1'b0),
++	.i_tst3(1'b1),
+ 	.i_d(vlm5030_Din),
+-	.o_a({3'bZZZ, vlm5030_rom_A}),
++	.o_a(vlm5030_A),
+ 	.o_me_l(n_vlm5030_rom_en),
+ 	.o_bsy(vlm5030_busy),
+ 	.o_audio(vlm5030_raw)

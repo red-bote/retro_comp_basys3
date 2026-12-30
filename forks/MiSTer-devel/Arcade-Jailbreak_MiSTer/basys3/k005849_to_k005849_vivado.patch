@@ -1,0 +1,154 @@
+--- a/rtl/custom/k005849.sv
++++ b/basys3/jailbreak_basys3.srcs/sources_1/new/k005849_vivado.sv
+@@ -1,5 +1,7 @@
++// Copy of rtl/custom/k005849.sv for the Basys 3 build: output port of the sprite line
++// buffer on a vector (Vivado rejects a concatenation with constants on an output).
+ //============================================================================
+-// 
++//
+ //  SystemVerilog implementation of the Konami 005849 custom tilemap
+ //  generator
+ //  Adapted from Green Beret core Copyright (C) 2013, 2019 MiSTer-X
+@@ -9,7 +11,7 @@
+ //  copy of this software and associated documentation files (the "Software"),
+ //  to deal in the Software without restriction, including without limitation
+ //  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+-//  and/or sell copies of the Software, and to permit persons to whom the 
++//  and/or sell copies of the Software, and to permit persons to whom the
+ //  Software is furnished to do so, subject to the following conditions:
+ //
+ //  The above copyright notice and this permission notice shall be included in
+@@ -60,16 +62,16 @@
+ 	output        NMI,      //Non-maskable IRQ
+ 	output        IOCS,     //I/O decoder enable (active low)
+ 	output        CS80,     //Chip select output for Konami 501 custom chip (active low)
+-	
++
+ 	//Split sprite/tile busses
+ 	output [15:0] R,        //Address output to graphics ROMs (tiles)
+ 	output [15:0] S,        //Address output to graphics ROMs (sprites)
+ 	input   [7:0] RD,       //Tilemap ROM data
+ 	input   [7:0] SD,       //Sprite ROM data
+-	
++
+ 	//Extra input for flipping the sprite bank bit (active low)
+ 	input         SPFL,
+-	
++
+ 	//Extra inputs for screen centering (alters HSync and VSync timing to reposition the video output)
+ 	input   [3:0] HCTR, VCTR,
+ 
+@@ -317,7 +319,7 @@
+ 	.data_a(DBi),
+ 	.q_a(zram0_Dout),
+ 	.wren_a(zram0_cs & READ),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(zram_A),
+ 	.q_b(zram0_D)
+@@ -329,7 +331,7 @@
+ 	.data_a(DBi),
+ 	.q_a(zram1_Dout),
+ 	.wren_a(zram1_cs & READ),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(zram_A),
+ 	.q_b(zram1_D)
+@@ -352,7 +354,7 @@
+ 	.data_a(DBi),
+ 	.q_a(tileram_attrib_Dout),
+ 	.wren_a(tileram_attrib_cs & READ),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(vram_A),
+ 	.q_b(tileram_attrib_D)
+@@ -364,7 +366,7 @@
+ 	.data_a(DBi),
+ 	.q_a(tileram_code_Dout),
+ 	.wren_a(tileram_code_cs & READ),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(vram_A),
+ 	.q_b(tileram_code_D)
+@@ -379,7 +381,7 @@
+ 	.data_a(DBi),
+ 	.q_a(spriteram_Dout),
+ 	.wren_a(spriteram_cs & READ),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b({3'b000, sprite_bank, spritecache_A[7:0]}),
+ 	.q_b(spriteram_D)
+@@ -398,7 +400,7 @@
+ 	.data_a(VRAM_SPR_DIN),
+ 	.q_a(spriteram_Dout),
+ 	.wren_a(VRAM_SPR_WE),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b({3'b000, sprite_bank, spritecache_A[7:0]}),
+ 	.q_b(spriteram_D)
+@@ -410,7 +412,7 @@
+ 	.address_a(VRAM_SPR_AD),
+ 	.data_a(VRAM_SPR_DIN),
+ 	.wren_a(VRAM_SPR_WE),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(hs_address),
+ 	.q_b(hs_data_out)
+@@ -431,7 +433,7 @@
+ 		else
+ 			spritecache_A <= spritecache_A;
+ 	end
+-end	
++end
+ wire [7:0] spriteram_Dcache;
+ wire spritecache_we = ~vblank & ~spritecache_A[8];
+ dpram_dc #(.widthad_a(9)) SPR_CACHE
+@@ -440,7 +442,7 @@
+ 	.address_a({frame_odd_even, spritecache_A[7:0]}),
+ 	.data_a(spriteram_D),
+ 	.wren_a(spritecache_we),
+-	
++
+ 	.clock_b(~CK49),
+ 	.address_b({~frame_odd_even, spriteram_A}),
+ 	.q_b(spriteram_Dcache)
+@@ -523,7 +525,7 @@
+ 		sprite_offset <= 2'd3;
+ 		sprite_fsm_state <= 3'd1;
+ 	end
+-	else 
++	else
+ 		case(sprite_fsm_state)
+ 			0: /* empty */ ;
+ 			1: begin
+@@ -647,19 +649,20 @@
+ end
+ 
+ //Sprite line buffer
+-wire [3:0] lbuff_Dout;
++wire [7:0] lbuff_Q;
++wire [3:0] lbuff_Dout = lbuff_Q[3:0];
+ dpram_dc #(.widthad_a(10)) LBUFF
+ (
+ 	.clock_a(CK49),
+ 	.address_a(lbuff_A),
+ 	.data_a({4'd0, lbuff_Din}),
+ 	.wren_a(lbuff_we & (lbuff_Din != 0)),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(radr0),
+ 	.data_b(8'h0),
+ 	.wren_b(radr0 == radr1),
+-	.q_b({4'bZZZZ, lbuff_Dout})
++	.q_b(lbuff_Q)
+ );
+ 
+ //Latch sprite data from the sprite line buffer

@@ -1,0 +1,71 @@
+--- a/rtl/sound/SN76489/sn76489_top.vhd
++++ b/basys3/jailbreak_basys3.srcs/sources_1/new/sn76489_top_vivado.vhd
+@@ -1,3 +1,5 @@
++-- Copy of rtl/sound/SN76489/sn76489_top.vhd for the Basys 3 build: entity keyword at the
++-- direct instances (required by Vivado).
+ -------------------------------------------------------------------------------
+ --
+ -- Synthesizable model of TI's SN76489AN.
+@@ -58,7 +60,7 @@
+ library ieee;
+ use IEEE.STD_LOGIC_1164.ALL;
+ use IEEE.STD_LOGIC_ARITH.ALL;
+-use IEEE.STD_LOGIC_UNSIGNED.ALL; 
++use IEEE.STD_LOGIC_UNSIGNED.ALL;
+ 
+ entity sn76489_top is
+ 
+@@ -104,7 +106,7 @@
+   -----------------------------------------------------------------------------
+   -- Clock Divider
+   -----------------------------------------------------------------------------
+-  clock_div_b : work.sn76489_clock_div
++  clock_div_b : entity work.sn76489_clock_div
+     generic map (
+       clock_div_16_g => clock_div_16_g
+     )
+@@ -119,7 +121,7 @@
+   -----------------------------------------------------------------------------
+   -- Latch Control = CPU Interface
+   -----------------------------------------------------------------------------
+-  latch_ctrl_b : work.sn76489_latch_ctrl
++  latch_ctrl_b : entity work.sn76489_latch_ctrl
+     port map (
+       clock_i    => clock_i,
+       clk_en_i   => clk_en_s,
+@@ -139,7 +141,7 @@
+   -----------------------------------------------------------------------------
+   -- Tone Channel 1
+   -----------------------------------------------------------------------------
+-  tone1_b : work.sn76489_tone
++  tone1_b : entity work.sn76489_tone
+     port map (
+       clock_i  => clock_i,
+       clk_en_i => clk_en_s,
+@@ -154,7 +156,7 @@
+   -----------------------------------------------------------------------------
+   -- Tone Channel 2
+   -----------------------------------------------------------------------------
+-  tone2_b : work.sn76489_tone
++  tone2_b : entity work.sn76489_tone
+     port map (
+       clock_i  => clock_i,
+       clk_en_i => clk_en_s,
+@@ -169,7 +171,7 @@
+   -----------------------------------------------------------------------------
+   -- Tone Channel 3
+   -----------------------------------------------------------------------------
+-  tone3_b : work.sn76489_tone
++  tone3_b : entity work.sn76489_tone
+     port map (
+       clock_i  => clock_i,
+       clk_en_i => clk_en_s,
+@@ -184,7 +186,7 @@
+   -----------------------------------------------------------------------------
+   -- Noise Channel
+   -----------------------------------------------------------------------------
+-  noise_b : work.sn76489_noise
++  noise_b : entity work.sn76489_noise
+     port map (
+       clock_i    => clock_i,
+       clk_en_i   => clk_en_s,
