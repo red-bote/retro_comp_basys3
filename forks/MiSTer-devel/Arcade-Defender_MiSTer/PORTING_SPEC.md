@@ -10,7 +10,7 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 | Item       | Value                                                                    |
 |------------|--------------------------------------------------------------------------|
 | Repository | <https://github.com/MiSTer-devel/Arcade-Defender_MiSTer>                 |
-| Commit     | `041e62c7676682452005679470f7d46bd750ab16` (2026-07-15)                  |
+| Commit     | `42bfefc8ab777a3ab3de3d48f8688c4564095246` (2026-12-09)                  |
 | SRC_DIR    | `rtl`                                                                    |
 | Board      | MiSTer (DE10-Nano, Cyclone V), Quartus project                           |
 | Board top  | none for the Basys 3: `Arcade-Defender.sv` is the MiSTer `emu` top       |
@@ -224,6 +224,16 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 - Change: top `flip` signal removed, core input `flip` mapped to '0' (upstream
   input, not a fork patch). Header, comment, README updated.
 
+### 3h. Upstream re-pin and tree regeneration (user, 2026-12-29)
+
+- Pinned commit `041e62c` (2026-07-15) replaced by `42bfefc` (2026-12-09), the HEAD of
+  the local clone. `ZIP_URL`, `ZIP_SHA256`, `ZIP_ROOT` updated, archive contents equal to
+  the commit.
+- Upstream change: `Arcade-Defender.sv` only (MiSTer top, OSD Flip Screen for Colony 7).
+  Not in the Basys 3 project. No patch regenerated.
+- Fork tree regenerated with `make port`, set `defender` built by the agent (user
+  request). Results: section 5.
+
 ## 4. Open items
 
 - Jin (3e): hardware pass (user, 2026-11-30). Closed.
@@ -274,3 +284,8 @@ Second two-button port for the CX78+ (`retro_comp_basys3/docs/cx78-two-button.md
 | 2026-12-02 | IOBUF build, hardware        | pass (user)                  |
 | 2026-12-07 | Colony 7 flip removed (3g)   | diffs done, check pending    |
 |            |                              | (concurrent build)           |
+| 2026-12-29 | re-pin to `42bfefc` (3h),    | elab, audit, check passed    |
+|            | tree regenerated             | (closes the 3g check)        |
+| 2026-12-29 | build `defender` (agent)     | WNS 31.532, WHS 0.069, no    |
+|            |                              | critical warnings, hardware  |
+|            |                              | test pending                 |
