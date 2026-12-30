@@ -259,6 +259,10 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   pass, 2026-12-24; clock enables, frame buffer for the orientation).
   Arabian (`arabian`, 66 KB, Z80, MB8841, AY, SystemVerilog): ported,
   hardware pass (user, 2026-12-24).
+  Performan (`perfrman`, 89 KB, Z80 x2, 2 AY, Anton Gale gate-level Verilog, derived
+  clocks): ported, hardware pass (user, 2026-12-25).
+  ChampionBaseball (`talbot`, Z80 x2, ALPHA-8201 MCU, 1 or 4 AY, RodimusFVC
+  SystemVerilog): port written (2026-12-25), not built.
 - Repository names follow the GitHub spelling, e.g. `Arcade-TimePilot84_MISTer`: the
   metadata and fork tree directories use it (`env.sh` derives `META` from the remote
   URL).
@@ -275,3 +279,86 @@ controls on keyboard, JXADC and mouse). The order does not include game interest
   (e.g. jtframe) list CPUs the core does not use. Example: ActFancer.
 - Logic size not measured (Tier 2, Quartus, deferred).
 - Controls column: spinner, paddle, analog, gun, mouse found in the top.
+
+### 7.5 Remaining ports and romsets (user, 2026-12-29)
+
+Class A and B cores without port metadata: 47 class A, 5 class B, marked (B). 67 of the
+114 class A cores have metadata. Counts and tables as of the morning of 2026-12-29, the
+ports attempted after that are listed first and removed from the tables.
+
+Ports attempted (agent, 2026-12-29), hardware tests by the user (2026-12-30):
+
+| Core             | Sets built           | Result                                          |
+|------------------|----------------------|-------------------------------------------------|
+| ChampionBaseball | `talbot`, `champbas` | built, works on hardware (user)                 |
+| TankBattalion    | `tankbatt`           | built, works on hardware (user)                 |
+| SuprLoco         | `suprloco`           | built, works on hardware (user)                 |
+| Popeye           | `popeye`, `skyskipr` | built, work on hardware (user)                  |
+| Finalizer        | `finalizr`           | built, works on hardware (user)                 |
+| MysticMarathon   | `mysticm`            | built, works on hardware (user)                 |
+| Jailbreak        | `jailbrek`           | built, works on hardware (user)                 |
+| Inferno          | `inferno`            | built, works on hardware (user)                 |
+
+- Smallest set, size (KB) and controls: `survey.csv`. Controls are found by name
+  matching, not confirmed (section 7.4). Tight: ROMs near the block RAM limit.
+- Romsets: MRA part CRCs (MiSTer-devel HEAD, 2026-12-29) against the zips the MRA names,
+  in the local `ROMDIR`. Complete: every CRC found. A zip with other file revisions counts
+  as incomplete.
+
+Romset complete for at least one set:
+
+| Core              | Smallest   | KB  | Controls      | Complete sets                                    |
+|-------------------|------------|-----|---------------|--------------------------------------------------|
+| Astrocade         | seawolf2   | 8   | paddle        | seawolf2, ebases, gorf, robby                    |
+| CosmicGuerilla    | cosmicg    | 9   | mouse         | cosmicg                                          |
+| SpaceInvaders     | maze       | 4   | gun, mouse    | 30 of 110, e.g. invaders, lrescue, ballbomb      |
+| Cosmic            | cosmica    | 16  | mouse         | cosmica, devzone, magspot, nomnlnd               |
+| SegaVICZ80        | pulsar     | 16  | none          | 11 of 25, e.g. pulsar, carnival, headon, invinco |
+| Qix               | slither    | 22  | spinner       | 9 of 17, e.g. qix, kram, complexx, sdungeon      |
+| SNK6502           | sasuke     | 26  | analog        | sasuke, satansat, pballoon, nibblero             |
+| SegaG80V          | elim2a     | 29  | spinner       | elim2, elim4, spacfury                           |
+| DECOCassette      | ctsttape   | 38  | analog        | 23 of 59, e.g. cbtime, cburnrub, chwy            |
+| CrazyClimber      | cclimber   | 40  | dual joystick | cclimber                                         |
+| QBert             | reactor    | 52  | spinner       | 8 of 9, e.g. qbert, mplanets, reactor, krull     |
+| TaitoSystemSJ     | alpine     | 52  | none          | 8 of 26, e.g. alpine, junglek, elevatora         |
+| UPLFramebuffer    | nova2001   | 60  | none          | nova2001, ninjakun, raiders5 (NinjaKun port)     |
+| PolePosition      | poleposa1n | 76  | wheel, pedal  | polepos2, poleposj                               |
+| MCR1              | kick       | 80  | spinner       | kick, solarfox                                   |
+| MCR2              | twotigerc  | 92  | spinner       | tron, shollow, domino, kroozr                    |
+| SEGASYS1          | flicky     | 120 | spinner       | 8 of 18, e.g. flicky, pitfall2, myhero           |
+| MCR3              | journey    | 136 | spinner       | journey, dotron                                  |
+| SegaVCO           | turbo      | 154 | spinner       | buckrogn                                         |
+| PinballAction     | pbaction   | 160 | none          | pbaction                                         |
+| ScooterShooter    | scotrsht   | 161 | none, tight   | scotrsht                                         |
+| SNK_TripleZ80 (B) | aso        | 283 | none          | aso, alphamis, arian                             |
+
+Romset needed:
+
+| Core           | Smallest | KB  | Controls       | Romsets needed (.zip)                         |
+|----------------|----------|-----|----------------|-----------------------------------------------|
+| Blockade       | blockade | 3   | none           | `blockade`, `comotion`, `hustle`              |
+| Dominos        | dominos  | 5   | none           | `dominos`                                     |
+| CanyonBomber   | canyon   | 6   | none           | `canyon`                                      |
+| SuperBreakout  | sbrkout  | 7   | paddle         | `sbrkout`                                     |
+| Sprint1        | sprint1  | 10  | none           | `sprint1`                                     |
+| Sprint2        | sprint2  | 10  | none           | `sprint2`, `sprint1`                          |
+| Subs           | subs     | 11  | none           | `subs`                                        |
+| Exidy2         | targ     | 11  | none           | `targ`, `venture`, `spectar`                  |
+| Ultratank      | ultratnk | 14  | none           | `ultratnk`                                    |
+| DottoriKun     | dotrikun | 16  | none           | `dotrikun`                                    |
+| TIAMC1         | bilyard  | 56  | paddle         | `bilyard`, `gorodki`, `konek`, `kot`          |
+| TurkeyShoot    | tshoot   | 157 | gun            | `tshoot`                                      |
+| StarForce      | baluba   | 160 | none, tight    | `starforc` or `baluba`                        |
+| Arkanoid       | arkanoid | 170 | spinner, tight | `arkanoid`                                    |
+| IronHorse      | ironhors | 193 | none, tight    | `ironhors`                                    |
+| SlapFight (B)  | tigerhb1 | 201 | none           | `tigerh`, `tigerhb2` or `alcon`, `slapfighb1` |
+| TNKIII (B)     | tnk3     | 219 | none           | `tnk3`                                        |
+| Joust2 (B)     | joust2   | 285 | none           | `joust2`                                      |
+| Athena (B)     | athena   | 291 | analog         | `athena`                                      |
+
+- Exidy2: `mtrap` and `pepper2` need `targ.zip`, `hardhat` needs `venture.zip`.
+- Blockade: the MRAs have no CRCs, parts are found by name. The local `blasto.zip` has
+  other file names than the MRA, contents not checked.
+- No romset (no ROM parts in the MRA): Breakout, Pong, ComputerSpace, SpaceRace.
+
+No order is proposed for the remaining cores.
