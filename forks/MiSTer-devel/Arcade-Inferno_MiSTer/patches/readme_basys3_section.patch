@@ -1,0 +1,15 @@
+# README: pointer to the Basys 3 port.
+--- a/Readme.md
++++ b/Readme.md
+@@ -10,6 +10,11 @@
+ 
+ * Inferno gameplay works (graphics, inputs, etc...)
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`, see `basys3/README.md`. The core files
++are unchanged, the Vivado build uses copies of the changed files.
++
+ ## Description
+ 
+ This is a simulation model of the **Inferno** Williams 2nd Generation arcade hardware. This is a very challenging game that was very creatively designed. Here's the description of the gameplay from the original manual (which is hilarious):

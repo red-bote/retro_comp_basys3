@@ -1,0 +1,341 @@
+--- a/rtl/williams2.vhd
++++ b/basys3/inferno_basys3.srcs/sources_1/new/williams2_vivado.vhd
+@@ -1,3 +1,6 @@
++-- Copy of rtl/williams2.vhd for the Basys 3 build: ROMs from files (rom_mem, rom_lut), no
++-- download port, 6809 on clock_12 with a clock enable, 240 visible lines and a vertical
++-- front porch.
+ ---------------------------------------------------------------------------------
+ -- Inferno - Williams by Dar (darfpga@aol.fr)
+ -- http://darfpga.blogspot.fr
+@@ -85,12 +88,6 @@
+ 
+ 	dbg_out 			 : out std_logic_vector(31 downto 0);
+ 
+--- MiSTer rom loading
+-	dn_addr              : in  std_logic_vector(17 downto 0);
+-	dn_data              : in  std_logic_vector( 7 downto 0);
+-	dn_wr                : in  std_logic;
+-	dn_index             : in  std_logic_vector( 7 downto 0);
+-
+ 	-- NVRAM interface for high score save/load
+ 	nvram_addr      : in std_logic_vector(9 downto 0);
+ 	nvram_data_out  : out std_logic_vector(3 downto 0)
+@@ -169,11 +166,8 @@
+ signal cmos_ram_do   : std_logic_vector(3 downto 0);
+ 
+ -- NVRAM loading signals
+-signal nvram_load_we : std_logic;
+ signal cmos_ram_we  : std_logic;
+ signal cmos_ram_din  : std_logic_vector(3 downto 0);
+-signal rom_load_enable : std_logic;
+-signal nvram_load_enable : std_logic;
+ 
+ signal palette_addr  : std_logic_vector(9 downto 0);
+ signal palette_lo_we : std_logic;
+@@ -276,37 +270,54 @@
+ 
+ signal sound_cpu_addr : std_logic_vector(15 downto 0);
+ 
+--- logic to load roms from disk
+-signal rom_bank_b_cs  		: std_logic;
+-signal rom_bank_c_cs   		: std_logic;
+-signal rom_bank_d_cs   		: std_logic;
+-signal rom_sound_cs 		: std_logic;
+-signal rom_graph1_cs  		: std_logic;
+-signal rom_graph2_cs   		: std_logic;
+-signal rom_graph3_cs   		: std_logic;
+-signal rom_prog2_cs   		: std_logic;
+-signal rom_decoder_cs 		: std_logic;
++-- CPU clock enable: the clock edge where en_cpu falls
++signal cpu_cen : std_logic;
++
++component rom_mem is
++generic (
++	AW       : integer;
++	DW       : integer;
++	DEPTH    : integer;
++	MEM_FILE : string;
++	XPM      : integer;
++	PORT_B   : integer
++);
++port (
++	clk_a  : in  std_logic;
++	en_a   : in  std_logic;
++	addr_a : in  std_logic_vector(AW-1 downto 0);
++	q_a    : out std_logic_vector(DW-1 downto 0);
++	clk_b  : in  std_logic;
++	en_b   : in  std_logic;
++	addr_b : in  std_logic_vector(AW-1 downto 0);
++	q_b    : out std_logic_vector(DW-1 downto 0)
++);
++end component;
++
++component rom_lut is
++generic (
++	AW       : integer;
++	DW       : integer;
++	MEM_FILE : string
++);
++port (
++	clk  : in  std_logic;
++	addr : in  std_logic_vector(AW-1 downto 0);
++	q    : out std_logic_vector(DW-1 downto 0)
++);
++end component;
+ 
+ begin
+ 
+ -- NVRAM interface concurrent assignments
+ -- Mux CMOS address between CPU access and external NVRAM access
+ -- When CPU is paused, allow external access for NVRAM module
+--- When loading NVRAM data, use the download address
+--- NVRAM loading logic
+--- Check if we're loading ROM data (dn_index = 0) or NVRAM data (dn_index = 4)
+-rom_load_enable <= '1' when dn_index = x"00" else '0';
+-nvram_load_enable <= '1' when dn_index = x"04" else '0';
+-nvram_load_we <= dn_wr and nvram_load_enable;
+-
+--- Address and data muxing for CMOS RAM
+--- Simple 1:1 mapping - each save file byte maps to one CMOS address (lower 4 bits)
+-cmos_ram_addr <= dn_addr(9 downto 0) when nvram_load_we = '1' else
+-                 nvram_addr when pause_cpu = '1' else 
++-- Basys 3: no loading of NVRAM data
++cmos_ram_addr <= nvram_addr when pause_cpu = '1' else
+                  addr_bus(9 downto 0);
+ 
+-cmos_ram_we <= nvram_load_we or (cmos_we and (not pause_cpu));
+-cmos_ram_din <= dn_data(3 downto 0) when nvram_load_we = '1' else data_bus(3 downto 0);
++cmos_ram_we <= cmos_we and (not pause_cpu);
++cmos_ram_din <= data_bus(3 downto 0);
+ 
+ -- Connect outputs
+ cmos_do <= cmos_ram_do;
+@@ -805,10 +816,13 @@
+ end if;
+ end process;
+ 
++cpu_cen <= en_cpu when pixel_cnt /= "000" else '0';
++
+ -- microprocessor 6809 -IC28
+ main_cpu : entity work.cpu09
+ port map(
+-	clk      => en_cpu,   -- E clock input (falling edge)
++	clk      => clock_12, -- clock (rising edge)
++	cen      => cpu_cen,  -- clock enable
+ 	rst      => reset,    -- reset input (active high)
+ 	vma      => open,     -- valid memory address (active high)
+     lic_out  => open,     -- last instruction cycle (active high)
+@@ -827,101 +841,101 @@
+ 	hold     => '0'       -- hold input (active high) extend bus cycle
+ );
+ 
+-rom_prog2_cs <= '1' when dn_addr(17 downto 13) = "10000"  else '0';
+-prog2_rom : entity work.dpram generic map (8,13)
++prog2_rom : rom_mem
++generic map (AW => 13, DW => 8, DEPTH => 8192, MEM_FILE => "inferno_prog2.mem", XPM => 1, PORT_B => 0)
+ port map(
+-	clk_a => clock_12,
+-	we_a => dn_wr and rom_prog2_cs and rom_load_enable,
+-	addr_a => dn_addr(12 downto 0),
+-	d_a => dn_data,
+-
+-	clk_b => clock_12,
+-	addr_b => addr_bus(12 downto 0),
+-	q_b => rom_prog2_do
++	clk_a  => clock_12,
++	en_a   => '1',
++	addr_a => addr_bus(12 downto 0),
++	q_a    => rom_prog2_do,
++	clk_b  => clock_12,
++	en_b   => '0',
++	addr_b => (others => '0'),
++	q_b    => open
+ );
+ 
+-rom_bank_b_cs <= '1' when dn_addr(17 downto 15) = "000"  else '0';
+ -- rom16.ic25 + rom14.ic23 + rom13.ic21 + rom12.ic19
+-bank_b_rom : entity work.dpram generic map (8,15)
++bank_b_rom : rom_mem
++generic map (AW => 15, DW => 8, DEPTH => 32768, MEM_FILE => "inferno_bank_b.mem", XPM => 1, PORT_B => 0)
+ port map(
+ 	clk_a  => clock_12,
+-	we_a   => dn_wr and rom_bank_b_cs and rom_load_enable,
+-	addr_a => dn_addr(14 downto 0),
+-	d_a    => dn_data,
+-
++	en_a   => '1',
++	addr_a => addr_bus(14 downto 0),
++	q_a    => rom_bank_b_do,
+ 	clk_b  => clock_12,
+-	addr_b => addr_bus(14 downto 0),
+-	q_b    => rom_bank_b_do
++	en_b   => '0',
++	addr_b => (others => '0'),
++	q_b    => open
+ );
+ 
+-rom_bank_c_cs <= '1' when dn_addr(17 downto 15) = "001"  else '0';
+ -- rom11.ic18 + rom9.ic16 + rom7.ic14 + rom5.ic12
+-bank_c_rom : entity work.dpram generic map (8,15)
++bank_c_rom : rom_mem
++generic map (AW => 15, DW => 8, DEPTH => 32768, MEM_FILE => "inferno_bank_c.mem", XPM => 1, PORT_B => 0)
+ port map(
+ 	clk_a  => clock_12,
+-	we_a   => dn_wr and rom_bank_c_cs and rom_load_enable,
+-	addr_a => dn_addr(14 downto 0),
+-	d_a    => dn_data,
+-
++	en_a   => '1',
++	addr_a => addr_bus(14 downto 0),
++	q_a    => rom_bank_c_do,
+ 	clk_b  => clock_12,
+-	addr_b => addr_bus(14 downto 0),
+-	q_b    => rom_bank_c_do
++	en_b   => '0',
++	addr_b => (others => '0'),
++	q_b    => open
+ );
+ 
+-rom_bank_d_cs <= '1' when dn_addr(17 downto 15) = "010"  else '0';
+ -- rom10.ic17 + rom8.ic15 + rom6.ic13 + rom4.ic11
+-bank_d_rom : entity work.dpram generic map (8,15)
++bank_d_rom : rom_mem
++generic map (AW => 15, DW => 8, DEPTH => 32768, MEM_FILE => "inferno_bank_d.mem", XPM => 1, PORT_B => 0)
+ port map(
+ 	clk_a  => clock_12,
+-	we_a   => dn_wr and rom_bank_d_cs and rom_load_enable,
+-	addr_a => dn_addr(14 downto 0),
+-	d_a    => dn_data,
+-
++	en_a   => '1',
++	addr_a => addr_bus(14 downto 0),
++	q_a    => rom_bank_d_do,
+ 	clk_b  => clock_12,
+-	addr_b => addr_bus(14 downto 0),
+-	q_b    => rom_bank_d_do
++	en_b   => '0',
++	addr_b => (others => '0'),
++	q_b    => open
+ );
+ 
+-rom_graph1_cs <= '1' when dn_addr(17 downto 13) = "01100"  else '0';
+-graph1_rom : entity work.dpram generic map (8,13)
++graph1_rom : rom_mem
++generic map (AW => 13, DW => 8, DEPTH => 8192, MEM_FILE => "inferno_graph1.mem", XPM => 1, PORT_B => 0)
+ -- rom20.ic57
+ port map(
+ 	clk_a  => clock_12,
+-	we_a   => dn_wr and rom_graph1_cs and rom_load_enable,
+-	addr_a => dn_addr(12 downto 0),
+-	d_a    => dn_data,
+-
++	en_a   => '1',
++	addr_a => graph_addr,
++	q_a    => graph1_do,
+ 	clk_b  => clock_12,
+-	addr_b => graph_addr,
+-	q_b    => graph1_do
++	en_b   => '0',
++	addr_b => (others => '0'),
++	q_b    => open
+ );
+ 
+-rom_graph2_cs <= '1' when dn_addr(17 downto 13) = "01101"  else '0';
+-graph2_rom : entity work.dpram generic map (8,13)
++graph2_rom : rom_mem
++generic map (AW => 13, DW => 8, DEPTH => 8192, MEM_FILE => "inferno_graph2.mem", XPM => 1, PORT_B => 0)
+ -- rom20.ic58
+ port map(
+ 	clk_a  => clock_12,
+-	we_a   => dn_wr and rom_graph2_cs and rom_load_enable,
+-	addr_a => dn_addr(12 downto 0),
+-	d_a    => dn_data,
+-
++	en_a   => '1',
++	addr_a => graph_addr,
++	q_a    => graph2_do,
+ 	clk_b  => clock_12,
+-	addr_b => graph_addr,
+-	q_b    => graph2_do
++	en_b   => '0',
++	addr_b => (others => '0'),
++	q_b    => open
+ );
+ 
+-rom_graph3_cs <= '1' when dn_addr(17 downto 13) = "01110"  else '0';
+-graph3_rom : entity work.dpram generic map (8,13)
++graph3_rom : rom_mem
++generic map (AW => 13, DW => 8, DEPTH => 8192, MEM_FILE => "inferno_graph3.mem", XPM => 1, PORT_B => 0)
+ -- rom20.ic41
+ port map(
+ 	clk_a  => clock_12,
+-	we_a   => dn_wr and rom_graph3_cs and rom_load_enable,
+-	addr_a => dn_addr(12 downto 0),
+-	d_a    => dn_data,
+-
++	en_a   => '1',
++	addr_a => graph_addr,
++	q_a    => graph3_do,
+ 	clk_b  => clock_12,
+-	addr_b => graph_addr,
+-	q_b    => graph3_do
++	en_b   => '0',
++	addr_b => (others => '0'),
++	q_b    => open
+ );
+ 
+ -- cpu/video wram low 0 - IC102-105
+@@ -1046,17 +1060,12 @@
+ );
+ 
+ -- addr bus to video addr decoder - IC60
+-rom_decoder_cs <= '1' when dn_addr(17 downto 13) = "10001" else '0';
+-video_addr_decoder : work.dpram generic map (8,9)
++video_addr_decoder : rom_lut
++generic map (AW => 9, DW => 8, MEM_FILE => "inferno_decoder.mem")
+ port map(
+-	clk_a  => clock_12,
+-	we_a   => dn_wr and rom_decoder_cs and rom_load_enable,
+-	addr_a => dn_addr(8 downto 0),
+-	d_a    => dn_data,
+-
+-	clk_b  => clock_12,
+-	addr_b => decod_addr,
+-	q_b    => decod_do
++	clk  => clock_12,
++	addr => decod_addr,
++	q    => decod_do
+ );
+ 
+ -- pia iO1 : ic6 (5C)
+@@ -1132,7 +1141,7 @@
+   end if;
+ 
+   if hcnt = 63 and pixel_cnt = 5 then
+-	 if vcnt = 502 then
++	 if vcnt = 506 then -- Basys 3: 2 lines front porch (upstream 502).
+ 	   vsync_cnt := X"0";
+     else
+       if vsync_cnt < X"F" then vsync_cnt := vsync_cnt + '1'; end if;
+@@ -1143,8 +1152,9 @@
+   elsif hcnt =  1 and pixel_cnt = 3 then hblank <= '0';
+   end if;
+ 
++  -- Basys 3: 240 lines, 264 to 503 (upstream 262 to 503, 242 lines, sync at 502).
+   if    vcnt = 504 then vblank <= '1';
+-  elsif vcnt = 262 then vblank <= '0';
++  elsif vcnt = 264 then vblank <= '0';
+   end if;
+ 
+   -- external sync and blank outputs
+@@ -1163,10 +1173,6 @@
+ 	clock_12   => clock_12,
+ 	reset      => reset,
+ 
+-	dn_addr      => dn_addr,
+-	dn_data      => dn_data,
+-	dn_wr        => dn_wr and rom_load_enable,
+-
+ 	sound_select  => sound_select,
+ 	sound_trig    => sound_trig,
+ 	sound_ack     => sound_ack,

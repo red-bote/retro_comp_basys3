@@ -1,0 +1,87 @@
+--- /dev/null
++++ b/basys3/inferno_basys3.srcs/sources_1/new/inferno_keys.vhd
+@@ -0,0 +1,84 @@
++---------------------------------------------------------------------------------
++-- Keyboard keys of the two Inferno sticks: E/S/D/F (run), I/J/K/L (aim)
++---------------------------------------------------------------------------------
++--
++-- 12/30/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License: MIT (see basys3/LICENSE)
++---------------------------------------------------------------------------------
++--
++-- A PS/2 decoder beside the one of the shell: basys3_shell gives the keys of one stick.
++-- Outputs active high: (0) up, (1) down, (2) left, (3) right.
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++---------------------------------------------------------------------------------
++entity inferno_keys is
++port(
++    clk     : in  std_logic;
++    reset   : in  std_logic;
++    ps2_clk : in  std_logic;
++    ps2_dat : in  std_logic;
++    run     : out std_logic_vector(3 downto 0);
++    aim     : out std_logic_vector(3 downto 0)
++);
++end inferno_keys;
++---------------------------------------------------------------------------------
++architecture rtl of inferno_keys is
++
++    signal ps2_clk_meta, ps2_clk_s : std_logic := '1';
++    signal ps2_dat_meta, ps2_dat_s : std_logic := '1';
++    attribute ASYNC_REG : string;
++    attribute ASYNC_REG of ps2_clk_meta, ps2_clk_s, ps2_dat_meta, ps2_dat_s : signal is "TRUE";
++    signal intr     : std_logic;
++    signal code     : std_logic_vector(7 downto 0);
++    signal released : std_logic := '0';
++
++begin
++
++    process(clk)
++    begin
++        if rising_edge(clk) then
++            ps2_clk_meta <= ps2_clk;
++            ps2_clk_s <= ps2_clk_meta;
++            ps2_dat_meta <= ps2_dat;
++            ps2_dat_s <= ps2_dat_meta;
++        end if;
++    end process;
++
++    keyboard : entity work.io_ps2_keyboard
++    port map (
++        clk       => clk,
++        kbd_clk   => ps2_clk_s,
++        kbd_dat   => ps2_dat_s,
++        interrupt => intr,
++        scancode  => code
++    );
++
++    -- F0 is the prefix of a released key.
++    process(clk)
++    begin
++        if rising_edge(clk) then
++            if reset = '1' then
++                released <= '0';
++                run <= "0000";
++                aim <= "0000";
++            elsif intr = '1' then
++                if code = x"F0" then released <= '1'; else released <= '0'; end if;
++                case code is
++                    when x"24"  => run(0) <= not released; -- E
++                    when x"23"  => run(1) <= not released; -- D
++                    when x"1B"  => run(2) <= not released; -- S
++                    when x"2B"  => run(3) <= not released; -- F
++                    when x"43"  => aim(0) <= not released; -- I
++                    when x"42"  => aim(1) <= not released; -- K
++                    when x"3B"  => aim(2) <= not released; -- J
++                    when x"4B"  => aim(3) <= not released; -- L
++                    when others => null;
++                end case;
++            end if;
++        end if;
++    end process;
++
++end rtl;

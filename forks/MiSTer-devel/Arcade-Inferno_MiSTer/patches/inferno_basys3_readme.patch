@@ -1,0 +1,160 @@
+# Creates basys3/README.md: build, controls, switches and changes of the Basys 3 port.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..76e96fb
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,153 @@
++# Inferno - Digilent Basys 3
++
++Inferno (1984 Williams, set `inferno`), FPGA core by Dar (darfpga), MiSTer port by JasonA
++and birdybro (<https://github.com/MiSTer-devel/Arcade-Inferno_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port. It is needed to aim.
++- Optional: Atari CX40 joystick on Pmod JXADC, Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the MRA in `releases/`: `inferno.zip`. The files are found by CRC-32.
++
++```
++make roms        # read the romset in ~/roms, write basys3/roms/
++make bitstream   # Vivado batch build, basys3/inferno_basys3_inferno.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input            | Function                                            |
++|------------------|-----------------------------------------------------|
++| Arrows, E/S/D/F  | run (E up, D down, S left, F right)                 |
++| I/J/K/L          | aim (I up, K down, J left, L right)                 |
++| Left Ctrl        | trigger                                             |
++| 1 / 2            | start 1 player / 2 players                          |
++| 5                | coin                                                |
++| F1               | auto up (toggle, same as sw11)                      |
++| F2               | advance                                             |
++| F3               | high score reset                                    |
++| F5               | window outline on/off (monitor test)                |
++| F6 / F7          | volume down / up, 3 dB steps, LEDs show it          |
++| F8               | audio level meter on the LEDs: off, peak, average   |
++| btnU             | coin                                                |
++| btnD             | advance (held)                                      |
++| btnL / btnR      | start 1 player / 2 players                          |
++| btnC             | reset                                               |
++| JXADC 1/2/3/4/7  | run right/left/down/up, trigger (active low)        |
++| sw8              | aim and fire (up): trigger while an aim key is held |
++| sw9              | controls to player 1 (down) or player 2 (up)        |
++| sw10             | high score reset (up = on)                          |
++| sw11             | auto up (up = on)                                   |
++| sw13 down        | 31 kHz VGA                                          |
++| sw13 up          | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up          | scanlines off (down: on, 31 kHz only)               |
++| sw15 up          | audio off (PmodAMP2 shutdown)                       |
++
++The game directions are the diagonals. One key gives one diagonal, two keys (or a diagonal
++of the stick) give the diagonal between them:
++
++| Held                | Direction  |
++|---------------------|------------|
++| up, up + right      | up right   |
++| left, up + left     | up left    |
++| down, down + left   | down left  |
++| right, down + right | down right |
++
++Aim is on the keyboard only. Player 2 uses the same controls after a change of sw9.
++
++## Settings
++
++The game has no DIP switches. Settings are in the CMOS RAM, changed with advance and auto
++up. The RAM starts with the values of the core file `inferno_cmos_ram.vhd` and is
++not saved: settings and high scores are lost at power off.
++
++- Auto up on, then advance: bookkeeping totals, then the game adjustments. The player 1
++  stick selects a line, the player 2 stick (sw9 up) changes it.
++- Auto up off, then advance: test programs.
++
++## Video timing
++
++384 pixels at 6 MHz, 15.625 kHz (31.25 kHz after the scan doubler), 260 lines, 60.1 Hz.
++240 lines shown, front porch 2 lines, vertical sync 8 lines.
++Horizontal picture. 4 bits per colour and 4 bits intensity through the colour table of the
++MiSTer top, 4 bits per colour at the VGA connector.
++
++## Sound
++
++6800 sound board, 8-bit DAC, mono. The README of the core lists a sound fault: samples
++play at wrong times or not at all.
++
++## Clock
++
++One MMCM, VCO 600 MHz: 12 MHz for the core, 24 MHz for the scan doubler (4 x the pixel
++rate). CPU rates are clock enables.
++
++## Block RAM
++
++The ROMs (136 KB) and RAMs exceed the 50 block RAMs. The sound ROM and the video address
++PROM (8.5 KB) are built in LUTs (`rom_lut.v`).
++
++## Basys 3 files
++
++The MiSTer top (`Arcade-Inferno.sv`) is not used. In
++`basys3/inferno_basys3.srcs/sources_1/new/`:
++
++- `inferno_basys3.vhd`: clocks, the core, the input mapping, the colour table, the shell.
++- `inferno_keys.vhd`: the keys of the two sticks.
++- `williams2_vivado.vhd`, `inferno_sound_board_vivado.vhd`, `cpu09l_128_vivado.vhd`,
++  `cpu68_2_vivado.vhd`, `pia6821_ce_vivado.vhd`: copies of the core files with the
++  changes below.
++
++## Core changes for the Basys 3 port
++
++No file in `rtl/` is changed. The Vivado project uses the copies listed above:
++
++- ROMs read the files that `make roms` writes. The download port is removed.
++- The 6809, the 6800 and the sound PIA run on the 12 MHz clock with clock enables.
++  Upstream clocks them with pulses made in logic.
++- The download port of the CMOS RAM is removed (MiSTer save file).
++- 240 lines shown (upstream 242), vertical sync 4 lines later. The upstream sync
++  starts before the end of the picture, and a monitor cuts off the bottom.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/inferno_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `inferno_basys3.vhd`
++holds the clock, the core and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++- `rom_mem.v`, `rom_lut.v` (Basys 3 common): ROM from a `$readmemh` file, in block RAM
++  and in LUTs.
++
++## License
++
++- Core files (`rtl/*`): `LICENSE` in the root directory and the terms stated in their
++  headers (`rtl/williams2.vhd`: educational use only, no redistribution of synthesized
++  files with roms).
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`LICENSE` in this directory).
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.
