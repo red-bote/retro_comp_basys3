@@ -1,0 +1,472 @@
+--- a/rtl/SuprLoco_top.v
++++ b/basys3/suprloco_basys3.srcs/sources_1/new/SuprLoco_top_vivado.v
+@@ -1,3 +1,5 @@
++// SuprLoco_top for the Basys 3 build: ROM contents from the files that make roms writes,
++// no download port, bus request of the sound CPU tied to its default.
+ module SuprLoco_top (
+     input   wire            i_EMU_CLK40M,
+     input   wire            i_EMU_INITRST_n,
+@@ -25,28 +27,9 @@
+     input   wire    [7:0]   i_P2_BTN,
+     input   wire    [7:0]   i_SYS_BTN,
+     input   wire    [7:0]   i_DIPSW1,
+-    input   wire    [7:0]   i_DIPSW2,
+-
+-    //BRAM programming
+-    input   wire    [16:0]  i_EMU_BRAM_ADDR,
+-    input   wire    [7:0]   i_EMU_BRAM_DATA,
+-    input   wire            i_EMU_BRAM_WR,
+-    
+-    input   wire            i_EMU_BRAM_PGMROM0_CS, //27128(AW14)
+-    input   wire            i_EMU_BRAM_PGMROM1_CS, //27128
+-    input   wire            i_EMU_BRAM_DATAROM_CS, //27128
+-    input   wire            i_EMU_BRAM_OBJROM0_CS, //27128
+-    input   wire            i_EMU_BRAM_OBJROM1_CS, //2764
+-    input   wire            i_EMU_BRAM_TMROM0_CS,  //2764
+-    input   wire            i_EMU_BRAM_TMROM1_CS,  //2764
+-    input   wire            i_EMU_BRAM_TMROM2_CS,  //2764
+-    input   wire            i_EMU_BRAM_SNDPRG_CS,  //2764
+-    input   wire            i_EMU_BRAM_CONVLUT_CS, //82S137(AW10)
+-    input   wire            i_EMU_BRAM_PALROM_CS,  //82S141(AW9)
+-    input   wire            i_EMU_BRAM_TMSEQROM_CS //82S123(AW5)
++    input   wire    [7:0]   i_DIPSW2
+ );
+ 
+-parameter PATH = "D:/cores/ikacore_SuprLoco/rtl/roms/";
+ 
+ ///////////////////////////////////////////////////////////
+ //////  Clocking information and prescaler
+@@ -59,7 +42,7 @@
+     prescaler   -0-|-1-|-2-|-3-|-4-|-5-|-6-|-7-|-0-|-1-|-2-|-3-|-4-|-5-|-6-|-7-|-0-|-1-|-2-|
+ 
+     CLK20Mp     ¯¯¯|___|¯¯¯|___|¯¯¯|___|¯¯¯|___|¯¯¯|___|¯¯¯|___|¯¯¯|___|¯¯¯|___|¯¯¯|___|¯¯¯|
+-    
++
+     CLK10Mp     ¯¯¯|___________|¯¯¯|___________|¯¯¯|___________|¯¯¯|___________|¯¯¯|________
+     CLK10Mn     ___|¯¯¯¯¯¯¯¯¯¯¯|___|¯¯¯¯¯¯¯¯¯¯¯|___|¯¯¯¯¯¯¯¯¯¯¯|___|¯¯¯¯¯¯¯¯¯¯¯|___|¯¯¯¯¯¯¯¯
+ 
+@@ -139,7 +122,7 @@
+ SuprLoco_CPU u_mcpu (
+     .i_CLK                      (clk40m                     ),
+     .i_RST_n                    (softrst_n                  ),
+-    
++
+     .i_PCEN                     (mcpu_pcen                  ),
+     .i_NCEN                     (mcpu_ncen                  ),
+ 
+@@ -215,49 +198,46 @@
+ 
+ wire    [7:0]   pgmrom0_do, pgmrom1_do, datarom_do, mainram_do;
+ 
+-//SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile({PATH, "epr-5226.txt"})) u_pgmrom0 (
+-SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile()) u_pgmrom0 (
++SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile("suprloco_ep5226.mem")) u_pgmrom0 (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[13:0]      ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_PGMROM0_CS      ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (14'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     (mcpu_addr[13:0]            ),
+     .o_DOUT                     (pgmrom0_do                 ),
+     .i_RD                       (active_device_id == PGMROM0)
+ );
+ 
+-//SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile({PATH, "epr-5227.txt"})) u_pgmrom1 (
+-SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile()) u_pgmrom1 (
++SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile("suprloco_ep5227.mem")) u_pgmrom1 (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[13:0]      ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_PGMROM1_CS      ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (14'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     (mcpu_addr[13:0]            ),
+     .o_DOUT                     (pgmrom1_do                 ),
+     .i_RD                       (active_device_id == PGMROM1)
+ );
+ 
+-//SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile({PATH, "epr-5228.txt"})) u_datarom (
+-SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile()) u_datarom (
++SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile("suprloco_ep5228.mem")) u_datarom (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[13:0]      ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_DATAROM_CS      ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (14'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     (mcpu_addr[13:0]            ),
+     .o_DOUT                     (datarom_do                 ),
+     .i_RD                       (active_device_id == DATAROM)
+ );
+ 
+-SuprLoco_SRAM #(.AW(11), .DW(8), .simhexfile()) u_mainram (
++SuprLoco_SRAM #(.AW(11), .DW(8)) u_mainram (
+     .i_MCLK                     (clk40m                     ),
+ 
+     .i_ADDR                     (mcpu_addr[10:0]            ),
+@@ -292,7 +272,7 @@
+             if(!vcntr_ld_n) vcntr <= vcntr_preload_val;
+             else vcntr <= flip ? vcntr + 8'd255 : vcntr + 8'd1;
+         end
+-    end end 
++    end end
+ end
+ 
+ wire            dmaend, vblank, vsync_n;
+@@ -395,8 +375,7 @@
+ wire    [7:0]   tmram_do;
+ reg     [10:0]  tmram_addr;
+ wire            tmram_wr = (active_device_id == TMRAM) & ~mcpu_wr_n & ~tmram_wrtime_n;
+-//SuprLoco_SRAM #(.AW(11), .DW(8), .simhexfile({PATH, "tilemap.txt"})) u_tmram (
+-SuprLoco_SRAM #(.AW(11), .DW(8), .simhexfile()) u_tmram (
++SuprLoco_SRAM #(.AW(11), .DW(8)) u_tmram (
+     .i_MCLK                     (clk40m                     ),
+ 
+     .i_ADDR                     (tmram_addr                 ),
+@@ -431,17 +410,16 @@
+     endcase
+ end
+ 
+-//tilemap sequencer 
++//tilemap sequencer
+ wire        [4:0]   tmseqrom_addr = {~flip, tmram_addrsel[0], scrval[2:0]};
+ wire        [7:0]   tmseqrom_data;
+-//SuprLoco_PROM #(.AW(5), .DW(8), .simhexfile({PATH, "pr-5221.txt"})) u_seqrom (
+-SuprLoco_PROM #(.AW(5), .DW(8), .simhexfile()) u_seqrom (
++SuprLoco_PROM #(.AW(5), .DW(8), .simhexfile("suprloco_pr5221.mem")) u_seqrom (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[4:0]       ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_TMSEQROM_CS     ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (5'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     (tmseqrom_addr              ),
+     .o_DOUT                     (tmseqrom_data              ),
+@@ -491,7 +469,7 @@
+ assign  tmseqrom_109_device_rst_n[0] = ~tmseqrom_109_device_q[1];
+ assign  tmseqrom_109_device_rst_n[1] = vclk;
+ 
+-always @(posedge clk40m) 
++always @(posedge clk40m)
+     if(!initrst_n) tmseqrom_109_device_reg <= 2'b00;
+     else begin if(clk5m_ncen) begin
+         if(!tmseqrom_109_device_rst_n[0]) tmseqrom_109_device_reg[0] <= 1'b0;
+@@ -516,40 +494,37 @@
+ 
+ //tilemap roms
+ wire    [7:0]   tilerom0_do, tilerom1_do, tilerom2_do;
+-//SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile({PATH, "epr-5223.txt"})) u_tilerom0 (
+-SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile()) u_tilerom0 (
++SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile("suprloco_ep5223.mem")) u_tilerom0 (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[12:0]      ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_TMROM0_CS       ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (13'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     ({tilecode[9:0], vcntr[2:0]}),
+     .o_DOUT                     (tilerom0_do                ),
+     .i_RD                       (1'b1                       )
+ );
+-//SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile({PATH, "epr-5224.txt"})) u_tilerom1 (
+-SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile()) u_tilerom1 (
++SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile("suprloco_ep5224.mem")) u_tilerom1 (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[12:0]      ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_TMROM1_CS       ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (13'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     ({tilecode[9:0], vcntr[2:0]}),
+     .o_DOUT                     (tilerom1_do                ),
+     .i_RD                       (1'b1                       )
+ );
+-//SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile({PATH, "epr-5225.txt"})) u_tilerom2 (
+-SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile()) u_tilerom2 (
++SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile("suprloco_ep5225.mem")) u_tilerom2 (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[12:0]      ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_TMROM2_CS       ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (13'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     ({tilecode[9:0], vcntr[2:0]}),
+     .o_DOUT                     (tilerom2_do                ),
+@@ -560,22 +535,22 @@
+ reg     [7:0]   tilerom_299_device_a, tilerom_299_device_b, tilerom_299_device_c;
+ always @(posedge clk40m) if(clk5m_ncen) begin
+     case(tmsr_modesel)
+-        2'b00: begin 
++        2'b00: begin
+             tilerom_299_device_a <= tilerom_299_device_a;
+             tilerom_299_device_b <= tilerom_299_device_b;
+             tilerom_299_device_c <= tilerom_299_device_c;
+         end
+-        2'b01: begin 
++        2'b01: begin
+             tilerom_299_device_a <= tilerom_299_device_a << 1;
+             tilerom_299_device_b <= tilerom_299_device_b << 1;
+             tilerom_299_device_c <= tilerom_299_device_c << 1;
+         end
+-        2'b10: begin 
++        2'b10: begin
+             tilerom_299_device_a <= tilerom_299_device_a >> 1;
+             tilerom_299_device_b <= tilerom_299_device_b >> 1;
+             tilerom_299_device_c <= tilerom_299_device_c >> 1;
+         end
+-        2'b11: begin 
++        2'b11: begin
+             tilerom_299_device_a <= tilerom0_do;
+             tilerom_299_device_b <= tilerom1_do;
+             tilerom_299_device_c <= tilerom2_do;
+@@ -601,14 +576,13 @@
+ 
+ //3bpp -> 4bpp converting LUT
+ wire    [3:0]   tmpx_4bpp;
+-//SuprLoco_PROM #(.AW(10), .DW(4), .simhexfile({PATH, "pr-5219.txt"})) u_bppconvlut (
+-SuprLoco_PROM #(.AW(10), .DW(4), .simhexfile()) u_bppconvlut (
++SuprLoco_PROM #(.AW(10), .DW(4), .simhexfile("suprloco_pr5219.mem")) u_bppconvlut (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[9:0]       ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA[3:0]       ),
+-    .i_PROG_CS                  (i_EMU_BRAM_CONVLUT_CS      ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (10'd0),
++    .i_PROG_DIN                 (4'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     ({tilecode_z[6:0], tmpx_3bpp}),
+     .o_DOUT                     (tmpx_4bpp                  ),
+@@ -628,34 +602,18 @@
+ 
+     WORD3
+     {BYTE7, BYTE6}: SPRITE TILE INDEX
+-    
++
+     WORD2
+     {BYTE5, BYTE4}: INDEX OFFSET(can be negative, should be added to the index value)
+ 
+     WORD0
+     BYTE0: Y TOP(starting scanline)
+     BYTE1: Y BOTTOM(ending scanline)
+-    
++
+     WORD1
+     {BYTE3[0], BYTE2}: X POS
+ */
+ 
+-`ifdef SUPRLOCO_SIMULATION
+-reg     [7:0]   objram_buf[0:2047];
+-reg     [7:0]   objram_buf_even[0:1023];
+-reg     [7:0]   objram_buf_odd[0:1023];
+-integer         i;
+-initial begin
+-    $readmemh({PATH, "sprite.txt"}, objram_buf);
+-    for(i=0; i<2048; i=i+1) begin
+-        if(i&1) objram_buf_odd[i>>1] = objram_buf[i];
+-        else    objram_buf_even[i>>1] = objram_buf[i];
+-    end
+-    $writememh({PATH, "sprite_even.txt"}, objram_buf_even);
+-    $writememh({PATH, "sprite_odd.txt"}, objram_buf_odd);
+-end
+-`endif
+-
+ //instantiate the 315-5012 module
+ wire            objram_cs_n, objramlo_wr_n, objramhi_wr_n, bufhi_en_n, buflo_en_n;
+ wire    [9:0]   objram_addr;
+@@ -719,7 +677,7 @@
+ 
+ //declare object attribute RAM(MBM2148 1k*4 SRAM x 4)
+ wire    [15:0]  objram_do;
+-SuprLoco_SRAM #(.AW(10), .DW(8), .simhexfile()) u_objramhi (
++SuprLoco_SRAM #(.AW(10), .DW(8)) u_objramhi (
+     .i_MCLK                     (clk40m                     ),
+ 
+     .i_ADDR                     (objram_addr                ),
+@@ -729,7 +687,7 @@
+     .i_WR                       (~(objram_cs_n | objramhi_wr_n))
+ );
+ 
+-SuprLoco_SRAM #(.AW(10), .DW(8), .simhexfile()) u_objramlo (
++SuprLoco_SRAM #(.AW(10), .DW(8)) u_objramlo (
+     .i_MCLK                     (clk40m                     ),
+ 
+     .i_ADDR                     (objram_addr                ),
+@@ -751,14 +709,13 @@
+ wire    [7:0]   objrom0_do, objrom1_do;
+ 
+ //intel D27128
+-//SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile({PATH, "epr-5229.txt"})) u_objrom0 (
+-SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile()) u_objrom0 (
++SuprLoco_PROM #(.AW(14), .DW(8), .simhexfile("suprloco_ep5229.mem")) u_objrom0 (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[13:0]      ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_OBJROM0_CS      ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (14'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     (obj_attr_bus[13:0]         ),
+     .o_DOUT                     (objrom0_do                 ),
+@@ -766,14 +723,13 @@
+ );
+ 
+ //Fujitsu MBM2764
+-//SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile({PATH, "epr-5230.txt"})) u_objrom1 (
+-SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile()) u_objrom1 (
++SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile("suprloco_ep5230.mem")) u_objrom1 (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[12:0]      ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_OBJROM1_CS      ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (13'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     (obj_attr_bus[12:0]         ),
+     .o_DOUT                     (objrom1_do                 ),
+@@ -790,7 +746,7 @@
+         else begin
+             if(cwen) objdata_reg <= obj_attr_bus[14] ? objrom1_do : objrom0_do;
+         end
+-    end end 
++    end end
+ end
+ 
+ //select pixel nibble
+@@ -846,7 +802,7 @@
+     RAM /CS     ____________________________________________________________________________
+     RAM /WR     ¯¯¯|___________|¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯|___________|¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯|________
+                    <----------->                      <---- RAM WRITE WINDOW(initialize with 0xF)
+-                               <------------------->  <---- RAM READING WINDOW             
++                               <------------------->  <---- RAM READING WINDOW
+                                                    ^  <---- RAM OUTPUT DATA LATCHING TIMING
+ */
+ 
+@@ -854,7 +810,7 @@
+ wire    [8:0]   obj_evenbuf_addr = obj_read_evenbuf ? {vclk, hcntr} : {obj_transparent, obj_xposcntr};
+ wire    [3:0]   obj_evenbuf_di = obj_read_evenbuf ? 4'hF : objdata_nibble_z;
+ wire    [3:0]   obj_evenbuf_do;
+-SuprLoco_SRAM #(.AW(9), .DW(4), .simhexfile()) u_obj_evenbuf (
++SuprLoco_SRAM #(.AW(9), .DW(4)) u_obj_evenbuf (
+     .i_MCLK                     (clk40m                     ),
+ 
+     .i_ADDR                     (obj_evenbuf_addr           ),
+@@ -868,7 +824,7 @@
+ wire    [8:0]   obj_oddbuf_addr = obj_read_oddbuf ? {vclk, hcntr} : {obj_transparent, obj_xposcntr};
+ wire    [3:0]   obj_oddbuf_di = obj_read_oddbuf ? 4'hF : objdata_nibble_z;
+ wire    [3:0]   obj_oddbuf_do;
+-SuprLoco_SRAM #(.AW(9), .DW(4), .simhexfile()) u_obj_oddbuf (
++SuprLoco_SRAM #(.AW(9), .DW(4)) u_obj_oddbuf (
+     .i_MCLK                     (clk40m                     ),
+ 
+     .i_ADDR                     (obj_oddbuf_addr            ),
+@@ -910,14 +866,13 @@
+ wire            palrom_banksel;
+ wire    [8:0]   palrom_addr = {palrom_banksel, pxsel, palcode_z, tilecode_z[7], pxout};
+ wire    [7:0]   palrom_do;
+-//SuprLoco_PROM #(.AW(9), .DW(8), .simhexfile({PATH, "pr-5220.txt"})) u_palrom (
+-SuprLoco_PROM #(.AW(9), .DW(8), .simhexfile()) u_palrom (
++SuprLoco_PROM #(.AW(9), .DW(8), .simhexfile("suprloco_pr5220.mem")) u_palrom (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[8:0]       ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_PALROM_CS       ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (9'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     (palrom_addr                ),
+     .o_DOUT                     (palrom_do                  ),
+@@ -1050,7 +1005,7 @@
+     .IORQ_n                     (scpu_iorq_n                ),
+     .M1_n                       (                           ),
+     .MREQ_n                     (scpu_mreq_n                ),
+-    .BUSRQ_n                    (                           ),
++    .BUSRQ_n                    (1'b1),
+     .BUSAK_n                    (                           ),
+     .RFSH_n                     (scpu_rfsh                  ),
+     .out0                       (1'b0                       ), //?????
+@@ -1074,13 +1029,13 @@
+ 
+ //sound program
+ wire    [7:0]   sndprg_do;
+-SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile()) u_sndprg (
++SuprLoco_PROM #(.AW(13), .DW(8), .simhexfile("suprloco_ep5222.mem")) u_sndprg (
+     .i_MCLK                     (clk40m                     ),
+ 
+-    .i_PROG_ADDR                (i_EMU_BRAM_ADDR[12:0]      ),
+-    .i_PROG_DIN                 (i_EMU_BRAM_DATA            ),
+-    .i_PROG_CS                  (i_EMU_BRAM_SNDPRG_CS       ),
+-    .i_PROG_WR                  (i_EMU_BRAM_WR              ),
++    .i_PROG_ADDR                (13'd0),
++    .i_PROG_DIN                 (8'd0),
++    .i_PROG_CS                  (1'b0),
++    .i_PROG_WR                  (1'b0),
+ 
+     .i_ADDR                     (scpu_addr[12:0]            ),
+     .o_DOUT                     (sndprg_do                  ),
+@@ -1089,7 +1044,7 @@
+ 
+ //sound ram
+ wire    [7:0]   sndram_do;
+-SuprLoco_SRAM #(.AW(11), .DW(8), .simhexfile()) u_sndram (
++SuprLoco_SRAM #(.AW(11), .DW(8)) u_sndram (
+     .i_MCLK                     (clk40m                     ),
+ 
+     .i_ADDR                     (scpu_addr[10:0]            ),
+@@ -1188,4 +1143,4 @@
+ end
+ 
+ 
+-endmodule
+\ No newline at end of file
++endmodule
