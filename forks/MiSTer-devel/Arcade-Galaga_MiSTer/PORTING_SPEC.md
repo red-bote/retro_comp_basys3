@@ -228,3 +228,7 @@ agent, base port go ahead (no bitstream). D, E as proposed (not objected).
 | 2026-12-04 | reset hold moved to the      | diffs, check passed, build   |
 |            | shell, `CLK_SAFE` removed    | by user                      |
 |            | (shell SPEC 20)              |                              |
+| 2026-12-29 | tree regenerated             | elab, audit, check passed    |
+| 2026-12-29 | build `galagamw` (agent)     | WNS 8.343, WHS 0.044, no     |
+|            |                              | critical warnings, hardware  |
+|            |                              | test pending                 |
