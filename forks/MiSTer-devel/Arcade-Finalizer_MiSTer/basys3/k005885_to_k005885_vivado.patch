@@ -1,0 +1,145 @@
+--- a/rtl/custom/k005885.sv
++++ b/basys3/finalizer_basys3.srcs/sources_1/new/k005885_vivado.sv
+@@ -1,5 +1,7 @@
++// Copy of rtl/custom/k005885.sv for the Basys 3 build: output port of the sprite line
++// buffer on a vector (Vivado rejects a concatenation with constants on an output).
+ //============================================================================
+-// 
++//
+ //  SystemVerilog implementation of the Konami 005885 custom tilemap
+ //  generator
+ //  Graphics logic based on the video section of the Green Beret core for
+@@ -10,7 +12,7 @@
+ //  copy of this software and associated documentation files (the "Software"),
+ //  to deal in the Software without restriction, including without limitation
+ //  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+-//  and/or sell copies of the Software, and to permit persons to whom the 
++//  and/or sell copies of the Software, and to permit persons to whom the
+ //  Software is furnished to do so, subject to the following conditions:
+ //
+ //  The above copyright notice and this permission notice shall be included in
+@@ -61,7 +63,7 @@
+ 	output        NNMI,     //Non-maskable IRQ (NMI) for MC6809E
+ 	output        NIOC,     //Inverse of address line A11 for external address decoding logic
+ 	output        NRMW,
+-	
++
+ 	//Split I/O for tile and sprite data
+ 	output [15:0] R,        //Address output to graphics ROMs (tiles)
+ 	input   [7:0] RDU,      //Upper 8 bits of graphics ROM data (tiles)
+@@ -69,10 +71,10 @@
+ 	output [15:0] S,        //Address output to graphics ROMs (sprites)
+ 	input   [7:0] SDU,      //Upper 8 bits of graphics ROM data (sprites)
+ 	input   [7:0] SDL,      //Lower 8 bits of graphics ROM data (sprites)
+-	
++
+ 	//Extra inputs for screen centering (alters HSync and VSync timing to reposition the video output)
+ 	input   [3:0] HCTR, VCTR,
+-	
++
+ 	//Special flag for reconfiguring the chip to mimic the anomalies found on bootlegs of games that use the 005885
+ 	//Valid values:
+ 	//-00: Original behavior
+@@ -81,12 +83,12 @@
+ 	//     flipped)
+ 	//-10: Iron Horse bootleg (10 extra vertical lines resulting in slower VSync, altered screen centering, sprite layer is
+ 	//     offset vertically by 1 line, sprite limit significantly lower than normal)
+-	input   [1:0] BTLG, 
+-	
++	input   [1:0] BTLG,
++
+ 	//Extra data outputs for graphics ROMs
+ 	output        ATR4,     //Tilemap attribute bit 4
+ 	output        ATR5      //Tilemap attribute bit 5
+-	
++
+ 	`ifdef MISTER_HISCORE
+ 	//MiSTer high score system I/O
+ 		,
+@@ -471,7 +473,7 @@
+ 	.data_a(DBi),
+ 	.q_a(zram0_Dout),
+ 	.wren_a(zram0_cs & NRD),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(zram_A),
+ 	.q_b(zram0_D)
+@@ -511,7 +513,7 @@
+ 	.data_a(DBi),
+ 	.q_a(tileram_Dout),
+ 	.wren_a(tile_cs & NRD),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(vram_A),
+ 	.q_b(tileram_D)
+@@ -528,7 +530,7 @@
+ 	.data_a(DBi),
+ 	.q_a(spriteram_Dout),
+ 	.wren_a(spriteram_cs & NRD),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b({sprite_bank, spritecache_A[10:0]}),
+ 	.q_b(spriteram_D)
+@@ -547,7 +549,7 @@
+ 	.data_a(VRAM_SPR_DIN),
+ 	.q_a(spriteram_Dout),
+ 	.wren_a(VRAM_SPR_WE),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b({sprite_bank, spritecache_A[10:0]}),
+ 	.q_b(spriteram_D)
+@@ -559,7 +561,7 @@
+ 	.address_a(VRAM_SPR_AD),
+ 	.data_a(VRAM_SPR_DIN),
+ 	.wren_a(VRAM_SPR_WE),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(hs_address),
+ 	.q_b(hs_data_out)
+@@ -580,7 +582,7 @@
+ 		else
+ 			spritecache_A <= spritecache_A;
+ 	end
+-end	
++end
+ wire [7:0] spriteram_Dcache;
+ wire spritecache_we = ~vblank & ~spritecache_A[11];
+ dpram_dc #(.widthad_a(12)) SPR_CACHE
+@@ -589,7 +591,7 @@
+ 	.address_a({frame_odd_even, spritecache_A[10:0]}),
+ 	.data_a(spriteram_D),
+ 	.wren_a(spritecache_we),
+-	
++
+ 	.clock_b(~CK49),
+ 	.address_b({~frame_odd_even, spriteram_A}),
+ 	.q_b(spriteram_Dcache)
+@@ -1013,19 +1015,20 @@
+ end
+ 
+ //Sprite line buffer
+-wire [3:0] lbuff_Dout;
++wire [7:0] lbuff_Q;
++wire [3:0] lbuff_Dout = lbuff_Q[3:0];
+ dpram_dc #(.widthad_a(10)) LBUFF
+ (
+ 	.clock_a(CK49),
+ 	.address_a(lbuff_A),
+ 	.data_a({4'd0, lbuff_Din}),
+ 	.wren_a(lbuff_we & (lbuff_Din != 0)),
+-	
++
+ 	.clock_b(CK49),
+ 	.address_b(radr0),
+ 	.data_b(8'h0),
+ 	.wren_b(radr0 == radr1),
+-	.q_b({4'bZZZZ, lbuff_Dout})
++	.q_b(lbuff_Q)
+ );
+ 
+ //Latch sprite data from the sprite line buffer
