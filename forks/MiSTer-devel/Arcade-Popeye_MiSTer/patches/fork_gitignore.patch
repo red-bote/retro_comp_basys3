@@ -1,0 +1,25 @@
+# Upstream .gitignore: Basys 3 build outputs. Line endings LF.
+--- a/.gitignore
++++ b/.gitignore
+@@ -38,4 +38,19 @@
+ *_netlist
+ *.cdf
+ *.qarlog
+-qar_info.json
+\ No newline at end of file
++qar_info.json
++
++/basys3/roms/
++/basys3/tools/__pycache__/
++/basys3/*.cache/
++/basys3/*.gen/
++/basys3/*.hw/
++/basys3/*.ip_user_files/
++/basys3/*.runs/
++/basys3/*.sim/
++/basys3/*.bit
++/basys3/*_timing.rpt
++.Xil/
++*.jou
++*.log
++*.str

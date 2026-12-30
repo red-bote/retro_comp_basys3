@@ -1,0 +1,1004 @@
+--- a/rtl/popeye.vhd
++++ b/basys3/popeye_basys3.srcs/sources_1/new/popeye_vivado.vhd
+@@ -20,7 +20,7 @@
+ --
+ ---------------------------------------------------------------------------------
+ -- gen_ram.vhd & io_ps2_keyboard
+--------------------------------- 
++--------------------------------
+ -- Copyright 2005-2008 by Peter Wendrich (pwsoft@syntiac.com)
+ -- http://www.syntiac.com/fpga64.html
+ ---------------------------------------------------------------------------------
+@@ -52,7 +52,7 @@
+ --
+ --  2 digits numbers such as '(8P)' refers to TPP2 schematics. I miss to mention
+ --  which board it refers to (cpu or video). I hope it will not be too much
+---  misleading, Take care !  
++--  misleading, Take care !
+ --
+ --		Video  quartz	is 20.16MHz.
+ --
+@@ -65,11 +65,11 @@
+ --    VHDL 60Hz Adapted interlaced timings (263 lines instead of 256):
+ --      640/10.08e6  = 63.49us per line  (15.750kHz).
+ --      63.49*263 = 16.70ms per frame (59.89Hz).
+--- 
++--
+ --    VHDL 60Hz Adapted progressive timings (526 lines instead of 512):
+ --      640/20.16e6  = 31.75us per line  (31.50kHz).
+ --      31.75*526 = 16.70ms per frame (59.89Hz).
+---   
++--
+ --    One char tile map 32x28 of 8x8 dots (1 char dot is 2 pixels x 2 lines).
+ --      1Kx8bits text ram (5P/5R).
+ --      1kx4bits color ram (5S).
+@@ -127,7 +127,7 @@
+ --      which value is loaded for each line from sprite buffer ram.
+ --
+ --    Background machine has 8bits/4bits mux/dmux mecanism:
+---      cpu_addr(12) allow to select writing to low nibble or high nibble of 
++--      cpu_addr(12) allow to select writing to low nibble or high nibble of
+ --      background bitmap thru muxers (8T/7T/7U) and register (8U). high nibble
+ --      is written back unchanged when writing low nibble and vice-versa with low
+ --      and high nibbles.
+@@ -154,19 +154,19 @@
+ --    requested by BUSRQ signal.
+ --
+ --    Sprite data tranfer from working ram to sprite buffer ram:
+---      On VBlank signal event cpu address and data buses are requested (1L) and 
++--      On VBlank signal event cpu address and data buses are requested (1L) and
+ --      sprite dma 11bits counter (1F/2F/2E) drives address bus directly to sprite
+ --      buffer ram address and thru PLA (3E/4E) to working ram address. Data bus
+ --      is then driven by working ram data to feed sprite buffer ram data.
+ --      Bits 8 and 9 of dma counter are used to demux sprite buffer ram CS while
+ --      they are used to feed bits 0 and 1 of working ram address.
+---      
+---      So 8bits data from working ram address range x000-x3FF are transfered to 
++--
++--      So 8bits data from working ram address range x000-x3FF are transfered to
+ --      32bits data of sprite buffer ram address range x00-xFF. 4 consecutives
+ --      bytes from working ram feed 1 dword of sprite buffer ram.
+--- 
++--
+ --      Except for address 0, each dword of sprite buffer ram holds 1 sprite data
+---      (X pos, Y pos, code, color, attributs). From that point of view there 
++--      (X pos, Y pos, code, color, attributs). From that point of view there
+ --      could be 255 sprites to be displayed (see below).
+ --
+ --      Address 0 of sprite buffer ram contains background data (X scroll,
+@@ -184,24 +184,24 @@
+ --      For each scanline sprite buffer ram is fully(*) read, and data of sprites
+ --      which have graphics to be displayed on next line are written to sprite
+ --      line buffer. Reading address is managed by the same counter as the one
+---      used for dma transfer (1F/2F/2E). But here this counter only drives 
++--      used for dma transfer (1F/2F/2E). But here this counter only drives
+ --      sprite buffer ram addresses. Cpu address and data buses are not used for
+ --      that task and managed freely by cpu itself.
+ --
+---      While reading sprite buffer ram sprite V (Y) position is sent to a line 
++--      While reading sprite buffer ram sprite V (Y) position is sent to a line
+ --      adder (3S/3R/3T) which determines if sprite belongs to the next line. In
+ --      that case sprite H (X) position is used to determine at which address of
+ --      the sprite line buffer the sprite data have to be written.
+ --
+ --      Sprite line buffer (1M/3M and 1P/3P) are 4x64x9bits rams used as
+---      2 flip/flop buffer alternating every other line (odd/even) and each 
++--      2 flip/flop buffer alternating every other line (odd/even) and each
+ --      buffer is used as one 64x18bits ram.
+ --
+---      In fact sprite H position bits 7 to 2 are used to address sprite line 
++--      In fact sprite H position bits 7 to 2 are used to address sprite line
+ --      buffer and sprite H position bits 1 to 0 will be written to that buffer.
+ --
+---      In the same way, since sprite are 16 lines height, bits 2 to 0 from 
+---      sprite V position have to be written to the line buffer. (lsb of sprite 
++--      In the same way, since sprite are 16 lines height, bits 2 to 0 from
++--      sprite V position have to be written to the line buffer. (lsb of sprite
+ --      lines count is made later from odd/even scanline counter and dont need
+ --      to be written to line buffer).
+ --
+@@ -211,33 +211,33 @@
+ --        - 9 bits for sprite code (1bit shared with color)
+ --        - 2 bits for sprite color
+ --        - 2 bits for flip H/V attributes
+--- 
++--
+ --      Since line buffer address is only 6bits wide, corresponding to sprite H
+ --      position bits 7 to 2, one can immediatly see that if sprite are closer
+---      than 4 steps position, the later written to the line buffer **may** 
++--      than 4 steps position, the later written to the line buffer **may**
+ --      completly override the former ones (for the given scanline).
+---      
++--
+ --		  (*) Only data from @1 to @160 are transfered to and read back. So only
+ --      159 sprites are taken into account. Anyway it's clear that working ram
+ --      is used for other task at upper addresses.
+ --
+ --    Sprite line buffer read:
+---      After having been written during previous line, line buffer is read 
++--      After having been written during previous line, line buffer is read
+ --      under horizontal video counter control (bits 3 to 8). Read data are used
+ --      to retrieve written sprite data.
+ --
+---      Lsb of line counter and 3 least significants bits of V sprite position 
++--      Lsb of line counter and 3 least significants bits of V sprite position
+ --      and sprite code are used to address graphics roms (taking into account
+ --      flip attributes).
+ --
+ --      2 least significant bits of H sprite position are used to delay sprite
+---      color bits are graphics roms output in order to retrieve correct 
++--      color bits are graphics roms output in order to retrieve correct
+ --      horizontal position. Counter at (5E) do this job by setting at the right
+ --      time SO/S1 of shift registers (4K/4L/4J/5K/4F/4H/4E/5F) and  CP of
+ --      register (4C).
+ --
+ --      Important role of sprite color (3bits) stored in line buffer:
+---      One can see that counter at (5E) may be loaded with a value of 0-3 or a 
++--      One can see that counter at (5E) may be loaded with a value of 0-3 or a
+ --      value of 8-11 depending on sprite color currently read from line buffer
+ --      (DJ14/15/16 thru NAND gate (3D) on shematics).
+ --
+@@ -255,7 +255,7 @@
+ --          pixels when shift registers outputs only '0'.
+ --
+ --        This also explain the role of (2D/2C)	AND gates on data input of line
+---        buffer. This allow to 'clear' the line buffer just after reading. 
++--        buffer. This allow to 'clear' the line buffer just after reading.
+ --        No color = No new sprite start.
+ --
+ --    So there are two sprite overlapping artefacts:
+@@ -265,15 +265,15 @@
+ --        one for that scanline. This ocurs for sprites which H pos modulo 4 are
+ --        equal. Since sprite H/V positions have 2pixels/2lines resolution this
+ --        artefact may occur for sprites closer by less than 8 pixels.
+---          
+---      - line buffer doesn't contain sprite graphics but sprite data => sprite 
++--
++--      - line buffer doesn't contain sprite graphics but sprite data => sprite
+ --        graphic roms are read at the same time as being displayed on screen and
+---        since only 1 sprite can address graphics rom then only 1 sprite 
++--        since only 1 sprite can address graphics rom then only 1 sprite
+ --        graphics is displayable at a time => As soon as a new sprite start being
+ --        displayed it stopped displaying previously started sprite EVEN IF THE
+ --        NEW SPRITE HAS TRANSPARENT COLORS for some pixels. This artefact always
+---        occurs when sprite are closer than 16pixels but is visible only if 
+---        first sprite still has non transparent colors to be displayed when 
++--        occurs when sprite are closer than 16pixels but is visible only if
++--        first sprite still has non transparent colors to be displayed when
+ --        second sprite begins.
+ --
+ --
+@@ -315,18 +315,21 @@
+ --                     |________|       |________|           |________|
+ --
+ --
+---    VHDL code reproduces original hardware and doesn't try to avoid any of 
++--    VHDL code reproduces original hardware and doesn't try to avoid any of
+ --    these artefacts
+ --
+ --    Protection device (7K/7J):
+ --      Algorithm is taken from MAME source code and seems to be ok for Popeye
+ --      and Sky skipper.
+ --
+---    NMI hardware enable/disable is made by retriving cpu I register that is 
++--    NMI hardware enable/disable is made by retriving cpu I register that is
+ --    set to cpu address bus bits 15 to 8 during refresh cycle.
+ --
+ ---------------------------------------------------------------------------------
+ 
++-- Copy of rtl/popeye.vhd for the Basys 3 build: ROM file names (init_file) at the dpram
++-- instances, no other change.
++
+ library ieee;
+ use ieee.std_logic_1164.all;
+ use ieee.std_logic_unsigned.all;
+@@ -348,10 +351,10 @@
+ 
+  video_hs       : out std_logic;
+  video_vs       : buffer std_logic;
+- 
++
+  audio_out_l    : out std_logic_vector(15 downto 0);
+  audio_out_r    : out std_logic_vector(15 downto 0);
+-  
++
+  coin           : in std_logic;
+  start1         : in std_logic;
+  start2         : in std_logic;
+@@ -362,7 +365,7 @@
+  down1          : in std_logic;
+  fire10         : in std_logic;
+  fire11         : in std_logic;
+- 
++
+  right2         : in std_logic;
+  left2          : in std_logic;
+  up2            : in std_logic;
+@@ -374,9 +377,9 @@
+ 
+  sw1            : in std_logic_vector(6 downto 0);
+  sw2            : in std_logic_vector(7 downto 0);
+- 
++
+  service        : in std_logic;
+- 
++
+  dl_addr        : in  std_logic_vector(16 downto 0);
+  dl_wr          : in  std_logic;
+  dl_data        : in  std_logic_vector( 7 downto 0)
+@@ -396,12 +399,12 @@
+  signal hflip   : std_logic_vector(9 downto 0) := (others=>'0'); -- horizontal counter flip
+  signal vcnt    : std_logic_vector(9 downto 0) := (others=>'0'); -- vertical counter
+  signal vflip   : std_logic_vector(9 downto 0) := (others=>'0'); -- vertical counter flip
+-  
++
+  signal hs_cnt, vs_cnt :std_logic_vector(9 downto 0) ;
+  signal hsync0, hsync1, hsync2, hsync3, hsync4 : std_logic;
+  signal top_frame : std_logic := '0';
+  signal init_eo   : std_logic;
+- 
++
+  signal pix_ena     : std_logic;
+  signal cpu_ena     : std_logic;
+ 
+@@ -416,14 +419,14 @@
+  signal cpu_nmi_n   : std_logic;
+  signal cpu_m1_n    : std_logic;
+  signal cpu_rfsh_n  : std_logic;
+- 
++
+  signal nmi_enable  : std_logic;
+  signal no_nmi      : std_logic;
+-  
++
+  signal cpu_rom_addr   : std_logic_vector(14 downto 0);
+  signal cpu_rom_do     : std_logic_vector( 7 downto 0);
+  signal cpu_rom_do_swp : std_logic_vector( 7 downto 0);
+- 
++
+  signal wram_addr   : std_logic_vector(11 downto 0);
+  signal wram_we     : std_logic;
+  signal wram_do     : std_logic_vector( 7 downto 0);
+@@ -434,13 +437,13 @@
+  signal ch_ram_txt_do   : std_logic_vector(7 downto 0);
+  signal ch_ram_color_we : std_logic;
+  signal ch_ram_color_do : std_logic_vector(3 downto 0);
+- 
++
+  signal ch_code      : std_logic_vector( 7 downto 0);
+  signal ch_code_line : std_logic_vector(11 downto 0);
+  signal ch_graphx_do : std_logic_vector( 7 downto 0);
+  signal ch_vid       : std_logic;
+  signal ch_color     : std_logic_vector( 4 downto 0);
+- 
++
+  signal hoffset      : std_logic_vector( 8 downto 0);
+  signal hshift       : std_logic_vector( 9 downto 0);
+  signal voffset      : std_logic_vector( 7 downto 0);
+@@ -452,9 +455,9 @@
+  signal bg_ram_hnib_we : std_logic;
+  signal bg_ram_hnib_do : std_logic_vector(3 downto 0);
+ 
+- signal bg_graphx    : std_logic_vector(3 downto 0); 
+- signal bg_color     : std_logic_vector(3 downto 0); 
+-  
++ signal bg_graphx    : std_logic_vector(3 downto 0);
++ signal bg_color     : std_logic_vector(3 downto 0);
++
+  signal move_buf          : std_logic;
+  signal read_buf          : std_logic;
+  signal sp_ram_addr       : std_logic_vector(9 downto 0);
+@@ -469,17 +472,17 @@
+ 
+  signal sp_vcnt           : std_logic_vector(9 downto 0);
+  signal sp_on_line        : std_logic;
+- 
++
+  signal sp_buffer_ram1_addr : std_logic_vector( 5 downto 0);
+  signal sp_buffer_ram1_we   : std_logic;
+  signal sp_buffer_ram1_di   : std_logic_vector(17 downto 0);
+  signal sp_buffer_ram1_do   : std_logic_vector(17 downto 0);
+- 
++
+  signal sp_buffer_ram2_addr : std_logic_vector( 5 downto 0);
+  signal sp_buffer_ram2_we   : std_logic;
+  signal sp_buffer_ram2_di   : std_logic_vector(17 downto 0);
+  signal sp_buffer_ram2_do   : std_logic_vector(17 downto 0);
+- 
++
+  signal sp_buffer_sel       : std_logic;
+ 
+  signal sp_graphx1_do    : std_logic_vector( 7 downto 0);
+@@ -491,10 +494,10 @@
+  signal sp_graphx_sr0 : std_logic_vector( 15 downto 0);
+  signal sp_graphx1    : std_logic_vector( 15 downto 0);
+  signal sp_graphx_sr1 : std_logic_vector( 15 downto 0);
+- 
++
+  signal sp_code_line        : std_logic_vector(12 downto 0);
+  signal sp_code_line0       : std_logic_vector(12 downto 0);
+- 
++
+  signal sp_hflip            : std_logic;
+  signal sp_hflip_r          : std_logic;
+  signal sp_hflip_rr         : std_logic;
+@@ -504,7 +507,7 @@
+  signal sp_color_rr         : std_logic_vector(2 downto 0);
+  signal sp_vid              : std_logic_vector(1 downto 0);
+  signal sp_hcnt             : std_logic_vector(3 downto 0);
+- 
++
+  signal ch_palette_addr        : std_logic_vector(4 downto 0);
+  signal ch_palette_do          : std_logic_vector(7 downto 0);
+  signal bg_palette_addr        : std_logic_vector(4 downto 0);
+@@ -512,25 +515,25 @@
+  signal sp_palette_addr        : std_logic_vector(7 downto 0);
+  signal sp_palette_rg_do       : std_logic_vector(7 downto 0); -- only 4 bits used
+  signal sp_palette_gb_do       : std_logic_vector(7 downto 0); -- only 4 bits used
+- 
++
+  signal input_0   : std_logic_vector(7 downto 0);
+  signal input_1   : std_logic_vector(7 downto 0);
+  signal input_2   : std_logic_vector(7 downto 0);
+-  
++
+  signal ay_do     : std_logic_vector(7 downto 0);
+  signal ay_bdir   : std_logic;
+  signal ay_bc1    : std_logic;
+  signal ay_audio  : std_logic_vector(7 downto 0);
+  signal ay_ena    : std_logic;
+- 
++
+  signal ay_iob_do : std_logic_vector(7 downto 0);
+  signal ay_ioa_di : std_logic_vector(7 downto 0);
+- 
++
+  signal protection_data0 : std_logic_vector(7 downto 0);
+  signal protection_data1 : std_logic_vector(7 downto 0);
+  signal protection_do    : std_logic_vector(7 downto 0);
+  signal protection_shift : std_logic_vector(2 downto 0);
+- 
++
+  signal cpu_rom_we      : std_logic;
+  signal ch_graphics_we  : std_logic;
+  signal sp_graphics1_we : std_logic;
+@@ -541,7 +544,7 @@
+  signal sp_palette2_we  : std_logic;
+  signal ch_palette_we   : std_logic;
+  signal bg_palette_we   : std_logic;
+- 
++
+ begin
+ 
+ clock_vid  <= clock_40;
+@@ -554,27 +557,27 @@
+ 	if reset='1' then
+ 		clock_cnt1 <= (others=>'0');
+ 		clock_cnt2 <= (others=>'0');
+-	else 
++	else
+ 		if rising_edge(clock_vid) then
+-		
++
+ 			if clock_cnt1 = "1111" then  -- divide by 16
+ 				clock_cnt1 <= (others=>'0');
+ 			else
+ 				clock_cnt1 <= clock_cnt1 + 1;
+ 			end if;
+-			
++
+ 			if clock_cnt2 = "10011" then  -- divide by 20
+ 				clock_cnt2 <= (others=>'0');
+ 			else
+ 				clock_cnt2 <= clock_cnt2 + 1;
+ 			end if;
+-			
++
+ 		end if;
+-	end if;   		
++	end if;
+ end process;
+ --
+ cpu_ena <= '1' when clock_cnt2 = "00000" or clock_cnt2 = "01010" else '0'; -- (4MHz for cpu)
+-						  
++
+ ay_ena  <= '1' when clock_cnt2 = "00000" else '0';                         -- (2MHz for ay-3-8910)
+ 
+ pix_ena <= '1' when (clock_cnt1(1 downto 0) = "11" and tv15Khz_mode = '1') or         -- (10MHz for video interleaved)
+@@ -582,7 +585,7 @@
+ 
+ video_clk <= clock_vid;
+ video_ce <= pix_ena;
+-						  
++
+ -----------------------------------
+ -- Video scanner  640x512 @20Mhz --
+ --                640x256 @10Mhz --
+@@ -597,7 +600,7 @@
+ 	else
+ 		if rising_edge(clock_vid) then
+ 			if pix_ena = '1' then
+-		
++
+ 				hcnt <= hcnt + 1;
+ 				if hcnt = 639 then
+ 					hcnt <= (others=>'0');
+@@ -607,15 +610,15 @@
+ 						top_frame <= not top_frame;
+ 					end if;
+ 				end if;
+-			
+-				if tv15Khz_mode = '0' then 
++
++				if tv15Khz_mode = '0' then
+ 					--	progessive mode
+-				
++
+ 					-- tune 31kHz vertical screen position here
+ 					if vcnt = 490+8 then video_vs <= '0'; end if; -- front porch 10
+ 					if vcnt = 492+8 then video_vs <= '1'; end if; -- sync pulse   2
+-																				 -- back porch  33 
+-					-- tune 31kHz horizontal screen position here	
++																				 -- back porch  33
++					-- tune 31kHz horizontal screen position here
+ 					if hcnt = 512+13+12 then video_hs <= '0'; end if; -- front porch 16/25*20 = 13
+ 					if hcnt = 512+90+12 then video_hs <= '1'; end if; -- sync pulse  96/25*20 = 77
+ 																				       -- back porch  48/25*20 = 38
+@@ -623,15 +626,15 @@
+ 					if hcnt >= 0+16 and  hcnt < 512+16 and
+ 						vcnt >= 32 and  vcnt < 480 then video_hblank <= '0';
+ 					end if;
+-				
++
+ 					video_vblank <= '1';
+ 					if vcnt >= 32 and vcnt < 480 then
+ 						video_vblank <= '0';
+ 					end if;
+-						
+-				
++
++
+ 				else -- interlaced mode
+-				 
++
+ 					if hcnt = 530+18 then            -- tune 15KHz horizontal screen position here
+ 						hs_cnt <= (others => '0');
+ 						if (vcnt = 248) then          -- tune 15KHz vertical screen position here
+@@ -639,7 +642,7 @@
+ 						else
+ 							vs_cnt <= vs_cnt +1;
+ 						end if;
+-					else 
++					else
+ 						hs_cnt <= hs_cnt + 1;
+ 					end if;
+ 
+@@ -658,13 +661,13 @@
+ 					if    hs_cnt =  0 then hsync0 <= '0'; video_hs <= '0';
+ 					elsif hs_cnt = 47 then hsync0 <= '1'; video_hs <= '1';
+ 					end if;
+-					
++
+ 					if    hs_cnt =      0  then hsync1 <= '0';
+ 					elsif hs_cnt =     23  then hsync1 <= '1';
+ 					elsif hs_cnt = 320+ 0  then hsync1 <= '0';
+ 					elsif hs_cnt = 320+23  then hsync1 <= '1';
+ 					end if;
+-			
++
+ 					if    hs_cnt =      0  then hsync2 <= '0';
+ 					elsif hs_cnt = 320-47  then hsync2 <= '1';
+ 					elsif hs_cnt = 320     then hsync2 <= '0';
+@@ -721,14 +724,14 @@
+ ------------------------------------------
+ -- cpu data input with address decoding --
+ ------------------------------------------
+-cpu_rom_addr <= 
++cpu_rom_addr <=
+ 	(cpu_addr(14 downto 10) & cpu_addr(8 downto 7) & cpu_addr(0) & cpu_addr(1) & cpu_addr(2) & cpu_addr(4) & cpu_addr(5) & cpu_addr(9) & cpu_addr(3) & cpu_addr(6)) xor ("000" & x"0FC") when skyskipr = '1' else
+ 	(cpu_addr(14 downto 10) & cpu_addr(8 downto 6) & cpu_addr(3) & cpu_addr(9) & cpu_addr(5 downto 4) & cpu_addr(2 downto 0)) xor ("000" & x"03F");
+ 
+ cpu_rom_do_swp <=
+ 	cpu_rom_do(3) & cpu_rom_do(4) & cpu_rom_do(2) & cpu_rom_do(5) &
+ 	cpu_rom_do(1) & cpu_rom_do(6) & cpu_rom_do(0) & cpu_rom_do(7);
+-	
++
+ cpu_di <= cpu_rom_do_swp	 when cpu_mreq_n  = '0' and cpu_addr(15 downto 12) < X"8" else    -- program rom 0000-7FFF 32Ko
+ 			 wram_do_r   		 when cpu_mreq_n  = '0' and (cpu_addr and X"F800") = x"8000" and skyskipr = '1' else -- work    ram 8000-87FF  2Ko
+ 			 wram_do_r   		 when cpu_mreq_n  = '0' and (cpu_addr and X"FC00") = x"8C00" and skyskipr = '1' else -- work    ram 8C00-8FFF  1Ko
+@@ -746,7 +749,7 @@
+ ------------------------------------------
+ wram_addr <= (skyskipr and cpu_addr(11)) & cpu_addr(10 downto 0) when hcnt(0) = '0' else skyskipr & '1' & sp_ram_addr(9 downto 0);
+ 
+-wram_we         <= '1' when cpu_mreq_n = '0' and cpu_wr_n = '0' and (cpu_addr and x"F000") = x"8000" and hcnt(0) = '0' and skyskipr = '1' else 
++wram_we         <= '1' when cpu_mreq_n = '0' and cpu_wr_n = '0' and (cpu_addr and x"F000") = x"8000" and hcnt(0) = '0' and skyskipr = '1' else
+                    '1' when cpu_mreq_n = '0' and cpu_wr_n = '0' and (cpu_addr and x"E000") = x"8000" and hcnt(0) = '0' else '0';
+ ch_ram_txt_we   <= '1' when cpu_mreq_n = '0' and cpu_wr_n = '0' and (cpu_addr and x"EC00") = x"A000" and hcnt(0) = '0' else '0';
+ ch_ram_color_we <= '1' when cpu_mreq_n = '0' and cpu_wr_n = '0' and (cpu_addr and x"EC00") = x"A400" and hcnt(0) = '0' else '0';
+@@ -754,7 +757,7 @@
+ bg_ram_hnib_we  <= '1' when cpu_mreq_n = '0' and cpu_wr_n = '0' and (cpu_addr and x"F000") = x"D000" and hcnt(0) = '0' else '0';
+ 
+ -----------------------------------------------------
+--- Transfer sprite data from wram to sprite ram 
++-- Transfer sprite data from wram to sprite ram
+ -- once per frame. Read sprite ram on every scanline.
+ -----------------------------------------------------
+ sp_ram1_we   <= hcnt(0) when move_buf = '1' and sp_ram_addr(1 downto 0) = "00" else '0';
+@@ -765,38 +768,38 @@
+ process (clock_vid)
+ begin
+ 	if rising_edge(clock_vid) then
+-	
++
+ 		if hcnt(0) = '0' then wram_do_r <= wram_do; end if;
+-	
+-		if move_buf = '0' and read_buf ='0' then 
++
++		if move_buf = '0' and read_buf ='0' then
+ 			sp_ram_addr <= "00" & X"04" ; -- data from 00 to 03 aren't sprite data
+ 			                              -- they are managed at Misc registers level (@8C00-03)
+ 
+ 			if hcnt = 1 and pix_ena = '1' then
+ 				if (vcnt = 500 and tv15Khz_mode = '0') or	(vcnt = 250 and tv15Khz_mode = '1') then
+ 					move_buf <= '1';
+-				else 
++				else
+ 					read_buf <= '1';
+ 				end if;
+-			end if;			
++			end if;
+ 		end if;
+-		
++
+ 		if move_buf = '1' and pix_ena = '1' and hcnt(0) = '1' then
+-			if sp_ram_addr >= 640 then 
++			if sp_ram_addr >= 640 then
+ 				move_buf <= '0';
+-			else 
++			else
+ 				sp_ram_addr <= sp_ram_addr + 1;
+-			end if;	
++			end if;
+ 		end if;
+ 
+ 		if read_buf = '1' and pix_ena = '1' and hcnt(0) = '1' then
+-			if sp_ram_addr >= 640 then 
++			if sp_ram_addr >= 640 then
+ 				read_buf <= '0';
+-			else 
++			else
+ 				sp_ram_addr <= sp_ram_addr + 4;
+-			end if;	
++			end if;
+ 		end if;
+-		
++
+ 	end if;
+ end process;
+ 
+@@ -806,7 +809,7 @@
+ 
+ process (clock_vid, reset)
+ begin
+-	if reset = '1' then 
++	if reset = '1' then
+ 		nmi_enable <= '0';
+ 		no_nmi <= '0';
+ 		hoffset <= (others => '0');
+@@ -815,12 +818,12 @@
+ 	if rising_edge(clock_vid) then
+ 
+ 		cpu_wr_n_r <= cpu_wr_n;
+-	
+-		if cpu_mreq_n = '0' and cpu_wr_n = '0' then 
++
++		if cpu_mreq_n = '0' and cpu_wr_n = '0' then
+ 			if (cpu_addr = x"8C00") then hoffset(7 downto 0) <= cpu_do; end if;
+ 			if (cpu_addr = x"8C01") then voffset <= cpu_do; end if;
+ 			if (cpu_addr = x"8C02") then hoffset(8) <= cpu_do(0) and skyskipr; end if;
+-			
++
+ 			if (cpu_addr = x"8C03") then
+ 				if skyskipr = '1' then
+ 					sp_palette_addr(7 downto 5) <=  '0' & cpu_do(0) & cpu_do(0); --cpu_do(2 downto 0);
+@@ -829,15 +832,15 @@
+ 				end if;
+ 				bg_palette_addr(4) <= cpu_do(3);
+ 			end if;
+-	
++
+ 			if (cpu_addr = x"E000") then protection_shift <= cpu_do(2 downto 0); end if;
+ 			if (cpu_addr = x"E001") and cpu_wr_n_r = '1' then
+ 				protection_data0 <= protection_data1;
+ 				protection_data1 <= cpu_do;
+ 			end if;
+-	
++
+ 		end if;
+-		
++
+ 		-- during rsfh cpu_addr(15 downto 8) contains cpu register I
+ 		-- lsb used to enable/disable nmi signal
+ 		if cpu_rfsh_n = '0' and cpu_mreq_n = '0' then
+@@ -847,16 +850,16 @@
+ 		-- trick to prevent nmi to occur during call 2f93 @3043
+ 		-- otherwise game crash
+ 		-- maybe not needed when nb scanline = 511 (31kHz) or 255 (15kHz)
+-		if (cpu_addr = x"3043") and cpu_m1_n = '0' then 
++		if (cpu_addr = x"3043") and cpu_m1_n = '0' then
+ 			no_nmi <= skyskipr;
+ 		end if;
+ 
+-		if (cpu_addr = x"3046") and cpu_m1_n = '0' then 
++		if (cpu_addr = x"3046") and cpu_m1_n = '0' then
+ 			no_nmi <= '0';
+ 		end if;
+-		
++
+ 	end if;
+-	
++
+ 	end if;
+ end process;
+ 
+@@ -874,7 +877,7 @@
+ 
+ audio_out_l <= ay_audio & ay_audio;
+ audio_out_r <= ay_audio & ay_audio;
+--- 
++--
+ -- bdir bc1 (bc2 = 1)
+ --  0    0 : Inactive
+ --  0    1 : Read
+@@ -900,17 +903,17 @@
+ sp_on_line <= '1' when (sp_vcnt(8 downto 4) = (x"F"&'1')) and (read_buf = '1') else '0';
+ 
+ -- feed and read line buffers
+-						
++
+ -- sprite buffer ram data (order differ w.r.t. Popeye schematics) :
+ --   (  2 -  0 ) sprite v pos bits(3-1)
+ --   (  9 -  3 ) sprite code bits(6-0)
+ --   (    - 10 ) sprite flip h
+ --   ( 12 - 11 ) sprite h pos bits(1-0)
+---   ( 14 - 13 ) sprite color bits(1-0) 
++--   ( 14 - 13 ) sprite color bits(1-0)
+ --   (    - 15 ) sprite color bit(2) (AND sprite code bit(8) for Popeye but n.u. for Sky Skipper)
+ --   (    - 16 ) sprite flip v
+ --   (    - 17 ) sprite code bit(7)
+-						
++
+ sp_buffer_ram1_di   <= sp_ram4_do(4 downto 0) & sp_ram1_do(1 downto 0) & sp_ram3_do & sp_vcnt(3 downto 1) when sp_buffer_sel = '1' else "00"&x"0000";
+ sp_buffer_ram1_addr <= sp_ram1_do(7 downto 2)                                                             when sp_buffer_sel = '1' else hflip(8 downto 3);
+ sp_buffer_ram1_we   <= pix_ena and hcnt(0) and sp_on_line                                                 when sp_buffer_sel = '1' else pix_ena and hcnt(2) and hcnt(1) and hcnt(0);
+@@ -919,12 +922,12 @@
+ sp_buffer_ram2_addr <= sp_ram1_do(7 downto 2)                                                             when sp_buffer_sel = '0' else hflip(8 downto 3);
+ sp_buffer_ram2_we   <= pix_ena and hcnt(0) and sp_on_line                                                 when sp_buffer_sel = '0' else pix_ena and hcnt(2) and hcnt(1) and hcnt(0);
+ 
+-sp_code_line0 <= 
++sp_code_line0 <=
+  (sp_buffer_ram1_do(15) & sp_buffer_ram1_do(17) & sp_buffer_ram1_do(9 downto 0) & sp_vcnt(0)) xor ('0' & x"00F") when sp_buffer_sel = '0' and sp_buffer_ram1_do(16) = '1' else
+  (sp_buffer_ram1_do(15) & sp_buffer_ram1_do(17) & sp_buffer_ram1_do(9 downto 0) & sp_vcnt(0)) xor ('0' & x"000") when sp_buffer_sel = '0' and sp_buffer_ram1_do(16) = '0' else
+  (sp_buffer_ram2_do(15) & sp_buffer_ram2_do(17) & sp_buffer_ram2_do(9 downto 0) & sp_vcnt(0)) xor ('0' & x"00F") when sp_buffer_sel = '1' and sp_buffer_ram2_do(16) = '1' else
+  (sp_buffer_ram2_do(15) & sp_buffer_ram2_do(17) & sp_buffer_ram2_do(9 downto 0) & sp_vcnt(0)) xor ('0' & x"000");
+-				  
++
+ sp_code_line <= sp_code_line0 xor ('1' & x"FFF") when tv15Khz_mode = '1' else -- ok for 15 KHz
+                 sp_code_line0 xor ('1' & x"FFE");                             -- ok for 31 KHz
+ 
+@@ -936,32 +939,32 @@
+ begin
+ 	if rising_edge(clock_vid) then
+ 
+-		if pix_ena = '1' then 
+-		
+-			if hcnt(2 downto 0) = "111"  then 
+-				
++		if pix_ena = '1' then
++
++			if hcnt(2 downto 0) = "111"  then
++
+ 				sp_graphx0 <= sp_graphx1_do & sp_graphx2_do;
+ 				sp_graphx1 <= sp_graphx3_do & sp_graphx4_do;
+ 				sp_color_r <= sp_color;
+ 				sp_hflip_r <= sp_hflip;
+-					
+-				if sp_color = "000" then 
++
++				if sp_color = "000" then
+ 					sp_hcnt <= "01" & not sp_hoffset;
+ 				else
+-					sp_hcnt <= "11" & not sp_hoffset;			
++					sp_hcnt <= "11" & not sp_hoffset;
+ 				end if;
+-			
+-			else		
+-				if hcnt(0)='1' then sp_hcnt <= sp_hcnt + 1; end if;			
++
++			else
++				if hcnt(0)='1' then sp_hcnt <= sp_hcnt + 1; end if;
+ 			end if;
+-		
+-			if hcnt(0) = '0' and sp_hcnt = x"F" then 
++
++			if hcnt(0) = '0' and sp_hcnt = x"F" then
+ 				sp_graphx_sr0 <= sp_graphx0;
+ 				sp_graphx_sr1 <= sp_graphx1;
+ 				sp_color_rr   <= sp_color_r;
+ 				sp_hflip_rr   <= sp_hflip_r;
+ 			else
+-				if sp_hflip_rr = '0' then 
++				if sp_hflip_rr = '0' then
+ 					sp_graphx_sr0 <= '0' & sp_graphx_sr0(15 downto 1);
+ 					sp_graphx_sr1 <= '0' & sp_graphx_sr1(15 downto 1);
+ 				else
+@@ -969,7 +972,7 @@
+ 					sp_graphx_sr1 <= sp_graphx_sr1(14 downto 0) & '0';
+ 				end if;
+ 			end if;
+-							
++
+ 		end if;
+ 	end if;
+ end process;
+@@ -987,19 +990,19 @@
+ process (clock_vid)
+ begin
+ 	if rising_edge(clock_vid) then
+-	
++
+ 		if pix_ena = '1' then
+-		
++
+ 			if hcnt(0) = '1' then
+ 				if hcnt(3 downto 1) = "111" then
+ 					ch_code <= ch_ram_txt_do;
+ 					ch_color <= ch_ram_color_do(3) & ch_ram_color_do;
+ 				end if;
+-			end if;	
+-			
++			end if;
++
+ 			ch_palette_addr <= ch_color;
+ 			ch_vid <= ch_graphx_do(to_integer(unsigned(hflip(3 downto 1))));
+-			
++
+ 		end if;
+ 
+ 	end if;
+@@ -1019,21 +1022,21 @@
+ 	if rising_edge(clock_vid) then
+ 
+ 		if pix_ena = '1' then
+-		
++
+ 			if hcnt = 540 then -- tune background h pos w.r.t char (use odd value to keep hshift(0) = hcnt(0))
+-				hshift <= hoffset & '0'; 
++				hshift <= hoffset & '0';
+ 			else
+ 				hshift <= hshift + 1 ;
+ 			end if;
+-			
+-			if hcnt = 540 then 
++
++			if hcnt = 540 then
+ 				if tv15Khz_mode = '0' then
+ 				 vshift <= ('0' & voffset & '0') + vflip + ('0' & not skyskipr & x"01"); -- tune background v pos w.r.t char
+ 				else
+ 				 vshift <= ('0' & voffset & '0') + vflip + ('0' & not skyskipr & x"02"); -- tune background v pos w.r.t char
+ 				end if;
+ 			end if;
+-				
++
+ 			if hcnt(0) = '1' then
+ 				if hcnt(1) = '1' then
+ 					if skyskipr = '1' then
+@@ -1051,21 +1054,21 @@
+ 					end if;
+ 				end if;
+ 			end if;
+-		
++
+ 			bg_palette_addr(3 downto 0) <= bg_color;
+ 
+ 		end if;
+ 
+ 	end if;
+ end process;
+-	
++
+ ---------------------------
+ -- mux char/sprite video --
+ ---------------------------
+ process (clock_vid)
+ begin
+ 	if rising_edge(clock_vid) then
+-	
++
+ 		if (voffset = x"00" and skyskipr = '1') or (hoffset = x"00" and skyskipr = '0') then
+ 			video_r <= "000";
+ 			video_g <= "000";
+@@ -1081,16 +1084,16 @@
+ 			video_g <= not (sp_palette_gb_do(1 downto 0) & sp_palette_rg_do(3));
+ 			video_b <= not (sp_palette_gb_do(3 downto 2));
+ 		end if;
+-				
++
+ 		if ch_vid = '1' then
+ 			video_r <= not ch_palette_do(2 downto 0);
+ 			video_g <= not ch_palette_do(5 downto 3);
+ 			video_b <= not ch_palette_do(7 downto 6);
+ 		end if;
+-		
++
+ 	end if;
+-end process;		
+-		
++end process;
++
+ ------------------------------
+ -- components & sound board --
+ ------------------------------
+@@ -1129,7 +1132,7 @@
+ --);
+ 
+ rom_cpu : entity work.dpram
+-generic map( dWidth => 8, aWidth => 15)
++generic map( dWidth => 8, aWidth => 15, init_file => "popeye_cpu")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => cpu_rom_addr,
+@@ -1175,7 +1178,7 @@
+  q    => ch_ram_color_do
+ );
+ 
+--- video RAM   C000-CFFF  4K x 4bits 
++-- video RAM   C000-CFFF  4K x 4bits
+ video_ram_lnib : entity work.gen_ram
+ generic map( dWidth => 4, aWidth => 13)
+ port map(
+@@ -1186,7 +1189,7 @@
+  q    => bg_ram_lnib_do
+ );
+ 
+--- video RAM   D000-DFFF  4K x 4bits 
++-- video RAM   D000-DFFF  4K x 4bits
+ video_ram_hnib : entity work.gen_ram
+ generic map( dWidth => 4, aWidth => 13)
+ port map(
+@@ -1212,7 +1215,7 @@
+ --);
+ --------------------------------
+ --------------------------------
+-	
++
+ -- sprite RAMs (no cpu access)
+ sprite_ram1 : entity work.gen_ram
+ generic map( dWidth => 8, aWidth => 8)
+@@ -1285,7 +1288,7 @@
+ --);
+ 
+ ch_graphics : entity work.dpram
+-generic map( dWidth => 8, aWidth => 12)
++generic map( dWidth => 8, aWidth => 12, init_file => "popeye_chr")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => ch_code_line,
+@@ -1302,12 +1305,12 @@
+ --sprite_graphics1 : entity work.popeye_sp_bits_1
+ --port map(
+ -- clk  => clock_vidn,
+--- addr => sp_code_line, 
++-- addr => sp_code_line,
+ -- data => sp_graphx1_do
+ --);
+ 
+ sprite_graphics1 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => "popeye_spr1")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_code_line,
+@@ -1327,12 +1330,12 @@
+ --sprite_graphics2 : entity work.popeye_sp_bits_2
+ --port map(
+ -- clk  => clock_vidn,
+--- addr => sp_code_line, 
++-- addr => sp_code_line,
+ -- data => sp_graphx2_do
+ --);
+ 
+ sprite_graphics2 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => "popeye_spr2")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_code_line,
+@@ -1347,12 +1350,12 @@
+ --sprite_graphics3 : entity work.popeye_sp_bits_3
+ --port map(
+ -- clk  => clock_vidn,
+--- addr => sp_code_line, 
++-- addr => sp_code_line,
+ -- data => sp_graphx3_do
+ --);
+ 
+ sprite_graphics3 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => "popeye_spr3")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_code_line,
+@@ -1367,12 +1370,12 @@
+ --sprite_graphics4 : entity work.popeye_sp_bits_4
+ --port map(
+ -- clk  => clock_vidn,
+--- addr => sp_code_line, 
++-- addr => sp_code_line,
+ -- data => sp_graphx4_do
+ --);
+ 
+ sprite_graphics4 : entity work.dpram
+-generic map( dWidth => 8, aWidth => 13)
++generic map( dWidth => 8, aWidth => 13, init_file => "popeye_spr4")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_code_line,
+@@ -1392,7 +1395,7 @@
+ --);
+ 
+ ch_palette : entity work.dpram
+-generic map( dWidth => 8, aWidth => 5)
++generic map( dWidth => 8, aWidth => 5, init_file => "popeye_chr_pal")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => ch_palette_addr,
+@@ -1402,12 +1405,12 @@
+  we_b   => ch_palette_we,
+  d_b    => dl_data
+ );
+- 
++
+ sp_palette1_we <= '1' when dl_wr = '1' and dl_addr(16 downto 8) = "100010000" else '0'; -- 11000-110FF
+ sp_palette2_we <= '1' when dl_wr = '1' and dl_addr(16 downto 8) = "100010001" else '0'; -- 11100-111FF
+ ch_palette_we  <= '1' when dl_wr = '1' and dl_addr(16 downto 5) = "100010010000" else '0'; -- 11200-1121F
+ bg_palette_we  <= '1' when dl_wr = '1' and dl_addr(16 downto 5) = "100010010001" else '0'; -- 11220-1123F
+- 
++
+ -- background palette
+ --bg_palette : entity work.popeye_bg_palette_rgb
+ --port map(
+@@ -1417,7 +1420,7 @@
+ --);
+ 
+ bg_palette : entity work.dpram
+-generic map( dWidth => 8, aWidth => 5)
++generic map( dWidth => 8, aWidth => 5, init_file => "popeye_bg_pal")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => bg_palette_addr,
+@@ -1438,7 +1441,7 @@
+ --);
+ 
+ sp_palette_rg : entity work.dpram
+-generic map( dWidth => 8, aWidth => 8)
++generic map( dWidth => 8, aWidth => 8, init_file => "popeye_spr_rg")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_palette_addr,
+@@ -1458,7 +1461,7 @@
+ --);
+ 
+ sp_palette_gb : entity work.dpram
+-generic map( dWidth => 8, aWidth => 8)
++generic map( dWidth => 8, aWidth => 8, init_file => "popeye_spr_gb")
+ port map(
+  clk_a  => clock_vidn,
+  addr_a => sp_palette_addr,
+@@ -1499,4 +1502,4 @@
+ 	CLK             => clock_vid     --: in  std_logic  -- note 6 Mhz!
+ );
+ 
+-end struct;
+\ No newline at end of file
++end struct;

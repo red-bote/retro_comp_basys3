@@ -1,0 +1,147 @@
+# Creates basys3/README.md: build, controls, switches and changes of the Basys 3 port.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..1d55984
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,140 @@
++# Popeye, Sky Skipper - Digilent Basys 3
++
++Popeye (1982 Nintendo, set `popeye`) and Sky Skipper (1981 Nintendo, set `skyskipr`), FPGA
++core by Dar (darfpga), based on the MiSTer core
++(<https://github.com/MiSTer-devel/Arcade-Popeye_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick or Atari CX78+ two-button pad on Pmod JXADC,
++  Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the MRA in `releases/`: `popeye.zip`
++  or `skyskipr.zip`. The files are found by CRC-32.
++
++```
++make roms        # read the romset in ~/roms, write basys3/roms/
++make bitstream   # Vivado batch build, basys3/popeye_basys3_<set>.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `SET=popeye` (default) or `SET=skyskipr` selects the game, one bitstream each. Give the
++  same SET to `make roms` and `make bitstream`.
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input            | Function                                            |
++|------------------|-----------------------------------------------------|
++| Arrow keys       | move                                                |
++| Left Ctrl, Space | button 1                                            |
++| X                | button 2                                            |
++| 1 / 2            | start 1 player / 2 players                          |
++| 5                | coin                                                |
++| F6 / F7          | volume down / up, 3 dB steps, LEDs show it          |
++| F8               | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD       | coin                                                |
++| btnL / btnR      | start 1 player / 2 players                          |
++| btnC             | reset                                               |
++| JXADC 1/2/3/4    | joystick right/left/down/up (active low)            |
++| JXADC 7          | sw12 down: fire input. sw12 up: driven high         |
++| JXADC 9 / 8      | CX78+ button 1 / button 2 (sw12 up)                 |
++| sw0-sw11         | DIP switches (down = default, see below)            |
++| sw12             | down: CX40 joystick, up: CX78+ pad                  |
++| sw13 down        | 31 kHz VGA, progressive                             |
++| sw13 up          | 15 kHz TV, interlaced (not tested)                  |
++| sw14 up          | scanlines off (down: on, 31 kHz only)               |
++| sw15 up          | audio off (PmodAMP2 shutdown)                       |
++
++Popeye: button 1 punches. Sky Skipper: button 1 (MRA name "Fast"), button 2 (MRA name
++"Bomb"). Player 2 uses the player 1 controls (alternating play).
++
++## DIP switches
++
++A switch down gives the MRA default of the set, up inverts the bit.
++
++| Switches | Popeye (default)            | Sky Skipper (default)       |
++|----------|-----------------------------|-----------------------------|
++| sw0-sw1  | lives (2)                   | lives (3)                   |
++| sw2-sw3  | difficulty (medium-)        | not used                    |
++| sw4-sw5  | bonus life (40000)          | sw5: bonus life (15000)     |
++| sw6      | music (on)                  | service 1 (no)              |
++| sw7-sw10 | coinage                     | coinage (1 coin 1 credit)   |
++| sw11     | service (no)                | service 2 (no)              |
++
++Sky Skipper coinage: sw7 and sw10 up 1 coin 2 credits, sw7 and sw9 up 1 coin 3 credits,
++sw7 to sw10 up free play.
++
++## Video timing
++
++- 31 kHz: 640 pixels at 20 MHz, 31.25 kHz, 526 lines, 59.4 Hz, from the core without scan
++  doubler. Active picture 512 x 448. Scanlines (sw14 down) show every second line at 50 %
++  brightness. The window outline (F5) of the other ports has no function here.
++- 15 kHz: 640 pixels at 10 MHz, 15.625 kHz, 263 lines per field, interlaced.
++
++## Sound
++
++AY-3-8910 (YM2149), mono.
++
++## Clock
++
++One MMCM, VCO 800 MHz (100 x 8): 40 MHz. The Z80 (4 MHz) and the AY-3-8910 (2 MHz) run at
++the board rates. The video crystal of the board is 20.16 MHz, the pixel clock here is
++20 MHz, as in the MiSTer build.
++
++## Basys 3 files
++
++The MiSTer top (`Arcade-Popeye.sv`) is not used. In
++`basys3/popeye_basys3.srcs/sources_1/new/`:
++
++- `popeye_basys3.vhd`: clock, the core, the input and DIP switch mapping, the 31 kHz
++  output, the shell.
++- `popeye_vivado.vhd` (from `rtl/popeye.vhd`): the core with ROM file names.
++- `dpram_vivado.vhd` (from `rtl/dpram.vhd`): ROMs with `rom_mem.v` (contents from the
++  files that `make roms` writes).
++
++## Core changes for the Basys 3 port
++
++- `rtl/T80/`: entity keyword at the direct instances and an operand width that Vivado
++  synthesis requires. The function is unchanged.
++- The Vivado project uses the copies listed above. The other files in `rtl/` are
++  unchanged.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/popeye_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `popeye_basys3.vhd`
++holds the clock, the core and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++- `rom_mem.v` (Basys 3 common): ROM from a `$readmemh` file.
++
++## License
++
++- Core files (`rtl/*`): no license file upstream. They keep the terms stated in their
++  headers (`rtl/popeye.vhd`: educational use only, no redistribution of synthesized files
++  with roms).
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`LICENSE` in this directory).
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

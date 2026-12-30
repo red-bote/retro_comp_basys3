@@ -1,0 +1,15 @@
+# README: pointer to the Basys 3 port.
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,11 @@
+ # Nintendo Popeye port for MiSTer
+ 
++# Basys 3 port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`, see `basys3/README.md`. The core files
++are unchanged except for two syntax corrections in `rtl/T80/`, the Vivado build uses copies
++of `rtl/popeye.vhd` and `rtl/dpram.vhd`.
++
+ # Keyboard inputs :
+ ```
+    ESC         : Coin 1

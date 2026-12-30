@@ -1,0 +1,329 @@
+--- /dev/null
++++ b/basys3/popeye_basys3.srcs/sources_1/new/popeye_basys3.vhd
+@@ -0,0 +1,326 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Popeye (Nintendo 1982) and Sky Skipper (Nintendo 1981)
++-- Core: Popeye by Dar (darfpga), MiSTer port by Sorgelig and others
++--   (https://github.com/MiSTer-devel/Arcade-Popeye_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/29/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see basys3/LICENSE)
++--  - Core (rtl/*): (c) Dar and others, terms as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (progressive picture of the core). 15 kHz RGB with sw13 up,
++--   interlaced (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--    sw12 down: CX40 joystick, fire on pin 7 = button 1.
++--    sw12 up: Atari CX78+ gamepad (7800 two-button mode), pin 7 driven high, pin 9 =
++--    left button (button 1), pin 8 = right button (button 2)
++--    (retro_comp_basys3/docs/cx78-two-button.md).
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard          stick / pad          button
++--   move          arrows            stick
++--   button 1      Left Ctrl, Space  fire / left
++--   button 2      X                 right (CX78+)
++--   coin          5                                      btnU, btnD
++--   start1/2      1, 2                                   btnL, btnR
++--   reset                                                btnC
++--  Switches (down: default, up: inverted):
++--   sw15      audio off
++--   sw14      scanlines off (31 kHz)
++--   sw13      15 kHz RGB
++--   sw12      joystick mode, down = CX40, up = CX78+ two buttons
++--   sw11      service
++--   sw7-sw10  coinage
++--   sw6       music (Popeye), service 1 (Sky Skipper)
++--   sw4-sw5   bonus life
++--   sw2-sw3   difficulty (Popeye)
++--   sw0-sw1   lives
++--  Set: make roms SET=popeye (default) or skyskipr
++--  Clock: 1 MMCM, VCO 800 MHz: 40 MHz
++--  Board side (15 kHz video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++library unisim;
++use unisim.vcomponents.all;
++use work.basys3_shell_pkg.all;
++use work.popeye_roms_pkg.all;
++---------------------------------------------------------------------------------
++entity popeye_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : inout std_logic_vector(6 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end popeye_basys3;
++------------------------------------------------------------------------------
++architecture struct of popeye_basys3 is
++
++    signal clock_40        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal m_fire          : std_logic;
++    signal m_fire2         : std_logic;
++    signal dsw             : std_logic_vector(15 downto 0);
++    signal jxadc4_in       : std_logic;
++    signal stick_in        : std_logic_vector(4 downto 0);
++    signal pad_meta        : std_logic_vector(2 downto 0) := (others => '0');
++    signal pad_s           : std_logic_vector(2 downto 0) := (others => '0');
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of pad_meta, pad_s : signal is "TRUE";
++    signal pad_a           : std_logic;
++    signal pad_b           : std_logic;
++    signal led_in          : std_logic_vector(15 downto 0);
++    --
++    signal video_r         : std_logic_vector(2 downto 0);
++    signal video_g         : std_logic_vector(2 downto 0);
++    signal video_b         : std_logic_vector(1 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_ce        : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal tv15            : std_logic;
++    signal tv_r            : std_logic_vector(3 downto 0);
++    signal tv_g            : std_logic_vector(3 downto 0);
++    signal tv_b            : std_logic_vector(3 downto 0);
++    signal tv_hsync        : std_logic;
++    signal tv_vsync        : std_logic;
++    signal p_r             : std_logic_vector(3 downto 0) := (others => '0');
++    signal p_g             : std_logic_vector(3 downto 0) := (others => '0');
++    signal p_b             : std_logic_vector(3 downto 0) := (others => '0');
++    signal p_hsync         : std_logic := '1';
++    signal p_vsync         : std_logic := '1';
++    signal scanline        : std_logic := '0';
++    signal audio           : std_logic_vector(15 downto 0);
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal kbd_btn         : std_logic_vector(2 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clock: MMCM VCO 800 MHz (100 x 8), 40 MHz exact. CPU, sound and pixel rates are
++    -- clock enables.
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_40,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- JXADC gamepad (TP84 form). Pins 1/2/3/4 (JXADC 0-3) = R/L/D/U, active low,
++    -- pull-ups (read by the shell). Pin 7 (JXADC 4): sw12 down (CX40) fire input,
++    -- active low, pull-up. sw12 up (CX78+) driven high, the button supply (7800
++    -- mode). Pins 8 and 9 (JXADC 5, 6) = right and left button, active high,
++    -- pull-downs, read with sw12 up. Pin 7 through an explicit IOBUF (Defender,
++    -- Opt 31-430).
++    process(clock_40)
++    begin
++        if rising_edge(clock_40) then
++            pad_meta <= JXADC(6 downto 5) & jxadc4_in;
++            pad_s <= pad_meta;
++        end if;
++    end process;
++
++    JXADC(3 downto 0) <= (others => 'Z');
++    JXADC(6 downto 5) <= (others => 'Z');
++    jxadc4_buf : IOBUF
++    port map (
++        I  => '1',
++        T  => not sw(12),
++        O  => jxadc4_in,
++        IO => JXADC(4)
++    );
++    stick_in <= jxadc4_in & JXADC(3 downto 0);
++
++    -- Pad buttons: sw12 up CX78+ left (pin 9) = button 1, right (pin 8) = button 2.
++    -- sw12 down CX40 fire (pin 7) = button 1. The shell's fire 1 holds the CX40 fire
++    -- (pin 7 reads high with sw12 up).
++    pad_a <= pad_s(2) when sw(12) = '1' else not pad_s(0);
++    pad_b <= pad_s(1) when sw(12) = '1' else '0';
++
++    -- Pad button 1 on led1, button 2 on led0, for the adapter check.
++    led_in <= "00000000000000" & pad_a & pad_b;
++
++    m_fire  <= joy_BBBBFRLDU(4) or kbd_btn(2) or pad_a;
++    m_fire2 <= joy_BBBBFRLDU(8) or pad_b;
++
++    -- DIP switches: MRA default of the set (popeye_roms_pkg, make roms), a switch up
++    -- inverts its bit. dsw(15..8) = sw2 of the core, dsw(7..0) = sw1 (coinage bits 3-0).
++    dsw <= DIP_DEFAULT xor ('0' & sw(6 downto 0) & "0000" & sw(10 downto 7));
++
++---------------------------------------------------------------------------
++    -- Inputs as the MiSTer top (active high): both players on the same controls.
++    tv15 <= sw(13);
++
++    core : entity work.popeye
++    port map (
++        clock_40     => clock_40,
++        reset        => reset,
++        tv15Khz_mode => tv15,
++        video_r      => video_r,
++        video_g      => video_g,
++        video_b      => video_b,
++        video_clk    => open,
++        video_csync  => open,
++        video_hblank => video_hblank,
++        video_vblank => video_vblank,
++        video_ce     => video_ce,
++        video_hs     => video_hs,
++        video_vs     => video_vs,
++        audio_out_l  => audio,
++        audio_out_r  => open,
++        coin         => joy_BBBBFRLDU(7),
++        start1       => joy_BBBBFRLDU(5),
++        start2       => joy_BBBBFRLDU(6),
++        right1       => joy_BBBBFRLDU(3),
++        left1        => joy_BBBBFRLDU(2),
++        up1          => joy_BBBBFRLDU(0),
++        down1        => joy_BBBBFRLDU(1),
++        fire10       => m_fire,
++        fire11       => m_fire2,
++        right2       => joy_BBBBFRLDU(3),
++        left2        => joy_BBBBFRLDU(2),
++        up2          => joy_BBBBFRLDU(0),
++        down2        => joy_BBBBFRLDU(1),
++        fire20       => m_fire,
++        fire21       => m_fire2,
++        skyskipr     => SKYSKIPR,
++        sw1          => dsw(6 downto 0),
++        sw2          => dsw(15 downto 8),
++        service      => sw(11),
++        dl_addr      => (others => '0'),
++        dl_wr        => '0',
++        dl_data      => (others => '0')
++    );
++
++------------------------------------------------------------------------------
++    -- 31 kHz (sw13 down): the progressive picture of the core, sampled at its pixel
++    -- enable and blanked. 15 kHz (sw13 up): the shell output. The scan doubler of the
++    -- shell is not used. Scanlines (sw14 down): every second line at 50 % brightness.
++    video_r6 <= expand6(video_r);
++    video_g6 <= expand6(video_g);
++    video_b6 <= expand6(video_b);
++
++    process(clock_40)
++    begin
++        if rising_edge(clock_40) then
++            if video_ce = '1' then
++                p_hsync <= video_hs;
++                p_vsync <= video_vs;
++                if video_vs = '0' then
++                    scanline <= '0';
++                elsif p_hsync = '1' and video_hs = '0' then
++                    scanline <= not scanline;
++                end if;
++                if video_hblank = '1' or video_vblank = '1' then
++                    p_r <= (others => '0');
++                    p_g <= (others => '0');
++                    p_b <= (others => '0');
++                elsif scanline = '1' and sw(14) = '0' then
++                    p_r <= '0' & video_r6(5 downto 3);
++                    p_g <= '0' & video_g6(5 downto 3);
++                    p_b <= '0' & video_b6(5 downto 3);
++                else
++                    p_r <= video_r6(5 downto 2);
++                    p_g <= video_g6(5 downto 2);
++                    p_b <= video_b6(5 downto 2);
++                end if;
++            end if;
++            if tv15 = '1' then
++                vga_r <= tv_r;
++                vga_g <= tv_g;
++                vga_b <= tv_b;
++                hsync <= tv_hsync;
++                vsync <= tv_vsync;
++            else
++                vga_r <= p_r;
++                vga_g <= p_g;
++                vga_b <= p_b;
++                hsync <= p_hsync;
++                vsync <= p_vsync;
++            end if;
++        end if;
++    end process;
++
++------------------------------------------------------------------------------
++    -- Board side: 15 kHz video (clk_vid / 4 = 10 MHz, the pixel rate of that mode),
++    -- keyboard, joystick and buttons, reset, 16-bit unsigned audio. Syncs active low.
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 16,
++        AUDIO_SIGNED => false,
++        SYS_MHZ => 40,
++        LED_EXT => true
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => btnD,
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => tv_r,
++        vga_g => tv_g,
++        vga_b => tv_b,
++        hsync => tv_hsync,
++        vsync => tv_vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => stick_in,
++        led => led,
++        clk_sys => clock_40,
++        clk_vid => clock_40,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle,
++        led_in => led_in,
++        kbd_btn => kbd_btn
++    );
++
++------------------------------------------------------------------------
++end struct;
