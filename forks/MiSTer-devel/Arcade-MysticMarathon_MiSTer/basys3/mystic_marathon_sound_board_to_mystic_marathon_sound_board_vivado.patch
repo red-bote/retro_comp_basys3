@@ -1,0 +1,199 @@
+--- a/rtl/mystic_marathon_sound_board.vhd
++++ b/basys3/mysticm_basys3.srcs/sources_1/new/mystic_marathon_sound_board_vivado.vhd
+@@ -1,16 +1,18 @@
++-- Copy of rtl/mystic_marathon_sound_board.vhd for the Basys 3 build: ROM from a file
++-- (rom_lut), no download port, 6800 and PIA on clock_12 with clock enables.
+ ---------------------------------------------------------------------------------
+ -- Mystic Marathon sound board by Dar (darfpga@aol.fr)
+ -- http://darfpga.blogspot.fr
+ -- https://sourceforge.net/projects/darfpga/files
+ -- github.com/darfpga
+ ---------------------------------------------------------------------------------
+--- gen_ram.vhd 
+--------------------------------- 
++-- gen_ram.vhd
++--------------------------------
+ -- Copyright 2005-2008 by Peter Wendrich (pwsoft@syntiac.com)
+ -- http://www.syntiac.com/fpga64.html
+ ---------------------------------------------------------------------------------
+ -- cpu68 - Version 9th Jan 2004 0.8+
+--- 6800/01 compatible CPU core 
++-- 6800/01 compatible CPU core
+ -- GNU public license - December 2002 : John E. Kent
+ -- + 2019 Jared Boone
+ -- + March 2020 Gyorgy Szombathelyi
+@@ -20,7 +22,7 @@
+ -- Do not redistribute roms whatever the form
+ -- Use at your own risk
+ ---------------------------------------------------------------------------------
+--- Version 0.0 -- 04/03/2022 -- 
++-- Version 0.0 -- 04/03/2022 --
+ --		    initial version
+ ---------------------------------------------------------------------------------
+ 
+@@ -34,16 +36,11 @@
+  clock_12    : in std_logic;
+  reset       : in std_logic;
+ 
+- -- MiSTer rom loading
+- dn_addr      : in  std_logic_vector(17 downto 0);
+- dn_data      : in  std_logic_vector( 7 downto 0);
+- dn_wr        : in  std_logic;
+- 
+  sound_select : in std_logic_vector(7 downto 0);
+  sound_trig   : in std_logic;
+  sound_ack    : out std_logic;
+  audio_out    : out std_logic_vector( 7 downto 0);
+- 
++
+  dbg_cpu_addr : out std_logic_vector(15 downto 0)
+ );
+ end mystic_marathon_sound_board;
+@@ -63,7 +60,7 @@
+  signal wram_cs   : std_logic;
+  signal wram_we   : std_logic;
+  signal wram_do   : std_logic_vector( 7 downto 0);
+- 
++
+  signal rom_cs    : std_logic;
+  signal rom_do    : std_logic_vector( 7 downto 0);
+ 
+@@ -86,7 +83,24 @@
+  signal pia_irqb   : std_logic;
+  signal pia_do     : std_logic_vector( 7 downto 0);
+ 
+- signal rom_sound_cs  : std_logic;
++
++ -- Clock enables: the clock edges where cpu_clock falls, where pia_clock rises and falls
++ signal cpu_cen      : std_logic;
++ signal pia_cen_rise : std_logic;
++ signal pia_cen_fall : std_logic;
++
++ component rom_lut is
++ generic (
++  AW       : integer;
++  DW       : integer;
++  MEM_FILE : string
++ );
++ port (
++  clk  : in  std_logic;
++  addr : in  std_logic_vector(AW-1 downto 0);
++  q    : out std_logic_vector(DW-1 downto 0)
++ );
++ end component;
+ 
+ begin
+ 
+@@ -96,34 +110,38 @@
+ process (reset, clock_12)
+ begin
+ 	if rising_edge(clock_12) then
+-		if clock_div < 11 then 
++		if clock_div < 11 then
+ 			clock_div  <= clock_div + '1';
+ 		else
+ 			clock_div  <= (others => '0');
+ 		end if;
+-		if clock_div > 6 then 
++		if clock_div > 6 then
+ 			cpu_clock <= '1';
+-		else		
++		else
+ 			cpu_clock <= '0';
+ 		end if;
+-		
+-		if clock_div > 7 and clock_div < 9 then 
++
++		if clock_div > 7 and clock_div < 9 then
+ 			pia_clock <= '1';
+-		else		
++		else
+ 			pia_clock <= '0';
+ 		end if;
+-				
++
+ 	end if;
+ end process;
+ 
++cpu_cen      <= '0' when clock_div > 6 else cpu_clock;
++pia_cen_rise <= '1' when clock_div = 8 else '0';
++pia_cen_fall <= '0' when clock_div = 8 else pia_clock;
++
+ -- chip select
+ wram_cs <= '1' when cpu_addr(15 downto 13) = "000" else '0';
+ pia_cs  <= '1' when cpu_addr(15 downto 13) = "001" else '0';
+ rom_cs  <= '1' when cpu_addr(15 downto 13) = "111" else '0';
+-	
++
+ -- write enables
+ wram_we <=    '1' when cpu_rw_n = '0' and cpu_clock = '1' and wram_cs = '1' else '0';
+-pia_rw_n <=   '0' when cpu_rw_n = '0' and pia_cs = '1' else '1'; 
++pia_rw_n <=   '0' when cpu_rw_n = '0' and pia_cs = '1' else '1';
+ 
+ -- mux cpu in data between roms/io/wram
+ cpu_di <=
+@@ -136,8 +154,9 @@
+ 
+ -- microprocessor 6800
+ main_cpu : entity work.cpu68
+-port map(	
+-	clk      => cpu_clock,-- E clock input (falling edge)
++port map(
++	clk      => clock_12, -- clock (rising edge)
++	cen      => cpu_cen,  -- clock enable
+ 	rst      => reset,    -- reset input (active high)
+ 	rw       => cpu_rw_n, -- read not write output
+ 	vma      => open,     -- valid memory address (active high)
+@@ -160,21 +179,16 @@
+ --  data => rom_do
+ -- );
+ 
+-rom_sound_cs <= '1' when dn_addr(17 downto 13) = "00001" else '0';
+-cpu_prog_rom : work.dpram generic map (8,13)
++cpu_prog_rom : rom_lut
++generic map (AW => 13, DW => 8, MEM_FILE => "mysticm_sound.mem")
+ port map
+ (
+-	clk_a  => clock_12,
+-	we_a   => dn_wr and rom_sound_cs,
+-	addr_a => dn_addr(12 downto 0),
+-	d_a    => dn_data,
+-
+-	clk_b  => clock_12,
+-	addr_b => cpu_addr(12 downto 0),
+-	q_b    => rom_do
++	clk  => clock_12,
++	addr => cpu_addr(12 downto 0),
++	q    => rom_do
+ );
+ 
+--- cpu wram 
++-- cpu wram
+ cpu_ram : entity work.gen_ram
+ generic map( dWidth => 8, aWidth => 8)
+ port map(
+@@ -185,11 +199,13 @@
+  q    => wram_do
+ );
+ 
+--- pia 
+-pia : entity work.pia6821
++-- pia
++pia : entity work.pia6821_ce
+ port map
+-(	
+-	clk       	=> pia_clock,
++(
++	clk       	=> clock_12,
++	cen_rise   	=> pia_cen_rise,
++	cen_fall   	=> pia_cen_fall,
+ 	rst       	=> reset,
+ 	cs        	=> pia_cs,
+ 	rw        	=> pia_rw_n,
+@@ -214,4 +230,4 @@
+ 	cb2_oe      => open
+ );
+ 
+-end struct;
+\ No newline at end of file
++end struct;

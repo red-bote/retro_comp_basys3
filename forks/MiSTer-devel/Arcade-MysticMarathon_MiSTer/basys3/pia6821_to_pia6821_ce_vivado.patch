@@ -1,0 +1,199 @@
+--- a/rtl/pia6821.vhd
++++ b/basys3/mysticm_basys3.srcs/sources_1/new/pia6821_ce_vivado.vhd
+@@ -1,19 +1,21 @@
++-- Copy of rtl/pia6821.vhd for the Basys 3 build (sound board): entity pia6821_ce, enables
++-- cen_rise and cen_fall of clk in place of the two edges of a clock made in logic.
+ --===========================================================================--
+ --
+ --  S Y N T H E Z I A B L E    I/O Port   C O R E
+ --
+ --  www.OpenCores.Org - May 2004
+---  This core adheres to the GNU public license  
++--  This core adheres to the GNU public license
+ --
+ -- File name      : pia6821.vhd
+ --
+ -- Purpose        : Implements 2 x 8 bit parallel I/O ports
+ --                  with programmable data direction registers
+---                  
++--
+ -- Dependencies   : ieee.Std_Logic_1164
+ --                  ieee.std_logic_unsigned
+ --
+--- Author         : John E. Kent      
++-- Author         : John E. Kent
+ --
+ --===========================================================================----
+ --
+@@ -28,7 +30,7 @@
+ -- remove High Z output and and oe signal
+ --
+ -- 18 October 2017 0.0.2           DarFpga
+--- Set output to low level when in data is in input mode 
++-- Set output to low level when in data is in input mode
+ -- (to avoid infered latch warning)
+ --
+ --===========================================================================----
+@@ -45,9 +47,11 @@
+ use ieee.std_logic_1164.all;
+ use ieee.std_logic_unsigned.all;
+ 
+-entity pia6821 is
+-	port (	
++entity pia6821_ce is
++	port (
+ 	 	clk       : in    std_logic;
++    cen_rise  : in    std_logic;
++    cen_fall  : in    std_logic;
+     rst       : in    std_logic;
+     cs        : in    std_logic;
+     rw        : in    std_logic;
+@@ -73,7 +77,7 @@
+ 	 );
+ end;
+ 
+-architecture pia_arch of pia6821 is
++architecture pia_arch of pia6821_ce is
+ 
+ signal porta_ddr   : std_logic_vector(7 downto 0);
+ signal porta_data  : std_logic_vector(7 downto 0);
+@@ -198,7 +202,7 @@
+       portb_data  <= "00000000";
+ 		portb_ctrl  <= "000000";
+ 		portb_write <= '0';
+-  elsif clk'event and clk = '1' then
++  elsif clk'event and clk = '1' and cen_rise = '1' then
+     if cs = '1' and rw = '0' then
+       case addr is
+ 	     when "00" =>
+@@ -278,7 +282,7 @@
+       pa_o(count) <= porta_data(count);
+ 		pa_oe(count) <= '1';
+     else
+-      pa_o(count) <= '0'; 
++      pa_o(count) <= '0';
+       pa_oe(count) <= '0';
+     end if;
+   end loop;
+@@ -299,7 +303,7 @@
+     ca1_fall <= '0';
+ 	 ca1_edge <= '0';
+ 	 irqa1    <= '0';
+-  elsif clk'event and clk = '0' then
++  elsif clk'event and clk = '1' and cen_fall = '1' then
+     ca1_del  <= ca1;
+     ca1_rise <= (not ca1_del) and ca1;
+     ca1_fall <= ca1_del and (not ca1);
+@@ -310,7 +314,7 @@
+     else
+ 	    irqa1 <= irqa1;
+     end if;
+-  end if;  
++  end if;
+ 
+   if porta_ctrl(1) = '0' then
+ 	 ca1_edge <= ca1_fall;
+@@ -334,7 +338,7 @@
+     ca2_fall <= '0';
+ 	 ca2_edge <= '0';
+ 	 irqa2    <= '0';
+-  elsif clk'event and clk = '0' then
++  elsif clk'event and clk = '1' and cen_fall = '1' then
+     ca2_del  <= ca2_i;
+     ca2_rise <= (not ca2_del) and ca2_i;
+     ca2_fall <= ca2_del and (not ca2_i);
+@@ -345,7 +349,7 @@
+     else
+ 	    irqa2 <= irqa2;
+     end if;
+-  end if;  
++  end if;
+ 
+   if porta_ctrl(4) = '0' then
+ 	 ca2_edge <= ca2_fall;
+@@ -363,7 +367,7 @@
+ begin
+   if rst='1' then
+     ca2_out <= '0';
+-  elsif clk'event and clk='0' then
++  elsif clk'event and clk = '1' and cen_fall = '1' then
+     case porta_ctrl(5 downto 3) is
+     when "100" => -- read PA clears, CA1 edge sets
+       if porta_read = '1' then
+@@ -394,7 +398,7 @@
+ begin
+   if porta_ctrl(5) = '0' then
+    ca2_oe <= '0';
+-   ca2_o <= '0'; 
++   ca2_o <= '0';
+   else
+    ca2_o <= ca2_out;
+ 	ca2_oe <= '1';
+@@ -414,7 +418,7 @@
+       pb_o(count) <= portb_data(count);
+ 		pb_oe(count) <= '1';
+     else
+-      pb_o(count) <= '0'; 
++      pb_o(count) <= '0';
+       pb_oe(count) <= '0';
+     end if;
+   end loop;
+@@ -435,7 +439,7 @@
+     cb1_fall <= '0';
+ 	 cb1_edge <= '0';
+ 	 irqb1    <= '0';
+-  elsif clk'event and clk = '0' then
++  elsif clk'event and clk = '1' and cen_fall = '1' then
+     cb1_del  <= cb1;
+     cb1_rise <= (not cb1_del) and cb1;
+     cb1_fall <= cb1_del and (not cb1);
+@@ -447,7 +451,7 @@
+ 	    irqb1 <= irqb1;
+     end if;
+   end if;
+-    
++
+   if portb_ctrl(1) = '0' then
+ 	 cb1_edge <= cb1_fall;
+   else
+@@ -470,7 +474,7 @@
+     cb2_fall <= '0';
+ 	 cb2_edge <= '0';
+ 	 irqb2    <= '0';
+-  elsif clk'event and clk = '0' then
++  elsif clk'event and clk = '1' and cen_fall = '1' then
+     cb2_del  <= cb2_i;
+     cb2_rise <= (not cb2_del) and cb2_i;
+     cb2_fall <= cb2_del and (not cb2_i);
+@@ -482,7 +486,7 @@
+ 	    irqb2 <= irqb2;
+     end if;
+   end if;
+-    
++
+   if portb_ctrl(4) = '0' then
+ 	 cb2_edge <= cb2_fall;
+   else
+@@ -500,7 +504,7 @@
+ begin
+   if rst='1' then
+     cb2_out <= '0';
+-  elsif clk'event and clk='0' then
++  elsif clk'event and clk = '1' and cen_fall = '1' then
+     case portb_ctrl(5 downto 3) is
+     when "100" => -- write PB clears, CA1 edge sets
+       if portb_write = '1' then
+@@ -531,7 +535,7 @@
+ begin
+   if portb_ctrl(5) = '0' then
+     cb2_oe <= '0';
+-    cb2_o <=  '0'; 
++    cb2_o <=  '0';
+   else
+     cb2_o <= cb2_out;
+ 	 cb2_oe <= '1';
+@@ -550,4 +554,3 @@
+ end process;
+ 
+ end pia_arch;
+-	

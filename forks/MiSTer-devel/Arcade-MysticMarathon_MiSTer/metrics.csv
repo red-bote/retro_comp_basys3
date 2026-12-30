@@ -1,0 +1,3 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-29T15:39:20,7dd6b41+,2020.2,341,16,233,691,29,7371,1473,5,48.5,1,28.798,0.107,224,166,mysticm; build 1; agent build
+2026-12-30T09:10:05,7dd6b41+,2020.2,341,16,233,691,29,7374,1475,5,48.5,1,28.478,0.053,224,166,mysticm; build 2 (vertical window); agent build

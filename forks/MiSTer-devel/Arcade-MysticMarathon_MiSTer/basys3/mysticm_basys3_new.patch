@@ -1,0 +1,263 @@
+--- /dev/null
++++ b/basys3/mysticm_basys3.srcs/sources_1/new/mysticm_basys3.vhd
+@@ -0,0 +1,260 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Mystic Marathon (Williams 1983)
++-- Core: Williams 2nd generation hardware by Dar (darfpga), MiSTer port by birdybro
++--   and JasonA (https://github.com/MiSTer-devel/Arcade-MysticMarathon_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/29/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see basys3/LICENSE)
++--  - Core (rtl/*): (c) Dar and others, terms as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   jump          Left Ctrl      fire
++--   coin          5                             btnU
++--   start1/2      1, 2                          btnL, btnR
++--   auto up       F1 (toggle)                   sw11
++--   advance       F2                            btnD (held)
++--   score reset   F3                            sw10
++--   reset                                       btnC
++--  Switches:
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw11      auto up (up = on)
++--   sw10      high score reset (up = on)
++--  Clock: 1 MMCM, 12 MHz (core), 24 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++---------------------------------------------------------------------------------
++entity mysticm_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end mysticm_basys3;
++------------------------------------------------------------------------------
++architecture struct of mysticm_basys3 is
++
++    -- Colour level of a 4-bit colour (bits 7-4) and the 4-bit intensity (bits 3-0), table
++    -- color_lut of the MiSTer top (Arcade-MysticMarathon.sv).
++    type level_t is array(0 to 255) of integer range 0 to 255;
++    constant COLOR_LUT     : level_t := (
++         19,  21,  23,  25,  26,  29,  32,  35,  38,  43,  49,  56,  65,  76,  96, 108,
++         21,  22,  24,  26,  28,  30,  34,  37,  40,  45,  52,  59,  68,  80, 101, 114,
++         22,  24,  26,  28,  30,  33,  36,  39,  43,  48,  55,  63,  73,  86, 107, 121,
++         24,  25,  27,  29,  32,  35,  38,  42,  46,  52,  59,  67,  77,  91, 114, 129,
++         25,  27,  29,  31,  34,  37,  40,  45,  48,  54,  62,  71,  81,  96, 121, 137,
++         27,  28,  31,  34,  36,  39,  44,  48,  52,  58,  66,  76,  87, 103, 129, 146,
++         29,  31,  34,  36,  39,  43,  47,  52,  56,  63,  72,  82,  94, 111, 140, 158,
++         32,  34,  37,  39,  43,  46,  51,  56,  61,  68,  78,  89, 102, 120, 151, 171,
++         32,  35,  38,  41,  44,  48,  53,  59,  64,  72,  83,  94, 109, 129, 161, 182,
++         36,  38,  42,  45,  48,  53,  59,  65,  70,  79,  90, 104, 119, 141, 177, 201,
++         40,  43,  46,  50,  54,  59,  65,  72,  79,  88, 101, 115, 133, 157, 198, 224,
++         45,  48,  52,  57,  61,  66,  74,  81,  88,  98, 113, 129, 149, 176, 221, 249,
++         50,  54,  58,  64,  68,  75,  83,  91,  99, 111, 128, 146, 169, 200, 249, 253,
++         58,  63,  68,  74,  79,  87,  96, 106, 116, 129, 148, 169, 195, 231, 253, 254,
++         71,  76,  83,  89,  96, 105, 116, 128, 139, 156, 179, 205, 236, 252, 254, 254,
++         91,  97, 105, 114, 123, 133, 147, 161, 176, 196, 223, 249, 252, 254, 254, 255);
++
++    function level(c : std_logic_vector(3 downto 0); i : std_logic_vector(3 downto 0))
++        return std_logic_vector is
++    begin
++        if i = "0000" then
++            return "000000";
++        end if;
++        return std_logic_vector(to_unsigned(COLOR_LUT(to_integer(unsigned(c & i))) / 4, 6));
++    end function;
++
++    signal clock_12        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    --
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal btnd_meta       : std_logic := '0';
++    signal btnd_s          : std_logic := '0';
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of btnd_meta, btnd_s : signal is "TRUE";
++    signal m_auto_up       : std_logic;
++    signal m_advance       : std_logic;
++    signal m_score_reset   : std_logic;
++    --
++    signal video_r         : std_logic_vector(3 downto 0);
++    signal video_g         : std_logic_vector(3 downto 0);
++    signal video_b         : std_logic_vector(3 downto 0);
++    signal video_i         : std_logic_vector(3 downto 0);
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal hs_q            : std_logic;
++    signal vs_q            : std_logic;
++    signal hblank_q        : std_logic;
++    signal vblank_q        : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(7 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: 12 MHz (core) and 24 MHz (scandoubler, 4 x the 6 MHz pixel rate).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_12,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- Advance on btnD: the shell maps btnD to coin, so the top reads it.
++    process(clock_12)
++    begin
++        if rising_edge(clock_12) then
++            btnd_meta <= btnD;
++            btnd_s <= btnd_meta;
++        end if;
++    end process;
++
++    -- Williams coin door: advance momentary (btnD, F2), auto up latched (sw11, F1 toggle),
++    -- high score reset (sw10, F3), as the Robotron port.
++    m_auto_up     <= sw(11) or fn_toggle(0);
++    m_advance     <= btnd_s or fn_pulse(1);
++    m_score_reset <= sw(10) or fn_pulse(2);
++
++---------------------------------------------------------------------------
++    -- Core: ROMs built in.
++    core : entity work.williams2
++    port map (
++        clock_12             => clock_12,
++        reset                => reset,
++        rom_addr             => open,
++        rom_do               => x"00",
++        rom_rd               => open,
++        video_r              => video_r,
++        video_g              => video_g,
++        video_b              => video_b,
++        video_i              => video_i,
++        video_csync          => open,
++        video_hblank         => video_hblank,
++        video_vblank         => video_vblank,
++        video_blankn         => open,
++        video_hs             => video_hs,
++        video_vs             => video_vs,
++        audio_out            => audio,
++        btn_auto_up          => m_auto_up,
++        btn_advance          => m_advance,
++        btn_high_score_reset => m_score_reset,
++        btn_coin             => joy_BBBBFRLDU(7),
++        btn_up               => joy_BBBBFRLDU(0),
++        btn_down             => joy_BBBBFRLDU(1),
++        btn_left             => joy_BBBBFRLDU(2),
++        btn_right            => joy_BBBBFRLDU(3),
++        btn_start_2          => joy_BBBBFRLDU(6),
++        btn_start_1          => joy_BBBBFRLDU(5),
++        btn_trigger          => joy_BBBBFRLDU(4),
++        sw_coktail_table     => '0',
++        seven_seg            => open,
++        dbg_out              => open
++    );
++
++    -- Colours as the MiSTer top (red and blue with bits 1 and 3 swapped), all video
++    -- signals delayed by one clock.
++    process(clock_12)
++    begin
++        if rising_edge(clock_12) then
++            video_r6 <= level(video_r(1) & video_r(2) & video_r(3) & video_r(0), video_i);
++            video_g6 <= level(video_g, video_i);
++            video_b6 <= level(video_b(1) & video_b(2) & video_b(3) & video_b(0), video_i);
++            hs_q     <= video_hs;
++            vs_q     <= video_vs;
++            hblank_q <= video_hblank;
++            vblank_q <= video_vblank;
++        end if;
++    end process;
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = the pixel rate), keyboard, joystick and
++    -- buttons, reset, 8-bit unsigned audio. Syncs active low.
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 8,
++        AUDIO_SIGNED => false,
++        SYNC_HIGH => false,
++        SYS_MHZ => 12
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => '0',
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_12,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => hs_q,
++        vs => vs_q,
++        hblank => hblank_q,
++        vblank => vblank_q,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;

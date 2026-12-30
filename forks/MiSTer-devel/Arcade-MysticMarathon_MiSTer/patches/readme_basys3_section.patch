@@ -1,0 +1,15 @@
+# README: pointer to the Basys 3 port.
+--- a/Readme.md
++++ b/Readme.md
+@@ -6,6 +6,11 @@
+ 
+ Ported to MiSTer by [birdybro](https://github.com/birdybro) and [JasonA](https://github.com/JasonA-dev)
+ 
++## Basys 3 port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`, see `basys3/README.md`. The core files
++are unchanged, the Vivado build uses copies of the changed files.
++
+ ## Description
+ 
+ This is a simulation model of the **Mystic Marathon** hardware. Mystic Marathon is an early Sports style game where you are a Benkin racing other Benkins across a difficult obstacle course. It was programmed by [Kristina Donofrio](https://www.arcade-history.com/index.php?page=person&name=Kristina+Donofrio) and [Ken Graham](https://www.arcade-history.com/index.php?page=person).
