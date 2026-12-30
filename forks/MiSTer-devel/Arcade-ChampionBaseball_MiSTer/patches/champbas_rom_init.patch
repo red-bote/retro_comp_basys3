@@ -1,0 +1,141 @@
+# Parameters with the ROM file names on championbaseball_dispatcher.sv, passed to init_file
+# of dpram_dc, and for the two tables of the video board that the download writes (palette,
+# opaque flags of the 4 bpp sprites). Default " ", the default of init_file: no contents,
+# download through ioctl.
+--- a/rtl/championbaseball_dispatcher.sv
++++ b/rtl/championbaseball_dispatcher.sv
+@@ -1,6 +1,18 @@
+ //  Copyright (C) 2026 Rodimus
+ 
+ module championbaseball_dispatcher
++#(
++    // ROM contents built in at synthesis (Basys 3); " " = none, loaded through ioctl
++    parameter MAIN_FILE   = " ",
++    parameter AUDIO_FILE  = " ",
++    parameter MCU_FILE    = " ",
++    parameter PROM_FILE   = " ",
++    parameter GFX1_FILE   = " ",
++    parameter GFX2_FILE   = " ",
++    parameter GFX3_FILE   = " ",
++    parameter PAL_FILE    = " ",     // palette PROM, 32 bytes
++    parameter OPAQUE_FILE = " "      // opaque flags of the 4bpp sprite lookup PROM, 256 x 1 bit
++)
+ (
+     input                reset,
+     input                clk_49m,
+@@ -75,15 +87,15 @@
+ wire cs_prom  = a >= 25'h22000 && a < 25'h22400;
+ wire [15:0] audio_dl_a = {~a[15], a[14:0]};
+ 
+-dpram_dc #(.widthad_a(15)) maincpu_rom  (.clock_a(clk_49m), .address_a(maincpu_addr),  .q_a(maincpu_data),
++dpram_dc #(.widthad_a(15), .init_file(MAIN_FILE)) maincpu_rom  (.clock_a(clk_49m), .address_a(maincpu_addr),  .q_a(maincpu_data),
+     .clock_b(clk_49m), .address_b(a[14:0]),   .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_main));
+-dpram_dc #(.widthad_a(16)) audiocpu_rom (.clock_a(clk_49m), .address_a(audiocpu_addr), .q_a(audiocpu_data),
++dpram_dc #(.widthad_a(16), .init_file(AUDIO_FILE)) audiocpu_rom (.clock_a(clk_49m), .address_a(audiocpu_addr), .q_a(audiocpu_data),
+     .clock_b(clk_49m), .address_b(audio_dl_a), .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_audio));
+-dpram_dc #(.widthad_a(13)) mcu_rom      (.clock_a(clk_49m), .address_a(mcu_addr),      .q_a(mcu_data),
++dpram_dc #(.widthad_a(13), .init_file(MCU_FILE)) mcu_rom      (.clock_a(clk_49m), .address_a(mcu_addr),      .q_a(mcu_data),
+     .clock_b(clk_49m), .address_b(a[12:0]),   .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_mcu));
+-dpram_dc #(.widthad_a(10)) prom_rom     (.clock_a(clk_49m), .address_a(prom_addr),     .q_a(prom_data),
++dpram_dc #(.widthad_a(10), .init_file(PROM_FILE)) prom_rom     (.clock_a(clk_49m), .address_a(prom_addr),     .q_a(prom_data),
+     .clock_b(clk_49m), .address_b(a[9:0]),    .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_prom));
+-dpram_dc #(.widthad_a(13)) gfx3_rom     (.clock_a(clk_49m), .address_a(gfx3_addr),     .q_a(gfx3_data),
++dpram_dc #(.widthad_a(13), .init_file(GFX3_FILE)) gfx3_rom     (.clock_a(clk_49m), .address_a(gfx3_addr),     .q_a(gfx3_data),
+     .clock_b(clk_49m), .address_b(a[12:0]),   .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_gfx3));
+ 
+ // The video board reads planes 0 / 1 as one 16K window: 0x0000 gfx1 0-0FFF, 0x1000 gfx2 0-0FFF, 0x2000 gfx1 1000-1FFF,
+@@ -94,10 +106,10 @@
+ logic       p01_sel;
+ always_ff @(posedge clk_49m) p01_sel <= gfx_p01_addr[12];
+ wire  [7:0] gfx1_q, gfx2_q;
+-dpram_dc #(.widthad_a(14)) gfx1_rom     (.clock_a(clk_49m), .address_a({1'b0, p01_ofs}), .q_a(gfx1_q),
++dpram_dc #(.widthad_a(14), .init_file(GFX1_FILE)) gfx1_rom     (.clock_a(clk_49m), .address_a({1'b0, p01_ofs}), .q_a(gfx1_q),
+     .clock_b(clk_49m), .address_b(ioctl_wr0 ? a[13:0] : {1'b1, gfx_p3_addr}), .data_b(ioctl_data),
+     .wren_b(ioctl_wr0 && cs_gfx1), .q_b(gfx_p3_data));
+-dpram_dc #(.widthad_a(13)) gfx2_rom     (.clock_a(clk_49m), .address_a(p01_ofs),         .q_a(gfx2_q),
++dpram_dc #(.widthad_a(13), .init_file(GFX2_FILE)) gfx2_rom     (.clock_a(clk_49m), .address_a(p01_ofs),         .q_a(gfx2_q),
+     .clock_b(clk_49m), .address_b(a[12:0]),   .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_gfx2));
+ assign gfx_p01_data = p01_sel ? gfx2_q : gfx1_q;
+ 
+@@ -210,7 +222,7 @@
+ wire [7:0] sound_latch;
+ wire       sound_latch_wr;
+ 
+-ChampionBaseball_MAIN main_board
++ChampionBaseball_MAIN #(.PAL_FILE(PAL_FILE), .OPAQUE_FILE(OPAQUE_FILE)) main_board
+ (
+     .mcu_addr(mcu_addr),
+     .mcu_data(mcu_data),
+--- a/rtl/boards/champbas/ChampionBaseball_MAIN.sv
++++ b/rtl/boards/champbas/ChampionBaseball_MAIN.sv
+@@ -1,5 +1,9 @@
+ 
+ module ChampionBaseball_MAIN
++#(
++    parameter PAL_FILE    = " ",     // passed to the video board
++    parameter OPAQUE_FILE = " "
++)
+ (
+     input                clk,
+     input                cen_cpu,
+@@ -271,7 +275,7 @@
+                    : (hs_src_r == 2'd1) ? vram_dout
+                                         : hs_ram_dout;
+ 
+-    ChampionBaseball_VIDEO video
++    ChampionBaseball_VIDEO #(.PAL_FILE(PAL_FILE), .OPAQUE_FILE(OPAQUE_FILE)) video
+     (
+         .clk(clk),
+         .cen_pix(cen_pix),
+--- a/rtl/boards/champbas/ChampionBaseball_VIDEO.sv
++++ b/rtl/boards/champbas/ChampionBaseball_VIDEO.sv
+@@ -1,5 +1,10 @@
+ 
+ module ChampionBaseball_VIDEO
++#(
++    // tables built in at synthesis (Basys 3); " " = none, written by the ROM download
++    parameter PAL_FILE    = " ",
++    parameter OPAQUE_FILE = " "
++)
+ (
+     input               clk,
+     input               cen_pix,
+@@ -372,6 +377,17 @@
+                      : s_is3 ? {1'b1, s_a1[3:0], s_pix[2:0]}
+                              : {palette_bank, s_a1[4:0], s_pix[1:0]};
+ 
++    wire       s_pen_opaque;
++    generate
++        if (OPAQUE_FILE != " ") begin : g_opaque_file
++            reg [0:0] opaque_rom [0:255];
++            initial $readmemh(OPAQUE_FILE, opaque_rom);
++            assign s_pen_opaque = opaque_rom[s_pen];
++        end else begin : g_opaque_dl
++            assign s_pen_opaque = lut4_opaque[s_pen];
++        end
++    endgenerate
++
+     always_ff @(posedge clk) begin
+         lb_we       <= 1'b0;
+         spr_start_d <= (h_cnt == SPR_START);
+@@ -422,7 +438,7 @@
+                         if (cph == 3'd2) s_byteB <= gfx3_data;
+ 
+                         if (cph >= 3'd3 && s_active && slot_used
+-                            && (s_is4 ? lut4_opaque[s_pen] : (s_pix != 4'd0))) begin
++                            && (s_is4 ? s_pen_opaque : (s_pix != 4'd0))) begin
+                             lb_we    <= 1'b1;
+                             lb_waddr <= (flip_screen ? (8'd240 - (s_x - 8'd16))
+                                                      : (s_x - 8'd16)) + {4'd0, s_px};
+@@ -461,6 +477,11 @@
+                                          : {palette_bank,  prom_data[3:0]};
+ 
+     reg [7:0] pal_prom [0:31];
++    generate
++        if (PAL_FILE != " ") begin : g_pal_file
++            initial $readmemh(PAL_FILE, pal_prom);
++        end
++    endgenerate
+ 
+     always_ff @(posedge clk_dl) begin
+         if (ioctl_wr0 && (ioctl_addr >= 25'h22000) && (ioctl_addr < 25'h22020))

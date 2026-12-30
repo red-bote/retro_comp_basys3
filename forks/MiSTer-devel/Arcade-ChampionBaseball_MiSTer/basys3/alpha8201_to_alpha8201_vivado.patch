@@ -1,0 +1,29 @@
+--- a/rtl/rodimus/hmcs40/alpha8201.sv
++++ b/basys3/champbas_basys3.srcs/sources_1/new/alpha8201_vivado.sv
+@@ -130,7 +130,7 @@
+     assign dbg_mcu_rd_en    = mcu_rd_en;
+     assign dbg_mcu_wr_en    = mcu_wr_en;
+ 
+-    reg [7:0] shared_ram [0:1023];
++    (* ram_style = "distributed" *) reg [7:0] shared_ram [0:1023];
+ 
+     // Z80 side — unconditional (alpha8201.cpp:418-428 comment: "going by
+     assign ext_dout = shared_ram[ext_addr];
+@@ -160,11 +160,13 @@
+     // ------------------------------------------------------------------
+     // which is why three successive write-trigger fixes (level -> d_we/bus_dir
+     // -> +r_we) produced ZERO behavioural change on both talbot and exctsccr.
++    // Basys 3: one write port (address and data selected before it), for distributed RAM.
++    wire       shared_we   = ext_we | mcu_wr_commit;
++    wire [9:0] shared_addr = ext_we ? ext_addr : mcu_ram_addr;
++    wire [7:0] shared_din  = ext_we ? ext_din  : {r0_out, r1_out};
+     always @(posedge clk) begin
+-        if (ext_we)
+-            shared_ram[ext_addr]     <= ext_din;
+-        else if (mcu_wr_commit)
+-            shared_ram[mcu_ram_addr] <= {r0_out, r1_out};
++        if (shared_we)
++            shared_ram[shared_addr] <= shared_din;
+     end
+ 
+     // R2/R3 reads and R4-R7/D reads are all unbound in

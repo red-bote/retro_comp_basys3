@@ -1,0 +1,19 @@
+# Upstream README.MD: Basys 3 port section (branch Port-to-Basys-3, link to
+# basys3/README.md, the core changes).
+--- a/README.MD
++++ b/README.MD
+@@ -89,6 +89,14 @@
+ 
+ ---
+ 
++## Basys 3 Port
++
++Digilent Basys 3 version on branch `Port-to-Basys-3`: see [basys3/README.md](basys3/README.md).
++It changes three files in `rtl/`, shared with the MiSTer build: parameters for built-in ROM
++contents (default: none).
++
++---
++
+ ## Legal Notice
+ 
+ This project contains **no copyrighted game data**.
