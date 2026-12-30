@@ -1,0 +1,180 @@
+# Creates basys3/README.md: build, IO, DIP switches, video timing, sound, clock,
+# Basys 3 files, core changes, board side, licenses.
+diff --git a/basys3/README.md b/basys3/README.md
+new file mode 100644
+index 0000000..9690975
+--- /dev/null
++++ b/basys3/README.md
+@@ -0,0 +1,172 @@
++# Performan - Digilent Basys 3
++
++Performan (1985 Toaplan / Data East; set `perfrman`) on the MiSTer core by Anton Gale
++(<https://github.com/MiSTer-devel/Arcade-Performan_MiSTer>).
++
++## Hardware
++
++- Digilent Basys 3 (Artix-7 `xc7a35tcpg236-1`).
++- VGA monitor (31 kHz), or a 15 kHz TV/CRT (sw13, not tested).
++- USB keyboard on the Basys 3 USB-HID host port.
++- Optional: Atari-style joystick or Atari CX78+ two-button pad on Pmod JXADC,
++  Digilent PmodAMP2 on Pmod JA.
++
++## Build
++
++Requirements:
++
++- Vivado 2020.2, make, python3, openFPGALoader.
++- The romset of the MRA in `releases/`: `perfrman.zip`. The files are found by CRC-32,
++  so the MAME names and the MRA names both work.
++
++```
++make roms        # read ~/roms/perfrman.zip; write basys3/roms/
++make bitstream   # Vivado batch build, basys3/performan_basys3_perfrman.bit
++make load        # program the xc7 in JTAG mode (jumper JP1 in the JTAG position)
++make clean       # remove ROM files, bitstreams and Vivado outputs
++```
++
++- `ROMDIR=<dir>` selects the romset directory, `ROMZIP=<zips>` the zips
++  (comma-separated).
++- `SET=perfrmanu` builds the US set (its zip must hold `ci108r5.1` and `ci09r1.13`; not
++  tested).
++- `VIVADO=<path>` selects the Vivado binary.
++
++## IO
++
++| Input            | Function                                            |
++|------------------|-----------------------------------------------------|
++| Arrow keys       | move (8-way)                                        |
++| Left Ctrl, Space | button 1                                            |
++| X                | button 2                                            |
++| 1 / 2            | start 1 player / 2 players                          |
++| 5                | coin                                                |
++| F5               | window outline on/off (monitor test)                |
++| F6 / F7          | volume down / up, 3 dB steps, LEDs show it          |
++| F8               | audio level meter on the LEDs: off, peak, average   |
++| btnU, btnD       | coin                                                |
++| btnL / btnR      | start 1 player / 2 players                          |
++| btnC             | reset                                               |
++| JXADC 1/2/3/4    | joystick right/left/down/up (active low)            |
++| JXADC 7          | sw12 down: CX40 fire; sw12 up: driven high          |
++| JXADC 9 / 8      | sw12 up: CX78+ left button 1, right button 2        |
++|                  | (LEDs 1 / 0 show them)                              |
++| sw0-sw10         | DIP switches (down = default, see below)            |
++| sw11             | picture: down = top on the left, up = on the right  |
++| sw12 up          | CX78+ two-button pad (down: CX40 joystick)          |
++| sw13 down        | 31 kHz VGA                                          |
++| sw13 up          | 15 kHz TV, composite sync on HS (not tested)        |
++| sw14 up          | scanlines off (down: on, 31 kHz only)               |
++| sw15 up          | audio off (PmodAMP2 shutdown)                       |
++
++Player 2 uses the player 1 controls (alternating play). High scores are not saved;
++no pause. After a reset the program tests its memory for about one second; there is no
++picture during this time.
++
++## DIP switches
++
++A switch down gives the default of the MRA, up inverts the bit. In the tables 0 = down,
++1 = up.
++
++| sw1 sw0 | Lives | sw3 sw2 | Difficulty | sw5 sw4 | First bonus life |
++|---------|-------|---------|------------|---------|------------------|
++| 0 0     | 3     | 0 0     | 0 (lowest) | 0 0     | 20000            |
++| 0 1     | 5     | 0 1     | 1          | 0 1     | 40000            |
++| 1 0     | 1     | 1 0     | 2          | 1 0     | 60000            |
++| 1 1     | 2     | 1 1     | 3          | 1 1     | none             |
++
++| sw9 sw8 sw7 | Coinage           |
++|-------------|-------------------|
++| 0 0 0       | 1 coin 1 play     |
++| 0 0 1       | 1 coin 2 plays    |
++| 0 1 0       | 1 coin 3 plays    |
++| 0 1 1       | 2 coins 1 play    |
++| 1 0 0       | 2 coins 3 plays   |
++| 1 0 1       | 3 coins 1 play    |
++| 1 1 0       | 3 coins 1 play    |
++| 1 1 1       | free play         |
++
++| Switch | Up                          |
++|--------|-----------------------------|
++| sw6    | no sound in attract mode    |
++| sw10   | service mode                |
++
++Fixed at the default: cabinet (upright), test screen, next bonus lives (none).
++
++## Video timing
++
++A line of 344 pixels at 5.333 MHz, 15.50 kHz (31.0 kHz after the scan doubler), 271
++lines, a 57.2 Hz frame. The MiSTer build has 352 pixels per line (15.15 kHz, 55.9 Hz); the
++shorter line is nearer to the 31.5 kHz of a VGA monitor. RGB 4-4-4 from the colour PROMs.
++The game is vertical; the picture is not rotated: turn the monitor to portrait.
++
++## Sound
++
++Two AY-3-8910 (jt49), added, mono.
++
++## Clock
++
++One MMCM, VCO 960 MHz (100 / 5 x 48), both outputs exact: 32 MHz for the core, 21.333 MHz
++for the scan doubler (4 x the pixel rate). In the core the pixel clock (5.333 MHz), the
++main Z80 (4 MHz), the sound Z80 (2.667 MHz, as on MiSTer) and the AY (4 MHz input) are
++clock enables on 32 MHz.
++
++## Basys 3 files
++
++The MiSTer top (`Arcade-Performan.sv`) is not used. In
++`basys3/performan_basys3.srcs/sources_1/new/`:
++
++- `performan_basys3.vhd`: clocks, the core, the CX78+ pad, the input and DIP switch
++  mapping, the shell.
++- `perf_core_vivado.v`, `perf_sprites_vivado.v`, `perf_background_vivado.v` (from
++  `rtl/`): the core with clock enables (see Core changes).
++- `rom_loader_vivado.sv` (from `rtl/rom_loader.sv`): the EPROMs and PROMs with
++  `rom_mem.v` (contents from the files that `make roms` writes), same read timing as on
++  MiSTer (one clock); no download.
++- `dpram_dc_vivado.v` (from `rtl/dpram_dc.vhd`): the RAMs as block RAM inferable by Vivado
++  (the original uses the Quartus `altsyncram`).
++
++## Core changes for the Basys 3 port
++
++No file in `rtl/` is changed. The Vivado project uses the copies listed above:
++
++- The core clocks its registers with many signals made in logic (pixel clocks, decoded
++  sprite strobes, line clock, port strobes). On the FPGA such a clock arrives a few
++  nanoseconds after the data it clocks, and registers take a mix of old and new values.
++  In the copies every register runs on the 32 MHz clock with a clock enable at the edge
++  of the former clock. The CPU and sound chip registers change on one 32 MHz clock, the
++  pixel side on the next one, so each register reads the same values as upstream.
++  Compared clock by clock with the upstream core in simulation.
++- Asynchronous clears of counters and latches act through a gate on the output and a
++  synchronous clear. The reset of the sound CPU comes from a register.
++- The bus of the AY chips is sampled at their 4 MHz enable (the bus registers of jt49
++  have no clock enable).
++- Nets are declared before their first use, registers have a start value.
++
++## Board side
++
++The board side (scan doubler, 15 kHz option, keyboard, joystick, buttons, reset, audio
++DAC, LEDs) is the shared Basys 3 shell in
++`basys3/performan_basys3.srcs/sources_1/imports/basys3_shell/` (`basys3_shell.vhd`,
++`basys3_shell_pkg.vhd`), the same in the other MiSTer ports. `performan_basys3.vhd`
++holds the clock, the core and the input and DIP switch mapping.
++
++## Third-party additions
++
++- `io_ps2_keyboard.vhd` (syntiac), `kbd_joystick.vhd` (pinballwizz),
++  `scandoubler_new.v` (MiST), `dac.vhd` (arnim): keyboard, key mapping, scan doubler
++  and audio DAC, from <https://github.com/pinballwizz/EBAZ4205-Mappy>.
++- `scandoubler_new.v` changed: the scanline levels took the wrong bits of each colour,
++  so scanlines showed the wrong colours. They are now the colour at 1/2, 1/4 or 3/4.
++- `io_ps2_keyboard.vhd` changed: the timeout of a partial frame is a generic, scaled
++  by the shell to the system clock.
++- `rom_mem.v` (Basys 3 common): ROM from a `$readmemh` file.
++
++## License
++
++- The core and this repository's upstream files: GPL-3.0 (`../LICENSE`), Anton Gale and
++  others; T80 (Daniel Wallner): BSD-style; jt49 (Jose Tejada): GPL-3.0. See their file
++  headers.
++- The additions and changes made for the Basys 3 port are MIT licensed
++  (`LICENSE` in this directory).
++- Roms and anything generated from them (ROM files, bitstreams) are not distributed.

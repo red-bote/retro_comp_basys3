@@ -1,0 +1,135 @@
+--- a/rtl/perf_background.v
++++ b/basys3/performan_basys3.srcs/sources_1/new/perf_background_vivado.v
+@@ -1,7 +1,8 @@
+ //Background layer renderer
++// Basys 3 copy of rtl/perf_background.v: pixel clock as clock enable pce on master_clk.
+ module background_layer (
+ 	input master_clk,
+-	input pixel_clk,
++	input pce,
+ 	input [7:0] pcb,	
+ 	input [7:0] VPIX,	
+ 	input [7:0] VPIXSCRL,
+@@ -26,19 +27,35 @@
+ 	//output BG_WAIT
+ );
+ 
++// Nets and registers used before their declaration upstream (Vivado drops the value of a
++// "wire x = ..." that follows a use).
++wire SH_REG_DIR;
++wire BG_CLK;
++wire BG_SYNC;
++wire BG_SELECT;
++wire BG_S0;
++wire BG_S1;
++wire [2:0] BG_PX_LO;
+ wire [15:0] BG_RAMD;
+-reg [7:0] BG_PX_D;
+-reg [7:0] BG_PX_D_pf;
++reg [7:3] BG_PX_D = 0;
++reg [10:0] BG_RAM_ADDR = 0;
++wire [7:0] U6P_BG_A77_05_out;
++wire [7:0] U6N_BG_A77_06_out;
++wire [7:0] U6M_BG_A77_07_out;
++reg [12:0] BGROM_ADDR = 0;
++wire U7PN_QA,U7PN_QH,U7LM_QA,U7LM_QH,U3ML_QA,U3ML_QH,U7KJ_QA,U7KJ_QH;
++reg [7:0] U7PN = 0, U7LM = 0, U3ML = 0;
++
++
++
+ 	
+-	wire SH_REG_DIR=!SCREEN_FLIP;
+-	wire BG_CLK=(SCREEN_FLIP^!HPIXSCRL[2]);
+-	wire BG_SYNC=!(BG_CLK&(SCREEN_FLIP^!HPIXSCRL[0])&(SCREEN_FLIP^HPIXSCRL[1]));
+-	wire BG_COLOUR_COPY=BG_SYNC|pixel_clk;
+-	wire BG_SELECT=BG_SYNC|CPU_RAM_SYNC;
+-	wire BG_S0=!(BG_SELECT& SCREEN_FLIP);
+-	wire BG_S1=!(BG_SELECT&!SCREEN_FLIP);
++	assign SH_REG_DIR = !SCREEN_FLIP;
++	assign BG_CLK = (SCREEN_FLIP^!HPIXSCRL[2]);
++	assign BG_SYNC = !(BG_CLK&(SCREEN_FLIP^!HPIXSCRL[0])&(SCREEN_FLIP^HPIXSCRL[1]));
++	assign BG_SELECT = BG_SYNC|CPU_RAM_SYNC;
++	assign BG_S0 = !(BG_SELECT& SCREEN_FLIP);
++	assign BG_S1 = !(BG_SELECT&!SCREEN_FLIP);
+ 
+-reg [10:0] BG_RAM_ADDR;
+ 
+ always @(*) BG_RAM_ADDR={VPIXSCRL[7:3],HPIXSCRL[8:3]};
+ 
+@@ -74,11 +91,7 @@
+ );
+ 
+ //eprom data output
+-wire [7:0] U6P_BG_A77_05_out;
+-wire [7:0] U6N_BG_A77_06_out;
+-wire [7:0] U6M_BG_A77_07_out;
+ 
+-reg [12:0] BGROM_ADDR;
+ 
+ always @(*) BGROM_ADDR <= {BG_RAMD[9:0],VPIXSCRL[2:0]}; //performan or 8K BG ROMs - removed VPIXSCRL[2:0]
+ 
+@@ -120,51 +133,21 @@
+ 	.WR(dn_wr)
+ );
+ 
+-wire U7PN_QA,U7PN_QH,U7LM_QA,U7LM_QH,U3ML_QA,U3ML_QH,U7KJ_QA,U7KJ_QH;
+ 
+-	ls299 U7PN (
+-		.clk(pixel_clk),
+-		.pin(U6P_BG_A77_05_out),
+-		.S0(BG_S0),
+-		.S1(BG_S1),
+-		.QA(U7PN_QA),
+-		.QH(U7PN_QH)
+-	);
+-
+-	ls299 U7LM (
+-		.clk(pixel_clk),
+-		.pin(U6N_BG_A77_06_out),
+-		.S0(BG_S0),
+-		.S1(BG_S1),
+-		.QA(U7LM_QA),
+-		.QH(U7LM_QH)
+-	);
+-
+-	ls299 U3ML (
+-		.clk(pixel_clk),
+-		.pin(U6M_BG_A77_07_out),
+-		.S0(BG_S0),
+-		.S1(BG_S1),
+-		.QA(U3ML_QA),
+-		.QH(U3ML_QH)
+-	);
+-	
+-	always @(*) BG_PX_D[2:0] <= (SH_REG_DIR) ? {U3ML_QH,U7LM_QH,U7PN_QH} : {U3ML_QA,U7LM_QA,U7PN_QA} ;		
+-	always @(posedge BG_COLOUR_COPY) BG_PX_D[7:3]<={1'b0,BG_RAMD[14:11]};
+-	assign pixel_output=BG_PX_D;
+-
+-	//background wait states
+-/*	wire BG_CHIP_SEL=BACKGRAM_1&BACKGRAM_2;
+-	reg [7:0] count_wait;
+-	wire nBG_CLK=!BG_CLK; 
+-	reg BG_CS_OLD;
+-	reg BG_WAIT_out;
+-	always @(posedge nBG_CLK) begin
+-		count_wait= (!BG_CHIP_SEL&BG_CS_OLD) ? 8'b11000000 : count_wait<<1;
+-		BG_WAIT_out=count_wait[7];
+-		BG_CS_OLD=BG_CHIP_SEL;
++	//ls299 shift registers, on the pixel clock enable
++
++	assign {U7PN_QA,U7PN_QH}={U7PN[0],U7PN[7]};
++	assign {U7LM_QA,U7LM_QH}={U7LM[0],U7LM[7]};
++	assign {U3ML_QA,U3ML_QH}={U3ML[0],U3ML[7]};
++
++	always @(posedge master_clk) if (pce&(BG_S0|BG_S1)) begin
++		U7PN <= (BG_S0&BG_S1) ? U6P_BG_A77_05_out : BG_S0 ? {U7PN[6:0],1'b0} : {1'b0,U7PN[7:1]};
++		U7LM <= (BG_S0&BG_S1) ? U6N_BG_A77_06_out : BG_S0 ? {U7LM[6:0],1'b0} : {1'b0,U7LM[7:1]};
++		U3ML <= (BG_S0&BG_S1) ? U6M_BG_A77_07_out : BG_S0 ? {U3ML[6:0],1'b0} : {1'b0,U3ML[7:1]};
+ 	end
+ 
+- 	assign BG_WAIT=BG_CHIP_SEL|BG_WAIT_out;*/
++	assign BG_PX_LO = (SH_REG_DIR) ? {U3ML_QH,U7LM_QH,U7PN_QH} : {U3ML_QA,U7LM_QA,U7PN_QA} ;		
++	always @(posedge master_clk) if (pce&!BG_SYNC) BG_PX_D[7:3]<={1'b0,BG_RAMD[14:11]};
++	assign pixel_output={BG_PX_D[7:3],BG_PX_LO};
+ 
+ endmodule

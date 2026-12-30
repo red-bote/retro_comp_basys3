@@ -1,0 +1,83 @@
+# Creates basys3/tools/make_performan_roms.py: the MRA download image (index 0) cut into
+# one $readmemh file per ROM of rom_loader_vivado.sv.
+diff --git a/basys3/tools/make_performan_roms.py b/basys3/tools/make_performan_roms.py
+new file mode 100755
+index 0000000..a74e877
+--- /dev/null
++++ b/basys3/tools/make_performan_roms.py
+@@ -0,0 +1,75 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does. The image goes to the ROMs by
++# the download address (rtl/rom_loader.sv, selector).
++#
++# Output in <rom dir> ($readmemh, one hex word per line), performan_<name>.mem:
++#   ep0, ep0b             program, 16 KB each
++#   ep2                   sound program, 8 KB
++#   ep5, ep6, ep7         background, 8 KB each
++#   ep9, ep10, ep11       sprites, 8 KB each
++#   cp1, cp2, cp3         colour PROMs, 256 x 4
++#   spreg1, spreg2        sprite register PROMs, 256 x 4
++#   spseq                 sprite sequencer PROM, 32 x 8
++#
++# Usage: make_performan_roms.py <mra> <rom dir> <set> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, game = sys.argv[1:4]
++zips = [zipfile.ZipFile(z) for z in sys.argv[4:]]
++
++SETS = ("perfrman", "perfrmanu")
++if game not in SETS:
++    sys.exit("error: SET=%s is not supported by the Basys 3 build (%s)"
++             % (game, ", ".join(SETS)))
++
++IMAGE_LEN = 0x1C720
++
++
++def part_data(part):
++    if not part.get("crc"):
++        data = bytes(int(b, 16) for b in str(part.text).split())
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if len(image) != IMAGE_LEN:
++    sys.exit("error: image is %d bytes, expected %d" % (len(image), IMAGE_LEN))
++
++
++# Name, image offset, words, data bits.
++FILES = (("ep0", 0x00000, 0x4000, 8), ("ep0b", 0x04000, 0x4000, 8),
++         ("ep2", 0x08000, 0x2000, 8), ("ep5", 0x10000, 0x2000, 8),
++         ("ep6", 0x12000, 0x2000, 8), ("ep7", 0x14000, 0x2000, 8),
++         ("ep9", 0x16000, 0x2000, 8), ("ep10", 0x18000, 0x2000, 8),
++         ("ep11", 0x1A000, 0x2000, 8), ("cp1", 0x1C000, 0x100, 4),
++         ("cp2", 0x1C100, 0x100, 4), ("cp3", 0x1C200, 0x100, 4),
++         ("spreg1", 0x1C500, 0x100, 4), ("spreg2", 0x1C600, 0x100, 4),
++         ("spseq", 0x1C700, 0x20, 8))
++for name, start, size, bits in FILES:
++    with open(os.path.join(rom_dir, "performan_%s.mem" % name), "w") as f:
++        f.write("".join("%0*x\n" % (bits // 4, b & ((1 << bits) - 1))
++                        for b in image[start:start + size]))

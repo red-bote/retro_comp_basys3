@@ -1,0 +1,2 @@
+date,commit,vivado,synth_s,elab_s,xbound_s,impl_s,bit_s,lut,ff,lutram,bram,dsp,wns,whs,synth_cpu_s,xbound_cpu_s,note
+2026-12-25T08:23:57,74652ae+,2020.2,96,2,53,52,13,4545,2065,0,32.5,1,9.841,0.064,49,20,perfrman

@@ -1,0 +1,851 @@
+--- a/rtl/perf_core.v
++++ b/basys3/performan_basys3.srcs/sources_1/new/perf_core_vivado.v
+@@ -10,12 +10,14 @@
+ //  https://github.com/MiSTer-devel/Arcade-Performan_MiSTer
+ //
+ //============================================================================
++// Basys 3 copy of rtl/perf_core.v: every register on clkm_master (32 MHz), derived clocks
++// as clock enables. The CPU and sound chip edges (ce_cpu, ce_ay) fall on one clock, the
++// edges of the pixel and maincpuclk_6M side (pce, nce, lbce, mce) on the next one, so
++// each register reads the values that the upstream logic reads after its clock edge.
+ `timescale 1ns/1ps
+ 
+ module performan_fpga(
+ 	input clkm_master,
+-	input	clkaudio,
+-	input clkf_cpu,	
+ 	input [7:0] pcb,	
+ 	input [7:0] DEBUG1,
+ 	input [7:0] DEBUG2,
+@@ -48,28 +50,174 @@
+ 	input hs_write
+ );
+ 
+-//PIXEL REGISTERS & COUNTERS
+-reg [7:0] VPIX,VSCRL_sum_in;
+-reg [11:0] VCNT;
++// Nets and registers used before their declaration upstream (Vivado drops the value of a
++// "wire x = ..." that follows a use).
++wire LINE_CLK;
++wire line_ce;
++wire [7:0] VCNTa;
++wire U9H_set;
++wire [6:0] HPIXa;
++wire [8:0] HPIX_DRAW;
++wire bg_draw_flip;
++wire [7:0] VPIX_DRAW;
++wire signed [9:0] FLIP_VPOS_EFF;
++wire signed [10:0] FLIP_HPOS_EFF;
++wire signed [9:0] BG_VPIX_s;
++wire [7:0] BG_VPIX_ADJ;
++wire signed [9:0] BG_VSCRL_s;
++wire [7:0] BG_VSCRL_ADJ;
++wire signed [10:0] BG_HSCRL_s;
++wire [8:0] BG_HSCRL_ADJ;
++wire signed [9:0] SPR_VPIX_s;
++wire [7:0] SPR_VPIX_ADJ;
++wire signed [10:0] SPR_HPIX_s;
++wire [8:0] SPR_HPIX_ADJ;
++wire pixel_clk;
++wire PUR;
++wire wait_n;
++wire AU_WAIT;
++wire AU_ENABLE_r;
++wire AUDIOM_OK;
++wire AY_1_BDIR;
++wire AY_1_BC1;
++wire AY_2_BDIR;
++wire m_right;
++wire m_left;
++wire m_down;
++wire m_up;
++wire m_shoot;
++wire m_shoot2;
++wire m_start1p;
++wire m_start2p;
++wire m_coin;
++wire COMB_AUIMREQ;
++wire AU_INT_ON;
++wire nRST_AU;
++reg [7:0] VPIX = 0, VSCRL_sum_in = 0;
++reg [11:0] VCNT = 0;
+ wire [7:0] VSCRL;
+ wire [7:0] VPIXSCRL;
+-reg [8:0] HPIX;
+-reg [8:0] HSCRL;
+-reg [8:0] HPIXSCRL;
+-reg LINE_CLK2;
+-reg RESET_H_COUNTERS;
+-reg RESET_V_COUNTERS;
++reg [8:0] HPIX = 0;
++reg [8:0] HSCRL = 0;
++reg [8:0] HPIXSCRL = 0;
++reg LINE_CLK2 = 0;
++reg RESET_H_COUNTERS = 0;
++reg RESET_V_COUNTERS = 0;
++reg [3:0] ROM15_out = 0;
++wire U9E_cout;
++wire U8E_cout;
++reg flip_s1 = 0, flip_s2 = 0;
++reg line_clk2_d = 0;
++reg flip_lat = 0;
++reg draw_flip = 0;
++reg U9H_q = 0;
++reg io4_d = 0;
++reg [3:0] ROM14_out = 0;
++wire [3:0] U1J_sum,U2J_sum,U1H_sum;
++wire U1J_cout,U2J_cout,U1H_cout,CPU_RAM_SYNC,CPU_RAM_LBUF;
++reg [8:0] HSCRL_r = 0;
++reg h_scrl_lo_d = 0;
++wire U7B_D,U7C_C,U4B_D;
++wire [3:0] U1C_Q;
++reg [3:0] U1C_latch = 0;
++reg [7:0] V_SCRL = 0;
++reg [7:0] MCU_PORT = 0;
++wire [10:0] FG_RAMA;
++wire FG_RAM_nOE;
++wire FG_RAM_nWE;
++wire FG_RAM_U4F_nCS;
++wire FG_RAM_U4G_nCS;
++wire FG_RAM_nWE2,FG_RAM_nWE1;
++wire [7:0] FG_PX_D;
++wire [8:0] HPIX_LT;
++wire SP_PRI;
++wire [7:0] FG_HI_out;
++wire [7:0] FG_LO_out;
++wire [7:0] BG_HI_out;
++wire [7:0] BG_LO_out;
++wire [7:0] SP_RAMD_out;
++wire pce,nce,lbce,mce,ce_cpu,ce_ay;
++reg [2:0] cnt8 = 0;
++reg [2:0] cnt6 = 0;
++reg npixel_clk = 0;
++wire [15:0] Z80A_addrbus;
++wire [7:0] Z80A_databus_in;
++wire [7:0] Z80A_databus_out;
++wire Z80_MREQ,Z80_WR,Z80_RD,Z80M_IOREQ,Z80M_INT;
++wire [7:0] U8M_Z80M_RAM_out;
++wire [15:0] AUA,CPU_AUA;
++wire [7:0] AUD_in;
++wire [7:0] AUD_out;
++wire AUIMREQ,AUWR,AURD;
++reg Z80_DO_En = 0;
++wire SEL_EXT,SEL_ROM0B,SEL_ROM0A;
++wire AU_RDY;
++wire AU_RDY2;
++reg S2_U9A_q = 0;
++wire ADDR_3,ADDR_4;
++wire MCU_PORT_WR,V_SCRL_SEL,H_SCRL_HI_SEL,H_SCRL_LO_SEL;
++wire ATRRAM,CHARAM,SEL_MCU_PORT,SPRITE_RAM,BACKGRAM_2,BACKGRAM_1,AUDIO_CPU_PORT,SEL_Z80M_RAM;
++wire RESET_68705,IO_C_SPRITE_COLOUR,U9J_Q5,SEL_ROM_BANK_SH,INT_ENABLE,IO_4_CPU_RAM,io_sf_hw,AU_ENABLE;
++reg IO2_SF = 0;
++reg [7:0] U9J_Q = 0, U9J_r = 0;
++wire [7:0] prom_prog1_out;
++wire [7:0] prom_prog1b_out;
++wire [7:0] prom_prog2_out;
++wire [7:0] bg_prom_prog2_out;
++wire [7:0] U4N_Z80A_RAM_out;
++wire [7:0] U4V_Z80B_RAM_out;
++wire CPU_RAM_SELECT;
++wire U4Q_BG_WR,U4Q_BG_RD,U4Q_BACKRAM_1,U4Q_BACKRAM_2;
++wire [7:0] SF2_U11B_out;
++wire [7:0] AY_1_databus_out;
++wire [7:0] AY_2_databus_out;
++wire [9:0] pre_sndl;
++wire [9:0] pre_sndr;
++wire [7:0] ay12F_araw, ay12F_braw, ay12F_craw;
++wire [7:0] ay12V_araw, ay12V_braw, ay12V_craw;
++wire signed [15:0] ay12F_adcrm, ay12F_bdcrm, ay12F_cdcrm;
++wire signed [15:0] ay12V_adcrm, ay12V_bdcrm, ay12V_cdcrm;
++wire AY12F_sample,AY12V_sample;
++wire [9:0] sound_outF;
++wire [9:0] sound_outV;
++wire [7:0] AUDIO_RAM_out;
++wire [7:0] AUDIO_RAMM_out;
++reg [7:0] rAUD_in = 0;
++reg [7:0] rZ80A_databus_in = 0;
++wire AUDIO_CPU_BUSACK;
++reg [3:0] ay_sel = 0;
++reg [7:0] AY1_IOA_in = 0, AY1_IOB_in = 0, AY2_IOA_in = 0, AY2_IOB_in = 0;
++wire [3:0] U6_7D_out,U6D_out,U7D_out,U7E_out;
++wire ep0_cs_i, ep0b_cs_i, ep2_cs_i, ep3_cs_i, ep4_cs_i, ep5_cs_i, ep6_cs_i, ep7_cs_i, ep9_cs_i,ep10_cs_i,ep11_cs_i,ep13_cs_i,ep_dummy_cs_i,cp1_cs_i,cp2_cs_i,cp3_cs_i,spreg1_cs_i, spreg2_cs_i, spseq_cs_i;
++wire [15:0] BG_RAMD;
++wire [18:0] FG_ROM_ADDR;
++wire [7:0] S2_U12D_AU_A77_02_out;
++wire S2_U11D_Q7,S2_U11D_Q6,AU_IO,AU_RAM_CS,S2_U11D_Q3,S2_U11D_Q2,S2_U11D_Q1,AU_ROM_CS;
++wire AUD_INT_CLK,AUD_INT_SET,S2_U11E_Q5,S2_U11E_Q4,S2_U11E_Q3,S2_U11E_Q2,AY_1_SEL,AY_2_SEL;
++reg AUDIO_CPU_NMI = 0;
++reg [13:0] U7A_TMR_out = 0;
++reg AU_INT_r = 0;
++reg aud_int_clk_d = 0;
++reg AUDIO_CPU_NMI_r = 0;
++wire [7:0] SP_PX_D;
++wire [7:0] BG_PX_D;
++reg [7:0] COLOUR_REG = 0;
++
++
++//PIXEL REGISTERS & COUNTERS
++
+ 
+ //******************** VERTICAL COUNTER LOGIC******************
+-always @(posedge LINE_CLK) begin
++always @(posedge clkm_master) if (line_ce) begin
+ 	VCNT <= (!RESET_V_COUNTERS) ? 12'b000000000000 : VCNT+1;
+ 	VPIX <= (draw_flip) ? 8'b11111111 ^ VCNT[7:0] : VCNT[7:0];
+ end
+ 
+-wire LINE_CLK=!U1C_Q[2];
++assign LINE_CLK = !U1C_Q[2];
++assign line_ce = pce&U1C_Q[2]&!ROM14_out[0];	//rising edge of LINE_CLK
+ 
+-reg [3:0] ROM15_out;
+-wire [7:0] VCNTa=VCNT[8:1];
++
++assign VCNTa = VCNT[8:1];
+ 
+ always @(*) begin
+ 		ROM15_out[0]<=!((VCNTa>123+DEBUG4)&(VCNTa<128+DEBUG4));  //VSYNC
+@@ -77,16 +225,10 @@
+ 		RESET_V_COUNTERS<=VCNTa<135; 										//270P
+ end
+ 
+-wire U9E_cout;
+-wire U8E_cout;
+ 
+-always @(posedge V_SCRL_SEL) VSCRL_sum_in<=0;		//no vertical scroll - Performan
+-always @(posedge H_SYNC) LINE_CLK2<=ROM15_out[1];
++always @(*) VSCRL_sum_in=0;		//no vertical scroll - Performan
++always @(posedge clkm_master) if (line_ce) LINE_CLK2<=ROM15_out[1];
+ 
+-reg flip_s1, flip_s2;
+-reg line_clk2_d;
+-reg flip_lat;
+-reg draw_flip;
+ 
+ always @(posedge clkm_master or negedge RESET_n) begin
+     if (!RESET_n) begin
+@@ -110,14 +252,16 @@
+     end
+ end
+ 
+-ttl_7474 #(.BLOCKS(1), .DELAY_RISE(0), .DELAY_FALL(0)) U9H_A(
+-	.n_pre(PUR),
+-	.n_clr(INT_ENABLE),
+-	.d(PUR),
+-	.clk(!CPU_RAM_SELECT),
+-	.q(),
+-	.n_q(Z80M_INT)
+-);
++//U9H_A: main CPU interrupt, set when CPU_RAM_SELECT goes low, cleared by INT_ENABLE
++
++
++assign U9H_set = (line_ce&ROM15_out[1]&!LINE_CLK2&IO_4_CPU_RAM)|(io4_d&!IO_4_CPU_RAM&!LINE_CLK2);
++always @(posedge clkm_master) begin
++	io4_d<=IO_4_CPU_RAM;
++	if (!INT_ENABLE) U9H_q<=1'b0;
++	else if (U9H_set) U9H_q<=1'b1;
++end
++assign Z80M_INT=!(U9H_q&INT_ENABLE);
+ 
+ ttl_74283 #(.WIDTH(4), .DELAY_RISE(0), .DELAY_FALL(0)) U9E(
+ 	.a(VPIX[3:0]),
+@@ -136,7 +280,7 @@
+ );
+ 
+ //******************** HORIZONTAL COUNTER LOGIC******************
+-always @(posedge pixel_clk) begin
++always @(posedge clkm_master) if (pce) begin
+ 	if(!RESET_H_COUNTERS)
+ 	begin
+ 		HPIX <= (IO2_SF) ? 9'b100000010 : 9'b000000000;
+@@ -144,8 +288,8 @@
+ 	else HPIX <= (!IO2_SF) ? HPIX+1 : HPIX-1 ;
+ end
+ 
+-reg [3:0] ROM14_out;
+-wire [6:0] HPIXa=HPIX[8:2];
++
++assign HPIXa = HPIX[8:2];
+ 
+ always @(*) begin
+ 
+@@ -162,30 +306,28 @@
+ 		
+ end
+ 
+-wire [8:0] HPIX_DRAW = flip_lat ? (9'd258 - HPIX) : HPIX;
+-wire [3:0] U1J_sum,U2J_sum,U1H_sum;
+-wire U1J_cout,U2J_cout,U1H_cout,CPU_RAM_SYNC,CPU_RAM_LBUF;
++assign HPIX_DRAW = flip_lat ? (9'd258 - HPIX) : HPIX;
++
++
++//scroll register: new value visible in the clock of the write strobe's rising edge
++
++
++always @(*) HSCRL = (H_SCRL_LO_SEL&!h_scrl_lo_d) ? {1'b0,Z80A_databus_out} : HSCRL_r;	//bit 8: U1G_A --perfman disable
++always @(posedge clkm_master) begin
++	h_scrl_lo_d<=H_SCRL_LO_SEL;
++	HSCRL_r<=HSCRL;
++end
++always @(posedge clkm_master) if (pce) 	HPIXSCRL[8:0]<={1'b0,U2J_sum,U1J_sum}; //U2H & U1C bit 0
+ 
+-always @(posedge H_SCRL_LO_SEL) 	HSCRL[7:0]<=Z80A_databus_out;		
+-always @(posedge H_SCRL_HI_SEL) 	HSCRL[8]<=0;		//U1G_A --perfman disable
+-always @(posedge pixel_clk) 		HPIXSCRL[8:0]<={1'b0,U2J_sum,U1J_sum}; //U2H & U1C bit 0
+ 
+-wire U7B_D,U7C_C,U4B_D;
+ assign U7B_D=!(U1C_Q[3]|!IO_4_CPU_RAM);
+ assign CPU_RAM_SELECT=!(LINE_CLK2|!IO_4_CPU_RAM);
+ assign CPU_RAM_SYNC=!(U7B_D&CPU_RAM_SELECT);
+ assign CPU_RAM_LBUF=U1C_Q[3];
+ 
+-wire [3:0] U1C_Q;
+-wire [3:0] U1C_nQ;
+ 
+-ls175 U1C(
+-	.nMR(AU_ENABLE),
+-	.clk(pixel_clk),
+-	.D({ROM14_out[1],ROM14_out[0],ROM14_out[2],U1H_sum[0]}),
+-	.Q(U1C_Q),
+-	.nQ(U1C_nQ)
+-);
++assign U1C_Q = AU_ENABLE ? U1C_latch : 4'b0000;
++always @(posedge clkm_master) if (pce) U1C_latch<={ROM14_out[1],ROM14_out[0],ROM14_out[2],U1H_sum[0]};
+ 
+ 
+ ttl_74283 #(.WIDTH(4), .DELAY_RISE(0), .DELAY_FALL(0)) U1J(
+@@ -213,49 +355,43 @@
+ );
+ 
+ 
+-reg [7:0] V_SCRL;    //0xE802
+-reg [7:0] MCU_PORT;  //0xE803
++//0xE802
++//0xE803
+ 
+ //REGISTERS
+-wire [10:0] FG_RAMA;
+-wire FG_RAM_nOE;
+-wire FG_RAM_nWE;
+-wire FG_RAM_U4F_nCS;
+-wire FG_RAM_U4G_nCS;
+-wire FG_RAM_nWE2,FG_RAM_nWE1;
++
++
+ not U3D_C(FG_RAM_nWE1,FG_RAM_nWE2);
+ not U3D_D(FG_RAM_nWE,FG_RAM_nWE1);
+ 
+-wire bg_draw_flip = flip_lat ? ~draw_flip : draw_flip;	
+-wire [7:0] VPIX_DRAW = flip_lat ? (~VPIX) : VPIX;
++assign bg_draw_flip = flip_lat ? ~draw_flip : draw_flip;	
++assign VPIX_DRAW = flip_lat ? (~VPIX) : VPIX;
+ 
+ localparam signed [9:0]  FLIP_VPOS_ADJ = 10'sd17;  // vertical adjust when flip is ON
+ localparam signed [10:0] FLIP_HPOS_ADJ = -11'sd4;  // horizontal adjust when flip is ON
+ 
+-wire signed [9:0]  FLIP_VPOS_EFF = flip_lat ? FLIP_VPOS_ADJ : 10'sd0;
+-wire signed [10:0] FLIP_HPOS_EFF = flip_lat ? FLIP_HPOS_ADJ : 11'sd0;
++assign FLIP_VPOS_EFF = flip_lat ? FLIP_VPOS_ADJ : 10'sd0;
++assign FLIP_HPOS_EFF = flip_lat ? FLIP_HPOS_ADJ : 11'sd0;
+ 
+-wire signed [9:0]  BG_VPIX_s      = $signed({2'b00, VPIX_DRAW}) + FLIP_VPOS_EFF;
+-wire        [7:0]  BG_VPIX_ADJ    = BG_VPIX_s[7:0];
++assign BG_VPIX_s = $signed({2'b00, VPIX_DRAW}) + FLIP_VPOS_EFF;
++assign BG_VPIX_ADJ = BG_VPIX_s[7:0];
+ 
+-wire signed [9:0]  BG_VSCRL_s     = $signed({2'b00, VSCRL}) + FLIP_VPOS_EFF;
+-wire        [7:0]  BG_VSCRL_ADJ   = BG_VSCRL_s[7:0];
++assign BG_VSCRL_s = $signed({2'b00, VSCRL}) + FLIP_VPOS_EFF;
++assign BG_VSCRL_ADJ = BG_VSCRL_s[7:0];
+ 
+-wire signed [10:0] BG_HSCRL_s     = $signed({2'b00, HPIXSCRL}) + FLIP_HPOS_EFF;
+-wire        [8:0]  BG_HSCRL_ADJ   = BG_HSCRL_s[8:0];
++assign BG_HSCRL_s = $signed({2'b00, HPIXSCRL}) + FLIP_HPOS_EFF;
++assign BG_HSCRL_ADJ = BG_HSCRL_s[8:0];
+ 
+-wire signed [9:0]  SPR_VPIX_s     = $signed({2'b00, VPIX}) + FLIP_VPOS_EFF;
+-wire        [7:0]  SPR_VPIX_ADJ   = SPR_VPIX_s[7:0];
++assign SPR_VPIX_s = $signed({2'b00, VPIX}) + FLIP_VPOS_EFF;
++assign SPR_VPIX_ADJ = SPR_VPIX_s[7:0];
+ 
+-wire signed [10:0] SPR_HPIX_s     = $signed({2'b00, HPIX_DRAW}) + FLIP_HPOS_EFF;
+-wire        [8:0]  SPR_HPIX_ADJ   = SPR_HPIX_s[8:0];
++assign SPR_HPIX_s = $signed({2'b00, HPIX_DRAW}) + FLIP_HPOS_EFF;
++assign SPR_HPIX_ADJ = SPR_HPIX_s[8:0];
+ 
+-wire [7:0] FG_PX_D;
+-wire [8:0] HPIX_LT;
+ 
+ background_layer slap_background(
+ 	.master_clk(clkm_master),
+-	.pixel_clk(pixel_clk),
++	.pce(pce),
+ 	.pcb(pcb),
+ 	.VPIX(BG_VPIX_ADJ),	
+ 	.VPIXSCRL(BG_VSCRL_ADJ),
+@@ -282,8 +418,9 @@
+ sprite_layer slap_sprites(
+ 	.master_clk(clkm_master),
+ 	.pixel_clk(pixel_clk),
+-	.npixel_clk(clk_6M_1),
+-	.pixel_clk_lb(clk_6M_3),
++	.pce(pce),
++	.nce(nce),
++	.lbce(lbce),
+ 	.pcb(pcb),	
+ 	.VPIX(SPR_VPIX_ADJ),
+ 	.HPIX(SPR_HPIX_ADJ), 
+@@ -311,73 +448,33 @@
+ 	.SP_RAMD_out(SP_RAMD_out),
+ 	.pixel_output(SP_PX_D)
+ );
+-wire SP_PRI;
+-
+-wire [7:0] FG_HI_out;
+-wire [7:0] FG_LO_out;
+-wire [7:0] BG_HI_out;
+-wire [7:0] BG_LO_out;
+-wire [7:0] SP_RAMD_out;
+-
+-//SLAPFIGHT CLOCKS
+-reg clk_12M, maincpuclk_6M, aucpuclk_3M, ayclk_1p5M;
+-reg clk_18M; 
+-wire clk_6M_1,pixel_clk,clk_6M_3;
+-
+-reg [3:0] clk_counter_8F;
+-reg [3:0] clk_counter_7G;
+-reg [3:0] clk_counter;
+-
+-always @(posedge clkm_master) begin
+ 
+-	if (clk_counter_8F==15) begin
+-		clk_counter_7G<=clk_counter_7G+4'd1;
+-		clk_counter_8F<=13;
+-	end
+-	else begin
+-		clk_counter_8F<=clk_counter_8F+4'd1;
+-	end
+-	maincpuclk_6M<=clk_counter_7G[0];
+-	aucpuclk_3M<=clk_counter_7G[1];
+-	ayclk_1p5M<=clk_counter_7G[2];
+-	
+-	clk_counter<=clk_counter+4'd1;
+-end
+ 
+-wire [3:0] U6Q_in;
+-reg [3:0] U6Q_out;
++//SLAPFIGHT CLOCKS as enables: ce_cpu 8 MHz (main T80pa, 4 MHz), ce_ay 4 MHz, mce 5.33 MHz
++//(maincpuclk_6M), pce/nce rising/falling edge of the 5.33 MHz pixel clock, lbce line buffer
+ 
+-assign	U6Q_in[0]=!U6Q_out[2];
+-assign	U6Q_in[1]=U6Q_out[0];
+-assign	U6Q_in[2]=!U6Q_out[1];
+ 
+-always @(posedge clk_counter[0]) begin
++assign pixel_clk = !npixel_clk;
+ 
+-	U6Q_out[0]<=U6Q_in[0];
+-	U6Q_out[1]<=U6Q_in[1];
+-	U6Q_out[2]<=U6Q_in[2];
++always @(posedge clkm_master) begin
++	cnt8<=cnt8+3'd1;
++	cnt6<=(cnt6==3'd5) ? 3'd0 : cnt6+3'd1;
++	if (nce) npixel_clk<=1'b1;
++	else if (pce) npixel_clk<=1'b0;
+ end
+ 
+-//CLOCK SIGNALS
+-assign clk_6M_1=U6Q_out[0];
+-assign pixel_clk=!U6Q_out[0];
+-assign clk_6M_3=!U6Q_out[2];
++assign ce_cpu=(cnt8[1:0]==2'd0);
++assign ce_ay=(cnt8==3'd0);
++assign nce=(cnt6==3'd1);
++assign pce=(cnt6==3'd3);
++assign lbce=(cnt6==3'd5);
++assign mce=(cnt6==3'd5);
+ assign core_pix_clk=pixel_clk;
+ 
+-wire PUR = 1'b1;
++assign PUR = 1'b1;
+ 
+ //Z80 address & databus definitions
+-wire [15:0] Z80A_addrbus;
+-wire [7:0] Z80A_databus_in;
+-wire [7:0] Z80A_databus_out;
+-wire Z80_MREQ,Z80_WR,Z80_RD,Z80M_IOREQ,Z80M_INT;
+-wire [7:0] U8M_Z80M_RAM_out;
+ 
+-wire [15:0] AUA,CPU_AUA;
+-wire [7:0] AUD_in;
+-wire [7:0] AUD_out;
+-wire AUIMREQ,AUWR,AURD;
+-reg Z80_DO_En;
+ 
+ //First Z80 CPU responsible for main game logic, background, foreground & sprites
+ T80pa Z80A(
+@@ -386,9 +483,9 @@
+ 	.INT_n(Z80M_INT), //
+ 	.BUSRQ_n(PUR),
+ 	.NMI_n(PUR),
+-	.CLK(clkf_cpu), 	////clkf_cpu
+-	.CEN_p(1), 			//maincpuclk_6M
+-	.CEN_n(1), 			//!maincpuclk_6M
++	.CLK(clkm_master),
++	.CEN_p(ce_cpu),
++	.CEN_n(ce_cpu),
+ 	.MREQ_n(Z80_MREQ),
+ 	.IORQ_n(Z80M_IOREQ),
+ 	.DI(Z80A_databus_in),
+@@ -398,11 +495,10 @@
+ 	.RD_n(Z80_RD)
+ );
+ 
+-wire RD_BUFFER_FULL_68705,WR_BUFFER_FULL_68705;
+ 
+ //CPU read selection logic
+ // ******* PRIMARY CPU IC SELECTION LOGIC FOR TILE, SPRITE, SOUND & GAME EXECUTION ********
+-always @(posedge maincpuclk_6M) begin
++always @(posedge clkm_master) if (mce) begin
+ 
+ 		rZ80A_databus_in <=	(!(SEL_ROM0A)&!Z80_RD) 						? prom_prog1_out:  
+ 									(!(SEL_ROM0B)&!Z80_RD)						? prom_prog1b_out:
+@@ -422,27 +518,20 @@
+ 
+ //wire FG_WAIT,BG_WAIT;
+ 
+-wire wait_n = !pause&AU_WAIT;
++assign wait_n = !pause&AU_WAIT;
+ 
+ //reg SEL_EXT,SEL_ROM1;
+-wire SEL_EXT,SEL_ROM0B,SEL_ROM0A;
+-wire AU_RDY;
+-wire AU_WAIT=AUDIO_CPU_PORT|AU_RDY|!AU_ENABLE; //**** ADDD AU ENABLE
+ 
+ 
+-wire AU_RDY2;
++assign AU_WAIT = AUDIO_CPU_PORT|AU_RDY|!AU_ENABLE; //**** ADDD AU ENABLE
++
+ 
+ //audio wait
+-ttl_7474 #(.BLOCKS(1), .DELAY_RISE(0), .DELAY_FALL(0)) S2_U9A_A(
+-	.n_pre(PUR),
+-	.n_clr(PUR),
+-	.d(AUDIOM_OK),
+-	.clk(maincpuclk_6M),
+-	.q(AU_RDY2),
+-	.n_q(AU_RDY)
+-);
+ 
+-wire ADDR_3,ADDR_4;
++always @(posedge clkm_master) if (mce) S2_U9A_q<=AUDIOM_OK;
++assign AU_RDY2=S2_U9A_q;
++assign AU_RDY=!S2_U9A_q;
++
+ 
+ ls139x U9P_B( 
+ 	.A(Z80A_addrbus[15:14]),
+@@ -451,14 +540,13 @@
+ );
+ 
+ 
+-wire MCU_PORT_WR,V_SCRL_SEL,H_SCRL_HI_SEL,H_SCRL_LO_SEL;
+ ls139x U9P_A(  //sf
+ 	.A(Z80A_addrbus[1:0]),
+ 	.nE(SEL_MCU_PORT|Z80_WR),
+ 	.Y({MCU_PORT_WR,V_SCRL_SEL,H_SCRL_HI_SEL,H_SCRL_LO_SEL})
+ );
+ 
+-wire ATRRAM,CHARAM,SEL_MCU_PORT,SPRITE_RAM,BACKGRAM_2,BACKGRAM_1,AUDIO_CPU_PORT,SEL_Z80M_RAM;
++
+ ls138x U9K( //sf
+   .nE1(SEL_EXT),
+   .nE2(SEL_EXT),
+@@ -467,16 +555,16 @@
+   .Y({ATRRAM,CHARAM,SEL_MCU_PORT,SPRITE_RAM,BACKGRAM_2,BACKGRAM_1,AUDIO_CPU_PORT,SEL_Z80M_RAM})
+ );
+ 
+-wire RESET_68705,IO_C_SPRITE_COLOUR,U9J_Q5,SEL_ROM_BANK_SH,INT_ENABLE,IO_4_CPU_RAM,io_sf_hw,AU_ENABLE;
+-reg  IO2_SF;
+ 
+-mux1_8 U9J( //sf
+-	.nEN(Z80M_IOREQ|Z80_WR),
+-	.nRST(RESET_n),
+-	.D(Z80A_addrbus[0]),
+-	.A(Z80A_addrbus[3:1]),
+-	.Q({RESET_68705,IO_C_SPRITE_COLOUR,U9J_Q5,SEL_ROM_BANK_SH,INT_ENABLE,IO_4_CPU_RAM,io_sf_hw,AU_ENABLE})
+-);
++//U9J: addressable latch (mux1_8) as a register, a write is visible in its own clock
++
++always @(*) begin
++	U9J_Q=(!RESET_n) ? 8'd0 : U9J_r;
++	if (!(Z80M_IOREQ|Z80_WR)) U9J_Q[Z80A_addrbus[3:1]]=Z80A_addrbus[0];
++end
++always @(posedge clkm_master) U9J_r<=U9J_Q;
++assign {RESET_68705,IO_C_SPRITE_COLOUR,U9J_Q5,SEL_ROM_BANK_SH,INT_ENABLE,IO_4_CPU_RAM,io_sf_hw,AU_ENABLE}=U9J_Q;
++assign AU_ENABLE_r = U9J_r[0];	//asynchronous resets of the sound CPU and the AYs: from a register
+ 
+ //main CPU (Z80A) work RAM - dual port RAM for hi-score logic
+ dpram_dc #(.widthad_a(11)) U8M_Z80M_RAM
+@@ -521,54 +609,11 @@
+ );
+ 
+ 
+-wire [7:0] prom_prog1_out;
+-wire [7:0] prom_prog1b_out;
+-wire [7:0] prom_prog2_out;
+-wire [7:0] bg_prom_prog2_out;
+-wire [7:0] U4N_Z80A_RAM_out;
+-wire [7:0] U4V_Z80B_RAM_out;
+-
+-wire CPU_RAM_SELECT;
+-wire U4Q_BG_WR,U4Q_BG_RD,U4Q_BACKRAM_1,U4Q_BACKRAM_2;
+-wire [7:0] SF2_U11B_out;
+-
+ 			 
+ //background
+ 
+ // *************** SOUND CHIPS *****************
+ 
+-wire [7:0] AY_1_databus_out;
+-wire [7:0] AY_2_databus_out;
+-wire U4B_B=SEL_MCU_PORT|Z80_RD;
+-wire U9A_SF_B=RESET_68705&U4B_B;
+-
+-ttl_7474 #(.BLOCKS(1), .DELAY_RISE(0), .DELAY_FALL(0)) U7A_A(
+-	.n_pre(1'b0),
+-	.n_clr(U9A_SF_B),
+-	.d(1'b0),
+-	.clk(U4B_B),
+-	.q(),
+-	.n_q(RD_BUFFER_FULL_68705)
+-);
+-
+-ttl_7474 #(.BLOCKS(1), .DELAY_RISE(0), .DELAY_FALL(0)) U7A_B(
+-	.n_pre(MCU_PORT_WR),
+-	.n_clr(U9A_SF_B),
+-	.d(1'b0),
+-	.clk(1'b0),
+-	.q(),
+-	.n_q(WR_BUFFER_FULL_68705)
+-);
+-
+-wire [9:0] pre_sndl;
+-wire [9:0] pre_sndr;
+-wire [7:0] ay12F_araw, ay12F_braw, ay12F_craw;
+-wire [7:0] ay12V_araw, ay12V_braw, ay12V_craw;
+-wire signed [15:0] ay12F_adcrm, ay12F_bdcrm, ay12F_cdcrm;
+-wire signed [15:0] ay12V_adcrm, ay12V_bdcrm, ay12V_cdcrm;
+-wire AY12F_sample,AY12V_sample;
+-wire [9:0] sound_outF;
+-wire [9:0] sound_outV;
+ 
+ //always @(posedge clkm_master) begin
+ assign	audio_l = ({1'd0, sound_outF, 5'd0});
+@@ -588,14 +633,14 @@
+ 
+ //Second Z80 CPU responsible for audio
+ T80pa Z80B(
+-	.RESET_n(AU_ENABLE),
++	.RESET_n(AU_ENABLE_r),
+ 	.WAIT_n(PUR),
+ 	.INT_n(PUR),
+ 	.BUSRQ_n(AUDIO_CPU_PORT),
+-	.NMI_n(AUDIO_CPU_NMI),
+-	.CLK(maincpuclk_6M), //maincpuclk_6M
+-	.CEN_p(1), //aucpuclk_3M
+-	.CEN_n(1), //!aucpuclk_3M
++	.NMI_n(AUDIO_CPU_NMI_r),
++	.CLK(clkm_master),
++	.CEN_p(mce),
++	.CEN_n(mce),
+ 	.MREQ_n(AUIMREQ),
+ 	.DI(AUD_in),
+ 	.DO(AUD_out),
+@@ -605,10 +650,8 @@
+ 	.BUSAK_n(AUDIO_CPU_BUSACK)
+ );
+ 
+-wire [7:0] AUDIO_RAM_out;
+-wire [7:0] AUDIO_RAMM_out;
+ 
+-wire AUDIOM_OK=AUDIO_CPU_PORT|AUDIO_CPU_BUSACK;
++assign AUDIOM_OK = AUDIO_CPU_PORT|AUDIO_CPU_BUSACK;
+ assign AUA = (AUDIOM_OK) ? CPU_AUA : Z80A_addrbus;  //when main CPU has control of the bus switch the address lines to the main CPU
+ 
+ //Audio CPU (Z80AU) work RAM - dual port RAM to main CPU (alternative configuration)
+@@ -629,30 +672,31 @@
+ //assign AUD_in = rAUD_in;
+ 
+ 
+-reg [7:0] rAUD_in;
+-reg [7:0] rZ80A_databus_in;
++//AY_1 chip selects
++assign AY_1_BDIR = !(AUA[0]|AY_1_SEL);
++assign AY_1_BC1 = !(AUA[1]|AY_1_SEL);
++
++assign AY_2_BDIR = !(AUA[0]|AY_2_SEL);
++assign AY_2_BC1 = !(AUA[1]|AY_2_SEL);
+ 
+-wire AUDIO_CPU_BUSACK;
++//AY bus select sampled at ce_ay: the bus registers of jt49 have no clock enable. The data
++//is not sampled: the select comes before the data, the registers of jt49 take the valid
++//data within the same 4 MHz period, before a divider tick or an envelope restart uses it.
+ 
+-//AY_1 chip selects
+-wire AY_1_BDIR=!(AUA[0]|AY_1_SEL);
+-wire AY_1_BC1= !(AUA[1]|AY_1_SEL);
++always @(posedge clkm_master) if (ce_ay) ay_sel<={AY_1_BDIR,AY_1_BC1,AY_2_BDIR,AY_2_BC1};
+ 
+-wire AY_2_BDIR=!(AUA[0]|AY_2_SEL);
+-wire AY_2_BC1=	!(AUA[1]|AY_2_SEL);
+ 
+ //joystick inputs from MiSTer framework
+-wire m_right  		= CONTROLS[0];
+-wire m_left   		= CONTROLS[1];
+-wire m_down   		= CONTROLS[2];
+-wire m_up     		= CONTROLS[3];
+-wire m_shoot  		= CONTROLS[4];
+-wire m_shoot2  	= CONTROLS[5];
+-wire m_start1p  	= CONTROLS[6];
+-wire m_start2p  	= CONTROLS[7];
+-wire m_coin   		= CONTROLS[8];
++assign m_right = CONTROLS[0];
++assign m_left = CONTROLS[1];
++assign m_down = CONTROLS[2];
++assign m_up = CONTROLS[3];
++assign m_shoot = CONTROLS[4];
++assign m_shoot2 = CONTROLS[5];
++assign m_start1p = CONTROLS[6];
++assign m_start2p = CONTROLS[7];
++assign m_coin = CONTROLS[8];
+ 
+-reg [7:0] AY1_IOA_in,AY1_IOB_in,AY2_IOA_in,AY2_IOB_in;
+ 
+ always @(*) begin
+ 	AY1_IOA_in<=DIP1;
+@@ -662,12 +706,12 @@
+ end
+ 
+ jt49_bus AY_1_S2_U11G(
+-    .rst_n(AU_ENABLE),
+-    .clk(clkaudio),    				// signal on positive edge 
+-    .clk_en(1),  						/* synthesis direct_enable = 1 */
++    .rst_n(AU_ENABLE_r),
++    .clk(clkm_master),    				// signal on positive edge 
++    .clk_en(ce_ay),						/* synthesis direct_enable = 1 */
+     
+-    .bdir(AY_1_BDIR),						// bus control pins of original chip
+-    .bc1(AY_1_BC1),
++    .bdir(ay_sel[3]),						// bus control pins of original chip
++    .bc1(ay_sel[2]),
+ 	 //.bc2(AY_1_BC2),
+ 	 .din(AUD_out),
+     .sel(1'b0), 								// if sel is low, the clock is divided by 2
+@@ -684,12 +728,12 @@
+ );
+ 
+ jt49_bus AY_2_S2_11J(
+-    .rst_n(AU_ENABLE),
+-    .clk(clkaudio),    				// signal on positive edge
+-    .clk_en(1),  						/* synthesis direct_enable = 1 */
++    .rst_n(AU_ENABLE_r),
++    .clk(clkm_master),    				// signal on positive edge
++    .clk_en(ce_ay),						/* synthesis direct_enable = 1 */
+     
+-    .bdir(AY_2_BDIR),	 					// bus control pins of original chip
+-    .bc1(AY_2_BC1),
++    .bdir(ay_sel[1]),	 					// bus control pins of original chip
++    .bc1(ay_sel[0]),
+ 	 //.bc2(AY_2_BC2),
+ 	 .din(AUD_out),
+     .sel(1'b0), 								// if sel is low, the clock is divided by 2
+@@ -706,11 +750,10 @@
+ 
+ );
+ 
+-wire [3:0] U6_7D_out,U6D_out,U7D_out,U7E_out;
+ 
+ //------------------------------------------------- MiSTer data write selector -------------------------------------------------//
+ //Instantiate MiSTer data write selector to generate write enables for loading ROMs into the FPGA's BRAM
+-wire ep0_cs_i, ep0b_cs_i, ep2_cs_i, ep3_cs_i, ep4_cs_i, ep5_cs_i, ep6_cs_i, ep7_cs_i, ep9_cs_i,ep10_cs_i,ep11_cs_i,ep13_cs_i,ep_dummy_cs_i,cp1_cs_i,cp2_cs_i,cp3_cs_i,spreg1_cs_i, spreg2_cs_i, spseq_cs_i;
++
+ 
+ selector DLSEL
+ (
+@@ -736,9 +779,6 @@
+ 	.spseq_cs(spseq_cs_i)			
+ );
+ 
+-wire [15:0] BG_RAMD;
+-wire [18:0] FG_ROM_ADDR;
+-wire [7:0]  S2_U12D_AU_A77_02_out;
+ 
+ eprom_2 S2_U12D_AU_A77_02  //Audio Program ROM
+ (
+@@ -753,7 +793,7 @@
+ 	.WR(dn_wr)
+ );
+ 
+-wire S2_U11D_Q7,S2_U11D_Q6,AU_IO,AU_RAM_CS,S2_U11D_Q3,S2_U11D_Q2,S2_U11D_Q1,AU_ROM_CS;
++
+ ls138x S2_U11D(
+   .nE1(1'b0),
+   .nE2(1'b0),
+@@ -762,9 +802,9 @@
+   .Y({S2_U11D_Q7,S2_U11D_Q6,AU_IO,AU_RAM_CS,S2_U11D_Q3,S2_U11D_Q2,S2_U11D_Q1,AU_ROM_CS})
+ );
+ 
+-wire COMB_AUIMREQ=(AUDIOM_OK|AU_RDY2) ? AUIMREQ:Z80M_IOREQ;
++assign COMB_AUIMREQ = (AUDIOM_OK|AU_RDY2) ? AUIMREQ:Z80M_IOREQ;
++
+ 
+-wire AUD_INT_CLK,AUD_INT_SET,S2_U11E_Q5,S2_U11E_Q4,S2_U11E_Q3,S2_U11E_Q2,AY_1_SEL,AY_2_SEL;
+ ls138x S2_U11E(
+   .nE1(COMB_AUIMREQ),
+   .nE2(AU_IO),
+@@ -773,25 +813,26 @@
+   .Y({AUD_INT_CLK,AUD_INT_SET,S2_U11E_Q5,S2_U11E_Q4,S2_U11E_Q3,S2_U11E_Q2,AY_1_SEL,AY_2_SEL})
+ );
+ 
+-reg AUDIO_CPU_NMI;
+-reg [13:0] U7A_TMR_out;
+-reg AU_INT_ON=1'b0;
+-wire nRST_AU=!AU_ENABLE|AU_INT_ON|!RESET_n;
+ 
+-always @(posedge AUD_INT_CLK or negedge RESET_n) AU_INT_ON<=(!RESET_n) ? 1'b1 : 1'b0; //Initialize audio interrupt
+-always @(posedge clkaudio or posedge nRST_AU) U7A_TMR_out <= (nRST_AU) ? 0 : U7A_TMR_out+1; //aucpuclk_3M
++assign AU_INT_ON = AU_INT_r&!(AUD_INT_CLK&!aud_int_clk_d);
++assign nRST_AU = !AU_ENABLE|AU_INT_ON|!RESET_n;
+ 
++always @(posedge clkm_master) begin //Initialize audio interrupt
++	aud_int_clk_d<=AUD_INT_CLK;
++	AU_INT_r<=(!RESET_n) ? 1'b1 : AU_INT_ON;
++end
++always @(posedge clkm_master) if (nRST_AU) U7A_TMR_out<=0; else if (ce_ay) U7A_TMR_out<=U7A_TMR_out+1; //aucpuclk_3M
++
++//sampled as the sound CPU: its edge detection has no clock enable
++always @(posedge clkm_master) if (mce) AUDIO_CPU_NMI_r<=AUDIO_CPU_NMI;
+ always @(*) AUDIO_CPU_NMI<= !U7A_TMR_out[13];// : !U7A_TMR_out[13]; //change interrupt timing for Tiger Heli board 
+ 
+ //  **** FINAL 12-BIT ANALOGUE OUTPUT ******
+ //  PRIORTY: FOREGROUND->SPRITES->BACKGROUND
+ 
+-wire [7:0] SP_PX_D;
+-wire [7:0] BG_PX_D;
+-reg [7:0] COLOUR_REG;
+ 
+ //sprite priority is stored in bit 7
+-always @(posedge pixel_clk) begin
++always @(posedge clkm_master) if (pce) begin
+ 
+ 	COLOUR_REG <= 	( (HPIX>410+DEBUG5) & HPIX<(512-DEBUG6))													? 0 :
+ 						((SP_PX_D[7]|(BG_PX_D[2:0]==3'b000))&(SP_PX_D[0]|SP_PX_D[1]|SP_PX_D[2]))		? ({1'b1,SP_PX_D[6:0]}) : BG_PX_D;
+@@ -799,7 +840,6 @@
+ end
+ 
+ 
+-
+ cprom_1 S2_U12Q  //Red Colour PROM
+ (
+ 	.ADDR(COLOUR_REG),//
