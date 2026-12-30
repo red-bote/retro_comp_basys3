@@ -14,7 +14,11 @@
 #                 patch t80_vector_widths ("000000111"); TraverseUSA build 1,
 #                 2026-12-16. Exit status 1 on a finding (make elab).
 #
-# Usage: vhdl_lint.py <dup-assoc | t80-ioq> <.xpr | directory> ...
+#   entity-kw     Instance of a library unit without the entity keyword (u0 : work.T80
+#                 port map ...): Synth 8-998, synthesis stops. xsim accepts it (Popeye
+#                 build 1, 2026-12-29). Exit status 1 on a finding (make elab).
+#
+# Usage: vhdl_lint.py <dup-assoc | t80-ioq | entity-kw> <.xpr | directory> ...
 #   .xpr: the VHDL files of the project (.vhd, .vhdl, any case). Directory: all such
 #   files below it.
 
@@ -130,6 +134,20 @@ def t80_ioq(path):
     return [(line_of(text, m.start()), m.group(0)) for m in T80_IOQ.finditer(text)]
 
 
+# <label> : work.<unit> followed by generic map or port map. The entity, component and
+# configuration keywords, and types in declarations (signal x : work.pkg.t), do not
+# match.
+ENTITY_KW = re.compile(r'\b(\w+)\s*:\s*(work\.\w+(?:\s*\(\s*\w+\s*\))?)\s+'
+                       r'(?:generic|port)\s+map\b', re.I)
+
+
+def entity_kw(path):
+    # (line, label, unit) per finding, comments ignored.
+    text = strip(open(path, errors="replace").read())
+    return [(line_of(text, m.start()), m.group(1), m.group(2))
+            for m in ENTITY_KW.finditer(text)]
+
+
 def report_dup_assoc(path):
     found = dup_assoc(path)
     for ln, formal, reason in found:
@@ -147,7 +165,16 @@ def report_t80_ioq(path):
     return bool(found)
 
 
-CHECKS = {"dup-assoc": report_dup_assoc, "t80-ioq": report_t80_ioq}
+def report_entity_kw(path):
+    found = entity_kw(path)
+    for ln, label, unit in found:
+        print("ERROR: %s:%d: %s : %s without the entity keyword (Synth 8-998): write "
+              "%s : entity %s" % (path, ln, label, unit, label, unit))
+    return bool(found)
+
+
+CHECKS = {"dup-assoc": report_dup_assoc, "t80-ioq": report_t80_ioq,
+          "entity-kw": report_entity_kw}
 
 
 def main():

@@ -114,7 +114,7 @@ make build-all DEST=<dir> [OWNER=..] [SETS=..] [FORCE=1]
 - Patch or tooling change: `make check FORK=...` for the affected forks.
 - HDL change: `make elab FORK=...` (compile and elaborate only). `elab` also runs
   `verilog_lint.py` (unnamed-decl, no-default-param) and `vhdl_lint.py` (dup-assoc,
-  t80-ioq): constructs Quartus accepts and Vivado synthesis rejects. Standalone:
+  t80-ioq, entity-kw): constructs Quartus accepts and Vivado synthesis rejects. Standalone:
   `forks/tools/dev/vhdl_lint.py <check> <.xpr | directory>` (same for
   `verilog_lint.py`); exit status 1 on a finding.
 - xsim (dev only): `forks/<owner>/<repo>/sim/` scripts, e.g.

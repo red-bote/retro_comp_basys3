@@ -256,6 +256,10 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
   one known T80 line, not a general operand width check (that needs signal widths,
   i.e. an elaborator). Refactoring: a second check in `vhdl_lint.py`, the checks
   dispatched by name.
+- `elab` also runs `vhdl_lint.py entity-kw` (2026-12-30, user request after Popeye
+  build 1): an instance `u0 : work.T80 port map` without the `entity` keyword stops
+  synthesis (Synth 8-998), `xvhdl`/`xelab` accept it. Checked: findings in the upstream
+  Popeye, Mystic Marathon and Inferno files.
 - `check` and `gowin` copy regular files only: a directory in the file list (e.g. a
   nested repository committed as a gitlink) is skipped (2026-11-03).
 - `metrics` reads the Vivado run logs and reports in `FORK` (no build, no write to the
@@ -387,7 +391,9 @@ Run from `retro_comp_basys3/forks/` with `FORK=<path>`:
     a copy differs from the master, `make check` compares it (as the shell copies).
     Refactoring (user, 2026-12-03): `rom_mem.v` was a `NEW_SRCS` copy with its own
     creation patch in 16 ports (15 identical, Scramble an earlier version, same
-    behaviour with the default `XPM = 0`). Candidates not moved: `ram_mem.v` (3
+    behaviour with the default `XPM = 0`). `rom_lut.v` (ROM in LUTs, for ports over the
+    block RAM limit) added 2026-12-30: used by Mystic Marathon and Inferno, moved from
+    the `NEW_SRCS` of Mystic Marathon. Candidates not moved: `ram_mem.v` (3
     ports, 2 variants), `hiscore_flash.vhd` (2 ports). Migration (2026-12-03): 16
     forks moved, `rom_mem_new.patch` removed, `.xpr` patches regenerated. `make elab`
     and `make check` passed for all 16.
