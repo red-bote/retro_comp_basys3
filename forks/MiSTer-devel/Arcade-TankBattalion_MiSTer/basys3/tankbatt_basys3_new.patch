@@ -1,0 +1,229 @@
+--- /dev/null
++++ b/basys3/tankbatt_basys3.srcs/sources_1/new/tankbatt_basys3.vhd
+@@ -0,0 +1,226 @@
++---------------------------------------------------------------------------------
++-- Basys 3 top level for Tank Battalion (Namco 1980)
++-- Core: Tank Battalion by Nick Stone (MiSTerRetroWolf)
++--   (https://github.com/MiSTer-devel/Arcade-TankBattalion_MiSTer)
++---------------------------------------------------------------------------------
++--
++-- 12/29/2026: initial Basys 3 release by Red~Bote
++--
++---------------------------------------------------------------------------------
++-- License:
++--  - This file: MIT (see basys3/LICENSE)
++--  - Core (rtl/*): (c) Nick Stone and others, terms as stated in their headers
++---------------------------------------------------------------------------------
++--
++-- Main features:
++--  Connections:
++--   VGA monitor, 31 kHz (scandoubler). 15 kHz RGB with sw13 up (not tested)
++--   USB keyboard on the USB-HID host connector (MAME default keys)
++--   Atari-type joystick on Pmod JXADC, pins 1/2/3/4/7 = right/left/down/up/fire
++--   PmodAMP2 with speaker on Pmod JA, pins 1/2/4
++--  Controls       keyboard       stick          button
++--   move          arrows         stick
++--   fire          Left Ctrl      fire
++--   coin          5                             btnU
++--   start1/2      1, 2                          btnL, btnR
++--   service                                     btnD
++--   reset                                       btnC
++--  Switches (down: default, up: inverted):
++--   sw15      audio off
++--   sw14      scanlines off
++--   sw13      15 kHz RGB
++--   sw6       test mode
++--   sw5       lives
++--   sw3-sw4   bonus life
++--   sw1-sw2   coinage
++--   sw0       cabinet
++--  Vertical picture, not rotated (monitor on its side)
++--  Clock: 1 MMCM, 18.4375 MHz (core, board crystal 18.432 MHz), 24.583 MHz (scandoubler)
++--  Board side (video, keyboard, joystick, buttons, audio): basys3_shell
++--
++-- Other details: see basys3/README.md
++---------------------------------------------------------------------------------
++library ieee;
++use ieee.std_logic_1164.all;
++use ieee.numeric_std.all;
++use work.basys3_shell_pkg.all;
++---------------------------------------------------------------------------------
++entity tankbatt_basys3 is
++port(
++    clk         : in  std_logic;
++    btnC        : in  std_logic;
++    btnU        : in  std_logic;
++    btnD        : in  std_logic;
++    btnL        : in  std_logic;
++    btnR        : in  std_logic;
++    sw          : in  std_logic_vector(15 downto 0);
++    vga_r       : out std_logic_vector(3 downto 0);
++    vga_g       : out std_logic_vector(3 downto 0);
++    vga_b       : out std_logic_vector(3 downto 0);
++    hsync       : out std_logic;
++    vsync       : out std_logic;
++    ps2_clk     : in  std_logic;
++    ps2_dat     : inout std_logic;
++    JA          : out std_logic_vector(3 downto 0);
++    JXADC       : in  std_logic_vector(4 downto 0);
++    led         : out std_logic_vector(15 downto 0)
++);
++end tankbatt_basys3;
++------------------------------------------------------------------------------
++architecture struct of tankbatt_basys3 is
++
++    component Tankb_fpga is
++        port (
++            CLK_18M  : in  std_logic;
++            RED      : out std_logic;
++            GREEN    : out std_logic;
++            BLUE     : out std_logic;
++            H_SYNC   : out std_logic;
++            V_SYNC   : out std_logic;
++            H_BLANK  : out std_logic;
++            V_BLANK  : out std_logic;
++            RESET_n  : in  std_logic;
++            CONTROLS : in  std_logic_vector(9 downto 0);
++            DIP      : in  std_logic_vector(7 downto 0);
++            audio_l  : out std_logic_vector(15 downto 0);
++            audio_r  : out std_logic_vector(15 downto 0)
++        );
++    end component;
++
++    -- MiSTer defaults: upright, 1 coin 1 play, bonus life at 20000, 3 lives, no test.
++    constant DIP_DEFAULT   : std_logic_vector(7 downto 0) := x"8F";
++
++    signal clock_18        : std_logic;
++    signal clock_24        : std_logic;
++    signal pll_lock        : std_logic;
++    signal mmcm_reset      : std_logic := '0';
++    signal reset           : std_logic;
++    signal reset_n         : std_logic;
++    --
++    signal joy_BBBBFRLDU   : std_logic_vector(8 downto 0);
++    signal fn_pulse        : std_logic_vector(7 downto 0);
++    signal fn_toggle       : std_logic_vector(7 downto 0);
++    signal btnd_meta       : std_logic := '0';
++    signal btnd_s          : std_logic := '0';
++    attribute ASYNC_REG    : string;
++    attribute ASYNC_REG of btnd_meta, btnd_s : signal is "TRUE";
++    signal controls_n      : std_logic_vector(9 downto 0);
++    signal dip             : std_logic_vector(7 downto 0);
++    --
++    signal video_r         : std_logic;
++    signal video_g         : std_logic;
++    signal video_b         : std_logic;
++    signal video_hs        : std_logic;
++    signal video_vs        : std_logic;
++    signal video_hblank    : std_logic;
++    signal video_vblank    : std_logic;
++    signal video_r6        : std_logic_vector(5 downto 0);
++    signal video_g6        : std_logic_vector(5 downto 0);
++    signal video_b6        : std_logic_vector(5 downto 0);
++    signal audio           : std_logic_vector(15 downto 0);
++
++---------------------------------------------------------------------------
++begin
++
++---------------------------------------------------------------------------
++    -- Clocks: 18.4375 MHz (core, the board 18.432 MHz is not reachable from 100 MHz) and
++    -- 24.583 MHz (scandoubler, 4 x the pixel rate).
++    clk_wiz_0 : entity work.clk_wiz_0
++    port map (
++        reset    => mmcm_reset,
++        clk_in1  => clk,
++        clk_out1 => clock_18,
++        clk_out2 => clock_24,
++        locked   => pll_lock
++    );
++
++---------------------------------------------------------------------------
++    -- Service coin on btnD: the shell maps btnD to coin, so the top reads it.
++    process(clock_18)
++    begin
++        if rising_edge(clock_18) then
++            btnd_meta <= btnD;
++            btnd_s <= btnd_meta;
++        end if;
++    end process;
++
++    -- DIP switches, a switch up inverts its bit: bit 0 cabinet, 2-1 coinage, 4-3 bonus
++    -- life, 5 lives, 6 test mode.
++    dip <= DIP_DEFAULT xor ('0' & sw(6 downto 0));
++
++    -- Inputs as the MiSTer top, active low: {service, test, coin, start 2, start 1, fire,
++    -- up, down, left, right}.
++    controls_n <= not (btnd_s & sw(6) & joy_BBBBFRLDU(7) & joy_BBBBFRLDU(6) &
++                       joy_BBBBFRLDU(5) & joy_BBBBFRLDU(4) & joy_BBBBFRLDU(0) &
++                       joy_BBBBFRLDU(1) & joy_BBBBFRLDU(2) & joy_BBBBFRLDU(3));
++
++---------------------------------------------------------------------------
++    reset_n <= not reset;
++
++    core : Tankb_fpga
++    port map (
++        CLK_18M  => clock_18,
++        RED      => video_r,
++        GREEN    => video_g,
++        BLUE     => video_b,
++        H_SYNC   => video_hs,
++        V_SYNC   => video_vs,
++        H_BLANK  => video_hblank,
++        V_BLANK  => video_vblank,
++        RESET_n  => reset_n,
++        CONTROLS => controls_n,
++        DIP      => dip,
++        audio_l  => audio,
++        audio_r  => open
++    );
++
++------------------------------------------------------------------------------
++    -- Board side: scan doubler (clk_vid / 4 = the pixel rate), keyboard, joystick and
++    -- buttons, reset, 16-bit signed audio. One bit per colour. Syncs active high.
++    video_r6 <= (others => video_r);
++    video_g6 <= (others => video_g);
++    video_b6 <= (others => video_b);
++
++    shell : entity work.basys3_shell
++    generic map (
++        AUDIO_BITS => 16,
++        AUDIO_SIGNED => true,
++        SYNC_HIGH => true,
++        SYS_MHZ => 18
++    )
++    port map (
++        btnC => btnC,
++        btnU => btnU,
++        btnD => '0',
++        btnL => btnL,
++        btnR => btnR,
++        sw => sw(15 downto 13),
++        vga_r => vga_r,
++        vga_g => vga_g,
++        vga_b => vga_b,
++        hsync => hsync,
++        vsync => vsync,
++        ps2_clk => ps2_clk,
++        ps2_dat => ps2_dat,
++        JA => JA,
++        JXADC => JXADC,
++        led => led,
++        clk_sys => clock_18,
++        clk_vid => clock_24,
++        locked => pll_lock,
++        reset => reset,
++        r => video_r6,
++        g => video_g6,
++        b => video_b6,
++        hs => video_hs,
++        vs => video_vs,
++        hblank => video_hblank,
++        vblank => video_vblank,
++        audio => audio,
++        joy => joy_BBBBFRLDU,
++        fn_pulse => fn_pulse,
++        fn_toggle => fn_toggle
++    );
++
++------------------------------------------------------------------------
++end struct;

@@ -1,0 +1,764 @@
+--- a/rtl/Tankb_fpga.v
++++ b/basys3/tankbatt_basys3.srcs/sources_1/new/Tankb_fpga_vivado.v
+@@ -1,3 +1,7 @@
++// Tankb_fpga for the Basys 3 build: every register on CLK_18M with a clock enable in place
++// of the clocks made in logic (6 MHz, H4, H8, H16, H sync, V16, character load). An enable
++// is high in the clock before the edge of the former clock, so each register changes on the
++// same CLK_18M edge as upstream. ROMs with contents from $readmemh files, no download.
+ module Tankb_fpga(
+ 	input CLK_18M,
+ 	output RED,
+@@ -10,15 +14,17 @@
+ 	input RESET_n,
+ 	input [9:0] CONTROLS,
+ 	input [7:0] DIP,
+-	input [13:0] dn_addr,
+-	input 		 dn_wr,
+-	input [7:0]  dn_data,
+ 	output signed [15:0] audio_l,
+-	output signed [15:0] audio_r	
++	output signed [15:0] audio_r
+ );
+ 
+ wire nRESET = (nRESET_PO & RESET_n);
+ 
++wire clk = CLK_18M;
++wire [15:0] A;
++wire r_w;
++reg [7:0] J4_q;
++wire nROM,E4_3,C5_3,E3_q;
+ //power-on reset
+ reg [5:0] reset_cnt = 0;
+ wire nRESET_PO = &reset_cnt;
+@@ -27,23 +33,31 @@
+ end
+ //end power-on reset
+ //wire & reg setup
+-wire clk = CLK_18M;
+ wire PUR = nRESET;
+-wire A5_1_nq,A6_1_q,A6_1_nq,A6_2_q,A6_2_nq;
+-wire H1,H2,H4,H8,H16,H32,H64,H128,nH256;
++reg A6_1_q=0,A6_2_q=0;
++reg H1=1;
++wire H2,H4,H8,H16,H32,H64,H128,nH256;
+ wire A5_2_d=(~H64 & H32);
+ wire H256=~nH256;
+ wire B6_ca,C6_ca,E6_ca,D6_ca;
+ wire nHSYNC;
+ wire M6Hz=~A6_2_q;
+-wire nM6PRI=A6_1_nq;
+-wire D5_2_nq;
++// Enables: rise of M6Hz, nM6PRI, H4, H8, H16, C4_11, nHSYNC, V16.
++wire ce_6m=(A6_2_q & ~A6_1_q);
++wire ce_pri=A6_1_q;
++wire ce_h4=(ce_6m & H1 & H2 & ~H4);
++wire ce_h8=(ce_6m & H1 & H2 & H4 & ~H8);
++wire ce_h16=(ce_6m & H1 & H2 & H4 & H8 & ~H16);
++wire ce_c4,ce_v,ce_v16;
+ wire Phi=H4;
+ wire nH4_nH8=(~H4 & ~H8);
+-wire V1,V2,V4,V8,V16,V32,V64,V128,nVSYNC;
+-wire H256star,nH256star;
++reg V1=1;
++wire V2,V4,V8,V16,V32,V64,V128,nVSYNC;
++reg H256star=1;
++wire nH256star=~H256star;
+ wire nCOMPSYNC=(nHSYNC & nVSYNC);
+-wire nINTACK,nIRQ,VBLANK;
++wire nINTACK,nIRQ;
++reg VBLANK=0;
+ wire F5_1_d=~(V128 & V64 & V32);
+ wire [7:0] L2_q,K2_d;
+ wire J2_q;
+@@ -52,6 +66,7 @@
+ wire E5_14=!(H4 & H2 & H1);
+ wire [3:0] D4_2_y;
+ wire C4_11=(D4_2_y[2] & D4_2_y[0]);
++assign ce_c4=(ce_6m & ~C4_11);
+ wire [3:0] B2_y,C2_y,B3_y;
+ wire [11:0] VA;
+ wire Phi2=Phi;
+@@ -62,7 +77,7 @@
+ wire motor_off = J4_q[2];
+ wire nNMI = ~(VBLANK & NMION);
+ 
+-//end wire & reg setup 
++//end wire & reg setup
+ 
+ assign H_SYNC = ~nHSYNC;
+ assign V_SYNC = ~nVSYNC;
+@@ -90,7 +105,7 @@
+ 
+ //start of address decoding
+ 
+-wire nPhi2,nWO,C4_6,nROM;
++wire nPhi2,nWO,C4_6;
+ assign nROM=!A[13];
+ wire [3:0] C3_1_y;
+ 
+@@ -118,7 +133,7 @@
+     .n_g(A[13]),
+     .y(C3_2_y)
+   );
+-  
++
+ assign nWO=C3_2_y[0];
+ 
+    ls139 icD4_1(
+@@ -140,55 +155,47 @@
+ //end address decode
+ 
+ //start horizontal timer
+-   ls107 icA6_1(
+-    .clear(PUR), 
+-    .clk(~clk),
+-    .j(A6_2_nq),
+-    .k(PUR),
+-    .q(A6_1_q),
+-    .qnot(A6_1_nq)
+-   );
+-
+-   ls107 icA6_2(
+-    .clear(PUR), 
+-    .clk(~clk),
+-    .j(A6_1_q),
+-    .k(PUR),
+-    .q(A6_2_q),
+-    .qnot(A6_2_nq)
+-   );
+-
+-   ls74 icA5(
+-    .n_pre1(PUR),
+-    .n_pre2(PUR),
+-    .n_clr1(PUR),
+-    .n_clr2(H256),
+-    .clk1(M6Hz),
+-    .clk2(H16),
+-    .d1(A5_1_nq),
+-    .d2(A5_2_d),
+-    .q1(H1),
+-    .n_q1(A5_1_nq),
+-    .q2(),
+-    .n_q2(nHSYNC)
+-   );
++   always @(posedge clk) begin
++    if(!PUR) begin
++      A6_1_q <= 1'b0;
++      A6_2_q <= 1'b0;
++      H1 <= 1'b1;
++    end
++    else begin
++      A6_1_q <= ~A6_2_q & ~A6_1_q;
++      A6_2_q <= A6_1_q & ~A6_2_q;
++      if(ce_6m) H1 <= ~H1;
++    end
++   end
++
++   // icA5_2, cleared while H256 is low.
++   reg A5_2_q = 1;
++   assign nHSYNC=~(A5_2_q & (H256 | ~PUR));
++   always @(posedge clk) begin
++    if(!PUR) A5_2_q <= 1'b1;
++    else if(!H256) A5_2_q <= 1'b0;
++    else if(ce_h16) A5_2_q <= A5_2_d;
++   end
++   assign ce_v=(ce_h16 & A5_2_q & ~A5_2_d);
+ 
+-   ls161 icB6(
++   ls161_ce icB6(
++    .clk(clk),
++    .ce(ce_6m),
+     .n_clr(PUR),
+-    .clk(M6Hz),
+     .din(4'b0),
+-    .enp(H1), 
++    .enp(H1),
+     .ent(H1),
+     .n_load(PUR),
+     .q({H16,H8,H4,H2}),
+     .rco(B6_ca)
+    );
+ 
+-   ls161 icC6(
++   ls161_ce icC6(
++    .clk(clk),
++    .ce(ce_6m),
+     .n_clr(PUR),
+-    .clk(M6Hz),
+     .din(4'b0100),
+-    .enp(B6_ca), 
++    .enp(B6_ca),
+     .ent(B6_ca),
+     .n_load(~C6_ca),
+     .q({nH256,H128,H64,H32}),
+@@ -198,87 +205,87 @@
+ 
+ //start vertical timer
+ 
+-   ls74 icD5(
+-    .n_pre1(PUR),
+-    .n_pre2(PUR),
+-    .n_clr1(PUR),
+-    .n_clr2(PUR),
+-    .clk1(H8),
+-    .clk2(nHSYNC),
+-    .d1(H256),
+-    .d2(D5_2_nq),
+-    .q1(H256star),
+-    .n_q1(nH256star),
+-    .q2(V1),
+-    .n_q2(D5_2_nq)
+-   );  
++   always @(posedge clk) begin
++    if(!PUR) begin
++      H256star <= 1'b1;
++      V1 <= 1'b1;
++    end
++    else begin
++      if(ce_h8) H256star <= H256;
++      if(ce_v) V1 <= ~V1;
++    end
++   end
+ 
+-   ls161 icD6(
++   ls161_ce icD6(
++    .clk(clk),
++    .ce(ce_v),
+     .n_clr(PUR),
+-    .clk(nHSYNC),
+     .din(4'b1100),
+-    .enp(V1), 
++    .enp(V1),
+     .ent(V1),
+     .n_load(~E6_ca),
+     .q({V16,V8,V4,V2}),
+     .rco(D6_ca)
+    );
+ 
+-   ls161 icE6(
++   ls161_ce icE6(
++    .clk(clk),
++    .ce(ce_v),
+     .n_clr(PUR),
+-    .clk(nHSYNC),
+     .din(4'b0111),
+-    .enp(D6_ca), 
++    .enp(D6_ca),
+     .ent(D6_ca),
+     .n_load(~E6_ca),
+     .q({nVSYNC,V128,V64,V32}),
+     .rco(E6_ca)
+    );
++   assign ce_v16=(ce_v & V1 & V2 & V4 & V8 & ~V16);
+ 
+ //end vertical timer
+ //vblank
+ 
+-   ls74 icF5(
+-    .n_pre1(PUR),
+-    .n_pre2(nINTACK),
+-    .n_clr1(PUR),
+-    .n_clr2(PUR),
+-    .clk1(V16),
+-    .clk2(V16),
+-    .d1(F5_1_d),
+-    .d2(1'b0),
+-    .q1(),
+-    .n_q1(VBLANK),
+-    .q2(nIRQ),
+-    .n_q2()
+-  );  
++   // icF5_2 is set by nINTACK at once: gate on the output, set at the next clock.
++   reg F5_2_q = 0;
++   assign nIRQ=(F5_2_q | ~nINTACK);
++   always @(posedge clk) begin
++    if(!PUR) VBLANK <= 1'b0;
++    else if(ce_v16) VBLANK <= ~F5_1_d;
++    if(!nINTACK) F5_2_q <= 1'b1;
++    else if(!PUR || ce_v16) F5_2_q <= 1'b0;
++   end
+ 
+ //end vblank
+ //start screen render 3
+ 
+ wire [7:0] dsp_din;
+ 
+-   ls273 icL2(
++   ls273_ce icL2(
++	.clk(clk),
++	.ce(ce_h4),
+ 	.d(dsp_din),
+-	.clk(H4),
+ 	.res(PUR),
+ 	.q(L2_q)
+    );
+ 
+-   rom2716_DP icK2( //a is ROM side, b is LOAD side
+-	.data_a(),
+-	.data_b(dn_data),
++   rom_mem #(
++	.AW(11),
++	.DW(8),
++	.DEPTH(2048),
++	.MEM_FILE("tankbatt_2k.mem")
++   ) icK2(
++	.clk_a(clk),
++	.en_a(1'b1),
+ 	.addr_a({L2_q,V4,V2,V1}),
+-	.addr_b(dn_addr[10:0]),
+-	.we_a(1'b0),
+-	.we_b(dn_wr & prog_rom2k_cs),
+-	.clk(clk),
+ 	.q_a(K2_d),
++	.clk_b(clk),
++	.en_b(1'b0),
++	.addr_b(11'd0),
+ 	.q_b()
+ 	);
+ 
+-   ls166 icJ2(
+-    .clk(M6Hz),
++   ls166_ce icJ2(
++    .clk(clk),
++    .ce(ce_6m),
+     .load(C4_11),
+     .in(K2_d),
+     .out(J2_q)
+@@ -287,22 +294,27 @@
+ //end of screen render 3
+ //start of screen render 4
+ 
+-   ls174 icJ3(
++   ls174_ce icJ3(
++	.clk(clk),
++	.ce(ce_c4),
+ 	.d(L2_q[7:2]),
+-	.clk(C4_11),
+ 	.mr(PUR),
+ 	.q(J3_q)
+    );
+ 
+-   prom7052_DP icL3( //a is ROM side, b is LOAD side
+-	.data_a(),
+-	.data_b(dn_data),
++   rom_mem #(
++	.AW(8),
++	.DW(4),
++	.DEPTH(256),
++	.MEM_FILE("tankbatt_l3.mem")
++   ) icL3(
++	.clk_a(clk),
++	.en_a(1'b1),
+ 	.addr_a({J3_q[5:0],E3_q,J2_q}),
+-	.addr_b(dn_addr[7:0]),
+-	.we_a(1'b0),
+-	.we_b(dn_wr & prog_romL3_cs),
+-	.clk(clk),
+ 	.q_a({BLUE,GREEN,RED,RBG2}),
++	.clk_b(clk),
++	.en_b(1'b0),
++	.addr_b(8'd0),
+ 	.q_b()
+ 	);
+ 
+@@ -362,8 +374,7 @@
+ //end of address buffers
+ //start of video out
+ 
+-assign VGA_HS = nCOMPSYNC;
+-  
++
+ //end of video out
+ //start of cpuclk
+ wire cpu_clken;
+@@ -375,8 +386,6 @@
+     );
+ //end of cpuclk
+ //CPU 6502
+-wire [15:0] A;
+-wire r_w;
+ wire [7:0] cpudata_in,cpudata_out;
+ 
+ arlet_6502 my_cpu(
+@@ -393,61 +402,71 @@
+     .pc_monitor ()
+     );
+ 
+-//end of CPU 6502  
++//end of CPU 6502
+ //start of ROMs
+ 
+-wire prog_rom1a_cs = (dn_addr[13:11] == 3'b000);
+-wire prog_rom1b_cs = (dn_addr[13:11] == 3'b001);
+-wire prog_rom1c_cs = (dn_addr[13:11] == 3'b010);
+-wire prog_rom1d_cs = (dn_addr[13:11] == 3'b011);
+-wire prog_rom2k_cs = (dn_addr[13:11] == 3'b100);
+-wire prog_romL3_cs = (dn_addr[13:8] == 6'b101000);
+-
+-   rom2716_DP icA1( //a is ROM side, b is LOAD side
+-	.data_a(),
+-	.data_b(dn_data),
++
++   rom_mem #(
++	.AW(11),
++	.DW(8),
++	.DEPTH(2048),
++	.MEM_FILE("tankbatt_1a.mem")
++   ) icA1(
++	.clk_a(clk),
++	.en_a(1'b1),
+ 	.addr_a(A[10:0]),
+-	.addr_b(dn_addr[10:0]),
+-	.we_a(1'b0),
+-	.we_b(dn_wr & prog_rom1a_cs),
+-	.clk(clk),
+ 	.q_a(rom1a_dout),
++	.clk_b(clk),
++	.en_b(1'b0),
++	.addr_b(11'd0),
+ 	.q_b()
+ 	);
+ 
+-   rom2716_DP icB1( //a is ROM side, b is LOAD side
+-	.data_a(),
+-	.data_b(dn_data),
++   rom_mem #(
++	.AW(11),
++	.DW(8),
++	.DEPTH(2048),
++	.MEM_FILE("tankbatt_1b.mem")
++   ) icB1(
++	.clk_a(clk),
++	.en_a(1'b1),
+ 	.addr_a(A[10:0]),
+-	.addr_b(dn_addr[10:0]),
+-	.we_a(1'b0),
+-	.we_b(dn_wr & prog_rom1b_cs),
+-	.clk(clk),
+ 	.q_a(rom1b_dout),
++	.clk_b(clk),
++	.en_b(1'b0),
++	.addr_b(11'd0),
+ 	.q_b()
+ 	);
+ 
+-   rom2716_DP icC1( //a is ROM side, b is LOAD side
+-	.data_a(),
+-	.data_b(dn_data),
++   rom_mem #(
++	.AW(11),
++	.DW(8),
++	.DEPTH(2048),
++	.MEM_FILE("tankbatt_1c.mem")
++   ) icC1(
++	.clk_a(clk),
++	.en_a(1'b1),
+ 	.addr_a(A[10:0]),
+-	.addr_b(dn_addr[10:0]),
+-	.we_a(1'b0),
+-	.we_b(dn_wr & prog_rom1c_cs),
+-	.clk(clk),
+ 	.q_a(rom1c_dout),
++	.clk_b(clk),
++	.en_b(1'b0),
++	.addr_b(11'd0),
+ 	.q_b()
+ 	);
+ 
+-   rom2716_DP icD1( //a is ROM side, b is LOAD side
+-	.data_a(),
+-	.data_b(dn_data),
++   rom_mem #(
++	.AW(11),
++	.DW(8),
++	.DEPTH(2048),
++	.MEM_FILE("tankbatt_1d.mem")
++   ) icD1(
++	.clk_a(clk),
++	.en_a(1'b1),
+ 	.addr_a(A[10:0]),
+-	.addr_b(dn_addr[10:0]),
+-	.we_a(1'b0),
+-	.we_b(dn_wr & prog_rom1d_cs),
+-	.clk(clk),
+ 	.q_a(rom1d_dout),
++	.clk_b(clk),
++	.en_b(1'b0),
++	.addr_b(11'd0),
+ 	.q_b()
+ 	);
+ 
+@@ -466,12 +485,12 @@
+ 	.q_b(bullet_dout)
+ 	);
+ 
+-   ram2114 icF1_K1( 
++   ram2114 icF1_K1(
+ 	.data(cpudata_out),
+ 	.addr(A[10:0]),
+ 	.we(!nWO & !nWRAM1),
+ 	.clk(clk),
+-	.q(ram1f1k_dout) 
++	.q(ram1f1k_dout)
+    );
+ 
+ 	ram2114_DP icH1_L1( //a is cpu side, b is display side
+@@ -534,20 +553,21 @@
+ wire D2_d,E3_1_nq;
+ assign E4_11=!(H3_sigma[1] & H3_sigma[0]);
+ 
+-   ls74 icE3(
+-    .n_pre1(PUR),
+-    .n_pre2(PUR),
+-    .n_clr1(PUR),
+-    .n_clr2(nH256star),
+-    .clk1(H8),
+-    .clk2(nM6PRI),
+-    .d1(F3_out),
+-    .d2(D2_d),
+-    .q1(),
+-    .n_q1(E3_1_nq),
+-    .q2(E3_q),
+-    .n_q2()
+-  );  
++   // icE3_2 is cleared while nH256star is low: gate on the output.
++   reg E3_1_q = 1, E3_2_q = 1;
++   assign E3_1_nq=~E3_1_q;
++   assign E3_q=(E3_2_q & (nH256star | ~PUR));
++   always @(posedge clk) begin
++    if(!PUR) begin
++      E3_1_q <= 1'b1;
++      E3_2_q <= 1'b1;
++    end
++    else begin
++      if(ce_h8) E3_1_q <= F3_out;
++      if(!nH256star) E3_2_q <= 1'b0;
++      else if(ce_pri) E3_2_q <= D2_d;
++    end
++   end
+ 
+ wire E4_6,E5_out;
+ assign E4_6=!(H2 & H1);
+@@ -560,9 +580,10 @@
+ wire F2_ca;
+ assign C5_3=(H256star & E5_out);
+ 
+-ls163 icF2(
++   ls163_ce icF2(
++	.clk(clk),
++	.ce(ce_6m),
+ 	.n_clr(D4_2_y[2]),
+-	.clk(M6Hz),
+ 	.din(L2_q[3:0]),
+ 	.enp(1'b1),
+ 	.ent(1'b1),
+@@ -571,9 +592,10 @@
+ 	.rco(F2_ca)
+   );
+ 
+-   ls163 icE2(
++   ls163_ce icE2(
++	.clk(clk),
++	.ce(ce_6m),
+ 	.n_clr(D4_2_y[2]),
+-	.clk(M6Hz),
+ 	.din(L2_q[7:4]),
+ 	.enp(F2_ca),
+ 	.ent(F2_ca),
+@@ -594,39 +616,26 @@
+ //end of bullet render 1
+ //start of peripherals
+ 
+-	ls251 icF7(
+-		.CBA(A[2:0]),
+-		.s(nDIPSW),
+-		.D(DIP),
+-		.Y(DIP_Y),
+-		.W()
+-	);
+-	
+-	ls251 icD7(
+-		.CBA(A[2:0]),
+-		.s(nIN1),
+-		.D({m_testtogg,m_start2p,m_start1p,IN1[4:0]}),
+-		.Y(IN1_Y),
+-		.W()
+-	);
+-	
+-	ls251 icE7(
+-		.CBA(A[2:0]),
+-		.s(nIN0),
+-		.D({m_service,1'b1,m_coin,m_shoot,m_right,m_down,m_left,m_up}),
+-		.Y(IN0_Y),
+-		.W()
+-	);	
+-
+-wire [7:0] J4_q;
+-
+-	ls259 icJ4(
+-		.A(A[2:0]),
+-		.nE(nOUT1),
+-		.nC(nRESET),
+-		.D(cpudata_out[0]),
+-		.Q(J4_q)
+-	);
++	// icF7 (74LS251), read only while nDIPSW is low.
++	wire [7:0] F7_d = DIP;
++	assign DIP_Y = F7_d[A[2:0]];
++
++	// icD7 (74LS251), read only while nIN1 is low.
++	wire [7:0] D7_d = {m_testtogg,m_start2p,m_start1p,IN1[4:0]};
++	assign IN1_Y = D7_d[A[2:0]];
++
++	// icE7 (74LS251), read only while nIN0 is low.
++	wire [7:0] E7_d = {m_service,1'b1,m_coin,m_shoot,m_right,m_down,m_left,m_up};
++	assign IN0_Y = E7_d[A[2:0]];
++
++	// icJ4, addressable latch: register with bypass.
++	reg [7:0] J4_r = 0;
++	always @(*) begin
++		J4_q = J4_r;
++		if (!nRESET) J4_q = 8'd0;
++		else if (!nOUT1) J4_q[A[2:0]] = cpudata_out[0];
++	end
++	always @(posedge clk) J4_r <= J4_q;
+ 
+ //end of peripherals
+ //start of sound
+@@ -679,7 +688,133 @@
+ wire signed [15:0] sound_combined = (mix_sum > 18'sd32767) ? 16'sh7FFF : (mix_sum < -18'sd32768) ? 16'sh8000 : mix_sum[15:0];
+ assign audio_l = sound_combined; //can just use sound combined if no pause
+ assign audio_r = audio_l; //right audio = left audio, mono not stereo
+-	
++
+ //end of sound
+ 
+-endmodule 
+\ No newline at end of file
++endmodule
++
++// ttl_chips.v registers with a clock enable, clear on the clock.
++
++module ls161_ce
++(
++	input        clk,
++	input        ce,
++	input        n_clr,
++	input  [3:0] din,
++	input        enp, ent,
++	input        n_load,
++	output [3:0] q,
++	output       rco
++);
++
++reg [3:0] data = 4'b0;
++
++always @(posedge clk) begin
++	if(!n_clr)
++		data <= 4'd0;
++	else if(ce) begin
++		if(!n_load)
++			data <= din;
++		else if(enp && ent)
++			data <= data + 4'd1;
++	end
++end
++
++assign q = data;
++assign rco = data[0] & data[1] & data[2] & data[3] & ent;
++
++endmodule
++
++// 74LS163: the clear is synchronous to the former clock.
++module ls163_ce
++(
++	input        clk,
++	input        ce,
++	input        n_clr,
++	input  [3:0] din,
++	input        enp, ent,
++	input        n_load,
++	output [3:0] q,
++	output       rco
++);
++
++reg [3:0] data = 4'b0;
++
++always @(posedge clk) begin
++	if(ce) begin
++		if(!n_clr)
++			data <= 4'd0;
++		else if(!n_load)
++			data <= din;
++		else if(enp && ent)
++			data <= data + 4'd1;
++	end
++end
++
++assign q = data;
++assign rco = data[0] & data[1] & data[2] & data[3] & ent;
++
++endmodule
++
++module ls166_ce
++(
++	input clk,
++	input ce,
++	input load,
++	input [7:0] in,
++	output out
++);
++
++reg [7:0] tmp = 8'd0;
++
++always @(posedge clk) begin
++	if(ce) begin
++		if(!load)
++			tmp <= in;
++		else
++			tmp <= {tmp[6:0], 1'b0};
++	end
++end
++assign out = tmp[7];
++
++endmodule
++
++module ls174_ce
++(
++	input            clk,
++	input            ce,
++	input      [5:0] d,
++	input            mr,
++	output reg [5:0] q
++);
++
++initial q = 6'd0;
++
++always @(posedge clk) begin
++	if(!mr)
++		q <= 6'd0;
++	else if(ce)
++		q <= d;
++end
++
++endmodule
++
++module ls273_ce
++(
++	input            clk,
++	input            ce,
++	input      [7:0] d,
++	input            res,
++	output reg [7:0] q
++);
++
++initial q = 8'd0;
++
++always @(posedge clk) begin
++	if(!res)
++		q <= 8'd0;
++	else if(ce)
++		q <= d;
++end
++
++endmodule

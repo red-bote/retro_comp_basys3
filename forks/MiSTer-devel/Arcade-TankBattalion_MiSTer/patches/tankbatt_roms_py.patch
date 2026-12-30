@@ -1,0 +1,73 @@
+# Creates basys3/tools/make_tankbatt_roms.py: writes the ROM files from the MRA and its zips.
+diff --git a/basys3/tools/make_tankbatt_roms.py b/basys3/tools/make_tankbatt_roms.py
+new file mode 100755
+index 0000000..2bbdaa9
+--- /dev/null
++++ b/basys3/tools/make_tankbatt_roms.py
+@@ -0,0 +1,66 @@
++#!/usr/bin/env python3
++# Write the ROM files of the Basys 3 build from the MRA and its zips.
++#
++# The MRA index 0 is the MiSTer download image. Each ROM part is found by CRC in the
++# zips, in the given order, as the MiSTer MRA loader does. The image goes to the ROMs by
++# the download address (rtl/Tankb_fpga.v, prog_rom*_cs).
++#
++# Output in <rom dir> ($readmemh, one hex word per line), tankbatt_<name>.mem:
++#   1a, 1b, 1c, 1d        program, 2 KB each
++#   2k                    characters, 2 KB
++#   l3                    colour PROM, 256 x 4
++#
++# Usage: make_tankbatt_roms.py <mra> <rom dir> <set> [<zip> ...]
++# The ROM files contain ROM data: do not commit or distribute.
++
++import os
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++
++mra, rom_dir, game = sys.argv[1:4]
++zips = [zipfile.ZipFile(z) for z in sys.argv[4:]]
++
++SETS = ("tankbatt",)
++if game not in SETS:
++    sys.exit("error: SET=%s is not supported by the Basys 3 build (%s)"
++             % (game, ", ".join(SETS)))
++
++IMAGE_LEN = 0x2900
++
++
++def part_data(part):
++    if not part.get("crc"):
++        data = bytes(int(b, 16) for b in str(part.text).split())
++        return data * int(str(part.get("repeat", "1")), 0)
++    crc = int(str(part.get("crc")), 16)
++    for z in zips:
++        for info in z.infolist():
++            if info.CRC == crc:
++                data = z.read(info)
++                if zlib.crc32(data) != crc:
++                    sys.exit("error: CRC mismatch for %s in %s"
++                             % (info.filename, z.filename))
++                return data
++    sys.exit("error: %s (CRC %08x) not found in %s"
++             % (part.get("name"), crc, ", ".join(str(z.filename) for z in zips)))
++
++
++root = ET.parse(mra).getroot()
++image = b""
++for rom in root.findall("rom"):
++    if rom.get("index") == "0":
++        image = b"".join(part_data(p) for p in rom.findall("part"))
++if len(image) != IMAGE_LEN:
++    sys.exit("error: image is %d bytes, expected %d" % (len(image), IMAGE_LEN))
++
++
++# Name, image offset, words, data bits.
++FILES = (("1a", 0x0000, 0x800, 8), ("1b", 0x0800, 0x800, 8),
++         ("1c", 0x1000, 0x800, 8), ("1d", 0x1800, 0x800, 8),
++         ("2k", 0x2000, 0x800, 8), ("l3", 0x2800, 0x100, 4))
++for name, start, size, bits in FILES:
++    with open(os.path.join(rom_dir, "tankbatt_%s.mem" % name), "w") as f:
++        f.write("".join("%0*x\n" % (bits // 4, b & ((1 << bits) - 1))
++                        for b in image[start:start + size]))

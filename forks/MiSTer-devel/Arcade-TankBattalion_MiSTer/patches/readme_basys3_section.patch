@@ -1,0 +1,16 @@
+# README: pointer to the Basys 3 port.
+--- a/README.txt
++++ b/README.txt
+@@ -19,6 +19,12 @@
+ -- 
+ ---------------------------------------------------------------------------------
+ 
++Basys 3 port
++------------
++Digilent Basys 3 version on branch Port-to-Basys-3, see basys3/README.md. The core files
++are unchanged, the Vivado build uses a copy of rtl/Tankb_fpga.v with clock enables in
++place of the derived clocks.
++
+                                 *** Attention ***
+ 
+ ROMs are not included. In order to use this arcade, you need to provide the
